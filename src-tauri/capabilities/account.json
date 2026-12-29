@@ -1,0 +1,7 @@
+{
+  "identifier": "account",
+  "description": "主窗口内置游戏的账号请求",
+  "local": true,
+  "windows": ["main"],
+  "permissions": ["allow-account-request"]
+}
