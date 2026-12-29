@@ -1,8 +1,17 @@
 import { ENEMIES, TOWERS } from '../core/content'
 import { Path } from '../core/path'
-import { type Combat, type Enemy, HZ, type Level, type Point, type TowerKind, WORLD } from '../core/types'
+import {
+  type Combat,
+  type Enemy,
+  HZ,
+  isBoss,
+  type Level,
+  type Point,
+  type TowerKind,
+  WORLD,
+} from '../core/types'
 import { drawCrystal, drawEnemy, drawHero, drawStump, drawTower } from './actors'
-import type { Pictures } from './atlas'
+import { drawSprite, type Pictures } from './atlas'
 import { drawShots } from './effects'
 import { gauge, type Pen, star, TAU } from './paint'
 import type { Viewport } from './viewport'
@@ -55,17 +64,22 @@ export class Board {
     const b = v.project(path.at(at + 30))
     const dx = b.x - a.x,
       dy = b.y - a.y
-    const lane = enemy.kind === 'crown' ? 0 : ((enemy.id % 3) - 1) * 19
+    const lane = isBoss(enemy.kind) ? 0 : ((enemy.id % 3) - 1) * 19
     const shift = (lane * v.scale) / Math.max(1, Math.hypot(dx, dy))
     return { x: p.x - dy * shift, y: p.y + dx * shift, direction: dx }
   }
 
   private trail(c: Pen, v: Viewport, time: number) {
+    const markers: Point[] = []
     for (const path of this.paths) {
       for (let n = 64; n < path.length - 125; n += 147) {
         const at = n + ((time * 0.046) % 147)
         if (at > path.length - 100) continue
-        const p = v.project(path.at(at))
+        const marker = path.at(at)
+        // 多条路线汇合后只保留一组清楚的方向标，避免形成一串重影。
+        if (markers.some((m) => (m.x - marker.x) ** 2 + (m.y - marker.y) ** 2 < 92 ** 2)) continue
+        markers.push(marker)
+        const p = v.project(marker)
         const next = v.project(path.at(at + 10))
         c.save()
         c.translate(p.x, p.y)
@@ -91,6 +105,11 @@ export class Board {
   draw(c: Pen, v: Viewport, game: Combat, selection: Preview, time: number, hurt = 0, fraction = 1) {
     const { site, kind } = selection
     const u = v.scale
+    const night = this.level.theme === '月露菌林'
+    if (night && game.phase === 'ready' && this.art.visitors) {
+      const at = v.project(this.level.paths[0][0])
+      drawSprite(c, this.art, 'firefly', at.x + 25 * u, at.y - (67 + Math.sin(time / 340) * 8) * u, 78 * u)
+    }
     if (game.phase === 'ready') this.trail(c, v, time)
     if (site !== null) {
       const tower = game.towers.find((item) => item.site === site)
@@ -100,20 +119,29 @@ export class Board {
       const point = this.level.sites[site]
       paintRange(c, v, point, spec.ranks[grade - 1].range, false)
       if (tower && grade < 3) paintRange(c, v, point, spec.ranks[grade].range, true)
-      if (tower && game.sparks > 0) {
+      if (tower && (game.sparks > 0 || tower.kind === 'fan')) {
         const anchor = v.project(point)
-        const links = game.links(site)
+        const fan = tower.kind === 'fan'
+        const links = fan
+          ? game.towers
+              .filter(
+                (ally) =>
+                  ally.kind !== 'fan' &&
+                  Math.hypot(ally.x - point.x, ally.y - point.y) <= spec.ranks[grade - 1].range,
+              )
+              .map((ally) => ally.site)
+          : game.links(site).slice(1)
         c.save()
         c.lineCap = 'round'
-        for (const id of links.slice(1)) {
+        for (const id of links) {
           const p = v.project(this.level.sites[id])
           c.beginPath()
           c.moveTo(anchor.x, anchor.y)
           c.lineTo(p.x, p.y)
-          c.strokeStyle = '#ad5f16ca'
+          c.strokeStyle = fan ? '#008880ca' : '#ad5f16ca'
           c.lineWidth = 10 * u
           c.stroke()
-          c.strokeStyle = '#fff582'
+          c.strokeStyle = fan ? '#a8ffeb' : '#fff582'
           c.lineWidth = 6 * u
           c.stroke()
           const t = (time / 1150) % 1
@@ -129,7 +157,12 @@ export class Board {
       )
         continue
       const chosen = site === index || (kind !== null && site === null)
-      const hint = game.phase === 'ready' && !game.towers.length && index === 2 && site === null
+      const hint =
+        game.level.id === 'meadow' &&
+        game.phase === 'ready' &&
+        !game.towers.length &&
+        index === 2 &&
+        site === null
       drawStump(
         c,
         this.art,
@@ -137,6 +170,7 @@ export class Board {
         u,
         chosen || hint,
         chosen || hint ? 1.2 + Math.sin(time * 0.006) : 0,
+        night,
       )
     }
     for (const crystal of game.crystals)
@@ -146,8 +180,7 @@ export class Board {
     const actors = game.enemies.map((enemy) => ({
       enemy,
       pos: this.position(v, enemy, fraction),
-      priority:
-        game.focus?.type === 'enemy' && enemy.id === game.focus.id ? 2 : enemy.kind === 'crown' ? 1 : 0,
+      priority: game.focus?.type === 'enemy' && enemy.id === game.focus.id ? 2 : isBoss(enemy.kind) ? 1 : 0,
     }))
     actors.sort(
       (a, b) => a.priority - b.priority || a.pos.y - b.pos.y || b.enemy.remaining - a.enemy.remaining,
@@ -158,7 +191,7 @@ export class Board {
     const gauges: { x: number; y: number; width: number }[] = []
     actors.sort((a, b) => b.priority - a.priority || a.enemy.remaining - b.enemy.remaining)
     for (const { enemy, pos, priority } of actors) {
-      if (!priority && enemy.hp === enemy.maxHp) continue
+      if (!priority && enemy.hp === enemy.maxHp && !enemy.shield) continue
       const size = u * ENEMIES[enemy.kind].size
       const width = size * (priority ? 0.83 : 0.65)
       const x = pos.x,
@@ -170,7 +203,9 @@ export class Board {
         )
       )
         continue
-      gauge(c, x, y, width, enemy.hp / enemy.maxHp, enemy.slow > 0 ? '#65deff' : '#90ef51')
+      if (enemy.shield)
+        gauge(c, x, y, width, enemy.shield / (ENEMIES[enemy.kind].shield ?? enemy.shield), '#77eeff')
+      else gauge(c, x, y, width, enemy.hp / enemy.maxHp, enemy.slow > 0 ? '#65deff' : '#90ef51')
       gauges.push({ x, y, width })
     }
   }

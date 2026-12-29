@@ -2,7 +2,7 @@ import type { Sound } from '../audio/sound'
 import { Battle } from '../core/battle'
 import { FixedClock } from '../core/clock'
 import { TOWERS } from '../core/content'
-import type { Command, Level, Point, TowerKind } from '../core/types'
+import { type Command, type Level, type Point, type TowerKind, isBoss } from '../core/types'
 import type { Pictures } from '../rendering/atlas'
 import { Board, paintTerrain, type Preview } from '../rendering/board'
 import { Effects } from '../rendering/effects'
@@ -139,7 +139,7 @@ export class Session {
         game.focus?.type,
         game.focus ? game.tick : 0,
         Math.ceil(game.breakLeft / 30),
-        game.enemies.find((e) => e.kind === 'crown')?.enraged,
+        game.enemies.find((e) => isBoss(e.kind))?.enraged,
       ].join()
       if (signature !== this.lastHud) {
         this.refresh()
@@ -219,7 +219,7 @@ export class Session {
     this.send({ op: 'resume' })
     this.last = 0
     this.clock.reset()
-    this.sound.music(this.game.enemies.some((e) => e.kind === 'crown') ? 'boss' : 'battle')
+    this.sound.music(this.game.enemies.some((e) => isBoss(e.kind)) ? 'boss' : 'battle')
     this.refresh()
   }
 
@@ -240,6 +240,10 @@ export class Session {
     const crystal = this.game.crystals.find((b) => b.site === index)
     if (this.selection.lighting && !tower) {
       notice('请点一座已经建好的塔')
+      return
+    }
+    if (this.selection.lighting && tower?.kind === 'fan') {
+      notice('风车苔一直在转，请点一座攻击塔')
       return
     }
     if (crystal) {
@@ -278,7 +282,7 @@ export class Session {
       for (const e of game.enemies) {
         const spot = this.board.position(this.v, e, this.clock.fraction)
         const d = Math.hypot(spot.x - p.x, spot.y - p.y - u * 24)
-        if (d < Math.max(23, (e.kind === 'crown' ? 80 : 52) * u) && d < proximity) {
+        if (d < Math.max(23, (isBoss(e.kind) ? 80 : 52) * u) && d < proximity) {
           enemy = e.id
           proximity = d
         }
@@ -308,8 +312,8 @@ export class Session {
     }
     if (name === 'deselect') this.deselect()
     if (name === 'spark') {
-      if (!this.game.sparks) notice('点金色蜜晶，打碎后获得萤火')
-      else if (!this.game.towers.length) notice('先在木台上建一座塔')
+      if (!this.game.sparks) notice('点蜜晶，打碎后获得萤火')
+      else if (!this.game.towers.some((t) => t.kind !== 'fan')) notice('先在木台上建一座攻击塔')
       else {
         this.sell = false
         this.selection = { ...blank(), lighting: !this.selection.lighting }

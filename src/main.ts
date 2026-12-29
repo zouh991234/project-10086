@@ -4,7 +4,7 @@ import './ui/panels.css'
 import { Sound } from './audio/sound'
 import { LEVELS } from './core/content'
 import type { TowerKind } from './core/types'
-import { ArtLibrary } from './platform/images'
+import { ArtLibrary, battleArt } from './platform/images'
 import { Progress } from './storage/profile'
 import {
   audioPanel,
@@ -48,6 +48,7 @@ function show(content: string, kind: string) {
   initial?.focus({ preventScroll: true })
   const paper = panel.querySelector('.paper')
   if (paper) paper.scrollTop = 0
+  if (kind === 'levels') panel.querySelector('.level.current')?.scrollIntoView({ block: 'nearest' })
 }
 
 function clearModal() {
@@ -102,9 +103,9 @@ async function home() {
     ui.innerHTML = titleScreen(progress.profile)
     sound.music('menu')
     if (progress.warning) notice(progress.warning, true, 4500)
-    void art
-      .load('actors', 'ranks', 'stride', LEVELS[nextLevel(progress.profile)].map)
-      .catch((e: Error) => console.warn(e.message))
+    const ahead = battleArt(LEVELS[nextLevel(progress.profile)])
+    art.keep([bg, 'title', ...ahead])
+    void art.load(...ahead).catch((e: Error) => console.warn(e.message))
   } catch (e) {
     unavailable(e instanceof Error ? e.message : '营地加载失败')
   } finally {
@@ -119,7 +120,9 @@ async function play(i: number) {
   index = i
   const level = LEVELS[i]
   try {
-    await art.load('actors', 'ranks', 'tokens', 'stride', level.map)
+    const required = battleArt(level)
+    await art.load(...required)
+    art.keep(required)
     field.hidden = false
     game.className = 'playing'
     cover.style.backgroundImage = `url("./art/${level.map}.webp")`

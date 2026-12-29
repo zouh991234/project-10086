@@ -7,8 +7,30 @@ const colors: Record<TowerKind, [string, string, string]> = {
   pod: ['#6bff4c', '#397124', '#eeff9e'],
   nut: ['#ff7623', '#752813', '#ffe95d'],
   bell: ['#4ce7ff', '#085088', '#e3ffff'],
+  quill: ['#ff4e6c', '#452639', '#ffeddc'],
+  volt: ['#ffe439', '#7227b4', '#fffad3'],
+  wax: ['#ffaf17', '#912b01', '#fff486'],
+  fan: ['#5dedcf', '#006864', '#ddfff6'],
+  prism: ['#ff80d8', '#ab3974', '#fff4ae'],
 }
-const relevant = new Set(['build', 'upgrade', 'sell', 'kill', 'clear', 'light', 'impact', 'leak', 'rage'])
+const relevant = new Set([
+  'build',
+  'upgrade',
+  'sell',
+  'kill',
+  'clear',
+  'light',
+  'impact',
+  'leak',
+  'rage',
+  'arc',
+  'heal',
+  'split',
+  'shield',
+  'dash',
+  'burn',
+  'relay',
+])
 
 export function drawShots(c: Pen, game: Combat, v: Viewport) {
   const u = v.scale
@@ -42,8 +64,27 @@ export function drawShots(c: Pen, game: Combat, v: Viewport) {
     c.quadraticCurveTo(-r * 3, 0, 0, r)
     c.fill()
     c.globalAlpha = 1
-    if (shot.kind === 'bell') {
-      star(c, 0, 0, r * 1.55, '#76faff')
+    if (shot.kind === 'quill') {
+      c.lineCap = 'round'
+      c.strokeStyle = '#955332'
+      c.lineWidth = u * 7
+      c.beginPath()
+      c.moveTo(-2.7 * r, 0)
+      c.lineTo(0, 0)
+      c.stroke()
+      c.beginPath()
+      c.moveTo(1.6 * r, 0)
+      c.lineTo(-0.6 * r, -0.88 * r)
+      c.lineTo(-0.22 * r, 0)
+      c.lineTo(-0.6 * r, 0.88 * r)
+      c.closePath()
+      c.lineWidth = 2 * u
+      c.strokeStyle = edge
+      c.fillStyle = face
+      c.fill()
+      c.stroke()
+    } else if (shot.kind === 'bell' || shot.kind === 'prism' || shot.kind === 'volt') {
+      star(c, 0, 0, r * 1.55, face)
       c.lineWidth = u * 2.5
       c.strokeStyle = edge
       c.stroke()
@@ -68,7 +109,15 @@ export class Effects {
     if (e.type === 'leak') this.hurtAt = now
     if (!relevant.has(e.type)) return
     if (this.bursts.length >= 52) this.bursts.shift()
-    this.bursts.push({ e, start: now, life: e.type === 'impact' ? 290 : e.type === 'kill' ? 680 : 850 })
+    const life =
+      e.type === 'arc'
+        ? 170
+        : e.type === 'impact' || e.type === 'burn'
+          ? 290
+          : e.type === 'kill'
+            ? 680
+            : 850
+    this.bursts.push({ e, start: now, life })
   }
 
   hurt(now: number) {
@@ -89,6 +138,48 @@ export class Effects {
       const [face, , shine] = hit && e.tower ? colors[e.tower] : ['#ffd023', '#c85f19', '#fff5a4']
       c.save()
       c.globalAlpha = Math.min(1, 1.5 - 1.5 * k)
+      if ((e.type === 'arc' || e.type === 'relay') && e.from) {
+        const startPoint = v.project(e.from)
+        const lightning = e.tower === 'volt'
+        const color = colors[e.tower ?? 'prism']
+        c.beginPath()
+        c.lineJoin = 'round'
+        c.moveTo(startPoint.x, startPoint.y - 24 * u)
+        if (lightning && !reduce) {
+          for (let j = 1; j < 6; j++) {
+            const dx = (j % 2 === 0 ? 1 : -1) * 12 * u
+            c.lineTo(
+              startPoint.x + ((x - startPoint.x) * j) / 6 + dx,
+              startPoint.y - 24 * u + ((point.y - startPoint.y) * j) / 6 - dx,
+            )
+          }
+        }
+        c.lineTo(x, y)
+        c.lineWidth = (lightning ? 11 : 6) * u
+        c.strokeStyle = lightning ? color[1] : color[0]
+        c.stroke()
+        c.strokeStyle = lightning ? color[0] : color[2]
+        c.lineWidth = (lightning ? 5 : 2.5) * u
+        c.stroke()
+        star(c, x, y, (1 - k) * 21 * u, color[2])
+        c.restore()
+        continue
+      }
+      if (e.type === 'heal' || e.type === 'burn' || e.type === 'dash') {
+        const effectY = y - (44 + 34 * k) * u
+        if (e.type === 'heal') {
+          c.fillStyle = '#84ffaf'
+          c.fillRect(x - u * 16, effectY - 5 * u, u * 32, u * 10)
+          c.fillRect(x - u * 5, effectY - 16 * u, u * 10, u * 32)
+        } else if (e.type === 'burn') {
+          star(c, x, effectY, 19 * u * (1 - k), '#ff9b28', 6)
+        } else {
+          oval(c, x, y + 16 * u, (23 + 58 * k) * u, 16 * u, '#ffd3a37a')
+        }
+        c.restore()
+        continue
+      }
+      if (e.type === 'shield' && art.relays && !reduce) drawSprite(c, art, 'flash', x, y, (70 + 45 * k) * u)
       if (!reduce && hit && e.radius) {
         const radius = u * e.radius * Math.sqrt(k)
         c.strokeStyle = shine

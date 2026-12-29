@@ -155,6 +155,10 @@
   transform: translateX(-50%);
   bottom: calc(100% + 0.78em);
   width: max-content;
+  max-width: min(95vw, 34em);
+  text-align: center;
+  text-wrap: balance;
+  pointer-events: none;
   border-radius: 99px;
   background: #44301aed;
   padding: 0.35em 1.05em;

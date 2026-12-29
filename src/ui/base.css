@@ -321,6 +321,21 @@ h1 img {
   justify-content: center;
   gap: clamp(14px, 1.6vw, 28px);
 }
+.camp-stars {
+  display: flex;
+  align-items: center;
+  position: absolute;
+  top: -0.94em;
+  right: -0.33em;
+  gap: 0.12em;
+  background: #284d33;
+  border: 2px solid #ffda65;
+  border-radius: 1em;
+  padding: 0.08em 0.45em 0.08em 0.23em;
+  box-shadow: 0 2px 1px #39180388;
+  font-size: clamp(12px, 0.63em, 18px);
+  font-variant-numeric: tabular-nums;
+}
 .home-links .wood {
   font-size: clamp(18px, min(1.8vw, 3.2vh), 32px);
   padding: 0 1.1em 0 0.56em;
@@ -333,6 +348,10 @@ h1 img {
   margin-top: -0.23em;
   transform: rotate(-8deg);
   filter: drop-shadow(0 2px #813f18);
+}
+.home-links .camp-stars .pic {
+  width: 1.3em;
+  margin: 0;
 }
 #announcements:not(:empty) {
   position: absolute;

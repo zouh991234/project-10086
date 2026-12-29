@@ -10,11 +10,14 @@ export function unlocked(index: number, profile: Profile) {
 
 export function nextLevel(profile: Profile) {
   const next = LEVELS.findIndex((level) => !profile.stars[level.id])
-  return Math.max(next, 0)
+  if (next >= 0) return next
+  const imperfect = LEVELS.findIndex((level) => profile.stars[level.id] < 3)
+  return imperfect < 0 ? LEVELS.length - 1 : imperfect
 }
 
 export function titleScreen(profile: Profile) {
-  const returning = Object.values(profile.stars).some(Boolean)
+  const returning = LEVELS.some((level) => profile.stars[level.id])
+  const medal = LEVELS.reduce((total, level) => total + (profile.stars[level.id] ?? 0), 0)
   return `<div class="home enter">
     <div class="home-options">
       <button class="medallion" data-act="settings" aria-label="声音设置">${pic('gear')}</button>
@@ -22,9 +25,9 @@ export function titleScreen(profile: Profile) {
     <div class="title-group">
       <h1><img src="./art/title.webp" alt="芽灯小队" draggable="false" /></h1>
       <nav class="main-actions" aria-label="营地">
-        <button class="primary start" data-act="start">${icon('play')}<span>${returning ? '继续守护' : '开始守护'}</span></button>
+        <button class="primary start" data-act="start">${icon('play')}<span>${medal === 3 * LEVELS.length ? '重温终章' : returning ? '继续守护' : '开始守护'}</span></button>
         <div class="home-links">
-          <button data-act="levels" class="wood">${pic('map')}<span>选关</span></button>
+          <button data-act="levels" class="wood">${pic('map')}<span>选关</span>${returning ? `<b class="camp-stars">${pic('star')}${medal}/${3 * LEVELS.length}</b>` : ''}</button>
           <button data-act="guide" class="wood">${pic('book')}<span>图鉴</span></button>
         </div>
       </nav>
@@ -52,23 +55,34 @@ export function stageSelect(profile: Profile) {
     '选择关卡',
     themes
       .map(
-        (theme) => `<section class="chapter">
-    <h3>${theme}</h3>
+        (theme, chapter) => `<section class="chapter">
+    <h3>${pic(chapter ? 'moonCrystal' : 'sapling')}${theme}</h3>
     <div class="stage-list">${LEVELS.map((level, i) => {
       if (level.theme !== theme) return ''
       const open = unlocked(i, profile)
       return `<button class="level ${current === i ? 'current' : ''}" data-act="stage" data-index="${i}" ${open ? '' : 'disabled'}>
-        <span class="level-land" style="background-image:url('./art/${level.map}.webp')">
+        <span class="level-land" style="background-image:url('./art/thumbs/${level.map}.webp')">
         <b>${i + 1}</b>${open ? '' : icon('lock')}</span>
         <strong>${level.name}</strong>
-        ${open ? stars(profile.stars[level.id] ?? 0) : '<small>通过上一关解锁</small>'}
+        ${open ? stars(profile.stars[level.id] ?? 0) : '<small>尚未解锁</small>'}
       </button>`
     }).join('')}</div></section>`,
       )
       .join(''),
     'close',
-    'wide',
+    'wide stages',
   )
+}
+
+const ability: Record<TowerKind, string> = {
+  pod: '守路口补漏，攻击最接近终点的敌人。',
+  nut: '在两支队伍相遇的弯道引爆。离目标越近，能一起击中的小兽越多。',
+  bell: '群体减速 1.5 秒。重复命中取最强效果。',
+  quill: '朝前排射出一箭，沿直线穿过 3、4、5 只小兽。尽量沿长路排开射线。',
+  volt: '命中后跳到附近的目标，共 3、4、5 次。每跳保留 75% 威力。',
+  wax: '优先给未着火的大个子挂蜡。灼烧持续 3 秒，每秒造成 15、26、40 点伤害，穿过硬甲。',
+  fan: '不攻击。圈内友塔提速 12%、18%、25%。同一座塔只受最强风车影响。',
+  prism: '被点亮时，将余光传向最远一座未点亮的攻击塔，持续 2、3、4 秒。',
 }
 
 export function guide(section: string) {
@@ -85,8 +99,9 @@ export function guide(section: string) {
         const tower = TOWERS[kind]
         return `<article class="catalog"><div class="evolution">${([1, 2, 3] as const).map((grade) => pic(towerArt(kind, grade))).join('')}</div>
         <div><h3>${tower.name} <em>${tower.role}</em></h3>
-        <p>${tower.ranks.map((r) => r.damage).join(' / ')} 伤害，射程 ${tower.ranks.map((r) => r.range).join(' / ')}</p>
-        <p>间隔 ${tower.ranks.map((r) => +(r.interval / HZ).toFixed(2)).join(' / ')} 秒</p></div></article>`
+        <p>${ability[kind]}</p>
+        <p>${kind === 'fan' ? '范围' : `伤害 ${tower.ranks.map((r) => r.damage).join(' / ')} · 射程`} ${tower.ranks.map((r) => r.range).join(' / ')}</p>
+        ${kind === 'fan' ? '' : `<p>间隔 ${tower.ranks.map((r) => +(r.interval / HZ).toFixed(2)).join(' / ')} 秒</p>`}</div></article>`
       })
       .join('')
   } else if (section === 'enemies') {
@@ -160,14 +175,7 @@ export function settlement(game: Combat, index: number) {
     [game.hearts === game.level.hearts, '星灯无伤'],
     [game.crystals.length === 0, '清光蜜晶'],
   ] as const
-  const failure =
-    missed === 'fox'
-      ? '试试在后半程种一朵霜铃花，给飞耳狐减速。'
-      : missed === 'crown'
-        ? '暮冠兽半血后会加速，给终点前的塔留一枚萤火。'
-        : missed === 'turtle'
-          ? '把弯道的豆荚升到三级，多打几轮岩甲龟。'
-          : '在内弯加一座爆栗炮，一次拦住一群绒球。'
+  const failure = advice(game.level, missed)
   return frame(
     win ? '守护成功' : '星灯熄灭了',
     `
@@ -175,6 +183,7 @@ export function settlement(game: Combat, index: number) {
       ${win ? stars(game.stars) : ''}
       <div class="result-art">${pic(win ? 'happy' : 'worried')}
         <div> <h3>${game.level.name}</h3>
+        ${win && index === LEVELS.length - 1 ? '<p class="ending">星灯到家了，古树长出了新芽。</p>' : ''}
         ${
           win
             ? conditions
@@ -195,4 +204,34 @@ export function settlement(game: Combat, index: number) {
     'home',
     'result',
   )
+}
+
+function advice(level: Level, missed: EnemyKind | null) {
+  const has = (kind: TowerKind) => level.available.includes(kind)
+  switch (missed) {
+    case 'fox':
+    case 'mole':
+      return has('bell')
+        ? '在后半程种一朵霜铃花，给冲进来的小兽减速。'
+        : '在末段多留一座塔，照看突破前排的快手。'
+    case 'crown':
+      return '暮冠兽半血后会加速，给终点前的塔留一枚萤火。'
+    case 'moth':
+      return '蛾王半血会召来小菇，等小菇出现再点亮拱门附近的爆栗炮。'
+    case 'medic':
+      return '点名露珠医，抢在它给同伴治疗前拦下它。'
+    case 'snail':
+      return has('wax') ? '蜜蜡的灼伤可以穿过硬壳，试试提前挂蜡。' : '把火力集中升级，重击更容易穿透螺壳。'
+    case 'crab':
+      return '先集中火力打破蓝盾，再让后排补射。'
+    case 'spore':
+    case 'bud':
+      return '小菇分裂后还要拦一次，给后半程留一组塔。'
+    case 'turtle':
+      return has('pod')
+        ? '把弯道的豆荚升到三级，多打几轮岩甲龟。'
+        : '岩甲龟血厚，尽早集火，在弯道点灯追击。'
+    default:
+      return has('nut') ? '在内弯加一座爆栗炮，一次拦住一群小兽。' : level.objective
+  }
 }

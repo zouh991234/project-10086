@@ -165,6 +165,17 @@ export class Sound {
         } else if (tower === 'bell') {
           tone(bus, now, 784, 0.29, 0.043)
           tone(bus, now, 1584, 0.135, 0.016)
+        } else if (tower === 'quill') {
+          tone(bus, now, 1100, 0.093, 0.045, 'triangle', 257)
+        } else if (tower === 'volt') {
+          tone(bus, now, 349, 0.085, 0.048, 'triangle', 1175)
+          tone(bus, now + 0.041, 880, 0.1, 0.024, 'sine', 1319)
+        } else if (tower === 'wax') {
+          tone(bus, now, 254, 0.158, 0.075, 'sine', 112)
+          tone(bus, now + 0.076, 414, 0.08, 0.034, 'sine', 707)
+        } else if (tower === 'prism') {
+          tone(bus, now, 987, 0.185, 0.04, 'sine', 1174)
+          tone(bus, now, 1480, 0.11, 0.012)
         } else {
           tone(bus, now, 429, 0.076, 0.079, 'sine', 159)
         }
@@ -195,6 +206,21 @@ export class Sound {
         break
       case 'light':
         phrase(bus, [64, 71, 76, 79, 83], 0.06, 0.08, 0.45)
+        break
+      case 'relay':
+        phrase(bus, [79, 86, 90], 0.055, 0.05, 0.45)
+        break
+      case 'shield':
+        phrase(bus, [86, 81, 74], 0.035, 0.036, 0.19)
+        break
+      case 'heal':
+        tone(bus, now, 493, 0.2, 0.033, 'sine', 740)
+        break
+      case 'split':
+        phrase(bus, [72, 76], 0.048, 0.043, 0.18)
+        break
+      case 'dash':
+        tone(bus, now, 165, 0.15, 0.04, 'triangle', 392)
         break
       case 'leak':
         tone(bus, now, 370, 0.36, 0.145, 'triangle', 131)

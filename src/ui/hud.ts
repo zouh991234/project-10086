@@ -1,5 +1,5 @@
 import { ENEMIES, TOWERS } from '../core/content'
-import { HZ, type Combat, type TowerKind } from '../core/types'
+import { HZ, isBoss, type Combat, type TowerKind } from '../core/types'
 import { towerArt } from '../rendering/atlas'
 import type { Preview } from '../rendering/board'
 import type { Viewport } from '../rendering/viewport'
@@ -62,9 +62,21 @@ function offer(game: Combat, selection: Preview, sell: boolean) {
     const next = spec.ranks[tower.grade]
     const rank = spec.ranks[tower.grade - 1]
     const amount = game.refund(tower.site)
-    const metric = tower.kind === 'bell' ? '减速' : tower.kind === 'nut' ? '爆炸半径' : '伤害'
+    const metric = {
+      bell: '减速',
+      nut: '爆炸半径',
+      pod: '伤害',
+      quill: '穿透',
+      volt: '连锁',
+      wax: '每秒灼伤',
+      fan: '加速',
+      prism: '余光',
+    }[tower.kind]
     const metricValue = (value: typeof rank) => {
       if (tower.kind === 'bell') return `${Math.round(value.slow * 100)}%`
+      if (value.boost) return `${Math.round(value.boost * 100)}%`
+      if (value.relay) return `${value.relay / HZ}秒`
+      if (value.pierce || value.chain || value.burn) return value.pierce ?? value.chain ?? value.burn
       return tower.kind === 'nut' ? value.radius : value.damage
     }
     if (sell)
@@ -75,7 +87,7 @@ function offer(game: Combat, selection: Preview, sell: boolean) {
     return `<div class="manage wood">
         <div class="tower-name">${pic(towerArt(tower.kind, tower.grade))}<div><b>${spec.name}</b><small>${tower.grade} 级 · ${metric} ${metricValue(rank)}${next ? ` → ${metricValue(next)}` : ''}</small></div></div>
         <button class="mini" data-act="upgrade" ${next ? '' : 'disabled'}>${icon('up')}<span>${next ? '升级' : '满级'}${next ? `<small>${pic('coin')} ${next.cost}</small>` : ''}</span></button>
-        <button class="mini light" data-act="light">${pic('spark')}<span>点灯<small>6 秒</small></span></button>
+        ${tower.kind === 'fan' ? '' : `<button class="mini light" data-act="light">${pic('spark')}<span>点灯<small>6 秒</small></span></button>`}
         <button class="mini" data-act="sell"><span>出售<small>${pic('coin')} ${amount}</small></span></button>
         <button class="dismiss" aria-label="取消选择" data-act="deselect">${icon('close')}</button>
     </div>`
@@ -95,6 +107,15 @@ export function hint(game: Combat, selection: Preview, taught: boolean, sell: bo
   if (sell) return ''
   const tower = game.towers.find((t) => t.site === selection.site)
   if (tower) {
+    if (tower.kind === 'fan') {
+      const reach = TOWERS.fan.ranks[tower.grade - 1].range
+      const n = game.towers.filter(
+        (t) => t.kind !== 'fan' && Math.hypot(t.x - tower.x, t.y - tower.y) <= reach,
+      ).length
+      return n ? `正在为 ${n} 座邻塔加速 · 同类取最高` : '圈内建攻击塔，风车才会生效'
+    }
+    if (game.sparks && tower.kind === 'prism')
+      return `点亮 ${game.links(tower.site).length} 座 · 余光传给远塔`
     if (game.sparks) return `点灯 · ${game.links(tower.site).length} 座塔，双倍射速`
     return tower.grade === 3
       ? '已满级'
@@ -106,10 +127,14 @@ export function hint(game: Combat, selection: Preview, taught: boolean, sell: bo
   if (game.focus?.type === 'crystal')
     return game.phase === 'ready' ? '开波后开始清障' : '正在清障 · 再点一次取消'
   if (game.focus) return '已集火 · 再点一次取消'
+  if (game.phase === 'ready' && game.level.id !== 'meadow' && !game.towers.length)
+    return game.level.objective
+  if (game.phase === 'ready' && game.towers.length && game.towers.every((t) => t.kind === 'fan'))
+    return '风车负责加速，还要建一座攻击塔'
   if (taught) return ''
   if (game.phase === 'ready') return game.towers.length ? '准备好了就开始战斗' : '点木台上的 ＋ 建塔'
   if (game.sparks && !game.stats.lights && game.wave <= 3) return '选塔点灯，射速翻倍'
-  if (!game.stats.cleared && game.towers.length && game.wave <= 2) return '点金色蜜晶，清障得金币和萤火'
+  if (!game.stats.cleared && game.towers.length && game.wave <= 2) return '点蜜晶，清障得金币和萤火'
   return ''
 }
 
@@ -159,7 +184,7 @@ export class Hud {
     if (previewKey !== this.previewKey) {
       this.previewKey = previewKey
       const groups = game.level.waves[index].groups
-      const first = groups.find((g) => g.kind === 'crown') ?? groups[0]
+      const first = groups.find((g) => isBoss(g.kind)) ?? groups[0]
       const future = game.wave < game.level.waves.length
       const label = game.phase === 'ready' ? '首波' : future ? '下波' : '末波'
       const count = groups.reduce((sum, g) => sum + g.count, 0)
@@ -170,10 +195,20 @@ export class Hud {
       preview.setAttribute('aria-label', `${label} ${count} 只，查看预告`)
       preview.classList.toggle('solo', active)
     }
-    const boss = game.enemies.find((e) => e.kind === 'crown')
+    const boss = game.enemies.find((e) => isBoss(e.kind))
     const warning = element('threat')
     warning.hidden = !boss
-    if (boss) setText(warning, boss.enraged ? '暮冠兽正在冲刺！' : '暮冠兽 · 半血后加速')
+    if (boss)
+      setText(
+        warning,
+        boss.kind === 'moth'
+          ? boss.enraged
+            ? '蛾王召来了四只幼菇！'
+            : '月冠蛾王 · 半血召援'
+          : boss.enraged
+            ? '暮冠兽正在冲刺！'
+            : '暮冠兽 · 半血后加速',
+      )
 
     const targetKey = [
       game.towers.map((t) => [t.kind, t.site, t.grade].join(':')),
@@ -202,7 +237,11 @@ export class Hud {
     const enemy = focus?.type === 'enemy' && game.enemies.find((e) => e.id === focus.id)
     const crystal = focus?.type === 'crystal' && game.crystals.find((e) => e.site === focus.site)
     card.hidden = !enemy && !crystal
-    if (enemy) setText(card, `${ENEMIES[enemy.kind].name} · ${enemy.hp}/${enemy.maxHp}`)
+    if (enemy)
+      setText(
+        card,
+        `${ENEMIES[enemy.kind].name} · ${enemy.hp}/${enemy.maxHp}${enemy.shield ? `  盾 ${enemy.shield}` : ''}`,
+      )
     if (crystal) setText(card, `蜜晶 · ${crystal.hp}/${crystal.maxHp}　+${crystal.gold} 金`)
   }
 }
