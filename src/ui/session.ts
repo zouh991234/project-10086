@@ -1,4 +1,4 @@
-import { prismStatus } from '../achievements'
+import { tracksLevel } from '../achievements'
 import type { Sound } from '../audio/sound'
 import { Battle } from '../core/battle'
 import { FixedClock } from '../core/clock'
@@ -71,7 +71,7 @@ export class Session {
   private lastDraw = 0
   private lastPhase = ''
   private keyboardSite: number | null = null
-  private readonly hasPrism: boolean
+  private watched?: string
 
   constructor(
     level: Level,
@@ -81,9 +81,10 @@ export class Session {
     private readonly checkpoints: Checkpoints,
     private readonly finish: () => void,
     resume?: { game: Battle; speed: 1 | 2 },
+    tracking?: string,
   ) {
     this.game = resume?.game ?? new Battle(level)
-    this.hasPrism = !!prismStatus(this.game)
+    if (tracking && tracksLevel(tracking, level)) this.watched = tracking
     this.speed = resume?.speed ?? 1
     this.savedTick = this.game.tick
     this.board = new Board(level, art)
@@ -98,25 +99,25 @@ export class Session {
   }
 
   get tracking() {
-    return this.hasPrism && this.progress.profile.settings.prismLevel === this.game.level.id
+    return this.watched
   }
 
-  trackPrism(enabled: boolean) {
-    if (!this.hasPrism) return
-    this.progress.profile.settings.prismLevel = enabled ? this.game.level.id : ''
-    this.progress.save()
+  trackMedal(id: string) {
+    if (id && !tracksLevel(id, this.game.level)) return
+    this.watched = id || undefined
+    this.saveRun()
     this.resize()
-    if (this.progress.warning) notice(this.progress.warning, true, 4200)
   }
 
   resize() {
     const controls = document.querySelector('.controls') as HTMLElement
     const dock = document.querySelector('.dock') as HTMLElement
-    const ribbon = document.getElementById('prism-watch') as HTMLElement
+    const ribbon = document.getElementById('medal-watch') as HTMLElement
     const header = controls.offsetTop + controls.offsetHeight + 10
     ribbon.hidden = !this.tracking
     ribbon.style.top = `${header}px`
     const top = this.tracking ? header + ribbon.offsetHeight + 5 : header
+    document.getElementById('announcements')?.style.setProperty('--after-watch', `${top + 3}px`)
     const compact = this.world.clientWidth <= 550
     const v = new Viewport(this.world.clientWidth, this.world.clientHeight, {
       top,
@@ -148,7 +149,7 @@ export class Session {
 
   private refresh() {
     this.hud.update(this.game, this.selection, this.v, this.speed, this.progress.profile.taught, this.sell)
-    if (this.tracking) this.hud.watch(this.game)
+    if (this.tracking) this.hud.watch(this.game, this.tracking)
     this.lastDraw = 0
   }
 
@@ -201,12 +202,11 @@ export class Session {
         this.lastHud = signature
       } else if (
         before !== game.tick &&
-        this.tracking &&
         game.stats.lights &&
-        (game.level.id === 'sanctum' || game.level.id === 'ruins')
+        (this.tracking === 'prism-sanctum' || this.tracking === 'prism-ruins')
       ) {
         // 秒数按刚完成的战斗步计算，不为两枚计时奖章反复重画整个操作栏。
-        this.hud.watch(game)
+        this.hud.watch(game, this.tracking)
       }
       // 布阵时没有敌人，路线和眨眼只需每秒约 30 帧。实际操作会立即要求重画。
       if (game.phase !== 'ready' || !this.lastDraw || now - this.lastDraw >= 32) {
@@ -236,11 +236,11 @@ export class Session {
   private saveRun() {
     if (this.progress.pendingWin) return
     if (this.game.phase !== 'active' && this.game.phase !== 'break') return
-    const before = this.checkpoints.warning
-    this.checkpoints.save(this.game, this.speed)
+    const before = this.checkpoints.warning || this.checkpoints.watchWarning
+    this.checkpoints.save(this.game, this.speed, this.tracking)
     this.savedTick = this.game.tick
-    if (this.checkpoints.warning && before !== this.checkpoints.warning)
-      notice(this.checkpoints.warning, true, 4000)
+    const warning = this.checkpoints.warning || this.checkpoints.watchWarning
+    if (warning && before !== warning) notice(warning, true, 4000)
   }
 
   private receive() {

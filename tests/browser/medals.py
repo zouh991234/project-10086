@@ -106,7 +106,7 @@ class Collector(Campaign):
         expect(detail.locator("progress")).to_have_attribute("value", str(int(earned)))
         expect(detail.locator(".medal-verified")).to_have_count(0)
         expect(self.find(PLAY)).to_have_attribute("data-level", level)
-        expect(self.find(PLAY)).to_have_attribute("data-track", "prism")
+        expect(self.find(PLAY)).to_have_attribute("data-track", "prism-" + level)
         self.page.wait_for_function("document.querySelector('.medal-portrait img')?.naturalWidth > 0", polling=50)
         if earned:
             expect(self.find(EQUIP)).to_have_attribute("aria-pressed", str(equipped).lower())
@@ -123,7 +123,7 @@ class Collector(Campaign):
         expect(self.find("#launch")).to_have_text("开始战斗")
         self.focus = None
         self.page.evaluate("renderStart()")
-        watch = self.find("#prism-watch")
+        watch = self.find("#medal-watch")
         expect(watch).to_be_visible()
         expect(watch).to_have_attribute("data-state", "tracking")
         if level == "meadow":
@@ -137,6 +137,12 @@ class Collector(Campaign):
                 target, phase = scenes.pop(0)
                 assert self.page.evaluate("n => playUntil([n, 0, 0, 0])", target) == [target, ""]
                 self.reachable("#threat.finale")
+                assert self.page.evaluate("""() => {
+                    const prompt = document.querySelector('#announcements');
+                    const watch = document.querySelector('#medal-watch').getBoundingClientRect();
+                    const note = prompt.getBoundingClientRect();
+                    return prompt.hidden || !note.width || note.top >= watch.bottom || note.bottom <= watch.top;
+                }"""), "章末波次通知遮住点灯倒计时"
                 expect(self.find("#threat")).to_have_attribute("data-phase", phase)
                 percent = int(self.find(".finale-percent").text_content().rstrip("%"))
                 assert (percent <= 50) == (phase == "summoned")
@@ -160,8 +166,8 @@ class Collector(Campaign):
         expect(self.find("#panel-title")).to_have_text("守护成功")
         expect(self.find(".criterion.pass")).to_have_count(3)
         expect(self.find(".prize-strip")).to_be_visible()
-        expect(self.find(".prism-recap")).to_have_attribute("data-state", "achieved")
-        expect(self.find(".prism-recap")).to_contain_text(NAMES[level])
+        expect(self.find(".medal-recap")).to_have_attribute("data-state", "achieved")
+        expect(self.find(".medal-recap")).to_contain_text(NAMES[level])
         self.reachable("[data-act=prizes]")
         self.shot(f"{level}-result")
         self.click("[data-act=prizes]")

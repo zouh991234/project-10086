@@ -5,7 +5,8 @@ import './collection/gallery.css'
 import './ui/identity.css'
 import './ui/journey.css'
 import './ui/finale.css'
-import './ui/prism-watch.css'
+import './ui/medal-watch.css'
+import { tracksLevel } from './achievements'
 import { stageSelect } from './ui/journey'
 import { gallery, type GalleryState, type MedalView } from './collection/gallery'
 import { gameTransport } from './player/client'
@@ -235,8 +236,9 @@ function showGallery(selected?: string) {
   show(gallery(album.items(), shelf), 'medals')
 }
 
-function startSelected(i: number, track = false) {
+function startSelected(i: number, track?: string) {
   if (!LEVELS[i] || !unlocked(i, progress.profile)) return
+  if (track && !tracksLevel(track, LEVELS[i])) return
   if (saved) return show(newBattlePrompt(saved.game, i, track), 'switch')
   return void play(i, undefined, track)
 }
@@ -264,7 +266,7 @@ async function home() {
   }
 }
 
-async function play(i: number, restore?: ReturnType<Checkpoints['load']>, track = false) {
+async function play(i: number, restore?: ReturnType<Checkpoints['load']>, track?: string) {
   if (loading || !LEVELS[i] || !unlocked(i, progress.profile)) return
   loading = true
   reset()
@@ -294,13 +296,16 @@ async function play(i: number, restore?: ReturnType<Checkpoints['load']>, track 
         const slot = players.slot
         if (session.game.phase === 'won') {
           awards = slot.album.award(progress.profile.stars, session.game)
+          const watched = session.tracking
+          const target = awards.findIndex(({ id }) => id === watched)
+          if (target > 0) awards.unshift(...awards.splice(target, 1))
           if (slot.user) void syncPlayer()
         }
         showResult()
       },
       restore,
+      track ?? restore?.tracking,
     )
-    if (track && !session.tracking) session.trackPrism(true)
     void art.preload(pictures.motion)
     saved = undefined
     if (document.hidden) pause()
@@ -317,7 +322,7 @@ function canSaveRun() {
 }
 
 function pausePanel() {
-  return audioPanel(progress.profile.settings, true, canSaveRun(), session?.game)
+  return audioPanel(progress.profile.settings, true, canSaveRun(), session?.game, session?.tracking)
 }
 
 function pause() {
@@ -422,11 +427,10 @@ game.addEventListener('click', (event) => {
       if (slot.album.warning) saveFeedback()
       return
     }
-    case 'medal-play':
-      return startSelected(
-        LEVELS.findIndex((l) => l.id === control.dataset.level),
-        control.dataset.track === 'prism',
-      )
+    case 'medal-play': {
+      const level = panel.querySelector<HTMLSelectElement>('#medal-stage')?.value ?? control.dataset.level
+      return startSelected(LEVELS.findIndex((l) => l.id === level), control.dataset.track)
+    }
     case 'start':
       return saved
         ? void play(LEVELS.indexOf(saved.game.level), saved)
@@ -438,13 +442,7 @@ game.addEventListener('click', (event) => {
     case 'stage':
       return startSelected(Number(control.dataset.index))
     case 'fresh':
-      return void play(Number(control.dataset.index), undefined, control.dataset.track === 'prism')
-    case 'track':
-      if (modal !== 'pause' || !session) return
-      session.trackPrism(!session.tracking)
-      show(pausePanel(), 'pause')
-      panel.querySelector<HTMLButtonElement>('[data-act=track]')?.focus({ preventScroll: true })
-      return
+      return void play(Number(control.dataset.index), undefined, control.dataset.track)
     case 'settings':
       return show(audioPanel(progress.profile.settings, false), 'settings')
     case 'toggle-music':
@@ -465,7 +463,7 @@ game.addEventListener('click', (event) => {
     case 'reuse': {
       if (session?.game.phase !== 'lost') return
       const layout = openingOf(session.game)
-      if (layout) return void play(index, { game: layout, speed: 1 })
+      if (layout) return void play(index, { game: layout, speed: 1 }, session.tracking)
       return
     }
     case 'retry-save':
@@ -477,7 +475,7 @@ game.addEventListener('click', (event) => {
     case 'retry':
       if (!progress.pendingWin && (session?.game.phase === 'active' || session?.game.phase === 'break'))
         checkpoints.clear(session.game)
-      return void play(index)
+      return void play(index, undefined, session?.tracking)
     case 'next':
       return void play(index + 1)
     case 'pause':
@@ -506,7 +504,21 @@ panel.addEventListener('input', (event) => {
   sound.configure(settings)
   saveFeedback()
 })
-panel.addEventListener('change', () => sound.cue('focus'))
+panel.addEventListener('change', (event) => {
+  sound.cue('focus')
+  const select = event.target
+  if (!(select instanceof HTMLSelectElement)) return
+  if (modal === 'pause' && session && select.id === 'watch-choice') {
+    session.trackMedal(select.value)
+    show(pausePanel(), 'pause')
+    panel.querySelector<HTMLSelectElement>('#watch-choice')?.focus({ preventScroll: true })
+  }
+  if (modal === 'medals' && select.id === 'medal-stage') {
+    const level = LEVELS.find((l) => l.id === select.value)
+    const picture = panel.querySelector<HTMLImageElement>('.medal-portrait img')
+    if (level && picture) picture.src = `./art/thumbs/${level.map}.webp`
+  }
+})
 panel.addEventListener('cancel', (event) => {
   event.preventDefault()
   close()

@@ -1,3 +1,4 @@
+import { tracksLevel } from '../achievements'
 import { LEVELS } from '../core/content'
 import { frames, type SpriteId } from '../rendering/atlas'
 import { icon, pic } from '../ui/icons'
@@ -153,17 +154,26 @@ function detail(item: MedalView, state: GalleryState) {
   const tier = tiers[item.tier]
   const value = Math.min(item.value, item.target)
   const count = `${value} / ${item.target} ${escapeHtml(item.unit)}`
-  const index = LEVELS.findIndex((level) => level.id === item.levelId)
-  const level = LEVELS[index]
+  const eligible = LEVELS.filter((level) => tracksLevel(item.id, level))
+  const choices = eligible.filter((level) => state.openLevels.includes(level.id))
+  const targeted = choices.length > 0
+  const level = choices[0] ?? eligible[0] ?? LEVELS.find((l) => l.id === item.levelId)
   const open = level && state.openLevels.includes(level.id)
+  const stage = choices.length > 1
+    ? `<label class="medal-stage">挑战关卡<select id="medal-stage" aria-label="挑战关卡">${choices.map((l) =>
+      `<option value="${l.id}">第 ${LEVELS.indexOf(l) + 1} 关 · ${escapeHtml(l.name)}</option>`).join('')}</select></label>`
+    : targeted && !item.levelId
+      ? `<div class="medal-stage-name">${pic('map')}第 ${LEVELS.indexOf(level) + 1} 关 · ${escapeHtml(level.name)}</div>`
+      : ''
   const equip = won
     ? `<button type="button" class="${wearing ? 'wood' : 'primary'}" data-act="medal-equip" data-medal="${escapeHtml(item.id)}" aria-pressed="${wearing}">${wearing ? '从名片卸下' : '佩戴到名片'}</button>`
     : ''
   const play = open
-    ? `<button type="button" class="${won ? 'wood' : 'primary'}" data-act="medal-play" data-level="${escapeHtml(level.id)}" ${item.tier === 'prism' ? 'data-track="prism"' : ''}>${icon('play')}${item.tier === 'prism' ? '挑战并追踪' : `挑战${escapeHtml(level.name)}`}</button>`
+    ? `<button type="button" class="${won ? 'wood' : 'primary'}" data-act="medal-play" data-level="${escapeHtml(level.id)}" ${targeted ? `data-track="${escapeHtml(item.id)}"` : ''}>${icon('play')}${targeted ? '挑战并追踪' : `挑战${escapeHtml(level.name)}`}</button>`
     : ''
   let gate = ''
-  if (item.levelId && !open) {
+  if ((item.levelId || eligible.length) && !open) {
+    const index = LEVELS.indexOf(level)
     const reason =
       index > 0
         ? `通过「${escapeHtml(LEVELS[index - 1].name)}」后解锁「${escapeHtml(level.name)}」`
@@ -184,7 +194,7 @@ function detail(item: MedalView, state: GalleryState) {
         <progress aria-label="达成进度" aria-valuetext="${count}" max="${item.target}" value="${value}"></progress>
         ${won ? earnedDate(item.earnedAt) : ''}
         ${won && item.tier === 'prism' && item.verified === true ? '<p class="medal-verified">服务器验证通过</p>' : ''}
-        ${gate}
+        ${gate}${stage}
         ${equip || play ? `<div class="medal-actions">${equip}${play}</div>` : ''}
       </div>
     </article>`

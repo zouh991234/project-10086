@@ -1,4 +1,4 @@
-import { prismStatus } from '../achievements'
+import { medalStatus } from '../achievements'
 import { ENEMIES, TOWERS } from '../core/content'
 import { lightTargets } from '../core/abilities'
 import { HZ, LIGHT, isBoss, type Combat, type TowerKind } from '../core/types'
@@ -12,8 +12,8 @@ type Field =
   | 'life'
   | 'cash'
   | 'charge'
-  | 'prism-watch'
-  | 'prism-text'
+  | 'medal-watch'
+  | 'medal-text'
   | 'crystal-goal'
   | 'crystal-count'
   | 'wave'
@@ -41,7 +41,7 @@ export function hud(levelName: string, night = false) {
         ${pic(night ? 'moonCrystal' : 'crystal')}<strong id="crystal-count"></strong>${pic('star', 'bonus-star')}
       </button>
     </div>
-    <div id="prism-watch" hidden>${pic('star')}<span id="prism-text"></span></div>
+    <div id="medal-watch" hidden>${pic('star')}<span id="medal-text"></span></div>
     <button class="wave-plaque wood" data-act="forecast" aria-label="查看来袭预告">
       ${pic('pennant')}<span id="wave"></span><span id="mini-wave"></span><span class="wave-track"><i id="wave-progress"></i></span>
     </button>
@@ -213,13 +213,13 @@ export class Hud {
 
   constructor(private readonly targets: HTMLElement) {}
 
-  watch(game: Combat) {
-    const goal = prismStatus(game)
+  watch(game: Combat, id: string) {
+    const goal = medalStatus(game, id)
     if (!goal) return
-    const label = element('prism-watch')
+    const label = element('medal-watch')
     if (label.dataset.state !== goal.state) label.dataset.state = goal.state
-    const reason = goal.state === 'missed' ? '本局未达标' : '开波前可调整'
-    setText(element('prism-text'), goal.reason ? `${reason} · ${goal.reason}` : goal.summary)
+    const message = goal.state === 'adjust' ? '开波前可调整' : goal.name
+    setText(element('medal-text'), goal.reason ? `${message} · ${goal.reason}` : `${goal.name} · ${goal.summary}`)
   }
 
   revealCrystals(reduced: boolean) {

@@ -1,0 +1,223 @@
+/* 战场不增加操作步骤。徽带只在玩家在本机关卡中主动追踪时占用高度。 */
+#medal-watch {
+  position: absolute;
+  left: 50%;
+  translate: -50% 0;
+  height: clamp(27px, 3.1vw, 38px);
+  display: flex;
+  align-items: center;
+  gap: 0.37em;
+  border-radius: 999px;
+  border: 2px solid #ffdc8e;
+  background: linear-gradient(115deg, #155c74, #413075 56%, #843e72);
+  box-shadow: 0 2px 0 #41202e, inset 0 2px 0 #ffffff39;
+  padding: 0.15em 0.95em 0.18em 0.5em;
+  max-width: 95%;
+  color: #fff8d1;
+  font-size: clamp(12px, 1.29vw, 17px);
+  font-weight: 850;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  text-shadow: 0 1px 2px #302040;
+}
+#medal-watch[data-state="adjust"] {
+  background: #854410;
+}
+#medal-watch[data-state="missed"] {
+  background: #713137;
+}
+#medal-watch[data-state="missed"] .pic {
+  filter: grayscale(1);
+}
+.medal-control {
+  border-radius: 16px;
+  background: #ffe2a2;
+  box-shadow: inset 0 0 0 2px #e3a456;
+  padding: 0.22em 0.74em;
+  margin-bottom: 0.85em;
+}
+.medal-choice,
+.medal-stage {
+  display: flex;
+  gap: 0.38em;
+  align-items: center;
+  font-size: max(13px, 0.98em);
+  font-weight: 850;
+  white-space: nowrap;
+}
+.medal-choice {
+  min-height: 48px;
+}
+.medal-choice select,
+.medal-stage select {
+  appearance: none;
+  min-width: 0;
+  min-height: 44px;
+  width: 100%;
+  padding: 0.28em 1.48em 0.28em 0.56em;
+  margin: 0;
+  color: #fff9d9;
+  cursor: pointer;
+  font: inherit;
+  border: 2px solid #3e285a;
+  background: linear-gradient(45deg, transparent 50%, #fff3ae 50%) right 0.74em center / 0.38em 0.38em no-repeat,
+    linear-gradient(135deg, #fff3ae 50%, transparent 50%) right 0.38em center / 0.38em 0.38em no-repeat,
+    #584080;
+  border-radius: 0.8em;
+  box-shadow: inset 0 2px #ffffff35, 0 2px #fff7cd;
+  text-overflow: ellipsis;
+}
+.medal-choice optgroup,
+.medal-choice option,
+.medal-stage option {
+  color: #442d20;
+  background-color: #fff5cf;
+}
+.medal-choice select:focus-visible,
+.medal-stage select:focus-visible {
+  outline: 3px solid #0c714d;
+  outline-offset: 2px;
+}
+.medal-stage,
+.medal-stage-name {
+  margin-top: 0.64em;
+}
+.medal-stage-name {
+  display: flex;
+  align-items: center;
+  gap: 0.38em;
+  color: #245e38;
+  font-weight: 850;
+}
+.medal-control strong {
+  display: block;
+  color: #4b317b;
+  font-size: 1.05em;
+  font-variant-numeric: tabular-nums;
+}
+.medal-control p {
+  margin: 0.25em 0 0.62em;
+  font-size: 0.88em;
+  line-height: 1.5;
+}
+.medal-control .rule-warning,
+.result-art .medal-recap {
+  color: #a0361a;
+  font-weight: 850;
+}
+.result-art .medal-recap {
+  font-size: 0.88em;
+}
+.result-art .medal-recap[data-state="achieved"] {
+  color: #593587;
+}
+@media (min-aspect-ratio: 10 / 11) and (min-width: 551px) {
+  #game.playing:has(#medal-watch:not([hidden])) #announcements:not(:empty) {
+    top: var(--after-watch);
+    transform: translateX(-50%);
+    font-size: clamp(12px, 1.2vw, 17px);
+    padding: 0.28em 0.9em;
+    animation-name: enter;
+  }
+  .hud:has(#medal-watch:not([hidden])) :is(#target-card, #threat:not(.finale)) {
+    max-width: calc(50vw - max(148px, 15vw) - var(--left));
+    font-size: clamp(11px, 1.14vw, 18px);
+    padding-inline: 0.6em;
+  }
+  .hud:has(#medal-watch:not([hidden])) #target-card span {
+    text-overflow: ellipsis;
+    overflow: hidden;
+  }
+}
+@media (max-height: 500px) and (min-width: 550px) {
+  .parchment:has(.medal-control) {
+    width: min(87vw, 728px);
+  }
+  .paper:has(.medal-control) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+    gap: 0.3em 1.05em;
+    align-items: center;
+  }
+  .paper:has(.medal-control) .save-warning,
+  .paper:has(.medal-control) .middle {
+    grid-column: 1 / -1;
+  }
+  .paper:has(.medal-control) .menu-row {
+    gap: 0.55em;
+    margin-block: 0.16em;
+  }
+  .paper:has(.medal-control) .menu-row button {
+    font-size: 13px;
+    padding-inline: 0.6em;
+  }
+  .medal-control {
+    grid-row: span 2;
+    padding: 0.13em 0.65em;
+    margin: 0;
+  }
+  .medal-control .medal-choice {
+    font-size: 13px;
+  }
+  .medal-choice .pic {
+    display: none;
+  }
+  .medal-choice select {
+    padding-inline-start: 0.36em;
+  }
+}
+@media (max-height: 500px) {
+  .medal-control strong {
+    font-size: clamp(12px, 2.16vw, 15px);
+  }
+}
+@media (max-height: 500px) and (max-width: 549px) {
+  .parchment:has(.medal-control) {
+    padding: 7px;
+  }
+  .paper:has(.medal-control) {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px 6px;
+    padding: 21px 9px 16px;
+    max-height: calc(98dvh - 59px);
+    font-size: 13px;
+  }
+  .paper:has(.medal-control) .save-warning,
+  .medal-control,
+  .medal-control + .sliders {
+    grid-column: 1 / -1;
+    margin: 0;
+  }
+  .medal-control + .sliders {
+    grid-template-columns: 1fr 1fr;
+    gap: 1.2em;
+  }
+  .medal-control + .sliders .audio-row {
+    grid-template-columns: 1fr auto;
+    gap: 2px;
+  }
+  .medal-control + .sliders input {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    margin: 0;
+    min-width: 0;
+  }
+  .medal-control + .sliders .audio-switch {
+    min-height: 40px;
+  }
+  .medal-control ~ .menu-row {
+    display: contents;
+  }
+  .medal-control ~ .menu-row button,
+  .medal-control ~ .middle {
+    min-width: 0;
+    margin: 0;
+    padding-inline: 2px;
+    font-size: 13px;
+  }
+  .medal-control ~ .menu-row .icon,
+  .medal-control ~ .middle .icon {
+    display: none;
+  }
+}

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { badge, gallery, type GalleryState, type MedalView } from '../src/collection/gallery'
+import { ACHIEVEMENTS } from '../src/achievements'
 import { LEVELS } from '../src/core/content'
 
 const first: MedalView = {
@@ -121,16 +122,42 @@ describe('成就收藏室', () => {
     const locked = show(prism, { filter: 'journey' })
     expect(locked).toContain(`通过「${LEVELS[8].name}」后解锁「${LEVELS[9].name}」`)
     expect(locked).not.toContain('data-act="medal-play"')
-    const open = show(prism, { openLevels: [LEVELS[9].id] })
+    const open = show({ ...prism, id: 'prism-sanctum' }, { openLevels: [LEVELS[9].id] })
     expect(open).toContain(`data-act="medal-play" data-level="${LEVELS[9].id}"`)
     expect(open).toContain('挑战并追踪')
-    expect(open).toContain('data-track="prism"')
-    expect(show(first, { openLevels: [LEVELS[0].id] })).not.toContain('data-track="prism"')
+    expect(open).toContain('data-track="prism-sanctum"')
+    expect(show(first, { openLevels: [LEVELS[0].id] })).not.toContain('data-track=')
     expect(open).not.toContain('data-act="medal-equip"')
     expect(show({ ...first, levelId: undefined })).not.toContain('data-act="medal-play"')
     const removed = show({ ...first, levelId: 'removed' }, { openLevels: ['removed'] })
     expect(removed).not.toContain('data-act="medal-play"')
     expect(removed).toContain('对应关卡暂未开放')
+  })
+
+  it('单局奖章只列已经开放且满足条件的地图，旅程不设追踪', () => {
+    function item(name: string) {
+      const rule = ACHIEVEMENTS.find(({ id }) => id === name)
+      if (!rule) throw new Error(name)
+      return { ...rule, value: 0 }
+    }
+    const solo = item('one-variety')
+    expect(show(solo)).toContain('data-track="one-variety"')
+    expect(show(solo)).toContain('第 1 关 · 晴风草甸')
+    expect(show(solo)).not.toContain('id="medal-stage"')
+    const both = show(solo, { openLevels: ['meadow', 'mill'] })
+    expect(both).toContain('id="medal-stage"')
+    expect(both.match(/<option /g)).toHaveLength(2)
+    expect(both).toContain('第 2 关 · 风车麦丘')
+    expect(both).not.toContain('第 3 关')
+    expect(show(item('first-light'))).not.toContain('data-track=')
+    expect(show(item('first-trio'))).not.toContain('data-act="medal-play"')
+    const relay = item('distant-glow')
+    expect(show(relay)).toContain('通过「晶芽石窟」后解锁「月莲环池」')
+    expect(show(relay)).not.toContain('data-act="medal-play"')
+    const full = show(relay, { openLevels: LEVELS.map(({ id }) => id) })
+    expect(full.match(/<option /g)).toHaveLength(2)
+    expect(full).toContain('第 10 关 · 星灯古树')
+    expect(full).not.toContain('第 9 关')
   })
 
   it('独立奖章复用图集，不与宿主抢事件或重复定义 SVG ID', () => {
