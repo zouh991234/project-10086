@@ -10,7 +10,7 @@ const tall = new Viewport(390, 844)
 const cash = { x: 86, y: 32 }
 const kill = Object.freeze({ type: 'kill', x: 260, y: 369, amount: 7 } as const)
 
-// 从真实图集裁片和文字绘制中记录位置，不访问特效队列。
+// 从星币外沿与金额文字的实际绘制中记录位置，不访问特效队列。
 function frame(effects: Effects, now: number, view = wide, reduce = false, sites: Point[] = []) {
   const coins: Point[] = []
   const labels: (Point & { text: string })[] = []
@@ -21,13 +21,17 @@ function frame(effects: Effects, now: number, view = wide, reduce = false, sites
     fillText(text: string, x: number, y: number) {
       labels.push({ text, x, y })
     },
-    drawImage(_image: unknown, ...rect: number[]) {
-      const [x, y, width, height] = rect.slice(-4)
-      coins.push({ x: x + width / 2, y: y + height / 2 })
+    beginPath: vi.fn(),
+    arc: vi.fn(),
+    lineTo: vi.fn(),
+    closePath: vi.fn(),
+    fill: vi.fn(),
+    stroke: vi.fn(),
+    ellipse(x: number, y: number) {
+      coins.push({ x, y })
     },
   }
-  const art = { tokens: { width: 1254 } as HTMLImageElement }
-  effects.draw(pen as unknown as CanvasRenderingContext2D, view, art, now, reduce, cash, sites)
+  effects.draw(pen as unknown as CanvasRenderingContext2D, view, {}, now, reduce, cash, sites)
   return { coins, labels, texts: labels.map((label) => label.text) }
 }
 

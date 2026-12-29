@@ -106,6 +106,26 @@ const killGroupMs = 320
 const killLabelMs = 420
 const killGroupRadius = 112
 
+// 飞币在小屏幕上只有十几个像素。直接画一枚有压纹的星币，避免为它反复采样整张资源图。
+function flyCoin(c: Pen, x: number, y: number, size: number) {
+  const r = size / 2
+  oval(c, x, y, r * 0.89, r * 0.89, '#f39316')
+  c.strokeStyle = '#612d15'
+  c.lineWidth = r * 0.22
+  c.stroke()
+  c.strokeStyle = '#ffda49'
+  c.lineWidth = r * 0.19
+  c.beginPath()
+  c.arc(x, y - r * 0.04, r * 0.74, 0, TAU)
+  c.stroke()
+  star(c, x, y + r * 0.06, r * 0.59, '#b04c1c', 5)
+  star(c, x, y - r * 0.04, r * 0.56, '#fff188', 5)
+  c.beginPath()
+  c.arc(x, y - r * 0.04, r * 0.75, -2.88, -1.87)
+  c.strokeStyle = '#fffacb'
+  c.stroke()
+}
+
 function rewardLabel(point: Point, v: Viewport, sites: readonly Point[], size: number) {
   const u = v.scale
   const offset = (v.vertical ? 88 : 56) * u
@@ -202,7 +222,7 @@ export class Effects {
         const cx = sx + (cash.x - sx) * t
         const cy = sy + (cash.y - sy) * t
         c.globalAlpha = 1
-        if (!reduce || show) drawSprite(c, art, 'coin', cx, cy, size * (1 - t * 0.4))
+        if (!reduce || show) flyCoin(c, cx, cy, size * (1 - t * 0.4))
         if (show) {
           const text = `+${e.amount}`
           flag(c, text, { x: sx + side * size * (0.74 + 0.34 * text.length), y: sy }, size, '#fff590')
@@ -298,7 +318,7 @@ export class Effects {
         const cx = x + (cash.x - x) * t
         const cy = y + (cash.y - y) * t - (reduce ? 0 : Math.sin(k * Math.PI) * 74 * u)
         c.globalAlpha = 1
-        drawSprite(c, art, 'coin', cx, cy, Math.max(15, 32 * u) * (1 - t * 0.4))
+        flyCoin(c, cx, cy, Math.max(15, 32 * u) * (1 - t * 0.4))
         if (k < 0.58) {
           flag(
             c,
