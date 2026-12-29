@@ -1,0 +1,75 @@
+name: 试玩版检查
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_free_budget:
+        description: 已核实本月剩余额度和超额停止设置
+        type: boolean
+        required: true
+        default: false
+      archive:
+        description: 将通过检查的 Web 和工坊包保留一天
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verify-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    if: inputs.confirm_free_budget
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      PYTHONUTF8: '1'
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - name: 检出候选版本
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24.9.0'
+          package-manager-cache: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+      - name: 校验锁文件、类型、代码、配置、美术和模拟
+        run: |
+          npm ci --no-audit --no-fund
+          npm run check
+          npm run balance
+          npm run build
+      - name: 安装测试浏览器和中文字体
+        run: |
+          python -m pip install -r tests/browser/requirements.txt
+          python -m playwright install --with-deps chromium
+          sudo apt-get install -y --no-install-recommends fonts-noto-cjk
+      - name: 从营地到结算
+        run: |
+          npm run test:e2e
+          npm run test:quality
+          python tests/browser/shortcuts.py
+          npm run test:audio
+          npm run test:campaign
+      - name: 关卡工坊与离线更新
+        run: |
+          npm run test:editor
+          python tests/browser/offline.py
+      - name: 归档通过检查的候选包
+        if: inputs.archive
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: web-${{ github.sha }}
+          path: |
+            dist/
+            dist-editor/
+            test-results/campaign.json
+          if-no-files-found: error
+          retention-days: 1

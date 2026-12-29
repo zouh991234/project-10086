@@ -27,6 +27,12 @@ last_updated: "2026-12-29"
 - 同日核对官方稳定发行版 [checkout v7.0.1](https://github.com/actions/checkout/releases/tag/v7.0.1)、[setup-node v7.2.0](https://github.com/actions/setup-node/releases/tag/v7.2.0)、[setup-python v7.1.0](https://github.com/actions/setup-python/releases/tag/v7.1.0)、[upload-artifact v7.0.2](https://github.com/actions/upload-artifact/releases/tag/v7.0.2)。这些是选型依据。实际采用版本看仓内工作流，按[官方安全建议](https://docs.github.com/en/actions/reference/security/secure-use)锁定依赖，验证作业仅需读取代码。
 - 每月检查依赖与浏览器发行说明。引擎、打包器、Playwright、工作流组件分批升级，分别复验锁文件、同种子结果和截图。大图与录屏先评估版本增长。GitHub 对[超过 100 MiB 的普通文件](https://docs.github.com/en/repositories/working-with-files/managing-large-files/about-large-files-on-github)有限制，[Git LFS](https://docs.github.com/en/billing/concepts/product-billing/git-lfs)按完整版本占用存储，CI 下载也消耗流量。核实额度后再决定迁移。
 
+### 手动验收工作流
+
+[候选检查模板](verify.yml)只定义 `workflow_dispatch`，没有推送触发器。核对仓库写入权限后将它放入默认分支的 `.github/workflows/verify.yml`。运行前由仓库所有者在界面核实免费计算与存储余量，才选择 `confirm_free_budget`。流程只读检出，检查锁文件、类型、配置、图集与单元测试，构建后顺序跑浏览器回归和离线更新。限时 20 分钟。仅显式选择 `archive` 才保存 Web、工坊与战役记录一天。无签名、上传商店或直接部署权限。工作流是否生效以默认分支文件和运行记录为准。
+
+独立试玩先将静态资源编译好，再打[离线包](../platforms/offline.md)。服务器只收白名单里的 Web 成品，不接收源文件、工坊、测试、移动工程、EXE 或证书原件。部署前准备完整旧版回退包并比较校验值。先试读候选，再原子切换静态目录。确认 HTTP 跳转、证书主机名、缓存范围和每个文件的 HTTPS 响应与构建一致。签发短期证书时登记到期时间和责任人，在到期前预留域名验证与换证时间，未核实的续费一律按未启用处理。
+
 ## 制作候选版本
 
 在候选提交的独立干净目录运行。使用 Node.js 24、仓库约定的 npm、Python 和匹配的 Playwright 浏览器。以下命令以仓库根为起点。Windows PowerShell 如禁用脚本入口，可调用 `npm.cmd`。
