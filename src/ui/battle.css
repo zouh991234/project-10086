@@ -990,8 +990,38 @@
   }
   #crystal-goal .bonus-star {
     position: absolute;
-    left: -0.89em;
-    bottom: -0.65em;
+    left: auto;
+    right: -0.44em;
+    bottom: -0.55em;
+  }
+}
+@media (min-width: 551px) and (max-width: 640px) and (min-aspect-ratio: 10 / 11) {
+  .wave-plaque {
+    left: calc(50% + 15px);
+    font-size: 14px;
+  }
+}
+/* 短横屏把教学话语移到波次牌下方，避免盖住下排蜜晶。 */
+@media (min-width: 551px) and (max-height: 390px) {
+  .hud #tip {
+    position: fixed;
+    top: 54px;
+    bottom: auto;
+    max-width: min(30em, 68vw);
+    padding: 0.22em 0.6em;
+  }
+  .hud:has(#target-card:not([hidden]), #threat:not([hidden])) #tip {
+    max-width: calc(100vw - 366px);
+  }
+  .hud:has(#medal-watch:not([hidden])) #tip {
+    left: var(--left);
+    transform: none;
+    max-width: calc(50vw - 137px - var(--left));
+    border-radius: 12px;
+  }
+  #game:has(#announcements:not([hidden]):not(:empty)) #tip,
+  .hud:has(#medal-watch:not([hidden])):has(#target-card:not([hidden])) #tip {
+    visibility: hidden;
   }
 }
 /* 窄分屏用上下两排收纳按键。地图仍按实际长宽决定朝向。 */

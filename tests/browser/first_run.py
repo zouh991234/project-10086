@@ -58,7 +58,8 @@ def first_moves(browser, url):
         page.evaluate("renderStart()")
         expect(find("#tip")).to_contain_text("无伤、清光 4 颗蜜晶各加一星")
         expect(find("#crystal-count")).to_have_text("0/4")
-        for width, height in SIZES:
+        header_sizes = SIZES + [(551, 320), (552, 320), (600, 320), (740, 320)]
+        for width, height in header_sizes:
             page.set_viewport_size(dict(width=width, height=height))
             page.wait_for_function("document.querySelector('#world').width === innerWidth", polling=30)
             check_controls(page, ".hud button")
@@ -71,6 +72,17 @@ def first_moves(browser, url):
               return Math.floor(right - left);
             }""")
             assert gap >= 4, (width, height, gap)
+            if 551 <= width and height <= 390:
+                expect(find("#tip")).to_be_visible()
+                obscured = page.evaluate("""() => {
+                    const tip = document.querySelector('#tip').getBoundingClientRect()
+                    return Array.from(document.querySelectorAll('[data-site]')).some(button => {
+                        const b = button.getBoundingClientRect()
+                        const x = b.x+b.width/2, y = b.y+b.height/2
+                        return x > tip.left-14 && x < tip.right+14 && y > tip.top-14 && y < tip.bottom+14
+                    })
+                }""")
+                assert not obscured, (width, height, "开场提示遮住塔位或蜜晶")
         game.site(2)
         game.click("[data-kind=pod]")
         expect(find("#tip")).to_contain_text("场上")
@@ -109,12 +121,15 @@ def first_moves(browser, url):
         assert {"lili.webp", "stride.webp"}.issubset(requested)
         game.leave()
         page.reload(wait_until="networkidle")
-        game.click(START)
-        expect(find("#crystal-count")).to_have_text("1/4")
-        page.wait_for_load_state("networkidle")
+        # 营地在点继续前已经空闲。必须在点按前订阅两张延迟加载的动作图，分别等待响应完成。
+        with page.expect_response("**/art/lili.webp") as lili, page.expect_response("**/art/stride.webp") as stride:
+            game.click(START)
+            expect(find("#crystal-count")).to_have_text("1/4")
+        for response in (lili.value, stride.value):
+            assert response.ok and response.finished() is None, response.url
         assert all(requested.count(key + ".webp") >= 2 for key in ("lili", "stride"))
         assert not errors, errors
-        print(f"图鉴八塔分级费用、{len(SIZES)} 种比例、误选与升级、动作图失败后重试、续局蜜晶计数通过")
+        print(f"图鉴八塔分级费用、{len(header_sizes)} 种比例、误选与升级、动作图失败后重试、续局蜜晶计数通过")
 
 
 def quick_income(browser, url):
