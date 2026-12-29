@@ -3,16 +3,16 @@ import type { Sound } from '../audio/sound'
 import { Battle } from '../core/battle'
 import { FixedClock } from '../core/clock'
 import { TOWERS } from '../core/content'
-import { pickTarget, nextTarget } from '../rendering/hit'
-import { type Command, type Level, type Point, type TowerKind, isBoss } from '../core/types'
+import { type Command, isBoss, type Level, type Point, type TowerKind } from '../core/types'
 import type { Pictures } from '../rendering/atlas'
-import { Board, paintTerrain, type Preview } from '../rendering/board'
+import { Board, type Preview, paintTerrain } from '../rendering/board'
 import { Effects } from '../rendering/effects'
+import { nextTarget, pickTarget } from '../rendering/hit'
 import { Viewport } from '../rendering/viewport'
-import type { Progress } from '../storage/profile'
 import type { Checkpoints } from '../storage/checkpoint'
-import { Hud, hud } from './hud'
+import type { Progress } from '../storage/profile'
 import { Finale } from './finale'
+import { Hud, hud } from './hud'
 import { waveCue } from './waves'
 
 const blank = (): Preview => ({ site: null, kind: null, lighting: false })
@@ -122,7 +122,11 @@ export class Session {
     const v = new Viewport(this.world.clientWidth, this.world.clientHeight, {
       top,
       // 古树上路紧贴波次牌。整局沿用同一套构图，避免蛾王登场时塔位移到手指下方。
-      landscapeTop: compact ? top : this.finale || this.tracking ? Math.max(0, top - this.world.clientHeight * 0.05) : 0,
+      landscapeTop: compact
+        ? top
+        : this.finale || this.tracking
+          ? Math.max(0, top - this.world.clientHeight * 0.05)
+          : 0,
       landscapeBottom: compact ? Math.min(this.world.clientHeight * 0.36, 134) : 0,
       bottom: Math.min(this.world.clientHeight * 0.33, parseFloat(getComputedStyle(dock).bottom) + 166),
     })
@@ -166,7 +170,7 @@ export class Session {
       reduced.matches ? 0 : hurt,
       this.clock.fraction,
     )
-    this.effects.draw(c, this.v, this.art, this.time, reduced.matches, this.cash)
+    this.effects.draw(c, this.v, this.art, this.time, reduced.matches, this.cash, this.board.siteCenters)
     this.finale?.render(this.game, reduced.matches)
   }
 
@@ -193,7 +197,7 @@ export class Session {
         game.focus ? game.tick : 0,
         Math.ceil(game.breakLeft / 30),
         game.enemies.find((e) => isBoss(e.kind))?.enraged,
-        this.selection.site !== null && game.sparks > 0
+        this.selection.site !== null && (game.sparks > 0 || this.selection.hover === 'prism')
           ? game.towers.map((t) => Number(t.litUntil > game.tick)).join('')
           : '',
       ].join()

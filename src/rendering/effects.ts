@@ -106,6 +106,34 @@ const killGroupMs = 320
 const killLabelMs = 420
 const killGroupRadius = 112
 
+function rewardLabel(point: Point, v: Viewport, sites: readonly Point[], size: number) {
+  const u = v.scale
+  const offset = (v.vertical ? 88 : 56) * u
+  const margin = offset + size * 4
+  const preferred = (v.vertical ? point.x >= margin : point.x > v.width - margin) ? -1 : 1
+  const top = Math.max(v.offsetY + size, 110 * u)
+  const above = Math.max(top, point.y - (v.vertical ? 110 : 136) * u)
+  // 预留三位奖励与完整上浮距离。合并数字变长时也不左右跳。
+  for (const y of [above, point.y + 58 * u]) {
+    if (y + size > v.offsetY + v.mapHeight) continue
+    for (const side of [preferred, -preferred]) {
+      const x = point.x + side * offset
+      const cx = x + side * 1.48 * size
+      if (cx - size * 2 < 0 || cx + size * 2 > v.width) continue
+      if (
+        !sites.some(
+          (p) =>
+            Math.abs(p.x - cx) < size * 2 + 47 * u &&
+            y + size * 0.6 > p.y - 92 * u &&
+            y - size * 2.2 < p.y + 41 * u,
+        )
+      )
+        return { x, y, side }
+    }
+  }
+  return { x: point.x + preferred * offset, y: above, side: preferred }
+}
+
 export class Effects {
   private bursts: Burst[] = []
   private hurtAt = -1000
@@ -140,7 +168,15 @@ export class Effects {
     return Math.max(0, 1 - (now - this.hurtAt) / 550)
   }
 
-  draw(c: Pen, v: Viewport, art: Pictures, now: number, reduce: boolean, cash: Point) {
+  draw(
+    c: Pen,
+    v: Viewport,
+    art: Pictures,
+    now: number,
+    reduce: boolean,
+    cash: Point,
+    sites: readonly Point[] = [],
+  ) {
     const u = v.scale
     this.bursts = this.bursts.filter((burst) => now - burst.start < burst.life)
     for (const { e, start, life } of this.bursts) {
@@ -157,15 +193,11 @@ export class Effects {
       if (e.type === 'kill' && e.amount) {
         // 横屏让出血条，竖屏让出来怪的纵列。命中已经有火花，收币不再叠一层散星。
         const size = Math.max(13, 24 * u)
-        const offset = (v.vertical ? 88 : 56) * u
-        const margin = offset + size * 4
-        const left = v.vertical ? x >= margin : x > v.width - margin
-        const side = left ? -1 : 1
+        const { x: sx, y: startY, side } = rewardLabel(point, v, sites, size)
         const age = now - start
         const show = age < (reduce ? killGroupMs : killLabelMs)
         const rise = reduce ? 0 : Math.min(1, age / killLabelMs) * 1.6 * size
-        const sx = x + side * offset
-        const sy = Math.max(v.offsetY + size, 110 * u, point.y - (v.vertical ? 110 : 136) * u - rise)
+        const sy = Math.max(v.offsetY + size, 110 * u, startY - rise)
         const t = Math.max(0, (age - killLabelMs) / (life - killLabelMs)) ** 2
         const cx = sx + (cash.x - sx) * t
         const cy = sy + (cash.y - sy) * t
@@ -228,12 +260,28 @@ export class Effects {
         c.arc(x, y, radius, 0, TAU)
         c.stroke()
         if (e.tower === 'nut') {
-          for (let i = 0; i < 6; i++) {
-            const a = (i * TAU) / 6
-            const r = u * 26 * (1 - k)
-            oval(c, x + Math.cos(a) * radius * 0.65, y + Math.sin(a) * radius * 0.65, r, r, '#ff942897')
+          // 先给炮弹一个短促的亮心，随后向实际爆炸边缘散开，让出中心小兽的轮廓。
+          if (k < 0.29) star(c, x, y, u * (1 - k / 0.29) * 42, '#fff8b5', 7)
+          c.lineCap = 'round'
+          const reach = u * e.radius
+          for (let i = 0; i < 7; i++) {
+            const a = (i * TAU) / 7 + start * 0.007
+            const dx = Math.cos(a)
+            const dy = Math.sin(a)
+            const tip = Math.min(reach, radius + (i % 2 ? 9 : 18) * u * (1 - k))
+            c.beginPath()
+            c.moveTo(x + dx * radius * 0.8, y + dy * radius * 0.8)
+            c.lineTo(x + dx * tip, y + dy * tip)
+            c.strokeStyle = '#e35e22'
+            c.lineWidth = 15 * (1 - k) * u
+            c.stroke()
+            c.strokeStyle = '#ffe97c'
+            c.lineWidth = 8 * (1 - k) * u
+            c.stroke()
           }
         }
+        c.restore()
+        continue
       }
       if (!reduce && k < 0.66) {
         const n = hit && !e.radius ? 4 : 8

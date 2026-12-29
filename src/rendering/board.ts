@@ -1,5 +1,5 @@
-import { ENEMIES, TOWERS } from '../core/content'
 import { lightTargets } from '../core/abilities'
+import { ENEMIES, TOWERS } from '../core/content'
 import { Path } from '../core/path'
 import {
   type Combat,
@@ -14,6 +14,8 @@ import {
 import { drawCrystal, drawEnemy, drawHero, drawStump, drawTower } from './actors'
 import { drawSprite, type Pictures } from './atlas'
 import { drawShots } from './effects'
+import { arrangeBars } from './health-bars'
+import { previewLinks } from './link-preview'
 import { drawMillEntrance, millEntrance } from './mill-entrance'
 import { flag, gauge, type Pen, star, TAU } from './paint'
 import type { Viewport } from './viewport'
@@ -51,6 +53,13 @@ function paintRange(c: Pen, v: Viewport, p: Point, range: number, future: boolea
 export class Board {
   private readonly paths: Path[]
   private readonly entrance
+  private layout?: Viewport
+  private sites: Point[] = []
+
+  /** 本帧塔位中心，数字和血条共用同一份屏幕坐标。 */
+  get siteCenters(): readonly Point[] {
+    return this.sites
+  }
   constructor(
     private readonly level: Level,
     private readonly art: Pictures,
@@ -127,17 +136,30 @@ export class Board {
         paintRange(c, v, point, spec.ranks[grade - 1].range, false)
         if (tower && grade < 3) paintRange(c, v, point, spec.ranks[grade].range, true)
       }
-      if (tower && (game.sparks > 0 || tower.kind === 'fan')) {
-        const fan = tower.kind === 'fan'
-        const links = fan
+      const fan = current === 'fan'
+      let links: { tower: Point; from?: Point }[] = []
+      if (tower && (game.sparks > 0 || fan)) {
+        links = fan
           ? game.towers
               .filter(
                 (ally) =>
                   ally.kind !== 'fan' &&
                   Math.hypot(ally.x - point.x, ally.y - point.y) <= TOWERS.fan.ranks[grade - 1].range,
               )
-              .map((ally) => ({ tower: ally, from: undefined }))
+              .map((ally) => ({ tower: ally }))
           : lightTargets(game.towers, site, game.tick).slice(1)
+      } else if (!tower && selection.hover) {
+        const proposed = previewLinks(game, site, selection.hover)
+        if (proposed) {
+          for (const i of proposed.direct) {
+            if (i !== site) links.push({ tower: this.level.sites[i] })
+          }
+          for (const [n, i] of proposed.relay.entries()) {
+            links.push({ tower: this.level.sites[i], from: this.level.sites[proposed.relayFrom[n]] })
+          }
+        }
+      }
+      if (links.length) {
         c.save()
         c.lineCap = 'round'
         for (const { tower: target, from } of links) {
@@ -189,7 +211,14 @@ export class Board {
         drawSprite(c, this.art, selection.hover, anchor.x, anchor.y + 34 * u, 120 * u, 0.98)
         if (shortage > 0) {
           c.globalAlpha = 1
-          flag(c, `还差 ${shortage} 金`, { x: anchor.x, y: anchor.y - 13 * u }, Math.max(12, 24 * u), '#fff3b2', '#8f3215')
+          flag(
+            c,
+            `还差 ${shortage} 金`,
+            { x: anchor.x, y: anchor.y - 13 * u },
+            Math.max(12, 24 * u),
+            '#fff3b2',
+            '#8f3215',
+          )
         }
         c.restore()
       }
@@ -208,26 +237,20 @@ export class Board {
     )
     for (const { enemy, pos } of actors) drawEnemy(c, this.art, v, enemy, game, time, pos.direction, pos)
     drawShots(c, game, v)
-    // 密集编队只显示彼此不遮挡的血条。点名目标、首领和接近终点者优先。
-    const gauges: { x: number; y: number; width: number }[] = []
-    actors.sort((a, b) => b.priority - a.priority || a.enemy.remaining - b.enemy.remaining)
-    for (const { enemy, pos, priority } of actors) {
-      if (!priority && enemy.hp === enemy.maxHp && !enemy.shield) continue
-      const size = u * ENEMIES[enemy.kind].size
-      const width = size * (priority ? 0.83 : 0.65)
-      const x = pos.x,
-        y = pos.y - size * 0.93 - 13 * u
-      if (
-        gauges.some(
-          (bar) =>
-            Math.abs(bar.y - y) < Math.max(7, 16 * u) && Math.abs(bar.x - x) < (width + bar.width) / 2 + 3,
-        )
-      )
-        continue
+    if (this.layout !== v) {
+      this.sites = this.level.sites.map((site) => v.project(site))
+      this.layout = v
+    }
+    for (const { x, y, width, enemy } of arrangeBars(
+      actors,
+      this.sites,
+      u,
+      v.offsetY + 2,
+      v.offsetY + v.mapHeight,
+    )) {
       if (enemy.shield)
         gauge(c, x, y, width, enemy.shield / (ENEMIES[enemy.kind].shield ?? enemy.shield), '#77eeff')
       else gauge(c, x, y, width, enemy.hp / enemy.maxHp, enemy.slow > 0 ? '#65deff' : '#90ef51')
-      gauges.push({ x, y, width })
     }
   }
 }

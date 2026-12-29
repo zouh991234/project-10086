@@ -11,7 +11,7 @@ const cash = { x: 86, y: 32 }
 const kill = Object.freeze({ type: 'kill', x: 260, y: 369, amount: 7 } as const)
 
 // 从真实图集裁片和文字绘制中记录位置，不访问特效队列。
-function frame(effects: Effects, now: number, view = wide, reduce = false) {
+function frame(effects: Effects, now: number, view = wide, reduce = false, sites: Point[] = []) {
   const coins: Point[] = []
   const labels: (Point & { text: string })[] = []
   const pen = {
@@ -27,7 +27,7 @@ function frame(effects: Effects, now: number, view = wide, reduce = false) {
     },
   }
   const art = { tokens: { width: 1254 } as HTMLImageElement }
-  effects.draw(pen as unknown as CanvasRenderingContext2D, view, art, now, reduce, cash)
+  effects.draw(pen as unknown as CanvasRenderingContext2D, view, art, now, reduce, cash, sites)
   return { coins, labels, texts: labels.map((label) => label.text) }
 }
 
@@ -50,6 +50,21 @@ test('单次立即反馈，连续击杀只累计显示金额，原事件和首�
   expect(flying.coins).toHaveLength(1)
   expect(Math.hypot(flying.coins[0].x - cash.x, flying.coins[0].y - cash.y)).toBeLessThan(4)
   expect(frame(effects, 680).coins).toHaveLength(0)
+})
+
+test('金额遇到木台时让到另一侧，币和数字仍作为一个整体移动', () => {
+  const effects = new Effects()
+  effects.receive(kill, 0)
+  const drawn = frame(effects, 0)
+  const center = wide.project(kill)
+  const blocked = [drawn.labels[0]]
+  const shifted = frame(effects, 0, wide, false, blocked)
+  expect(shifted.coins[0].x).toBeLessThan(center.x)
+  expect(shifted.labels[0].x).toBeLessThan(shifted.coins[0].x)
+  effects.receive(kill, 80)
+  const larger = frame(effects, 120, wide, false, blocked)
+  expect(larger.texts).toEqual(['+14'])
+  expect(larger.coins[0].x).toBe(shifted.coins[0].x)
 })
 
 test('靠边击杀首领时给三位数奖励和上浮留出空间', () => {

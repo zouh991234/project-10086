@@ -332,7 +332,7 @@ function draw() {
     c.translate(0, mapY)
     paintTerrain(c, view, art, level)
     board.draw(c, view, game, selection, time, effects.hurt(time), clock.fraction)
-    effects.draw(c, view, art, time, false, { x: panel.coinX, y: 22 - mapY })
+    effects.draw(c, view, art, time, false, { x: panel.coinX, y: 22 - mapY }, board.siteCenters)
     c.restore()
     if (blocked()) overlay()
     else controls()
