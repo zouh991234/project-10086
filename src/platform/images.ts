@@ -4,7 +4,15 @@ import { frames, type Pictures } from '../rendering/atlas'
 
 // 每关只解码这局实际会用的图集，选关预览单独用缩略图。
 export function battleArt(level: Level, leader?: HeroId) {
-  const keys = new Set(['actors', 'ranks', 'tokens', 'thumbs/guardians', 'guardians-cast', 'guardians-hurt', level.map])
+  const keys = new Set([
+    'actors',
+    'ranks',
+    'tokens',
+    'thumbs/guardians',
+    'guardians-cast',
+    'guardians-hurt',
+    level.map,
+  ])
   if (leader === 'king') {
     keys.add('thumbs/king')
     keys.add('thumbs/king-awm')
@@ -22,7 +30,15 @@ export function battleArt(level: Level, leader?: HeroId) {
 }
 
 // 英雄与小兽在动作图未到时先画站姿，高清英雄与海报仅在打开相关面板时加载。
-const motionSheets = new Set(['guardians-cast', 'guardians-hurt', 'thumbs/king', 'thumbs/king-awm', 'stride', 'springs', 'wings'])
+const motionSheets = new Set([
+  'guardians-cast',
+  'guardians-hurt',
+  'thumbs/king',
+  'thumbs/king-awm',
+  'stride',
+  'springs',
+  'wings',
+])
 
 export function battleLayers(level: Level, leader?: HeroId) {
   const all = battleArt(level, leader)

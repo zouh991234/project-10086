@@ -216,7 +216,7 @@ export class Board {
     for (const crystal of game.crystals)
       drawCrystal(c, this.art, v.project(crystal), u, crystal, game, time)
     for (const tower of game.towers) drawTower(c, this.art, v, tower, game.tick, time)
-    drawHero(c, this.art, v, game, time, hurt, this.leader)
+    const origin = drawHero(c, this.art, v, game, time, hurt, this.leader)
     const actors = game.enemies.map((enemy) => ({
       enemy,
       pos: this.position(v, enemy, fraction),
@@ -227,12 +227,7 @@ export class Board {
     )
     for (const { enemy, pos } of actors) drawEnemy(c, this.art, v, enemy, game, time, pos.direction, pos)
     drawShots(c, game, v)
-    if (game.hero?.last) {
-      const path = this.level.paths[0]
-      const origin = v.project(path[path.length - 1])
-      origin.y -= 42 * u
-      drawHeroEffects(c, game, v, origin, fraction, time === 0, actors)
-    }
+    if (game.hero?.last && origin) drawHeroEffects(c, game, v, origin, fraction, time === 0, actors)
     if (this.layout !== v) {
       this.sites = this.level.sites.map((site) => v.project(site))
       this.layout = v

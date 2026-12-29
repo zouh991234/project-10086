@@ -120,6 +120,7 @@ export function stepHero(
   const { last } = state
   if (!last) return
   const age = tick - last.tick
+  if (state.bonusLeft && age > chalkTicks) state.bonusLeft = 0
   const chase = last.skill === 'awm' && age === 1 + chaseTicks
   if (age !== 1 && !chase) return
 

@@ -216,10 +216,17 @@ export function drawEnemy(
 }
 
 export function drawHero(
-  c: Pen, art: Pictures, v: Viewport, game: Combat, time: number, hurt: number, leader?: HeroId,
+  c: Pen,
+  art: Pictures,
+  v: Viewport,
+  game: Combat,
+  time: number,
+  hurt: number,
+  leader?: HeroId,
 ) {
   const path = game.level.paths[0]
-  const { x, y } = v.project(path[path.length - 1])
+  const origin = v.project(path[path.length - 1])
+  const { x, y } = origin
   const u = v.scale
   const alarm = game.enemies.some((e) => e.remaining < 350)
   const bounce = Math.sin(time / (alarm ? 140 : 340))
@@ -233,25 +240,43 @@ export function drawHero(
     const cast = age < (scoped ? 25 : 18)
     const special = leader === 'king' && cast && art[scoped ? 'thumbs/king-awm' : 'thumbs/king']
     const flinch = (hurt > 0 || game.phase === 'lost') && !!art['guardians-hurt']
-    const sprite: SpriteId = flinch ? `${leader}Alarm` : cast && art['guardians-cast'] ? `${leader}Skill` : leader
-    const leap = (cast && !scoped && time > 0) ? Math.sin(Math.min(1, age / 14) * Math.PI) * 17 : 0
+    const sprite: SpriteId = flinch
+      ? `${leader}Alarm`
+      : cast && art['guardians-cast']
+        ? `${leader}Skill`
+        : leader
+    const leap = cast && !scoped && time > 0 ? Math.sin(Math.min(1, age / 14) * Math.PI) * 17 : 0
     const tilt = hurt > 0 ? -hurt * 0.13 : bounce * (alarm ? 0.046 : 0.021)
+    const facing = x < v.width / 3 ? -1 : 1
+    origin.y -= 42 * u
     if (special && !flinch) {
-      const facing = x < v.width / 3 ? -1 : 1
       const extent = (scoped ? 222 : 189) * u
-      const height = extent * special.height / special.width
+      const height = (extent * special.height) / special.width
       const recoil = time && scoped ? Math.max(0, 1 - (age % 12) / 5) * 9 : 0
       c.save()
       c.translate(x, y + (47 - leap) * u)
       c.scale(facing, 1)
-      c.drawImage(special, -extent * (scoped ? .64 : .5) + recoil * u, -height, extent, height)
+      const offset = -extent * (scoped ? 0.64 : 0.5) + recoil * u
+      c.drawImage(special, offset, -height, extent, height)
       c.restore()
+      // 两幅立绘的枪口与持枪高度不同。发射点与动作使用相同的翻转、抬腿和后坐位移。
+      origin.x += facing * (offset + (scoped ? 0.034 : 0.078) * extent)
+      origin.y = y + (47 - leap) * u - height * (scoped ? 0.47 : 0.46)
     } else {
-      drawSprite(c, art, sprite, x + Math.sin(time / 27) * hurt * u * 5,
-        y + (47 - bounce * 4 - leap) * u, (cast ? 191 : 180) * u, 0.98, x < v.width / 3, tilt)
+      drawSprite(
+        c,
+        art,
+        sprite,
+        x + Math.sin(time / 27) * hurt * u * 5,
+        y + (47 - bounce * 4 - leap) * u,
+        (cast ? 191 : 180) * u,
+        0.98,
+        x < v.width / 3,
+        tilt,
+      )
     }
     if (alarm || hurt > 0) gauge(c, x, y - 155 * u, w * 0.68, game.hearts / game.level.hearts, '#ff7860')
-    return
+    return origin
   }
   let pose: SpriteId =
     game.phase === 'won' ? 'happy' : alarm || hurt || game.phase === 'lost' ? 'worried' : 'hero'

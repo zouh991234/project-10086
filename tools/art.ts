@@ -87,8 +87,18 @@ for (const [id, [key, x, y, w, h]] of Object.entries(frames)) {
 for (const name of [
   ...LEVELS.map((l) => l.map),
   ...chapters.flatMap((chapter) => [chapter.map, chapter.portrait]),
-  'title', 'portrait', 'haven', 'homecoming', 'medals',
-  'king', 'king-awm', 'coronation', 'royal-title', 'guardians', 'guardians-cast', 'guardians-hurt',
+  'title',
+  'portrait',
+  'haven',
+  'homecoming',
+  'medals',
+  'king',
+  'king-awm',
+  'coronation',
+  'royal-title',
+  'guardians',
+  'guardians-cast',
+  'guardians-hurt',
 ]) {
   if (!names.has(name)) throw new Error(`缺少场景 ${name}`)
 }
@@ -101,8 +111,21 @@ if (encode) {
   execFileSync(
     'ffmpeg',
     [
-      '-nostdin', '-v', 'error', '-y', '-i', resolve('art-source', 'guardians.png'),
-      '-vf', 'scale=384:384:flags=lanczos', '-c:v', 'libwebp', '-quality', '88', '-compression_level', '5', party,
+      '-nostdin',
+      '-v',
+      'error',
+      '-y',
+      '-i',
+      resolve('art-source', 'guardians.png'),
+      '-vf',
+      'scale=384:384:flags=lanczos',
+      '-c:v',
+      'libwebp',
+      '-quality',
+      '88',
+      '-compression_level',
+      '5',
+      party,
     ],
     { windowsHide: true },
   )
@@ -112,18 +135,37 @@ const [sw, sh, transparent] = webp(sprites)
 if (sw !== 384 || sh !== 384 || !transparent) throw new Error('守护英雄缩略图尺寸或透明通道不匹配')
 bytes += sprites.length
 // 战场的双式沿用活动立绘的独立小图，只有魔王郭出战才解码。
-for (const [name, width, height] of [['king', 288, 288], ['king-awm', 360, 240]] as const) {
+for (const [name, width, height] of [
+  ['king', 288, 288],
+  ['king-awm', 360, 240],
+] as const) {
   const path = resolve(thumbs, `${name}.webp`)
   if (encode) {
-    execFileSync('ffmpeg', [
-      '-nostdin', '-v', 'error', '-y', '-i', resolve('art-source', `${name}.png`),
-      '-vf', `scale=${width}:${height}:flags=lanczos`, '-c:v', 'libwebp', '-quality', '85',
-      '-compression_level','5', path,
-    ], { windowsHide:true })
+    execFileSync(
+      'ffmpeg',
+      [
+        '-nostdin',
+        '-v',
+        'error',
+        '-y',
+        '-i',
+        resolve('art-source', `${name}.png`),
+        '-vf',
+        `scale=${width}:${height}:flags=lanczos`,
+        '-c:v',
+        'libwebp',
+        '-quality',
+        '85',
+        '-compression_level',
+        '5',
+        path,
+      ],
+      { windowsHide: true },
+    )
   }
   const sprite = readFileSync(path)
-  const [w,h,alpha] = webp(sprite)
-  if(w !== width || h !== height || !alpha) throw new Error(`${name} 英雄技能图不匹配`)
+  const [w, h, alpha] = webp(sprite)
+  if (w !== width || h !== height || !alpha) throw new Error(`${name} 英雄技能图不匹配`)
   bytes += sprite.length
 }
 // 营地的单个入口使用小图，进入收藏室后才需要整张奖章图集。
@@ -133,9 +175,21 @@ if (encode) {
   execFileSync(
     'ffmpeg',
     [
-      '-nostdin', '-v', 'error', '-y', '-i', resolve('art-source', `${sheet}.png`),
-      '-vf', `crop=${width}:${height}:${x}:${y}:exact=1,scale=144:140:flags=lanczos`,
-      '-c:v', 'libwebp', '-quality', '88', '-compression_level', '5', lamp,
+      '-nostdin',
+      '-v',
+      'error',
+      '-y',
+      '-i',
+      resolve('art-source', `${sheet}.png`),
+      '-vf',
+      `crop=${width}:${height}:${x}:${y}:exact=1,scale=144:140:flags=lanczos`,
+      '-c:v',
+      'libwebp',
+      '-quality',
+      '88',
+      '-compression_level',
+      '5',
+      lamp,
     ],
     { windowsHide: true },
   )
