@@ -26,6 +26,9 @@ def build_versions(folder: Path) -> None:
     html = (source / "index.html").read_text(encoding="utf-8")
     for version in ("one", "two"):
         if version == "two":
+            # 替换一张缩略图，验证同名资源只有在内容匹配时才能复用。
+            thumbs = source / "art" / "thumbs"
+            shutil.copyfile(thumbs / "brook.webp", thumbs / "mill.webp")
             script = next((source / "assets").glob("index-*.js"))
             replacement = script.with_name("index-candidate.js")
             script.rename(replacement)
@@ -51,14 +54,15 @@ class Trial(SimpleHTTPRequestHandler):
         if self.path.startswith(PRIMARY):
             directory = self.server.version
             self.path = self.path[len(PRIMARY) - 1:]
+            self.server.requests.append(self.path.lstrip("/"))
         elif self.path.startswith(OTHER):
             directory = "one"
             self.path = self.path[len(OTHER) - 1:]
         else:
             directory = "one"
         self.directory = str(Path(self.directory) / directory)
-        if fault == "wrong-picture" and self.path == "/art/title.webp":
-            self.path = "/art/portrait.webp"
+        if fault == "wrong-picture" and self.path == "/art/thumbs/mill.webp":
+            self.path = "/art/thumbs/ruins.webp"
         try:
             super().do_GET()
         except (ConnectionAbortedError, ConnectionResetError, BrokenPipeError):
@@ -79,6 +83,7 @@ def serve(folder: Path):
     handler = partial(Trial, directory=str(folder))
     with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server:
         server.version = "one"
+        server.requests = []
         server.fault = None
         worker = Thread(target=server.serve_forever)
         worker.start()
@@ -190,8 +195,12 @@ def switch(page: Page, neighbor: Page, url: str, version: str, saved: dict) -> P
     expect(page.locator('[name="test-version"]')).to_have_attribute("content", old)
     prior = open_game(page.context, url, old)
     assert prior.evaluate("({...localStorage})") == saved
-    page.close()
     assert prior.evaluate("(async () => !!(await navigator.serviceWorker.ready).waiting)()")
+    prior.locator(".home [data-act=settings]").click()
+    prior.locator("#offline-apply").click()
+    expect(prior.locator("#offline-status")).to_contain_text("请先关闭其他试玩页面")
+    expect(prior.locator('[name="test-version"]')).to_have_attribute("content", old)
+    page.close()
     prior.close()
     neighbor.evaluate("""async url => {
         window.trial = await navigator.serviceWorker.getRegistration(url)
@@ -253,11 +262,54 @@ def verify(folder: Path, server, origin: str):
             assert page.evaluate("fetch('missing.html').then(r => r.status)") == 404
             assert page.evaluate("fetch('index.html', {method:'POST'}).then(r => r.status)") == 501
             server.fault = None
+            # 即便活动包中的某张图损坏，也只能用通过校验的网络版本修复候选包。
+            page.evaluate("""async () => {
+                const name = (await caches.keys()).find(n => n.startsWith(
+                    'yadeng-offline:' + encodeURIComponent(location.href) + ':'))
+                const cache = await caches.open(name)
+                const url = new URL('./art/thumbs/ruins.webp', location.href)
+                const response = await cache.match(url)
+                await cache.put(url, new Response(new Uint8Array([0]), {headers: response.headers}))
+            }""")
+            server.requests.clear()
             page = switch(page, neighbor, url, "two", saved)
+            art = sorted(p for p in server.requests if p.endswith(".webp"))
+            assert art == ["art/thumbs/mill.webp", "art/thumbs/ruins.webp"], art
+            files = [p for p in server.requests if p and p != "sw.js" and (folder / "two" / p).is_file()]
+            total = sum(p.stat().st_size for p in (folder/"two").rglob("*") if p.is_file() and p.name != "sw.js")
+            actual = sum((folder / "two" / p).stat().st_size for p in files)
+            print(f"换一张图并损坏一张旧图，实际请求 {len(files)} 个文件、{actual} 字节，完整清单 {total} 字节")
+            assert actual < total / 10
+            for path in art:
+                body = page.evaluate(
+                    "async p => Array.from(new Uint8Array(await (await fetch(p)).arrayBuffer()))", path,
+                )
+                assert bytes(body) == (folder / "two" / path).read_bytes()
             assert page.evaluate("fetch('sprig.svg').then(r => r.text()).then(s => s.includes('two'))")
             server.version = "one"
-            page = switch(page, neighbor, url, "one", saved)
+            # 同一作用域只剩当前页时，通过设置中的按键换包；相邻试玩不受影响。
+            page.reload(wait_until="networkidle")
+            page.evaluate("async () => { window.gameRegistration = await navigator.serviceWorker.ready }")
+            page.wait_for_function("window.gameRegistration.waiting?.state === 'installed'")
+            page.locator(".home [data-act=settings]").click()
+            page.screenshot(path=OUTPUT / "update.png", animations="disabled")
+            page.evaluate("""() => {
+                // 同一任务内追加两种关闭动作，避免等待换包时退回旧版再开战。
+                const button = document.querySelector('#offline-apply')
+                button.addEventListener('click', () => {
+                    const panel = document.querySelector('#panel')
+                    panel.querySelector('.middle').click()
+                    panel.dispatchEvent(new Event('cancel', { cancelable: true }))
+                    if (!panel.open) throw Error('切换中离开了旧设置')
+                }, {once: true})
+            }""")
+            with page.expect_event("load"):
+                page.locator("#offline-apply").click()
+            expect(page.locator('[name="test-version"]')).to_have_attribute("content", "one")
+            expect(page.locator(START)).to_contain_text("继续第 1 波")
+            assert page.evaluate("({...localStorage})") == saved
             assert cache_names(page) == before
+            print("多窗口拒绝强制更新，单窗口从营地更新并自动重载，存档保持")
             context.set_offline(True)
             for current in (page, neighbor):
                 response = current.reload(wait_until="networkidle")
