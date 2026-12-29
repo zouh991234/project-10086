@@ -7,6 +7,7 @@ import subprocess
 import sys
 from bisect import bisect_left
 from contextlib import contextmanager
+from dataclasses import replace
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -17,6 +18,7 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, str(ROOT / "tests" / "browser"))
 import play
 from campaign import FRAMES, Campaign, Plan, load_plans
+from medals import EQUIP, WEARING, proofs
 
 FPS = 30
 
@@ -170,6 +172,85 @@ def light(game: Campaign, site: int, preview: int):
     game.page.mouse.move(2, 2)
 
 
+def finale(rec: Recorder, game: Campaign, plan: Plan):
+    page = game.page
+    proof = next(run for run in proofs() if run["levelId"] == plan.id)
+    lights = [(e["tick"], e["command"]["site"]) for e in proof["record"] if e["command"]["op"] == "light"]
+    if proof["tick"] != 6443 or lights != [(6177, 3), (6357, 2)]:
+        raise RuntimeError("星灯古树的演示路线已变，请重新校准点灯和取景步数")
+
+    # 独立游客进度只包含前九关的星级。预解码插画，不写入本关战果或奖章。
+    expect(game.find(".camp-stars")).to_contain_text("27/30")
+    page.evaluate("""async () => {
+        window.demoArt = ['journey', 'medals', 'thumbs/sanctum', 'homecoming'].map(name => {
+            const image = new Image();
+            image.src = './art/' + name + '.webp';
+            return image;
+        });
+        await Promise.all(demoArt.map(image => image.decode()));
+    }""")
+    page.keyboard.press("Shift")
+    page.wait_for_timeout(250)
+    with rec.take(page, "第一章路线"):
+        page.wait_for_timeout(500)
+        game.click(".home [data-act=levels]")
+        page.mouse.move(2, 2)
+        expect(game.find("#panel-title")).to_contain_text("星灯归林")
+        expect(game.find(".waypoint")).to_have_count(10)
+        expect(game.find(".journey-stages .earned")).to_have_count(27)
+        page.evaluate("document.querySelector('.journey-paint img').decode()")
+        page.wait_for_timeout(3700)
+        game.click('.waypoint.current[data-rank="boss"][data-index="9"]')
+        page.mouse.move(2, 2)
+        expect(game.find("#location")).to_have_text(plan.name)
+        page.evaluate("renderStart()")
+        live(page, 30)
+
+    # 转为 2× 后，每个录制步推进两个战斗步。由奇数步起跑，才能在 6177、6357 精确点灯。
+    seek(game, replace(plan, record=proof["record"]), 5901)
+    game.click("[data-act=speed]")
+    expect(game.find("#speed")).to_have_text("2×")
+    page.mouse.move(2, 2)
+    with rec.take(page, "星灯古树"):
+        live(page, 114)
+        expect(game.find("#threat.finale")).to_have_attribute("data-phase", "approach")
+        light(game, 3, 24)
+        live(page, 66)
+        light(game, 2, 24)
+        expect(game.find("#threat.finale")).to_have_attribute("data-phase", "summoned")
+        live(page, 43)
+        expect(game.find("#panel-title")).to_have_text("守护成功")
+        expect(game.find(".outcome .earned")).to_have_count(3)
+        expect(game.find(".prize-strip")).to_have_attribute("data-medal", proof["id"])
+        saved = page.evaluate("JSON.parse(localStorage.getItem('project10086.medals')).proofs['prism-sanctum']")
+        if saved != proof:
+            raise RuntimeError("第十关实录的种子、步号或逐步指令与炫彩复演不一致")
+        page.wait_for_timeout(2400)
+        game.click(".prize-strip")
+        page.mouse.move(2, 2)
+        expect(game.find(".medal-detail h3")).to_have_text("十二秒接星")
+        expect(game.find(EQUIP)).to_have_text("佩戴到名片")
+        page.wait_for_timeout(3500)
+        game.click(EQUIP)
+        page.mouse.move(2, 2)
+        expect(game.find(EQUIP)).to_have_attribute("aria-pressed", "true")
+        page.wait_for_timeout(1300)
+        game.click("#panel .close")
+        expect(game.find("#panel-title")).to_have_text("守护成功")
+        page.wait_for_timeout(800)
+        game.click(".outcome [data-act=ending]")
+        page.mouse.move(2, 2)
+        expect(game.find("#panel-title")).to_have_text("星灯归林")
+        expect(game.find(".medal-count")).to_contain_text("满星守护")
+        page.wait_for_timeout(4000)
+        game.click(".keepsake [data-act=home]")
+        page.mouse.move(2, 2)
+        expect(game.find(WEARING)).to_be_visible()
+        expect(game.find(".player-name small")).to_have_text("十二秒接星")
+        expect(game.find(".camp-stars")).to_contain_text("30/30")
+        page.wait_for_timeout(3100)
+
+
 def record(rec: Recorder, game: Campaign, plan: Plan):
     page = game.page
     if plan.id == "meadow":
@@ -201,6 +282,9 @@ def record(rec: Recorder, game: Campaign, plan: Plan):
             expect(game.find("#charge")).to_have_text("1")
         return
 
+    if plan.id == "sanctum":
+        return finale(rec, game, plan)
+
     game.click(".home [data-act=start]")
     expect(game.find("#location")).to_have_text(plan.name)
     page.evaluate("renderStart()")
@@ -221,31 +305,6 @@ def record(rec: Recorder, game: Campaign, plan: Plan):
             live(page, 48)
             light(game, 5, 30)
             live(page, 58)
-    elif plan.id == "sanctum":
-        seek(game, plan, 5900)
-        page.evaluate("""async () => {
-            window.postcard = new Image();
-            postcard.src = './art/homecoming.webp';
-            await postcard.decode();
-        }""")
-        game.click("[data-act=speed]")
-        expect(game.find("#speed")).to_have_text("2×")
-        page.mouse.move(2, 2)
-        with rec.take(page, "星灯古树"):
-            live(page, 61)
-            expect(game.find("#threat")).to_contain_text("月冠蛾王")
-            light(game, 3, 24)
-            live(page, 66)
-            light(game, 2, 24)
-            live(page, 120)
-            expect(game.find("#panel-title")).to_have_text("守护成功")
-            expect(game.find(".outcome .earned")).to_have_count(3)
-            page.wait_for_timeout(2600)
-            game.click(".outcome [data-act=ending]")
-            page.mouse.move(2, 2)
-            expect(game.find("#panel-title")).to_have_text("星灯归林")
-            expect(game.find(".medal-count")).to_contain_text("满星守护")
-            page.wait_for_timeout(4000)
 
 
 def main():
