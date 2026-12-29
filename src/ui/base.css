@@ -256,6 +256,30 @@ button:not(:disabled):active {
   color: var(--cream);
   font-size: clamp(19px, 3vw, 30px);
 }
+.loading[role="status"] {
+  background:
+    radial-gradient(ellipse at 50% 44%, #428458a8, transparent 58%),
+    #1a493b;
+  font-size: clamp(16px, 2vw, 24px);
+  gap: 12px;
+  letter-spacing: 0.06em;
+}
+.loading[role="status"]::before {
+  content: "";
+  width: clamp(60px, 12vmin, 92px);
+  aspect-ratio: 1;
+  background: url("/sprig.svg") center / contain no-repeat;
+  filter: drop-shadow(0 2px 2px #172f24) drop-shadow(0 0 14px #f9ec7180);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .loading[role="status"]::before {
+    animation: sprout 900ms ease-in-out infinite alternate;
+  }
+  @keyframes sprout {
+    from { transform: translateY(1px) rotate(-6deg); }
+    to { transform: translateY(-6px) rotate(5deg); }
+  }
+}
 .home-options {
   display: flex;
   gap: min(2vw, 1em);

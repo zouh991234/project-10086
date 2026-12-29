@@ -33,7 +33,7 @@ export function campIdentity(slot: PlayerSlot, online: boolean) {
 }
 
 export function collectionButton(slot: PlayerSlot) {
-  return `<button class="wood medal-door" data-act="medals">${pic('medalLamp')}<span>成就</span>${slot.album.size ? `<b class="medal-total">${slot.album.size}/${slot.album.items().length}</b>` : ''}</button>`
+  return `<button class="wood medal-door" data-act="medals"><img class="pic" src="./art/thumbs/medal-lamp.webp" alt="" /><span>成就</span>${slot.album.size ? `<b class="medal-total">${slot.album.size}/${slot.album.items().length}</b>` : ''}</button>`
 }
 
 export function prizeStrip(items: MedalView[]) {

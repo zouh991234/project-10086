@@ -94,6 +94,24 @@ for (const name of [
 if (!existsSync('public/sprig.svg')) throw new Error('缺少图标')
 const thumbs = resolve('public', 'art', 'thumbs')
 if (encode) mkdirSync(thumbs, { recursive: true })
+// 营地的单个入口使用小图，进入收藏室后才需要整张奖章图集。
+const lamp = resolve(thumbs, 'medal-lamp.webp')
+if (encode) {
+  const [sheet, x, y, width, height] = frames.medalLamp
+  execFileSync(
+    'ffmpeg',
+    [
+      '-nostdin', '-v', 'error', '-y', '-i', resolve('art-source', `${sheet}.png`),
+      '-vf', `crop=${width}:${height}:${x}:${y}:exact=1,scale=144:140:flags=lanczos`,
+      '-c:v', 'libwebp', '-quality', '88', '-compression_level', '5', lamp,
+    ],
+    { windowsHide: true },
+  )
+}
+const badge = readFileSync(lamp)
+const [w, h, alpha] = webp(badge)
+if (w !== 144 || h !== 140 || !alpha) throw new Error('营地奖章缩略图尺寸或透明通道不匹配')
+bytes += badge.length
 for (const name of new Set(LEVELS.map((l) => l.map))) {
   const path = resolve(thumbs, `${name}.webp`)
   if (encode) {

@@ -15,7 +15,7 @@ import { Sound } from './audio/sound'
 import { LEVELS } from './core/content'
 import { openingOf } from './core/opening'
 import type { TowerKind } from './core/types'
-import { ArtLibrary, battleArt } from './platform/images'
+import { ArtLibrary, battleLayers } from './platform/images'
 import type { Checkpoints } from './storage/checkpoint'
 import {
   audioPanel,
@@ -244,15 +244,17 @@ async function home() {
   loading = true
   reset()
   try {
+    // 先停下离场前的预读，已有图片等确定续玩关卡后再筛选。
+    art.keep()
     const bg = banner()
     await art.load(bg, 'title', 'tokens')
     cover.style.backgroundImage = `url("./art/${bg}.webp")`
     game.className = 'camp'
     paintCamp()
     sound.music('menu')
-    const ahead = battleArt(saved?.game.level ?? LEVELS[nextLevel(progress.profile)])
-    art.keep([bg, 'title', ...ahead])
-    void art.load(...ahead).catch((e: Error) => console.warn(e.message))
+    const { required } = battleLayers(saved?.game.level ?? LEVELS[nextLevel(progress.profile)])
+    art.keep([bg, 'title', ...required])
+    void art.preload(required)
   } catch (e) {
     unavailable(e instanceof Error ? e.message : '营地加载失败')
   } finally {
@@ -268,13 +270,13 @@ async function play(i: number, restore?: ReturnType<Checkpoints['load']>) {
   const level = LEVELS[i]
   const owner = players.slot
   try {
-    const required = battleArt(level)
-    await art.load(...required)
+    const pictures = battleLayers(level)
+    art.keep(pictures.all)
+    await art.load(...pictures.required)
     if (owner !== players.slot) {
       loading = false
       return await home()
     }
-    art.keep(required)
     field.hidden = false
     game.className = 'playing'
     cover.style.backgroundImage = `url("./art/${level.map}.webp")`
@@ -296,6 +298,7 @@ async function play(i: number, restore?: ReturnType<Checkpoints['load']>) {
       },
       restore,
     )
+    void art.preload(pictures.motion)
     saved = undefined
     if (document.hidden) pause()
   } catch (error) {
