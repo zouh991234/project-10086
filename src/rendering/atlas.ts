@@ -105,6 +105,18 @@ export const frames = {
   moth1: ['wings', 312, 947, 311, 232],
   moth2: ['wings', 633, 950, 284, 234],
   moth3: ['wings', 959, 947, 269, 228],
+  guo: ['guardians', 31, 2, 584, 616],
+  xu: ['guardians', 638, 2, 585, 616],
+  wei: ['guardians', 21, 620, 592, 634],
+  king: ['guardians', 630, 620, 624, 634],
+  guoSkill: ['guardians-cast', 0, 0, 618, 605],
+  xuSkill: ['guardians-cast', 621, 0, 633, 605],
+  weiSkill: ['guardians-cast', 0, 639, 609, 615],
+  kingSkill: ['guardians-cast', 615, 639, 639, 615],
+  guoAlarm: ['guardians-hurt', 10, 0, 600, 613],
+  xuAlarm: ['guardians-hurt', 638, 0, 600, 613],
+  weiAlarm: ['guardians-hurt', 13, 618, 600, 636],
+  kingAlarm: ['guardians-hurt', 633, 618, 621, 636],
   idle0: ['lili', 12, 5, 301, 294],
   idle1: ['lili', 324, 5, 307, 294],
   idle2: ['lili', 638, 5, 303, 294],
@@ -151,7 +163,7 @@ export function drawSprite(
   tilt = 0,
 ) {
   const [key, sx, sy, sw, sh] = frames[sprite]
-  const image = pictures[key]
+  const image = pictures[key] ?? pictures[`thumbs/${key}`]
   const ratio = image.width / 1254
   const height = (width * sh) / sw
   if (flip || tilt) {

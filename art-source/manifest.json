@@ -629,5 +629,160 @@
       "sanctum"
     ],
     "prompt": "为原创休闲塔防《芽灯小队》绘制专门适配手机竖屏的第一章冒险世界地图。一幅 9:16 的纵向长画，沉浸式俯瞰微缩森林世界，俯视 3/4 角，卡通游戏手绘，比单关地图更宏大，景深立体，微缩地标，画风参考所附项目自有图片在晴朗草地、木质、红枫、萤光蓝蘑菇和金色星树上的颜色与材质。画面是一个整体，由下向上从白天到黄昏到夜晚渐进过渡，绝不分格、不要拼图。下方绿色明亮，远处上方是深蓝和金黄色。\n画面设计成自下而上攀登的连续地貌，有花丛、小木屋、小风车、瀑布下的木桥、发蓝光的洞穴、闪亮的莲花池，最上方靠右一棵璀璨金黄的巨大开花古树有发光星星。整个画面被一条浅金色的细砂土路串起来，细路约宽度的 6%，从最下方左侧木屋出发，经过下方偏右红顶风车草甸，再蜿蜒到左岸树莓溪木桥、金蜂巢森林、中段的红枫瀑布，经过夜色萤光蓝蘑菇和水晶石窟、睡莲池塘、星形石阵，通往右上角绽放着万千星光花朵的古树。道路沿宽大的 S 形左右折返四次，任何相邻的左右折返点间都有好比关卡点的宽松空间，道路不相交、不分岔、不越界，无岔路。最下和最上各留 9% 呼吸空间，整条道路能看到，路面靠近两侧时预留 15% 宽的安全边距。道路空无一物，无圆盘无节点，绘制时要考虑后续会另外排版放置10个关卡按钮。精致可爱，浓郁饱和但层次清楚，有圆润的大块树叶和石头、飘云点缀，移动游戏世界地图插画品质，精心设计的游戏环境。画面全出血、无 UI、无城堡、无人物、无按钮、无路标、无图标、无徽章、无文字数字、无字母、无边框。"
+  },
+  {
+    "id": "king",
+    "purpose": "星冠降临 · 魔王郭 M14 金蛋跳射主立绘",
+    "source": "king.png",
+    "original": [
+      1254,
+      1254
+    ],
+    "release": [
+      960,
+      960
+    ],
+    "alpha": true,
+    "quality": 91,
+    "compression": 6,
+    "version": "0.6.0",
+    "origin": "内置 image_gen 原创生成",
+    "status": "项目私有使用，发行前复核",
+    "references": [],
+    "prompt": "Create one exceptionally polished ORIGINAL character key art cutout with TRUE TRANSPARENT background. Square asset for an original Chinese fantasy cartoon tower defense game. ONLY one stylish, charming, swaggering male young-adult forest prince who calls himself the demon king, going airborne shooting an ornate fantasy ivory-and-gold rose seed launcher. His body is chibi 2.4 heads tall, large friendly mischievous winking face, arched thick chocolate brows, lively deep honey eyes, warm peach skin, slight blush, dimple grin, a memorable single curled black chestnut forelock shaped like a little sprout, messy voluminous espresso dark hair with warm mahogany rim light. A bright slightly tilted three-point golden leaf crown with a big ruby star jewel and tiny dark purple ram horns curling behind hair, very legible against dark background. Fitted royal midnight aubergine short tunic with gilded deco trim, pointy bronze boots, one big red rose epaulet, vivid crimson velvet cloak billowing to upper right, a single large warm glowing five-point yellow star-lantern buckle. Dynamic full figure airborne, foreshortening, one knee up one leg down, whole silhouette fits frame. Facing toward viewer-left. Both hands hold his signature long ivory-white and champagne-gold garden musket with a chunky short flared trumpet barrel pointing left and slightly down, intricate deep red rose at the muzzle, tiny leaves, a golden egg-shaped seed in a crystal chamber. This is a magical botanical toy, no real-world firearm logos, no realistic military elements. Designed silhouette reads even at thumbnail size. High-end hand-painted gouache and very clean cel-shaded game illustration, bold warm dark brown tapering outlines, crisp speculars, 3 value groups, rich foreshortened shapes, editorial picture-book curves, tactile hand-inked details. Breathtakingly expressive, very finished. No type, no sticker border, no particles, no extra objects, no background, no ground shadow, no floor. Show everything including ends of crown, cloak, gun, boots in full with 5% transparent margin."
+  },
+  {
+    "id": "king-awm",
+    "purpose": "星冠降临 · 魔王郭 AWM 红弹架镜立绘",
+    "source": "king-awm.png",
+    "original": [
+      1536,
+      1024
+    ],
+    "release": [
+      1152,
+      768
+    ],
+    "alpha": true,
+    "quality": 91,
+    "compression": 6,
+    "version": "0.6.0",
+    "origin": "内置 image_gen 原创生成",
+    "status": "项目私有使用，发行前复核",
+    "references": [
+      "king"
+    ],
+    "prompt": "Redraw one alternate ACTION POSE of this exact original fantasy sprout prince. A single isolated full-body hero in the identical painterly cel-shaded chibi art style as the supplied image. Transparent background, a perfect game cutout. Preserve the same face, dark chocolate hair with curled sprout, purple small ram horns, ruby leaf crown, velvet crimson cape, ivory cuffs, gold rose epaulet, purple-gold coat with star belt, proportions and crisp dark outlines. Iconic NEW pose: the prince has LANDED. He is kneeling on his right knee, left foot planted, upper body leaning forward toward the viewer's left. Very focused, one eye squeezed shut and other honey-brown eye looking into an unmistakably prominent long chunky TELESCOPE with bright ruby crystal red lens. He takes careful aim with a long ornate ivory white and gold fantasy garden AWM marksman's seed launcher, intricately detailed white filigree and rose-red buds on the slim muzzle. EXTENDED BARREL and a very clear separate, large raised sniper scope with golden rings on top. The scoped launcher points horizontally to the left just slightly down, at a slight angle toward viewer. The long barrel end has a glowing cherry-red magical projectile. One hand supports the barrel, one at the grip. Cape swoops upward to the right as an elegant counterbalance. Make a compact, exceptionally clear silhouette. Not a real military weapon, just a rose-themed enchanted game prop. No ground, no backdrop, no shadow below, no external particles, no aura, no typography, no letters, no borders. All elements fully inside canvas leaving a small clear space around all edges. A gorgeous collectible fantasy tower defense premium character illustration."
+  },
+  {
+    "id": "coronation",
+    "purpose": "星冠降临 · 月夜玫瑰星盘，海报及公告衬景",
+    "source": "coronation.png",
+    "original": [
+      1672,
+      941
+    ],
+    "release": [
+      1600,
+      900
+    ],
+    "alpha": false,
+    "quality": 88,
+    "compression": 6,
+    "version": "0.6.0",
+    "origin": "内置 image_gen 原创生成",
+    "status": "项目私有使用，发行前复核",
+    "references": [],
+    "prompt": "Wide horizontal 16:9 illustration, FULL BLEED BACKDROP ONLY for a luxurious Chinese fantasy mobile game special character premiere. An exquisitely designed, cinematic storybook forest at violet midnight, ornate gold leaf on deep aubergine plum silk and midnight indigo. The composition has an intentionally ASYMMETRIC breathtaking light show well to the RIGHT, centered at 71% from left and 43% down: an enormous luminous art nouveau champagne-gold lunar astrolabe viewed face on, rings of tiny stars and embossed golden leaf tips like a magical dial engraved in the sky, intense warm golden sunburst pouring through wispy warm lavender clouds, very intricate halo ornament. A few gold streaks arc through the clouds. Dramatic distant silhouettes of a fairytale forest kingdom in indigo in the bottom fifth, tiny lit windows, soft atmospheric depth. At the far right and along the lower corners only, a few luxurious rich crimson roses with dark leaves tipped in gold, deep red velvet folds and jagged amber light catching thorny briars frame the scene. Sparse floating gold embers. Ravishing slightly graphic gouache painting. Warm and dramatic, a very tasteful rare gold reward, rich contrast with dark restful areas. Important: entire LEFT 43% stays very dark quiet deep purple plum with just faint wisps of moody clouds, deliberately near empty and no bright highlights so a designer can overlay typography later. Focus of illumination and the ornate ring must be way to the right. No actual text, no words, no typography, no border, no panels, no logos, NO characters, people, creatures, heads or figures. Environment only."
+  },
+  {
+    "id": "royal-title",
+    "purpose": "星冠降临 · 魔王郭金箔字标",
+    "source": "royal-title.png",
+    "original": [
+      1774,
+      887
+    ],
+    "release": [
+      880,
+      440
+    ],
+    "alpha": true,
+    "quality": 92,
+    "compression": 6,
+    "version": "0.6.0",
+    "origin": "内置 image_gen 原创生成",
+    "status": "项目私有使用，发行前复核",
+    "references": [],
+    "prompt": "A single three-character Chinese hand-lettered fantasy game LOGOTYPE only, wide landscape transparent PNG, with the EXACT characters “魔王郭” from left to right on a SINGLE line. Spell the final Chinese surname 郭 exactly. NO quotation marks. No other typography or alphabet or numbers. An original premium Chinese cartoon RPG hero crest. Unmistakably legible, bold and compact animated traditional ink brush letterforms in blazing embossed champagne-gold metal with ivory upper glints, warm gold center, orange-amber beveled bottoms, dark plum-brown thin 3D extrusion and a fine polished golden perimeter rim. Energetic sweeping brush terminals like a renowned hand-painted fantasy game title, slightly angled upward, with a small gold sprout-shaped crown holding one ruby five-point star tilted on top of the center 王 glyph, and one sweeping thin decorative gold underline trailing into a crimson rosebud at the right, two tiny four-point glints. Leave the shapes spacious and readable. No plate, no banner, no scenery, no glow outside the gold edges. TRUE ALPHA outside the tightly packed three characters. Fill the width with modest margins, all strokes complete. The text MUST READ 魔王郭 exactly."
+  },
+  {
+    "id": "guardians",
+    "purpose": "英雄馆 · 唐王郭、徐教授、摸鱼伟、魔王郭待机四联图",
+    "source": "guardians.png",
+    "original": [
+      1254,
+      1254
+    ],
+    "release": [
+      928,
+      928
+    ],
+    "alpha": true,
+    "quality": 91,
+    "compression": 6,
+    "version": "0.6.0",
+    "origin": "内置 image_gen 原创生成",
+    "status": "项目私有使用，发行前复核",
+    "references": [
+      "king"
+    ],
+    "prompt": "Paint a perfectly arranged 2 by 2 CHARACTER SPRITE SHEET, SQUARE, TRANSPARENT background, for a cute forest tower defense. Use the supplied original chibi prince as style reference. Four separate FULL BODY guardian sprites, all standing in a compact ready-to-protect pose, facing 3/4 toward the left, full head and feet visible, each holds their own prop close to their chest. Four different young adult male friends as comical tiny elfin chibis with giant heads, expressive warm eyes, exactly TWO heads tall, chunky big hair, thick tapering mahogany outlines, saturated, painterly cel shading, clear, simple and adorable even at 64px. Uniform proportions, upper left light, each centered IN HIS OWN QUADRANT of a precise equal 2x2 grid with 10% spacing at each edge and a clear empty cross separating them. Each occupies 42% of the whole image width and 44% of image height. Keep all accessories well inside their own square. NO grid lines, NO text, NO symbols over heads, no particles, NO shadow below, NO bases or background.\nTop LEFT: cheerful Tang, the reference prince BEFORE he transformed: same dimple, mischievous smile, curled dark brown hair with tiny sprout, no horns, tilted handmade lemon-yellow folded paper crown, tangerine scarf, warm green forest scout tunic, brown acorn backpack, hugs a shiny oversized GOLDEN EGG with a leaf poking out of it in both hands.\nTop RIGHT: very serious Professor Xu with round oversized dark-rimmed glasses and visible eyes, a very neat dark plum side part with a white streak and sharp eyebrows, a magenta beret and rose-pink academic robe with ivory trim and white bow tie. Stern studious expression. He holds one chunky luminous candy-PINK chalk pencil like a wand and a small slate book under his arm.\nBottom LEFT: mischievous sleepy fisherman Wei. Messy navy-blue bangs, lazy half-lidded grin, rounded brim turquoise fish-shaped floppy hat with a dorsal fin, sky blue dry coat and breeches, hugging a tiny orange goldfish pillow with a square red stamp charm hanging from the belt. Relaxed pose, slightly leaning back.\nBottom RIGHT: the exact royal prince from the reference in simpler chibi form. Rich red cloak, purple ram horns, ruby leaf crown, gold star belt, dark chocolate hair with a sprout curl. Big winking confident smile. Hold one compact ivory and gold toy seed blaster with red rose bloom at muzzle.\nONLY THESE 4 SPRITES, sharp full-alpha edges, not stickers, no outlines outside their own natural dark-brown contour."
+  },
+  {
+    "id": "guardians-cast",
+    "purpose": "战场 · 四位英雄出招",
+    "source": "guardians-cast.png",
+    "original": [
+      1254,
+      1254
+    ],
+    "release": [
+      512,
+      512
+    ],
+    "alpha": true,
+    "quality": 87,
+    "compression": 6,
+    "version": "0.6.0",
+    "origin": "内置 image_gen 原创生成",
+    "status": "项目私有使用，发行前复核",
+    "references": [
+      "guardians"
+    ],
+    "prompt": "Redraw this exact 2x2 transparent game sprite sheet as the next action pose. Four discrete sprites, same character designs, proportions, exact same 2x2 grid layout, identical hand-painted warm dark outlines, original outfits and colors. Transparent square canvas with generous margins, feet visible. Each elf is CASTING A SIGNATURE SKILL looking left, eyes wide and excited, mouth open in a spirited battle shout and leaning forward. Clear gestural change in the poses of ALL four heroes. Top left green scout leaping with his arm swung forward throwing one shining yellow GOLDEN EGG toward the left. Top right magician professor, glasses and book, sweeping PINK chalk wand with a thin pink chalk curve to the left. Bottom left young fisher in a turquoise fish hat, orange fish jumps out in front of him from his extended arms with two tiny drops of water. Bottom right purple horned prince raising his ivory gold and rose blaster ready to fire facing towards the left, red cape out. One separate FULL-BODY figure in each quadrant. All props close to body and fully within the same quadrant. Respect overall silhouette. Wide empty transparent gutters between sprites, even at center. No floor, no ground, no cast shadows, no dividers, no words, no letters, no floating items in the gutters, no separate effects."
+  },
+  {
+    "id": "guardians-hurt",
+    "purpose": "战场 · 四位英雄受惊",
+    "source": "guardians-hurt.png",
+    "original": [
+      1254,
+      1254
+    ],
+    "release": [
+      512,
+      512
+    ],
+    "alpha": true,
+    "quality": 87,
+    "compression": 6,
+    "version": "0.6.0",
+    "origin": "内置 image_gen 原创生成",
+    "status": "项目私有使用，发行前复核",
+    "references": [
+      "guardians"
+    ],
+    "prompt": "Redraw the supplied exact 2x2 sprite sheet for a tower defense game, all four heroes in distinct briefly startled flinching expressions because a tiny beast just slipped through the defenses! Each same original elf, same outfit, standing 3/4 left in its own quadrant leaning back, shoulders scrunched up, eyes tightly shut or wide startled, cheeks puffed, clutching their props close to protect them. Comically surprised and worried, absolutely cute, no tears, no damage or injury. Top left our cheerful scout with yellow folded paper crown grasping his golden egg with the leaf. Top right academic professor with glasses askew holding onto his pink chalk pencil and slate book. Bottom left sleepy weaver in teal fish-shaped hat suddenly woken, hugging his goldfish pillow tight. Bottom right crimson-cloaked prince with tilted gold ruby crown, purple horns, hugging ivory and gold rose trumpet. Maintain exactly the original face, proportions, colors, art style and SAME 2 BY 2 GRID, centered figures with enough room, dark clean ink line art, all 4 full body silhouettes including feet. High quality, four distinct full isolated chibi sprites. Keep transparent blank margins around EACH and an empty cross area in the center. No other shapes, no emotes or icons, no ground shadow, no letters, no grid. True transparency."
   }
 ]

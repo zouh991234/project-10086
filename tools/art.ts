@@ -88,12 +88,44 @@ for (const name of [
   ...LEVELS.map((l) => l.map),
   ...chapters.flatMap((chapter) => [chapter.map, chapter.portrait]),
   'title', 'portrait', 'haven', 'homecoming', 'medals',
+  'king', 'king-awm', 'coronation', 'royal-title', 'guardians', 'guardians-cast', 'guardians-hurt',
 ]) {
   if (!names.has(name)) throw new Error(`缺少场景 ${name}`)
 }
 if (!existsSync('public/sprig.svg')) throw new Error('缺少图标')
 const thumbs = resolve('public', 'art', 'thumbs')
 if (encode) mkdirSync(thumbs, { recursive: true })
+// 营地和战场共用四人小图。打开英雄馆后才需要高清大图。
+const party = resolve(thumbs, 'guardians.webp')
+if (encode) {
+  execFileSync(
+    'ffmpeg',
+    [
+      '-nostdin', '-v', 'error', '-y', '-i', resolve('art-source', 'guardians.png'),
+      '-vf', 'scale=384:384:flags=lanczos', '-c:v', 'libwebp', '-quality', '88', '-compression_level', '5', party,
+    ],
+    { windowsHide: true },
+  )
+}
+const sprites = readFileSync(party)
+const [sw, sh, transparent] = webp(sprites)
+if (sw !== 384 || sh !== 384 || !transparent) throw new Error('守护英雄缩略图尺寸或透明通道不匹配')
+bytes += sprites.length
+// 战场的双式沿用活动立绘的独立小图，只有魔王郭出战才解码。
+for (const [name, width, height] of [['king', 288, 288], ['king-awm', 360, 240]] as const) {
+  const path = resolve(thumbs, `${name}.webp`)
+  if (encode) {
+    execFileSync('ffmpeg', [
+      '-nostdin', '-v', 'error', '-y', '-i', resolve('art-source', `${name}.png`),
+      '-vf', `scale=${width}:${height}:flags=lanczos`, '-c:v', 'libwebp', '-quality', '85',
+      '-compression_level','5', path,
+    ], { windowsHide:true })
+  }
+  const sprite = readFileSync(path)
+  const [w,h,alpha] = webp(sprite)
+  if(w !== width || h !== height || !alpha) throw new Error(`${name} 英雄技能图不匹配`)
+  bytes += sprite.length
+}
 // 营地的单个入口使用小图，进入收藏室后才需要整张奖章图集。
 const lamp = resolve(thumbs, 'medal-lamp.webp')
 if (encode) {
