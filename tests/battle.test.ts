@@ -54,6 +54,20 @@ const light = { op: 'light', site: 0 } as const
 const crystal = { hp: 10, gold: 45 }
 
 describe('建造与出售', () => {
+  it('卖掉最后一座能清障的塔才解除集火，已发射的子弹继续结算', () => {
+    const battle = new Battle(LEVELS[0])
+    const target = { type: 'crystal', site: 8 } as const
+    accept(battle, { ...pod, site: 2 }, { ...pod, site: 6 }, { op: 'focus', target }, launch)
+    advance(battle, 1)
+    expect(battle.shots).toHaveLength(2)
+    accept(battle, { op: 'sell', site: 2 })
+    expect(battle.focus).toEqual(target)
+    accept(battle, { op: 'sell', site: 6 })
+    expect(battle.focus).toBeNull()
+    advance(battle, 30)
+    expect(battle.crystals.find((c) => c.site === target.site)?.hp).toBe(128 - 2 * 16)
+  })
+
   it.each(['pod', 'nut', 'bell'] as const)(
     '%s 逐次扣款，布阵全退，开波后按总投入的四分之三向下取整',
     (kind) => {

@@ -189,6 +189,10 @@ export class Battle implements Combat {
           const amount = this.refund(site)
           this.gold += amount
           this.towers.splice(this.towers.indexOf(tower), 1)
+          if (this.focus?.type === 'crystal') {
+            const crystal = this.resolve(this.focus)
+            if (!crystal || !this.towers.some((ally) => inRange(ally, crystal))) this.focus = null
+          }
           this.events.push({ type: 'sell', x, y, site, tower: kind, amount })
         } else {
           if (kind === 'fan') return '风车苔常驻加速，请点亮攻击塔'
