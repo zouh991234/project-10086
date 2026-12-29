@@ -8,15 +8,17 @@ last_updated: "2026-12-29"
 
 # 《芽灯小队》Windows 试玩版
 
-> 版本: v1.2 | 状态: 0.4.0 历史验收 | 维护人: Project 10086 制作组 | 最后更新: 2026/12/29
+> 版本: v1.3 | 状态: 试玩 | 维护人: Project 10086 制作组 | 最后更新: 2026/12/29
 
-将 `yadeng-xiaodui.exe` 和 `WebView2Loader.dll` 放在同一目录，双击程序。电脑须已有 [Microsoft Edge WebView2 Runtime](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/distribution)。游戏内置关卡和素材，运行时无需启动开发服务器。当前只构建未签名的 x64 程序，不生成安装包。
+**0.5.0 提供未签名的 Windows x64 便携试玩版。** 解压后保留同目录的 `yadeng-xiaodui.exe`、`WebView2Loader.dll` 和 `THIRD-PARTY-NOTICES.txt`，双击 EXE。电脑须已有 [Microsoft Edge WebView2 Runtime](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/distribution)。关卡、插画与战斗都在本机运行，游客可直接游玩。安装包和签名仍待完成。
+
+[账号包](windows-account.md)可通过同一游戏账号在 Web 和 Windows 间同步最高星、奖章与佩戴状态。退出程序后需重新登录。战斗断点、声音设置和教学标记留在各自设备，详见[存档说明](../development/saves.md)。
 
 窗口默认 1280 × 720，可拖动边缘调整，最小 800 × 450。[全屏按键](../../src-tauri/src/fullscreen.js)由窗口预先注册。F11 切换全屏，全屏时 Esc 只退回窗口，窗口模式下的 Esc 沿用游戏的取消选择、暂停和关闭弹窗操作。
 
 ## 在仓库根构建
 
-先按[发布手册](../operations/release.md)准备 Web 依赖。以下命令适用于已配置 Rust GNU、MinGW-w64 和本地 Cargo 依赖缓存的 Windows PowerShell。运行前确认 `gcc.exe`、`ar.exe`、`windres.exe` 可用。Tauri 的[官方 Windows 环境](https://v2.tauri.app/start/prerequisites/)使用 Microsoft C++ Build Tools，下面给出本项目的 GNU 构建路径。
+先按[发布手册](../operations/release.md)准备 Web 依赖。以下命令适用于已配置 Rust GNU、MinGW-w64 和本地 Cargo 依赖缓存的 Windows PowerShell。运行前确认 `gcc.exe`、`ar.exe`、`windres.exe` 可用。Tauri 的[官方 Windows 环境](https://v2.tauri.app/start/prerequisites/)使用 Microsoft C++ Build Tools，下面给出本项目的 GNU 构建路径。未设置 `YADENG_ACCOUNT_URL` 时生成单机包。需要联机时按[账号包构建说明](windows-account.md)单独配置和测试。
 
 ```powershell
 npm.cmd run build
@@ -31,27 +33,27 @@ Get-Item -LiteralPath src-tauri/target/release/yadeng-xiaodui.exe, src-tauri/tar
 ## 宿主边界
 
 - [Tauri 配置](../../src-tauri/tauri.conf.json)将 `../dist` 嵌入程序。Rust 管理窗口，WebView2 执行与 Web 版相同的 TypeScript 构建并绘制 Canvas。两端共用战斗规则，帧率需在相同关卡和输入下分别测量。
-- [窗口入口](../../src-tauri/src/main.rs)仅允许导航到内置游戏首页，拒绝新窗口和下载。按[窗口权限](https://v2.tauri.app/security/capabilities/)和[内容安全策略](https://v2.tauri.app/security/csp/)限制访问，不向游戏开放文件、进程或网络接口。界面保留塔位坐标和图集裁片所需的行内样式。
+- [窗口入口](../../src-tauri/src/main.rs)仅允许导航到内置游戏首页，拒绝新窗口和下载。按[窗口权限](https://v2.tauri.app/security/capabilities/)和[内容安全策略](https://v2.tauri.app/security/csp/)限制文件、进程与网络访问。账号包仅为主窗口提供固定账号命令，由 Rust 访问打包时指定的 HTTPS 服务。界面保留塔位坐标和图集裁片所需的行内样式。
 - 进度保存在 WebView2 的本地存储中，与普通浏览器分开。升级时保留应用标识 `app.project10086.sprout` 和本地来源 `https://tauri.localhost/`。更改 [useHttpsScheme](https://v2.tauri.app/reference/config/#usehttpsscheme) 会切换存储来源，原进度可能无法读取。
 - [程序图标](../../src-tauri/icons/icon.ico)取自[角色原图](../../art-source/actors.png)的飞鼠栗栗。以左上角为原点，从 (36, 836) 裁取 381 × 385 像素，左右各补 2 像素透明边，导出 256、64、48、32、16 像素图层。
 
 ## 验收与排查
 
-1. 在独立目录只保留程序和加载库。断网启动，核对中文、图标、声音、关卡与设置。若提示缺少加载库，恢复同一构建的 DLL。若机器缺少运行时，按[运行时分发说明](https://v2.tauri.app/distribute/windows-installer/)单独准备，加载库不能代替运行时。
+1. 将便携版完整解压到独立目录。断网启动，核对中文、图标、声音、关卡与设置。若提示缺少加载库，恢复同一构建的 DLL。若机器缺少运行时，按[运行时分发说明](https://v2.tauri.app/distribute/windows-installer/)单独准备，加载库不能代替运行时。
 2. 在 100%、125% 和 150% 系统缩放下反复缩放窗口、切换全屏。确认点击命中、Esc 单次操作和切回桌面暂停，恢复后没有补算敌人移动。
 3. 完成胜负各一局，调整音量，退出重启后核对星级和设置。按[验收矩阵](../testing/acceptance.md)另测冷启动、密集波帧时间和连续重开内存。构建成功只说明程序已生成。
 4. 安装、覆盖升级、回退与签名另行验证。回退前备份进度，旧版本无法识别新存档时停止降级。
 
 ## 真实窗口回归与性能取样
 
-安装[固定版本的 Playwright](../../tests/browser/requirements.txt) 后，从仓库根依次运行。默认使用 `src-tauri/target/release`，也可在脚本名后传入仅含 EXE 和加载库的目录。取样期间让游戏保持前台，避免同时编译、录屏或执行其他性能测试。
+安装[固定版本的 Playwright](../../tests/browser/requirements.txt) 后，从仓库根依次运行。示例指向 0.5.0 交付目录，省略目录时使用 `src-tauri/target/release`。取样期间让游戏保持前台，避免同时编译、录屏或执行其他性能测试。
 
 ```powershell
-python -B -X utf8 tests/browser/windows.py --evidence test-results/windows-smoke-04
-python -B -X utf8 tests/browser/windows.py --performance --evidence test-results/windows-final-04
+python -B -X utf8 tests/browser/windows.py outputs/v0.5.0/Windows --evidence test-results/windows05-smoke-repeat
+python -B -X utf8 tests/browser/windows.py outputs/v0.5.0/Windows --performance --evidence test-results/windows05-performance-repeat
 ```
 
-[窗口脚本](../../tests/browser/windows.py)只给本次启动的 WebView2 指定临时用户目录和本机回环调试端口。常规回归检查开局、建塔扣费、开波、暂停、F11、Esc 和返回营地。性能模式另存 `performance.json` 和截图。上面两条命令分别指定 0.4.0 的回归与性能证据目录，再次取样时更换 `--evidence` 目录以保留原记录。
+[窗口脚本](../../tests/browser/windows.py)只给本次启动的 WebView2 指定临时用户目录和本机回环调试端口。常规回归检查开局、建塔扣费、开波、暂停、F11、Esc 和返回营地。性能模式另存 `performance.json` 和截图。再次取样时更换 `--evidence` 目录以保留原记录。
 
 | 项目 | 取样方法与读数含义 |
 | --- | --- |
@@ -61,7 +63,23 @@ python -B -X utf8 tests/browser/windows.py --performance --evidence test-results
 | 连续重开 | 预热后与重开第 1、5、10 次分别回到空场布阵，等过场结束、强制 GC 后记录 JS 已用堆、DOM 节点和监听器。JS 堆仅覆盖脚本运行时，不能据此推算进程总内存、显存或长期泄漏。 |
 | 退出续玩 | 双倍速打碎第 9 号塔位蜜晶，保存回营并正常关闭窗口。用同一隔离目录重启 EXE，检查波次、步号、塔位、金币、萤火和倍速，再确认战斗继续推进。 |
 
-### 0.4.0 便携版实测
+### 0.5.0 便携版实测
+
+Windows 11、WebView2 154.0.4258.37 实窗通过开局、暂停、F11 全屏、Esc 退回窗口和重启续玩检查。交付目录 `outputs/v0.5.0/Windows` 的 EXE 为 22,451,712 字节，SHA-256 前 12 位 `c8149cb5ac87` 与 `test-results/windows05-performance/performance.json` 一致。[Web 与 EXE 联机验收](windows-account.md)另列。
+
+Playwright 1.62.0 驱动前台窗口，内容区 1280 × 720 CSS 像素，144 DPI，设备像素比 1.5，画布 1920 × 1080。Canvas 2D 和 GPU 合成均已启用。
+
+| 观察项 | 读数 |
+| --- | --- |
+| 菜单可点击时间上界 | 首次 1,131.3 ms，重启 734.1 ms。页面首次内容绘制分别为 96 和 148 ms |
+| 晴风草甸第一波 | 10 秒内 1,200 个帧间隔，每秒 120 次回调。间隔 P50 / P95 为 8.3 / 8.4 ms，最大 8.9 ms。回调同步耗时 P95 为 0.5 ms |
+| 点击与暂停 | 10 次点击至下一帧确认状态切换的 P50 / P95 为 3.15 / 4 ms。暂停 2,001.2 ms 内页面 RAF 回调 0 次 |
+| 重开后强制 GC | 基线、第 1、5、10 次的 JS 已用堆依次为 3.025、3.077、3.139、3.229 MiB，累计增加 0.204 MiB。DOM 节点从 212 增至 214 后保持稳定，文档 1 份，监听器 69 个 |
+| 关闭后再打开 | 首波第 113 步保存，重启读回同一步，2× 续玩后推进至第 176 步。135 金、1 枚萤火、第 3 号塔位一级豆荚与第 9 号空塔位均保留 |
+
+性能取样仅覆盖本机首波与短时重开。RAF 回调频率不能代表显示器实际呈现帧数。密集波、不同缩放、长时内存、安装与覆盖升级仍需单独验证。
+
+### 0.4.0 便携版历史对照
 
 **本机真实窗口冒烟和性能脚本通过。** [0.4.0 验收记录](../testing/0.4.0.md)使用的便携版 EXE 的 SHA-256 前 12 位为 `16db43001aa4`。本表来自 `test-results/windows-final-04/performance.json`，不与较早的同版本程序合并。
 
@@ -81,6 +99,4 @@ python -B -X utf8 tests/browser/windows.py --performance --evidence test-results
 
 | 日期 | 版本 | 修改内容 |
 | --- | --- | --- |
-| 2026/12/29 | v1.2 | 切换到 0.4.0 成品 EXE 的真实窗口证据，更新取样目录、首波、点击、重开和重启续玩读数。 |
-| 2026/12/29 | v1.1 | 增加真实窗口性能取样、重开和退出续玩的复现方法及 v0.4.0 实测结果。 |
-| 2026/12/29 | v1.0 | 记录 Windows 本地构建、窗口按键、存档来源和验收方法。 |
+| 2026/12/29 | v1.3 | 记录构建、全屏按键、账号与本机存档边界，补充 0.5.0 实窗性能及重启续玩结果，保留 0.4.0 对照。 |
