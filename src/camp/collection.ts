@@ -189,14 +189,14 @@ export function applyCollection(c: Collection, action: CollectionAction, nowMs: 
     case 'charge': {
       // 确认时携带弹窗打开前的档案版本。重复点击或别页已改档，必须重新确认。
       if (action.revision !== c.revision) return fail('小队记录已更新，请重新确认')
-      if (!CHARGE_AMOUNTS.some((amount) => amount === action.amount)) return fail('请选择有效的模拟档位')
+      if (!CHARGE_AMOUNTS.some((amount) => amount === action.amount)) return fail('请选择有效的礼包')
       if (c.firstGift && level === maxLevel) return fail('已达到贵族 V10')
       const points = c.points + action.amount
       const next = nobleLevel({ ...c, points })
       const gained = next - level
       const gift = c.firstGift ? '' : '，金色英雄魔王郭已加入小队'
       const bonus = gained ? `，升至 V${next}，星露 +${gained}` : ''
-      return commit({ points, firstGift: true }, `模拟充值成功，不扣费${gift}${bonus}`, gained)
+      return commit({ points, firstGift: true }, `礼包已领取${gift}${bonus}`, gained)
     }
     case 'redeem': {
       if (typeof action.code !== 'string' || action.code.trim().toUpperCase() !== V10_CODE)
@@ -233,7 +233,7 @@ export function applyCollection(c: Collection, action: CollectionAction, nowMs: 
       const { active, available } = cardStatus(c, nowMs)
       if (active) return fail('月卡仍在生效中')
       const backfill = available ? `，补领上期星露 +${available}` : ''
-      return commit({ card: { start: day, claimed: 0 } }, `模拟月卡已免费开通${backfill}`, available)
+      return commit({ card: { start: day, claimed: 0 } }, `星露月卡已免费开通${backfill}`, available)
     }
     case 'claimCard': {
       if (!c.card) return fail('尚未开通月卡')

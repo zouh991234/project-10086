@@ -1,7 +1,7 @@
 // 构建时在文件头写入 release 和 entries。缓存名称同时区分目录和版本。
 const scope = self.registration.scope
 if (scope === `${self.location.origin}/` || scope !== new URL('./', self.location.href).href) {
-  throw new Error('离线试玩只支持独立子目录')
+  throw new Error('离线游戏只支持独立子目录')
 }
 const prefix = `yadeng-offline:${encodeURIComponent(scope)}:`
 const cacheName = prefix + release

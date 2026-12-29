@@ -210,7 +210,7 @@ def switch(page: Page, neighbor: Page, server, url: str, version: str, saved: di
     assert prior.evaluate("(async () => !!(await navigator.serviceWorker.ready).waiting)()")
     prior.locator(".home [data-act=settings]").click()
     prior.locator("#offline-apply").click()
-    expect(prior.locator("#offline-status")).to_contain_text("请先关闭其他试玩页面")
+    expect(prior.locator("#offline-status")).to_contain_text("请先关闭其他游戏页面")
     expect(prior.locator('[name="test-version"]')).to_have_attribute("content", old)
     page.close()
     prior.close()

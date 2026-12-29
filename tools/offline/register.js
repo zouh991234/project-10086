@@ -33,16 +33,16 @@ function watch(registration) {
     if (pending || !registration.waiting || !document.querySelector('#game.camp #offline-status')) return
     pending = registration.waiting
     report('正在切换新版…')
-    timeout = setTimeout(() => stop('新版已就绪，关闭所有试玩页面后重开即可更新'), 6000)
+    timeout = setTimeout(() => stop('新版已就绪，关闭所有游戏页面后重开即可更新'), 6000)
     try {
       pending.postMessage('update-from-camp')
     } catch {
-      stop('更新状态已变化，请关闭试玩窗口后重开')
+      stop('更新状态已变化，请关闭游戏窗口后重开')
     }
   })
   navigator.serviceWorker.addEventListener('message', (event) => {
     if (event.source === pending && event.data === 'other-game-open')
-      stop('请先关闭其他试玩页面，再点更新')
+      stop('请先关闭其他游戏页面，再点更新')
   })
   navigator.serviceWorker.addEventListener('controllerchange', () => {
     if (!pending || navigator.serviceWorker.controller !== pending) return
@@ -88,7 +88,7 @@ if (
       .then(watch)
       .catch((error) => {
         report('离线包未就绪，请联网重开')
-        console.warn('未能启用离线试玩', error)
+        console.warn('未能启用离线关卡', error)
       })
   })
 }
