@@ -1,9 +1,14 @@
+import type { HeroId } from '../core/hero'
 import type { Level } from '../core/types'
 import { frames, type Pictures } from '../rendering/atlas'
 
 // 每关只解码这局实际会用的图集，选关预览单独用缩略图。
-export function battleArt(level: Level) {
-  const keys = new Set(['actors', 'ranks', 'tokens', 'lili', level.map])
+export function battleArt(level: Level, leader?: HeroId) {
+  const keys = new Set(['actors', 'ranks', 'tokens', 'thumbs/guardians', 'guardians-cast', 'guardians-hurt', level.map])
+  if (leader === 'king') {
+    keys.add('thumbs/king')
+    keys.add('thumbs/king-awm')
+  }
   if (level.theme === '月露菌林') keys.add('relays')
   for (const kind of level.available) keys.add(frames[kind][0])
   for (const wave of level.waves) {
@@ -16,11 +21,11 @@ export function battleArt(level: Level) {
   return [...keys]
 }
 
-// drawHero、drawEnemy 在动作图未到时能直接画静态角色。升塔和精英会用到 ranks，必须先备齐。
-const motionSheets = new Set(['lili', 'stride', 'springs', 'wings'])
+// 英雄与小兽在动作图未到时先画站姿，高清英雄与海报仅在打开相关面板时加载。
+const motionSheets = new Set(['guardians-cast', 'guardians-hurt', 'thumbs/king', 'thumbs/king-awm', 'stride', 'springs', 'wings'])
 
-export function battleLayers(level: Level) {
-  const all = battleArt(level)
+export function battleLayers(level: Level, leader?: HeroId) {
+  const all = battleArt(level, leader)
   const required = all.filter((name) => !motionSheets.has(name))
   const motion = all.filter((name) => motionSheets.has(name))
   return { all, required, motion }

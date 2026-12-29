@@ -25,12 +25,18 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-test('每关在动作图到达前能画出所有塔级、敌人和栗栗的静态姿态', () => {
-  expect(battleLayers(LEVELS[0]).motion).toEqual(['lili', 'stride'])
+test('每关在动作图到达前能画出所有塔级、敌人和出战英雄的静态姿态', () => {
+  expect(battleLayers(LEVELS[0]).motion).toEqual(['guardians-cast', 'guardians-hurt', 'stride'])
+  const king = battleLayers(LEVELS[0],'king')
+  expect(king.required).toEqual(battleLayers(LEVELS[0],'guo').required)
+  expect(king.motion).toContain('thumbs/king')
+  expect(king.motion).toContain('thumbs/king-awm')
   for (const level of LEVELS) {
     const { required, motion } = battleLayers(level)
     expect([...required, ...motion].sort()).toEqual(battleArt(level).sort())
-    for (const key of [level.map, 'tokens', frames.hero[0], frames.happy[0], frames.worried[0]])
+    for (const key of ['king', 'king-awm', 'coronation', 'royal-title', 'guardians'])
+      expect(battleArt(level)).not.toContain(key)
+    for (const key of [level.map, 'tokens', 'thumbs/guardians', frames.hero[0], frames.happy[0], frames.worried[0]])
       expect(required).toContain(key)
     for (const kind of level.available)
       for (const grade of [1, 2, 3] as const) expect(required).toContain(frames[towerArt(kind, grade)][0])

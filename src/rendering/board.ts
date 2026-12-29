@@ -1,5 +1,6 @@
 import { lightTargets } from '../core/abilities'
 import { ENEMIES, TOWERS } from '../core/content'
+import type { HeroId } from '../core/hero'
 import { Path } from '../core/path'
 import {
   type Combat,
@@ -15,6 +16,7 @@ import { drawCrystal, drawEnemy, drawHero, drawStump, drawTower } from './actors
 import { drawSprite, type Pictures } from './atlas'
 import { drawShots } from './effects'
 import { arrangeBars } from './health-bars'
+import { drawHeroEffects } from './hero-effects'
 import { previewLinks } from './link-preview'
 import { drawMarshTrail } from './marsh-trail'
 import { drawMillEntrance, millEntrance } from './mill-entrance'
@@ -60,6 +62,7 @@ export class Board {
   constructor(
     private readonly level: Level,
     private readonly art: Pictures,
+    private readonly leader?: HeroId,
   ) {
     this.paths = level.paths.map((points) => new Path(points))
     this.entrance = millEntrance(level)
@@ -213,7 +216,7 @@ export class Board {
     for (const crystal of game.crystals)
       drawCrystal(c, this.art, v.project(crystal), u, crystal, game, time)
     for (const tower of game.towers) drawTower(c, this.art, v, tower, game.tick, time)
-    drawHero(c, this.art, v, game, time, hurt)
+    drawHero(c, this.art, v, game, time, hurt, this.leader)
     const actors = game.enemies.map((enemy) => ({
       enemy,
       pos: this.position(v, enemy, fraction),
@@ -224,6 +227,12 @@ export class Board {
     )
     for (const { enemy, pos } of actors) drawEnemy(c, this.art, v, enemy, game, time, pos.direction, pos)
     drawShots(c, game, v)
+    if (game.hero?.last) {
+      const path = this.level.paths[0]
+      const origin = v.project(path[path.length - 1])
+      origin.y -= 42 * u
+      drawHeroEffects(c, game, v, origin, fraction, time === 0, actors)
+    }
     if (this.layout !== v) {
       this.sites = this.level.sites.map((site) => v.project(site))
       this.layout = v
