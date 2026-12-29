@@ -3,16 +3,16 @@ scope: "芽灯小队 Windows x64 本地构建、运行与验收"
 keywords: ["Windows", "Tauri", "WebView2", "MinGW", "全屏", "存档", "帧间隔", "JS 堆"]
 module: "桌面端"
 triggers: "生成 Windows 试玩版、排查窗口和存档问题、准备桌面验收时"
-last_updated: "2026-12-29"
+last_updated: "2026-12-30"
 ---
 
 # 《芽灯小队》Windows 试玩版
 
-> 版本: v1.5 | 状态: 试玩 | 维护人: Project 10086 制作组 | 最后更新: 2026/12/29
+> 版本: v1.6 | 状态: 试玩 | 维护人: Project 10086 制作组 | 最后更新: 2026/12/30
 
-**0.5.3 提供未签名的 Windows x64 便携试玩版。** 解压后保留同目录的 `yadeng-xiaodui.exe`、`WebView2Loader.dll` 和 `THIRD-PARTY-NOTICES.txt`，双击 EXE。电脑须已有 [Microsoft Edge WebView2 Runtime](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/distribution)。关卡、插画与战斗都在本机运行，游客可直接游玩。安装包和签名仍待完成。
+**0.6.0 提供未签名的 Windows x64 便携试玩版。** 解压后保留同目录的 `yadeng-xiaodui.exe`、`WebView2Loader.dll` 和 `THIRD-PARTY-NOTICES.txt`，双击 EXE。电脑须已有 [Microsoft Edge WebView2 Runtime](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/distribution)。关卡、插画与战斗都在本机运行，游客可直接游玩。安装包和签名仍待完成。
 
-[账号包](windows-account.md)可通过同一游戏账号在 Web 和 Windows 间同步最高星、奖章与佩戴状态。退出程序后需重新登录。战斗断点、声音设置和教学标记留在各自设备，详见[存档说明](../development/saves.md)。
+[账号包](windows-account.md)可通过同一游戏账号在 Web 和 Windows 间同步最高星、奖章与佩戴状态。退出程序后需重新登录。战斗断点、英雄、贵族、星露、名片框、声音设置和教学标记留在各自设备，详见[存档说明](../development/saves.md)。
 
 窗口默认 1280 × 720，可拖动边缘调整，最小 800 × 450。[全屏按键](../../src-tauri/src/fullscreen.js)由窗口预先注册。F11 切换全屏，全屏时 Esc 只退回窗口，窗口模式下的 Esc 沿用游戏的取消选择、暂停和关闭弹窗操作。
 
@@ -44,6 +44,13 @@ Get-Item -LiteralPath src-tauri/target/release/yadeng-xiaodui.exe, src-tauri/tar
 3. 完成胜负各一局，调整音量，退出重启后核对星级和设置。按[验收矩阵](../testing/acceptance.md)另测冷启动、密集波帧时间和连续重开内存。构建成功只说明程序已生成。
 4. 安装、覆盖升级、回退与签名另行验证。回退前备份进度，旧版本无法识别新存档时停止降级。
 
+## 0.6.0 Windows x64 便携包
+
+- `06006b5` 附带账号入口的构建使用锁定依赖离线编译。前序候选单机、账号两种编译模式各过相同的 8 个 Rust 测试。最终核对 242 个 Cargo 依赖与 163 份不同声明，未决 0。EXE、DLL、中文说明和声明四份均从 ZIP 解压并逐个比对原件。EXE 23,147,520 字节，SHA-256 前 12 位 `cf916a926465`。ZIP 15,248,962 字节，前 12 位 `cfff4b8fa485`。
+- Windows 11 10.0.26300、Radeon 880M、WebView2 154.0.4258.37，内容区和画布均为 1280 × 720，96 DPI。实际运行解压后的 EXE，切 AWM 海报、免费领取、设为出战、建豆荚，M14 发动后下一式变为 AWM。暂停、F11、Esc、回营保存与页面重载后仍是魔王郭和 AWM。未使用线上账号注册。
+- 另一组首次启动到按钮可操作上界 796.2 ms，首次内容绘制 104 ms。重启分别 830 ms 和 164 ms。首波 10.001 秒，1,199 个间隔，119.99 FPS，帧间隔 P95 为 8.4 ms，回调 P95 为 0.4 ms，无超过 33.3 ms 的样本。按十次空木台，点击到下一帧的 P50 / P95 为 2.65 / 9.7 ms。暂停 2.004 秒记录 0 次页面 RAF 回调。
+- 强制回收后，重开第 0、1、5、10 次 JS 堆为 3.478、3.671、3.717、3.818 MiB，节点 254、256、256、256，监听器 78、78、78、79。短期堆读数上升，不能据此判断长期泄漏。独立双倍速对局在第 113 步保存，真正退出并重新启动后继续到 164 步。完整验收与包边界见[0.6.0](../testing/0.6.0.md)。
+
 ## 0.5.3 的 Windows x64 试玩
 
 - 以 `fd53445` 构建。使用已锁定的 GNU 工具链离线编译。独立游客模式和指定试玩账号服务的模式各过 8 个 Rust 测试。两组使用同一套用例。
@@ -59,11 +66,11 @@ Windows 11 10.0.26300，AMD Radeon 880M，WebView2 154.0.4258.37，96 DPI、DPR 
 
 ## 真实窗口回归与性能取样
 
-安装[固定版本的 Playwright](../../tests/browser/requirements.txt) 后，从仓库根依次运行。示例指向 0.5.3 交付目录，省略目录时使用 `src-tauri/target/release`。取样期间让游戏保持前台，避免同时编译、录屏或执行其他性能测试。
+安装[固定版本的 Playwright](../../tests/browser/requirements.txt) 后，从仓库根依次运行。示例指向 0.6.0 交付目录，省略目录时使用 `src-tauri/target/release`。取样期间让游戏保持前台，避免同时编译、录屏或执行其他性能测试。
 
 ```powershell
-python -B -X utf8 tests/browser/windows.py outputs/v0.5.3/Windows --evidence test-results/windows53-smoke-repeat
-python -B -X utf8 tests/browser/windows.py outputs/v0.5.3/Windows --performance --evidence test-results/windows53-performance-repeat
+python -B -X utf8 tests/browser/windows.py outputs/v0.6.0/Windows --evidence test-results/windows60-smoke-repeat
+python -B -X utf8 tests/browser/windows.py outputs/v0.6.0/Windows --performance --evidence test-results/windows60-performance-repeat
 ```
 
 [窗口脚本](../../tests/browser/windows.py)只给本次启动的 WebView2 指定临时用户目录和本机回环调试端口。常规回归检查开局、建塔扣费、开波、暂停、F11、Esc 和返回营地。性能模式另存 `performance.json` 和截图。再次取样时更换 `--evidence` 目录以保留原记录。
@@ -72,7 +79,7 @@ python -B -X utf8 tests/browser/windows.py outputs/v0.5.3/Windows --performance 
 | --- | --- |
 | 启动 | 从启动 EXE 到首次确认营地主按钮可点击，包含自动化连接与检查时间，记录为上界。分别报告空白用户目录首次启动和同一目录再次启动。页面首次内容绘制以页面导航为起点。 |
 | 第一波 | 窗口内容区为 1280 × 720 CSS 像素，记录系统 DPI、设备像素比和画布像素。晴风草甸第 3、4 号塔位建豆荚，原速预热 1 秒后采 10 秒。相邻游戏 RAF 时间戳之差用于计算 P50、P95 和超过 33.3 ms 的占比。FPS 为间隔数除以累计间隔秒数。 |
-| 点击和暂停 | 另开一局，点击豆荚卡片 10 次，记录从点击事件时间戳到下一次 RAF 确认选中状态切换的时间。这是软件估算，未包含显示器呈现。暂停后另取 2 秒统计页面 RAF 回调次数和同步耗时。 |
+| 点击和暂停 | 另开一局，连续点空木台 10 次，记录从点击事件时间戳到下一次 RAF 确认选中状态切换的时间。这是软件估算，未包含显示器呈现。暂停后另取 2 秒统计页面 RAF 回调次数和同步耗时。 |
 | 连续重开 | 默认记录预热后与重开第 1、5、10 次。增加 `--restarts` 时加测每 30 次与末次。各次回到空场布阵，等过场结束、强制 GC 后记录 JS 已用堆、DOM 节点和监听器。JS 堆仅覆盖脚本运行时，不能据此推算进程总内存、显存或长期泄漏。 |
 | 退出续玩 | 双倍速打碎第 9 号塔位蜜晶，保存回营并正常关闭窗口。用同一隔离目录重启 EXE，检查波次、步号、塔位、金币、萤火和倍速，再确认战斗继续推进。 |
 
@@ -118,6 +125,7 @@ Playwright 1.62.0 驱动前台窗口，内容区 1280 × 720 CSS 像素，144 DP
 
 | 日期 | 版本 | 修改内容 |
 | --- | --- | --- |
+| 2026/12/30 | v1.6 | 补入 0.6.0 解压实测、技能断点和性能取样。 |
 | 2026/12/29 | v1.5 | 记录 0.5.3 便携包校验、两种编译模式、窗口操作、续玩与 120 次重开。 |
 | 2026/12/29 | v1.4 | 记录 0.5.1 账号便携包运行、按键和性能实测。 |
 | 2026/12/29 | v1.3 | 记录构建、全屏按键、账号与本机存档边界，补充 0.5.0 实窗性能及重启续玩结果，保留 0.4.0 对照。 |

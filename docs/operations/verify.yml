@@ -62,6 +62,9 @@ jobs:
           npm run test:picker
           npm run test:heroes
           npm run test:festival
+          npm run test:story
+          npm run test:lesson
+          npm run balance:lesson
           npm run test:nobility
           npm run test:camp-accounts
           npm run test:shortcuts
