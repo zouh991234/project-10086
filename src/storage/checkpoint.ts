@@ -114,6 +114,7 @@ export class Checkpoints {
   warning = ''
   watchWarning = ''
   private previous: string | null | undefined = null
+  private savedTracking?: string
   // 原文用来发现别页改动。即使同关同种子，只有恢复或写入成功的那一局才能清理它。
   private owner?: Battle
 
@@ -159,6 +160,7 @@ export class Checkpoints {
         this.watchWarning = '无法读取追踪记录，可在暂停时重新选择奖章'
       }
     }
+    this.savedTracking = run?.tracking
     return run
   }
 
@@ -202,10 +204,15 @@ export class Checkpoints {
     }
     try {
       if (raw !== this.previous) this.port.setItem(RUN_KEY, raw)
+      const replaceWatch = game !== this.owner || tracking !== this.savedTracking || this.watchWarning
       this.previous = raw
       this.owner = game
       this.warning = ''
-      this.saveWatch(tracking && `${level.id}:${tracking}`)
+      // 其他标签只切换了追踪时，普通自动存档不能把它改回旧选择。
+      if (replaceWatch) {
+        this.saveWatch(tracking && `${level.id}:${tracking}`)
+        if (!this.watchWarning) this.savedTracking = tracking
+      }
     } catch {
       this.warning =
         this.owner && this.owner !== game
@@ -222,6 +229,7 @@ export class Checkpoints {
       this.owner = undefined
       this.warning = ''
       this.saveWatch()
+      this.savedTracking = undefined
     } catch {
       this.warning = '无法清除战斗进度，请检查本机存储'
     }

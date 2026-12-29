@@ -228,6 +228,7 @@ function showGallery(selected?: string) {
   const album = players.slot.album
   shelf = {
     ...shelf,
+    challengeLevel: selected === shelf.selected ? shelf.challengeLevel : undefined,
     selected,
     recent: session ? awards : undefined,
     equipped: album.equipped ?? undefined,
@@ -298,7 +299,7 @@ async function play(i: number, restore?: ReturnType<Checkpoints['load']>, track?
           awards = slot.album.award(progress.profile.stars, session.game)
           const watched = session.tracking
           const target = awards.findIndex(({ id }) => id === watched)
-          if (target > 0) awards.unshift(...awards.splice(target, 1))
+          if (target > 0 && awards[0].tier !== 'prism') awards.unshift(...awards.splice(target, 1))
           if (slot.user) void syncPlayer()
         }
         showResult()
@@ -431,10 +432,18 @@ game.addEventListener('click', (event) => {
       const level = panel.querySelector<HTMLSelectElement>('#medal-stage')?.value ?? control.dataset.level
       return startSelected(LEVELS.findIndex((l) => l.id === level), control.dataset.track)
     }
-    case 'start':
-      return saved
-        ? void play(LEVELS.indexOf(saved.game.level), saved)
-        : void play(nextLevel(progress.profile))
+    case 'start': {
+      if (!saved) return void play(nextLevel(progress.profile))
+      // 营地可能已经打开很久。另一页只换奖章时，旧版兼容的战斗断点原文甚至不会改变。
+      const current = checkpoints.load((level) => unlocked(LEVELS.indexOf(level), progress.profile))
+      if (!current || current.game.level !== saved.game.level) {
+        clearModal()
+        paintCamp()
+        if (!players.slot.warning) notice('续局已在其他页面更新，请重新选择')
+        return
+      }
+      return void play(LEVELS.indexOf(current.game.level), current)
+    }
     case 'levels':
       return show(stageSelect(progress.profile), 'levels')
     case 'guide':
@@ -516,7 +525,10 @@ panel.addEventListener('change', (event) => {
   if (modal === 'medals' && select.id === 'medal-stage') {
     const level = LEVELS.find((l) => l.id === select.value)
     const picture = panel.querySelector<HTMLImageElement>('.medal-portrait img')
-    if (level && picture) picture.src = `./art/thumbs/${level.map}.webp`
+    if (level && picture) {
+      shelf.challengeLevel = level.id
+      picture.src = `./art/thumbs/${level.map}.webp`
+    }
   }
 })
 panel.addEventListener('cancel', (event) => {

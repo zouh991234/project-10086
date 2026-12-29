@@ -25,6 +25,7 @@ export type GalleryState = {
   recent?: readonly MedalView[]
   equipped?: string
   openLevels: readonly string[]
+  challengeLevel?: string
 }
 
 const filters: Record<GalleryState['filter'], string> = {
@@ -157,11 +158,11 @@ function detail(item: MedalView, state: GalleryState) {
   const eligible = LEVELS.filter((level) => tracksLevel(item.id, level))
   const choices = eligible.filter((level) => state.openLevels.includes(level.id))
   const targeted = choices.length > 0
-  const level = choices[0] ?? eligible[0] ?? LEVELS.find((l) => l.id === item.levelId)
+  const level = choices.find((l) => l.id === state.challengeLevel) ?? choices[0] ?? eligible[0] ?? LEVELS.find((l) => l.id === item.levelId)
   const open = level && state.openLevels.includes(level.id)
   const stage = choices.length > 1
     ? `<label class="medal-stage">挑战关卡<select id="medal-stage" aria-label="挑战关卡">${choices.map((l) =>
-      `<option value="${l.id}">第 ${LEVELS.indexOf(l) + 1} 关 · ${escapeHtml(l.name)}</option>`).join('')}</select></label>`
+      `<option value="${l.id}"${l === level ? ' selected' : ''}>第 ${LEVELS.indexOf(l) + 1} 关 · ${escapeHtml(l.name)}</option>`).join('')}</select></label>`
     : targeted && !item.levelId
       ? `<div class="medal-stage-name">${pic('map')}第 ${LEVELS.indexOf(level) + 1} 关 · ${escapeHtml(level.name)}</div>`
       : ''

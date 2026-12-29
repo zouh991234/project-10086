@@ -122,6 +122,23 @@ test('追踪与断点分开保存，布阵与写入失败保留原目标，正�
   expect(store.data.has(key)).toBe(false)
 })
 
+test('相同战斗记录下，自动保存不改写另一页面刚选的奖章', () => {
+  const device = storage()
+  const first = new Checkpoints(device)
+  const game = opened()
+  first.save(game, 1, 'one-variety')
+  const stale = new Checkpoints(device)
+  const preview = stale.load()
+  if (!preview) throw new Error('缺少进度')
+  first.save(game, 1, 'honey-harvest')
+  expect(preview.tracking).toBe('one-variety')
+  stale.save(preview.game, 1, preview.tracking)
+  expect(new Checkpoints(device).load()?.tracking).toBe('honey-harvest')
+  first.save(game, 1)
+  stale.save(preview.game, 1, preview.tracking)
+  expect(new Checkpoints(device).load()?.tracking).toBeUndefined()
+})
+
 test('损坏或不可写的追踪不妨碍断点恢复，旧版声音写入不会带走目标', () => {
   const store = storage()
   const watch = 'project10086.watch'
