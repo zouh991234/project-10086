@@ -1,6 +1,6 @@
 {
   "name": "project-10086",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "description": "芽灯小队 · 单机塔防",
   "license": "UNLICENSED",
@@ -24,6 +24,8 @@
     "build": "npm run typecheck && vite build --base=./",
     "preview": "vite preview --host 127.0.0.1",
     "test:e2e": "python tests/browser/play.py",
+    "test:quality": "python tests/browser/quality.py",
+    "test:audio": "python tests/browser/audio.py",
     "test:perf": "python tests/browser/performance.py",
     "test:windows": "python tests/browser/windows.py",
     "build:editor": "vite build --config vite.editor.config.ts",
