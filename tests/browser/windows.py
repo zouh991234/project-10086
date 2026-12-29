@@ -125,9 +125,9 @@ def smoke(p: Page, evidence: Path) -> None:
     expect(p.locator('#panel-title')).to_have_text('休息一下')
     p.locator('.middle').click()
     p.keyboard.press('F11')
-    p.wait_for_function('document.fullscreenElement !== null')
+    expect(p.locator('html:fullscreen')).to_have_count(1)
     p.keyboard.press('Escape')
-    p.wait_for_function('document.fullscreenElement === null')
+    expect(p.locator('html:fullscreen')).to_have_count(0)
     assert not p.locator('#panel').is_visible()
     p.locator('[data-act=pause]').click()
     p.locator('[data-act=home]').click()
@@ -170,8 +170,10 @@ METER = """
     const when = e.timeStamp;
     raf(() => {
       const current = document.querySelector('[data-kind=pod]');
-      if (current?.getAttribute('aria-pressed') === expected)
+      if (current?.getAttribute('aria-pressed') === expected) {
         window.clickTimes.push(performance.now() - when);
+        document.documentElement.dataset.measuredClicks = String(window.clickTimes.length);
+      }
     });
   }, true);
 }
@@ -246,7 +248,7 @@ def restart_samples(p: Page) -> dict:
             # 在独立的一波测交互，避免点击和自动化轮询混入上面的帧间隔。
             for i in range(10):
                 controls.click('[data-kind=pod]')
-                p.wait_for_function('n => clickTimes.length === n', arg=i + 1)
+                expect(p.locator('html')).to_have_attribute('data-measured-clicks', str(i + 1))
         controls.click('[data-act=pause]')
     cdp.detach()
     clicks = [round(v, 3) for v in p.evaluate('clickTimes')]
