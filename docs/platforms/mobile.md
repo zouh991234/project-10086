@@ -8,9 +8,9 @@ last_updated: "2026-12-29"
 
 # 《芽灯小队》移动端实验工程
 
-> 版本: v1.0 | 状态: 当前实现 | 维护人: Project 10086 制作组 | 最后更新: 2026/12/29
+> 版本: v1.1 | 状态: 0.4.0 历史验收 | 维护人: Project 10086 制作组 | 最后更新: 2026/12/29
 
-**当前可生成 Android 和 iOS 工程，尚无可安装的 APK 或 IPA。** 两端都从仓库根的 `dist/` 复制同一份 Web 游戏，未配置开发服务器。手机上的离线启动、交互、性能和存档仍需实测。
+**0.4.0 的 Android、iOS 工程已同步并核对 Web 资源，尚无可安装的 APK 或 IPA。** 两端都复制仓库根的普通 `dist/`，不使用独立的[离线试玩包](offline.md)。手机上的离线启动、交互、性能和存档仍需实测。
 
 ## 生成和复查
 
@@ -25,7 +25,7 @@ npm --prefix mobile run verify
 
 - [独立锁文件](../../mobile/package-lock.json)固定 [Capacitor 9.2.1](https://github.com/ionic-team/capacitor/releases/tag/9.2.1) 的 CLI、Core 和两端运行库。依赖未变时可跳过第二条。更新游戏后要重新构建 Web 并同步。
 - [同步脚本](../../mobile/sync.mjs)首次运行通过 [cap add](https://capacitorjs.com/docs/cli/commands/add) 生成工程并复制资源，已有工程运行 [cap sync](https://capacitorjs.com/docs/cli/commands/sync)。脚本只为 CLI 子进程关闭遥测。两端应用名和内部标识来自[配置](../../mobile/capacitor.config.json)，分别为「芽灯小队」和 `app.project10086.sprout`，显示版本取自 [mobile/package.json](../../mobile/package.json)。
-- 同步结束自动校验。单独运行 `verify` 只读，检查应用名、内部标识、版本、本地依赖引用、资源文件清单和每个文件的内容。看到 Android、iOS 各一行「与 dist 逐字节一致」才算两端通过。CLI 生成的 `cordova.js` 和 `cordova_plugins.js` 应为空，单独校验。
+- 同步结束自动校验。单独运行 `verify` 只读，检查应用名、内部标识、版本、本地依赖引用、资源文件清单和每个文件的内容。看到 Android、iOS 各一行「与 dist 逐字节一致」才算两端资源校验通过。CLI 生成的 `cordova.js` 和 `cordova_plugins.js` 应为空，单独校验。
 
 | 平台 | 本机生成目录 | 游戏文件相对该目录的位置 |
 | --- | --- | --- |
@@ -34,12 +34,20 @@ npm --prefix mobile run verify
 
 原生工程和 `mobile/node_modules/` 都由本机生成。同步会替换工程里的网页和版本号，游戏改动应回到源文件。不要在生成目录放私钥、个人存档或需要长期保留的原生代码。
 
-## 本次验证
+## 0.4.0 资源验收
 
-2026-12-29 在 Windows、Node.js 24.9.0、npm 11.6.0 下，使用独立缓存按锁文件离线重装，分别完成首次生成、已有工程同步和单独校验。Web 构建从首轮 11 个文件更新为 12 个文件后，两端均重新同步并逐字节核对通过，共 2,674,475 字节。该数值只计游戏资源，后续以实际构建输出为准。临时在 Android 副本加入多余文件、在 iOS 副本的首页末尾添加一个字节，校验分别报错。恢复后再次同步和校验通过。
+2026/12/29 在 Windows、Node.js 24.9.0、npm 11.6.0 和 Capacitor 9.2.1 环境核对[0.4.0 候选构建](../testing/0.4.0.md)。字节数只统计复制到每个工程的 Web 游戏文件，不包含原生模板、系统运行库或安装包。
 
-- Android 生成的 Gradle 配置使用 Java 21、编译 SDK 37，最低 API 26。当前命令行 Java 为 8，未发现 Android Studio 或 Android SDK。没有执行 Gradle 编译。模板声明了网络权限，当前游戏资源取自包内，仍须验证断网冷启动。
-- iOS 默认 Swift Package Manager 在本机创建目录符号链接时返回 `EPERM`。采用 CLI 支持的 CocoaPods 模板，Podfile 通过相对路径引用本地 `@capacitor/ios`。本机没有 CocoaPods 和 Xcode，CLI 明确跳过 `pod install` 和 `xcodebuild clean`。只核对了 Xcode 工程、Podfile 和资源，未验证原生依赖安装或编译。
+| 平台 | 与普通 Web 构建逐字节核对 | 文件数 | 字节数 | 原生验收 |
+| --- | --- | ---: | ---: | --- |
+| Android | 通过 | 38 | 8,204,987 | 未验证 Gradle 编译、安装、模拟器和真机 |
+| iOS | 通过 | 38 | 8,204,987 | 未验证 Pods 安装、Xcode 编译、安装、模拟器和真机 |
+
+### 原生工具链与历史对照
+
+- Android 模板的 Gradle 配置使用 Java 21、编译 SDK 37，最低 API 26。模板声明网络权限，游戏资源取自包内，断网冷启动仍须在实际宿主验证。
+- iOS 采用 CocoaPods 模板，Podfile 通过相对路径引用本地 `@capacitor/ios`。验收机没有 CocoaPods 和 Xcode，不能据同步成功判断原生依赖安装或编译成功。
+- 0.2.0 首次生成工程时，Swift Package Manager 创建目录符号链接返回 `EPERM`，改用 CocoaPods 模板。该轮曾在 Android 副本加入多余文件、在 iOS 副本首页末尾添加一个字节，校验均报错，恢复后通过。这两项故障注入没有计入 0.4.0 实测。
 
 ## 原生验收和回退
 
@@ -52,4 +60,5 @@ npm --prefix mobile run verify
 
 | 日期 | 版本 | 修改内容 |
 | --- | --- | --- |
+| 2026/12/29 | 0.4.0 | 记录两端各 38 个游戏文件的逐字节校验结果，区分资源同步与原生编译、安装及设备验证。 |
 | 2026/12/29 | 0.2.0 | 新增两端工程生成、资源校验、工具链缺口、设备验收及回退步骤。 |
