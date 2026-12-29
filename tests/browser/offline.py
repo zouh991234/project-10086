@@ -1,0 +1,280 @@
+"""实测独立试玩包。先 npm run build，再执行 python -B tests/browser/offline.py。"""
+
+import os
+import shutil
+import subprocess
+import tempfile
+from contextlib import contextmanager
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from threading import Thread
+
+from play import DIST, ROOT, Meadow
+from playwright.sync_api import BrowserContext, Page, expect, sync_playwright
+
+PRIMARY = "/garden/play/"
+OTHER = "/garden/play-next/"
+OUTPUT = ROOT / "test-results" / "offline"
+START = ".home [data-act=start]"
+
+
+def build_versions(folder: Path) -> None:
+    # 两个版本使用同一套战斗规则，单独改变页面、静态文件和脚本路径。
+    source = folder / "source"
+    shutil.copytree(DIST, source)
+    html = (source / "index.html").read_text(encoding="utf-8")
+    for version in ("one", "two"):
+        if version == "two":
+            script = next((source / "assets").glob("index-*.js"))
+            replacement = script.with_name("index-candidate.js")
+            script.rename(replacement)
+            html = html.replace(script.name, replacement.name)
+            with (source / "sprig.svg").open("a", encoding="utf-8") as icon:
+                icon.write("<!-- two -->")
+        tag = f'<meta name="test-version" content="{version}">'
+        (source / "index.html").write_text(html.replace("</head>", tag + "</head>"), encoding="utf-8")
+        subprocess.run(
+            ["node", "tools/offline.mjs", source, folder / version, version], cwd=ROOT, check=True
+        )
+    assert not (source / "sw.js").exists()
+    assert "offline.js" not in (source / "index.html").read_text(encoding="utf-8")
+
+
+class Trial(SimpleHTTPRequestHandler):
+    def do_GET(self):
+        fault = self.server.fault
+        if fault == "offline" or (fault == "no-worker" and self.path.endswith("/sw.js")):
+            self.send_error(503)
+            return
+        # 两个相邻目录独立换包。站点根也提供同样的文件，验证误部署时不会全站注册。
+        if self.path.startswith(PRIMARY):
+            directory = self.server.version
+            self.path = self.path[len(PRIMARY) - 1:]
+        elif self.path.startswith(OTHER):
+            directory = "one"
+            self.path = self.path[len(OTHER) - 1:]
+        else:
+            directory = "one"
+        self.directory = str(Path(self.directory) / directory)
+        if fault == "wrong-picture" and self.path == "/art/title.webp":
+            self.path = "/art/portrait.webp"
+        try:
+            super().do_GET()
+        except (ConnectionAbortedError, ConnectionResetError, BrokenPipeError):
+            # 故意替换图片触发完整性校验失败后，浏览器会取消其余并发下载。
+            if fault != "wrong-picture":
+                raise
+
+    def end_headers(self):
+        self.send_header("Cache-Control", "no-store")
+        super().end_headers()
+
+    def log_message(self, *_):
+        pass
+
+
+@contextmanager
+def serve(folder: Path):
+    handler = partial(Trial, directory=str(folder))
+    with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server:
+        server.version = "one"
+        server.fault = None
+        worker = Thread(target=server.serve_forever)
+        worker.start()
+        try:
+            yield server, f"http://127.0.0.1:{server.server_port}"
+        finally:
+            server.shutdown()
+            worker.join()
+
+
+def open_game(context: BrowserContext, url: str, version: str, *, offline=False) -> Page:
+    page = context.new_page()
+    response = page.goto(url, wait_until="networkidle")
+    assert response and response.ok and (not offline or response.from_service_worker)
+    expect(page.locator(START)).to_be_visible()
+    expect(page.locator('[name="test-version"]')).to_have_attribute("content", version)
+    return page
+
+
+def cache_names(page: Page) -> set[str]:
+    return set(page.evaluate("caches.keys()"))
+
+
+def check_bundle(page: Page, url: str, package: Path):
+    page.wait_for_function("!!navigator.serviceWorker.controller")
+    assert page.evaluate("navigator.serviceWorker.controller.scriptURL") == url + "sw.js"
+    assert page.evaluate("(async () => (await navigator.serviceWorker.ready).scope)()") == url
+    actual = page.evaluate("""async () => {
+        const cache = await caches.open((await caches.keys())[0])
+        return (await cache.keys()).map(request => request.url)
+    }""")
+    files = [path for path in package.rglob("*") if path.is_file() and path.name != "sw.js"]
+    assert sorted(actual) == sorted(url + file.relative_to(package).as_posix() for file in files)
+    cdp = page.context.new_cdp_session(page)
+    manifest = cdp.send("Page.getAppManifest")
+    assert manifest["url"] == url + "manifest.webmanifest" and not manifest["errors"], manifest
+    errors = cdp.send("Page.getInstallabilityErrors")["installabilityErrors"]
+    assert not errors, errors
+    cdp.detach()
+    print(f"安装清单与 {len(files)} 项目录资源一致，Chromium 安装条件检查通过")
+
+
+def status(page: Page, message: str) -> None:
+    page.locator(".home [data-act=settings]").click()
+    expect(page.locator("#offline-status")).to_contain_text(message)
+    expect(page.locator("#offline-status")).to_be_visible()
+    page.locator(".middle").click()
+
+
+def check_offline(context: BrowserContext, url: str, folder: Path) -> dict:
+    context.set_offline(True)
+    page = open_game(context, url, "one", offline=True)
+    status(page, "已可离线游玩")
+    response = page.reload(wait_until="networkidle")
+    assert response and response.from_service_worker
+    # 所有图片离线解码，包括尚未解锁的关卡以及缩略图。
+    paths = [file.relative_to(folder / "one").as_posix() for file in (folder / "one").rglob("*.webp")]
+    page.evaluate("""paths => Promise.all(paths.map(async path => {
+        const image = new Image()
+        image.src = path
+        await image.decode()
+    }))""", paths)
+    game = Meadow(page, False)
+    game.click("[data-act=settings]")
+    game.click("[data-act=toggle-music]")
+    game.click(".middle")
+    game.click(START)
+    game.click("[data-kind=pod]")
+    game.site(2)
+    game.click("[data-act=speed]")
+    game.click("#launch")
+    game.leave()
+    expect(page.locator(START)).to_contain_text("继续第 1 波")
+    saved = page.evaluate("({...localStorage})")
+    assert "project10086.run" in saved and "project10086.profile" in saved
+    page.close()
+    page = open_game(context, url + "index.html", "one", offline=True)
+    expect(page.locator(START)).to_contain_text("继续第 1 波")
+    assert page.evaluate("({...localStorage})") == saved
+    page.close()
+    print(f"浏览器重启后离线进入、重载、{len(paths)} 张图解码、建塔开波与保存回营通过")
+    return saved
+
+
+def reject_broken_update(page: Page):
+    page.evaluate("""async () => {
+        const registration = await navigator.serviceWorker.ready
+        registration.addEventListener('updatefound', () => {
+            const worker = registration.installing
+            worker.onstatechange = () => { window.newState = worker.state }
+        }, {once:true})
+        window.newState = null
+        await registration.update()
+    }""")
+    page.wait_for_function("window.newState === 'redundant'")
+
+
+def switch(page: Page, neighbor: Page, url: str, version: str, saved: dict) -> Page:
+    before = cache_names(page)
+    # 由普通导航触发更新，不调用开发工具强制安装。
+    old = page.locator('[name="test-version"]').get_attribute("content")
+    response = page.reload(wait_until="networkidle")
+    assert response and response.from_service_worker
+    page.evaluate("async () => { window.gameRegistration = await navigator.serviceWorker.ready }")
+    page.wait_for_function("window.gameRegistration.waiting?.state === 'installed'")
+    status(page, "新版已就绪")
+    current = cache_names(page)
+    assert len(current - before) == 1, (before, current, old, version)
+    expect(page.locator('[name="test-version"]')).to_have_attribute("content", old)
+    prior = open_game(page.context, url, old)
+    assert prior.evaluate("({...localStorage})") == saved
+    page.close()
+    assert prior.evaluate("(async () => !!(await navigator.serviceWorker.ready).waiting)()")
+    prior.close()
+    neighbor.evaluate("""async url => {
+        window.trial = await navigator.serviceWorker.getRegistration(url)
+    }""", url)
+    neighbor.wait_for_function("!window.trial.waiting && window.trial.active?.state === 'activated'")
+    fresh = open_game(neighbor.context, url, version)
+    assert fresh.evaluate("({...localStorage})") == saved
+    expect(fresh.locator(START)).to_contain_text("继续第 1 波")
+    assert len(cache_names(fresh)) == len(before)
+    return fresh
+
+
+def verify(folder: Path, server, origin: str):
+    url = origin + PRIMARY
+    errors = []
+    with sync_playwright() as p:
+        def launch():
+            context = p.chromium.launch_persistent_context(folder / "profile", headless=True)
+            context.on("weberror", lambda error: errors.append(str(error.error)))
+            context.set_default_timeout(12000)
+            return context
+
+        with launch() as context:
+            print("Chromium", context.browser.version)
+            server.fault = "no-worker"
+            first = open_game(context, url, "one")
+            assert first.evaluate("navigator.serviceWorker.controller === null")
+            assert not cache_names(first)
+            status(first, "离线包未就绪")
+            server.fault = None
+            first.reload(wait_until="networkidle")
+            check_bundle(first, url, folder / "one")
+            status(first, "已可离线游玩")
+            first.close()
+
+        server.fault = "offline"
+        with launch() as context:
+            saved = check_offline(context, url, folder)
+            server.fault = None
+            context.set_offline(False)
+            root = open_game(context, origin + "/", "one")
+            assert root.evaluate("navigator.serviceWorker.controller === null")
+            assert root.evaluate("(async () => !(await navigator.serviceWorker.getRegistration()))()")
+            root.close()
+            page = open_game(context, url, "one")
+            neighbor = open_game(context, origin + OTHER, "one")
+            neighbor.wait_for_function("!!navigator.serviceWorker.controller")
+            assert neighbor.evaluate("navigator.serviceWorker.controller.scriptURL") == origin + OTHER + "sw.js"
+            neighbor.evaluate("caches.open('unrelated')")
+            before = cache_names(page)
+            assert len(before) == 3
+            server.fault = "wrong-picture"
+            server.version = "two"
+            # 返回 200 和另一张有效 WebP，不能替换旧包。
+            reject_broken_update(page)
+            assert cache_names(page) == before
+            assert page.evaluate("fetch('sprig.svg').then(r => r.text()).then(s => !s.includes('two'))")
+            assert page.evaluate("fetch('sprig.svg?other').then(r => r.text()).then(s => s.includes('two'))")
+            assert page.evaluate("fetch('missing.html').then(r => r.status)") == 404
+            assert page.evaluate("fetch('index.html', {method:'POST'}).then(r => r.status)") == 501
+            server.fault = None
+            page = switch(page, neighbor, url, "two", saved)
+            assert page.evaluate("fetch('sprig.svg').then(r => r.text()).then(s => s.includes('two'))")
+            server.version = "one"
+            page = switch(page, neighbor, url, "one", saved)
+            assert cache_names(page) == before
+            context.set_offline(True)
+            for current in (page, neighbor):
+                response = current.reload(wait_until="networkidle")
+                assert response and response.from_service_worker
+                expect(current.locator(START)).to_contain_text("继续第 1 波")
+            page.locator(START).click()
+            expect(page.locator("#speed")).to_have_text("2×")
+            expect(page.locator('[data-site="2"]')).to_have_attribute("aria-label", "3 号豆荚连射 1 级")
+            assert not errors, errors
+            print("损坏包拦截、双页关闭后升级与回退、相邻站点隔离、旧局断网续玩通过")
+
+
+if __name__ == "__main__":
+    OUTPUT.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=OUTPUT) as work:
+        os.environ["TEMP"] = os.environ["TMP"] = work
+        directory = Path(work)
+        build_versions(directory)
+        with serve(directory) as (host, base):
+            verify(directory, host, base)

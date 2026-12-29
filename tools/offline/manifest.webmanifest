@@ -1,0 +1,22 @@
+{
+  "name": "芽灯小队",
+  "short_name": "芽灯小队",
+  "description": "在回弯处建塔，敲开蜜晶，点亮萤火。和飞鼠栗栗一起守住星灯。",
+  "lang": "zh-CN",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#244b35",
+  "theme_color": "#244b35",
+  "categories": ["games"],
+  "icons": [
+    { "src": "./icons/lili-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "./icons/lili-512.png", "sizes": "512x512", "type": "image/png" },
+    {
+      "src": "./icons/lili-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
