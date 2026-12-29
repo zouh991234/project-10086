@@ -1,3 +1,4 @@
+import { within } from '../core/path'
 import type { BattleEvent, Combat, Point, TowerKind } from '../core/types'
 import { drawSprite, type Pictures } from './atlas'
 import { flag, halo, oval, type Pen, star, TAU } from './paint'
@@ -101,6 +102,10 @@ export function drawShots(c: Pen, game: Combat, v: Viewport) {
 
 type Burst = { e: BattleEvent; start: number; life: number }
 
+const killGroupMs = 320
+const killLabelMs = 420
+const killGroupRadius = 112
+
 export class Effects {
   private bursts: Burst[] = []
   private hurtAt = -1000
@@ -108,6 +113,17 @@ export class Effects {
   receive(e: BattleEvent, now: number) {
     if (e.type === 'leak') this.hurtAt = now
     if (!relevant.has(e.type)) return
+    if (e.type === 'kill' && e.amount) {
+      // 始终按首只小兽的位置和时间判断，避免沿着队伍不断合并。原事件还要交给声音等模块。
+      const group = this.bursts.find(
+        ({ e: first, start }) =>
+          first.type === 'kill' && now - start < killGroupMs && within(first, e, killGroupRadius),
+      )
+      if (group?.e.amount) {
+        group.e = { ...group.e, amount: group.e.amount + e.amount }
+        return
+      }
+    }
     if (this.bursts.length >= 52) this.bursts.shift()
     const life =
       e.type === 'arc'
@@ -133,11 +149,35 @@ export class Effects {
       const x = point.x,
         y = point.y - u * 24
       const hit = e.type === 'impact'
-      const coin = e.type === 'kill' || e.type === 'clear' || e.type === 'sell'
+      const coin = e.type === 'clear' || e.type === 'sell'
       const size = e.type === 'clear' || e.type === 'upgrade' ? 96 : 65
       const [face, , shine] = hit && e.tower ? colors[e.tower] : ['#ffd023', '#c85f19', '#fff5a4']
       c.save()
       c.globalAlpha = Math.min(1, 1.5 - 1.5 * k)
+      if (e.type === 'kill' && e.amount) {
+        // 横屏让出血条，竖屏让出来怪的纵列。命中已经有火花，收币不再叠一层散星。
+        const size = Math.max(13, 24 * u)
+        const offset = (v.vertical ? 88 : 56) * u
+        const margin = offset + size * 4
+        const left = v.vertical ? x >= margin : x > v.width - margin
+        const side = left ? -1 : 1
+        const age = now - start
+        const show = age < (reduce ? killGroupMs : killLabelMs)
+        const rise = reduce ? 0 : Math.min(1, age / killLabelMs) * 1.6 * size
+        const sx = x + side * offset
+        const sy = Math.max(v.offsetY + size, 110 * u, point.y - (v.vertical ? 110 : 136) * u - rise)
+        const t = Math.max(0, (age - killLabelMs) / (life - killLabelMs)) ** 2
+        const cx = sx + (cash.x - sx) * t
+        const cy = sy + (cash.y - sy) * t
+        c.globalAlpha = 1
+        if (!reduce || show) drawSprite(c, art, 'coin', cx, cy, size * (1 - t * 0.4))
+        if (show) {
+          const text = `+${e.amount}`
+          flag(c, text, { x: sx + side * size * (0.74 + 0.34 * text.length), y: sy }, size, '#fff590')
+        }
+        c.restore()
+        continue
+      }
       if ((e.type === 'arc' || e.type === 'relay') && e.from) {
         const startPoint = v.project(e.from)
         const lightning = e.tower === 'volt'
@@ -211,7 +251,7 @@ export class Effects {
         const cy = y + (cash.y - y) * t - (reduce ? 0 : Math.sin(k * Math.PI) * 74 * u)
         c.globalAlpha = 1
         drawSprite(c, art, 'coin', cx, cy, Math.max(15, 32 * u) * (1 - t * 0.4))
-        if (k < 0.58 && (e.type !== 'kill' || this.bursts.length < 14)) {
+        if (k < 0.58) {
           flag(
             c,
             `+${e.amount}`,
