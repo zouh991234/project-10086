@@ -1,5 +1,6 @@
 import { Battle } from '../core/battle'
 import { LEVELS } from '../core/content'
+import { isHeroId } from '../core/hero'
 import { type Command, HZ, type Level } from '../core/types'
 import type { StoragePort } from './profile'
 
@@ -7,6 +8,8 @@ const RUN_KEY = 'project10086.run'
 const WATCH_KEY = 'project10086.watch'
 // 战斗规则、关卡或指令含义变更，无法按旧规则复原时需要升级此版本。
 const VERSION = 1
+// 未用技能的局继续写旧格式，只有实际使用技能才需要新版回放。
+const HERO_VERSION = 2
 const MAX_TICKS = 30 * 60 * HZ
 const MAX_COMMANDS = 4096
 const MAX_CHARS = 256 * 1024
@@ -26,11 +29,14 @@ function object(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-export function isCommand(value: unknown, level: Level): value is Command {
+/** 默认为炫彩凭证与旧档指令集，只有本机英雄局允许技能。 */
+export function isCommand(value: unknown, level: Level, withHero = false): value is Command {
   if (!object(value)) return false
   const fields = Object.keys(value).length
   const last = level.sites.length - 1
   switch (value.op) {
+    case 'hero':
+      return withHero && fields === 2 && isHeroId(value.hero)
     case 'launch':
     case 'pause':
     case 'resume':
@@ -66,11 +72,11 @@ function advanceTo(game: Battle, tick: number) {
   return true
 }
 
-function replay(game: Battle, record: unknown[], tick: number) {
+function replay(game: Battle, record: unknown[], tick: number, withHero = false) {
   for (const entry of record) {
     if (!object(entry) || Object.keys(entry).length !== 2) return false
-    if (!integer(entry.tick, tick) || entry.tick < game.tick || !isCommand(entry.command, game.level))
-      return false
+    if (!integer(entry.tick, tick) || entry.tick < game.tick) return false
+    if (!isCommand(entry.command, game.level, withHero)) return false
     if (!advanceTo(game, entry.tick) || !game.command(entry.command).ok) return false
   }
   if (!advanceTo(game, tick) || !inProgress(game)) return false
@@ -87,7 +93,9 @@ function restore(raw: string, allowed?: (level: Level) => boolean): Run | 'locke
   } catch {
     return
   }
-  if (!object(data) || data.version !== VERSION || Object.keys(data).length !== 6) return
+  if (!object(data) || Object.keys(data).length !== 6) return
+  const withHero = data.version === HERO_VERSION
+  if (!withHero && data.version !== VERSION) return
   const { levelId, seed, tick, speed, record } = data
   const level = LEVELS.find((item) => item.id === levelId)
   if (!level || !integer(seed, 0xffffffff) || !integer(tick, MAX_TICKS)) return
@@ -96,7 +104,11 @@ function restore(raw: string, allowed?: (level: Level) => boolean): Run | 'locke
   if (allowed && !allowed(level)) return 'locked'
 
   const game = new Battle(level, seed)
-  if (replay(game, record, tick)) return { game, speed }
+  if (replay(game, record, tick, withHero)) {
+    if (withHero && !game.hero.casts) return
+    return { game, speed }
+  }
+  if (withHero) return
   if (level.id !== 'sanctum' || game.phase !== 'lost' || game.stats.lastLeak !== 'moth') return
 
   // 0.4 可能在蛾王越线后、其余小兽离场前保存。先验证包括尾段在内的全部旧指令。
@@ -229,7 +241,8 @@ export class Checkpoints {
       this.warning = '战斗记录过长，本次进度未保存'
       return
     }
-    const raw = JSON.stringify({ version: VERSION, levelId: level.id, seed, tick, speed, record })
+    const version = game.hero.casts ? HERO_VERSION : VERSION
+    const raw = JSON.stringify({ version, levelId: level.id, seed, tick, speed, record })
     if (raw.length > MAX_CHARS) {
       this.warning = '战斗记录过长，本次进度未保存'
       return

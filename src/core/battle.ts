@@ -9,6 +9,7 @@ import {
   type Unit,
 } from './combat'
 import { ENEMIES, TOWERS } from './content'
+import { castHero, createHeroState, heroBonus, stepHero } from './hero'
 import { Path, within } from './path'
 import {
   type ActionResult,
@@ -36,6 +37,7 @@ const RAGE_SPEED = 1.5
 type Spawn = Pick<Group, 'at' | 'kind' | 'path'>
 
 export class Battle implements Combat {
+  readonly hero = createHeroState()
   tick = 0
   phase: Phase = 'ready'
   paused = false
@@ -121,6 +123,8 @@ export class Battle implements Combat {
     }
     if (this.paused) return '请先继续游戏'
     switch (input.op) {
+      case 'hero':
+        return castHero(this.hero, input.hero, this)
       case 'pause':
         this.paused = true
         return
@@ -386,7 +390,10 @@ export class Battle implements Combat {
     const { x, y } = unit
     if ('id' in unit) {
       // 直接命中受护甲削减，灼伤忽略护甲。护盾消耗不计入实际扣血。
-      if (rank) power = Math.max(1, power - (ENEMIES[unit.kind].armor ?? 0))
+      if (rank) {
+        if (this.hero.bonusLeft) power += heroBonus(this.hero, unit, this.tick, power)
+        power = Math.max(1, power - (ENEMIES[unit.kind].armor ?? 0))
+      }
       if (unit.shield) {
         const blocked = Math.min(unit.shield, power)
         unit.shield -= blocked
@@ -503,6 +510,8 @@ export class Battle implements Combat {
     this.tick++
     if (this.phase === 'active') this.spawnEnemies()
     this.updateStatuses()
+    if (this.hero.last)
+      stepHero(this.hero, this.tick, this.enemies, this.paths, (enemy, power) => this.hit(enemy, power))
     // 先命中再移动。即使最后一只正好抵达终点，已被拦下就不扣灯火。
     this.fire()
     const crystals = this.crystals.length

@@ -1,3 +1,5 @@
+import type { HeroCommand, HeroState } from './hero'
+
 export const HZ = 30
 export const WORLD = { width: 1672, height: 941 } as const
 export const LIGHT = { reach: 410, ticks: 6 * HZ, limit: 3 } as const
@@ -134,6 +136,7 @@ export interface Shot extends Point {
   site: number
 }
 export type Command =
+  | HeroCommand
   | { op: 'build'; site: number; kind: TowerKind }
   | { op: 'upgrade' | 'sell' | 'light'; site: number }
   | { op: 'focus'; target: Target | null }
@@ -191,6 +194,7 @@ export type ActionResult = { ok: true } | { ok: false; reason: string }
 
 /** 画面、输入和无窗口策略用例共用的战斗边界。除 command / step 外不直接改局面。 */
 export interface Combat {
+  readonly hero?: HeroState
   level: Level
   seed: number
   tick: number
