@@ -126,7 +126,7 @@ export function guide(section: string) {
   } else {
     body = `<article class="catalog">${pic('stump')}<div><h3>在弯道建塔</h3><p>点加号再选塔。开波前卖塔全额退还，开波后退回总投入的 75%，向下取整。</p></div></article>
       <article class="catalog">${pic('crystal')}<div><h3>点蜜晶，换金币和新塔位</h3><p>开波后，附近的塔会优先打你点的目标。再点一次取消，也可以点敌人集火。</p></div></article>
-      <article class="catalog">${pic('spark')}<div><h3>用萤火点亮一片塔</h3><p>一颗蜜晶给一枚萤火。选塔后看金线，点灯让它和最多两座近邻以双倍射速攻击 6 秒。</p></div></article>
+      <article class="catalog">${pic('spark')}<div><h3>用萤火点亮一片塔</h3><p>点蜜晶，打碎后得 1 枚萤火。点萤火、选攻击塔，再按「点灯」。金线相连的最多三座塔射速翻倍 6 秒，等敌人扎堆再用。</p></div></article>
       <article class="catalog">${pic('hero')}<div><h3>守住栗栗的星灯</h3><p>通过所有波次得一星，星灯无伤、清光蜜晶各加一星。通关就能往前走。</p></div></article>`
     body += `<article class="catalog">${pic('crown')}<div><h3>瞄准拥挤的路口</h3><p>点精英或首领的提示牌集火。准星按钮优先找出露珠医，再点可切换目标。点血量旁的叉取消。按住塔卡可先看射程。</p></div></article>
       <article class="catalog">${pic('guo', '', true)}<div><h3>英雄守住终点</h3><p>进攻时点左上头像或终点英雄，优先攻击点名的小兽。技能每 24 秒能用一次。出招仍可拿三星，本局不计炫彩。</p></div></article>
@@ -197,6 +197,7 @@ export function audioPanel(
   return frame(
     game ? `第 ${stageInfo(game.level.id).order} 关 · ${game.level.name}` : '声音设置',
     `${game ? watchControl(game, tracking) : ''}
+    ${paused && game && !tracking ? `<button type="button" class="wood replay-guide" data-act="replay-guide">${pic('spark')} ${game.phase === 'ready' && game.level.id === 'meadow' ? '新手指引' : '萤火怎么用'} ${icon('arrow')}</button>` : ''}
     <div class="sliders">${sliders}</div>
     ${
       paused
@@ -232,6 +233,20 @@ export function payoutText(reward?: Payout) {
   return reward
     ? `<div class="squad-payout" title="${reward.message}"><b>星露 +${reward.dew}</b><span>${reward.message}</span></div>`
     : ''
+}
+
+function nextButton(index: number) {
+  const next = LEVELS[index + 1]
+  if (!next) return `<button class="primary" data-act="ending">点亮古树${icon('arrow')}</button>`
+  const fresh = next.available.find(
+    (kind) => !LEVELS.slice(0, index + 1).some((level) => level.available.includes(kind)),
+  )
+  const surprise = fresh ? `新塔 · ${TOWERS[fresh].name}` : next.id === 'sanctum' ? '决战蛾王' : next.name
+  return `<button class="primary next-stage" data-act="next" aria-label="下一关，${next.name}${fresh ? `，${surprise}` : ''}">
+    ${fresh ? pic(towerArt(fresh, 1)) : ''}
+    <span>下一关<small>${surprise}</small></span>
+    ${icon('arrow')}
+  </button>`
 }
 
 export function settlement(
@@ -286,7 +301,7 @@ export function settlement(
       <div class="menu-row"><button class="wood" data-act="home">${icon('home')}回营地</button>
       ${
         win
-          ? `<button class="wood" data-act="retry">${icon('replay')}再试</button>${index + 1 < LEVELS.length ? `<button class="primary" data-act="next">下一关 ${icon('arrow')}</button>` : `<button class="primary" data-act="ending">点亮古树${icon('arrow')}</button>`}`
+          ? `<button class="wood" data-act="retry">${icon('replay')}再试</button>${nextButton(index)}`
           : reuse
             ? `<button class="wood" data-act="retry">重新布阵</button><button class="primary" data-act="reuse">${icon('replay')}沿用开局</button>`
             : `<button class="primary" data-act="retry">${icon('replay')}重新挑战</button>`

@@ -1,0 +1,311 @@
+import { type Combat, HZ, type Point } from '../core/types'
+import type { Preview } from '../rendering/board'
+import type { Viewport } from '../rendering/viewport'
+import { icon, pic } from './icons'
+import { type LessonMode, type LessonStep, nextLesson } from './lesson'
+
+// 只在真实手势区域旁画手套，不替玩家点击，不占画布命中区。
+const glove = `<svg class="lesson-glove" viewBox="0 0 80 90" aria-hidden="true">
+  <path fill="#fffbe1" stroke="#612f16" stroke-width="4" stroke-linejoin="round" d="M41 66C32 61 27 57 21 53L9 46Q2 41 7 35Q10 31 17 33L26 37 10 15Q6 8 12 5Q19 1 24 8L37 26Q38 18 47 21L51 24Q54 18 61 23L65 28Q71 26 75 33Q80 43 72 55L66 65Z"/>
+  <path fill="#f2bf70" d="M68 34Q74 42 60 50Q43 60 27 50L40 64 63 63 73 47Q77 35 68 34"/>
+  <path stroke="#b37139" stroke-width="3.3" fill="none" stroke-linecap="round" d="M36 26L42 35M51 25L55 32M64 29L66 33M26 37Q35 39 33 48"/>
+  <path fill="#ffce3b" stroke="#612f16" stroke-width="4" d="M34 65Q32 61 37 60L65 53Q70 52 71 56L75 68Q76 72 71 74L44 81Q39 82 38 78Z"/>
+  <path fill="none" stroke="#fffcaf" stroke-width="4" stroke-linecap="round" d="M40 65L65 59"/>
+  <path stroke="#6d3621" stroke-width="2.5" fill="#f3583b" d="M54 58L63 65 57 75 48 68Z"/>
+</svg>`
+
+export function lessonLayer() {
+  return `<div id="lesson" hidden>
+    <div class="lesson-ring" aria-hidden="true">${glove}</div>
+    <aside class="lesson-note">
+      ${pic('hero', 'lesson-speaker')}
+      <div role="status" aria-atomic="true"><b></b><small></small></div>
+      <button type="button" data-act="skip-lesson" aria-label="跳过指引" title="跳过指引">${icon('close')}<span>跳过</span></button>
+    </aside>
+  </div>`
+}
+
+type Box = { left: number; top: number; width: number; height: number }
+const bound = (n: number, max: number) => Math.max(7, Math.min(n, max - 7))
+function overlap(a: Box, b: Box, pad = 0) {
+  return (
+    Math.max(0, Math.min(a.left + a.width + pad, b.left + b.width) - Math.max(a.left - pad, b.left)) *
+    Math.max(0, Math.min(a.top + a.height + pad, b.top + b.height) - Math.max(a.top - pad, b.top))
+  )
+}
+
+// 文字靠近目标，先保留真实点按区域，再避开邻台。指引移动不会重排塔章、底栏或地图。
+function place(
+  root: HTMLElement,
+  bubble: HTMLElement,
+  spot: HTMLElement,
+  board: Viewport,
+  step: LessonStep,
+) {
+  const zone = root.getBoundingClientRect()
+  const rect = (el: Element) => {
+    const r = el.getBoundingClientRect()
+    return { left: r.left - zone.left, top: r.top - zone.top, width: r.width, height: r.height }
+  }
+  const box = rect(spot)
+  const ring = root.querySelector('.lesson-ring') as HTMLElement
+  const raised = spot.hasAttribute('data-site') && step.id !== 'site'
+  const centerX = box.left + box.width / 2
+  const centerY = box.top + box.height * (raised ? 0.35 : 0.5)
+  const rimWidth = Math.min(box.width + (step.id === 'seed' ? 1 : 8), board.width - 4)
+  const rimHeight = box.height + (raised ? 14 : 7)
+  ring.style.left = `${centerX - rimWidth / 2}px`
+  ring.style.top = `${centerY - rimHeight / 2}px`
+  ring.style.width = `${rimWidth}px`
+  ring.style.height = `${rimHeight}px`
+  const controls = Array.from(
+    document.querySelectorAll(
+      '.hud button:not([data-act=skip-lesson]), .resource-bar, .wave-plaque, #medal-watch, #announcements.bad',
+    ),
+  )
+    .map(rect)
+    .filter((r) => r.width && r.height)
+  const captions = Array.from(document.querySelectorAll('#tip,#announcements:not(:empty),#shop'))
+    .filter((el) => getComputedStyle(el).opacity !== '0')
+    .map(rect)
+    .filter((r) => r.width && r.height)
+  const centers = (obstacle: Box) => ({
+    left: obstacle.left + obstacle.width / 2 - 5,
+    top: obstacle.top + obstacle.height / 2 - 5,
+    width: 10,
+    height: 10,
+  })
+  const sites = Array.from(document.querySelectorAll('#targets [data-site]')).map(rect)
+  const controlCenters = controls.map(centers)
+  const siteCenters = sites.map(centers)
+  // 入场动效有短暂缩放，几何避让始终按最终尺寸计算。
+  const width = bubble.offsetWidth
+  const height = bubble.offsetHeight
+  const gap = board.height < 420 ? 13 : 21
+  const left = bound(centerX - width / 2, board.width - width)
+  const top = bound(centerY - height / 2, board.height - height)
+  let pick = { cost: Infinity, x: 0, y: 0 }
+  const tryAt = (x: number, y: number) => {
+    x = bound(x, board.width - width)
+    y = bound(y, board.height - height)
+    const label = { left: x, top: y, width, height }
+    const skip = { left: x + width - 52, top: y, width: 52, height }
+    let cost = Math.hypot(x + width / 2 - centerX, y + height / 2 - centerY)
+    cost += overlap(label, box, 10) * 700
+    // 即使很挤也不能让跳过按钮落在可交互的中心。其他空间只按遮挡面积计分。
+    for (const center of controlCenters) if (overlap(label, center)) cost += 3000000
+    for (const center of siteCenters) if (overlap(label, center)) cost += 800000
+    if (cost >= pick.cost) return
+    for (const obstacle of controls)
+      cost += 12 * overlap(label, obstacle, 3) + 120 * overlap(skip, obstacle, 2)
+    for (const site of sites) cost += overlap(label, site, 1) * 0.6 + overlap(skip, site, 2) * 24
+    for (const caption of captions) cost += overlap(label, caption) * 2
+    if (cost < pick.cost) pick = { x, y, cost }
+  }
+  for (const r of [0, -0.26, 0.26, -0.44, 0.44]) {
+    tryAt(left + r * width, centerY - rimHeight / 2 - gap - height)
+    tryAt(left + r * width, centerY + rimHeight / 2 + gap)
+    tryAt(centerX + rimWidth / 2 + gap, top + r * height)
+    tryAt(centerX - rimWidth / 2 - gap - width, top + r * height)
+  }
+  if (pick.cost > board.width) {
+    const grid = [0, 0.25, 0.5, 0.75, 1].map((part) => part * (board.width - width))
+    for (const x of grid) for (let y = 7; y + height < board.height; y += 8) tryAt(x, y)
+    // 小方屏只剩一条窄缝时，优先放在相邻两排中心之间。
+    if (pick.cost > 4000)
+      for (const site of [...sites, ...controls])
+        for (const x of grid) {
+          tryAt(x, site.top + site.height / 2 + 5)
+          tryAt(x, site.top + site.height / 2 - 5 - height)
+        }
+  }
+  bubble.style.left = `${Math.round(pick.x)}px`
+  bubble.style.top = `${Math.round(pick.y)}px`
+  // 选手指朝向时也避开卡片价签和说明。
+  let best = Infinity
+  for (const x of [1, -1])
+    for (const y of [1, -1]) {
+      const size = Math.min(57, Math.max(34, board.height * 0.07))
+      const finger = {
+        left: centerX + x * rimWidth * 0.23 - (x === 1 ? 0 : size),
+        top: centerY + y * rimHeight * 0.23 - (y === 1 ? 0 : size),
+        width: size,
+        height: size,
+      }
+      let cost =
+        overlap(finger, { left: pick.x, top: pick.y, width, height }) * 2 +
+        100 *
+          (size * size -
+            overlap(finger, { left: 4, top: 4, width: board.width - 8, height: board.height - 8 }))
+      for (const other of controls) cost += overlap(finger, other)
+      if (cost >= best) continue
+      best = cost
+      ring.style.setProperty('--flip-x', String(x))
+      ring.style.setProperty('--flip-y', String(y))
+    }
+}
+
+export class FieldGuide {
+  private readonly root = document.getElementById('lesson') as HTMLElement
+  private readonly note = this.root.querySelector('.lesson-note') as HTMLElement
+  private stamp = ''
+  private view?: Viewport
+  private meter = ''
+  private activeUntil = 0
+  private nextExpiry = Infinity
+  private focusLeft = 0
+  private assisted = false
+  mode: LessonMode
+
+  constructor(
+    game: Combat,
+    private learned: boolean,
+  ) {
+    this.mode = learned || game.level.id !== 'meadow' ? 'off' : 'begin'
+    for (const tower of game.towers) this.activeUntil = Math.max(this.activeUntil, tower.litUntil)
+  }
+
+  // 只在第一次主动选萤火时给读提示的时间。慢放只分配前台时间，不改战斗步和存档速度。
+  beginFocus(game: Combat, tracking?: string) {
+    if (
+      this.assisted ||
+      this.learned ||
+      tracking ||
+      !game.sparks ||
+      game.level.id !== 'meadow' ||
+      game.phase !== 'active'
+    )
+      return
+    this.assisted = true
+    this.focusLeft = 8000
+    this.root.dataset.slow = 'true'
+  }
+
+  endFocus() {
+    if (!this.focusLeft) return
+    this.focusLeft = 0
+    delete this.root.dataset.slow
+  }
+
+  battleTime(delta: number) {
+    if (!this.focusLeft) return delta
+    const part = Math.min(delta, this.focusLeft)
+    if (part === this.focusLeft) this.endFocus()
+    else this.focusLeft -= part
+    return delta - part * 0.75
+  }
+
+  stop() {
+    this.learned = true
+    this.mode = 'off'
+    this.hide()
+  }
+
+  get showing() {
+    return !this.root.hidden
+  }
+
+  get running() {
+    return this.activeUntil > 0
+  }
+
+  private hide() {
+    this.endFocus()
+    if (this.root.hidden) return
+    this.stamp = ''
+    this.root.hidden = true
+    delete this.root.dataset.step
+  }
+
+  update(game: Combat, choice: Preview, board: Viewport, sell: boolean, tracking?: string) {
+    // 暂停期间转屏仍会重排战场。等恢复时再按最新投影摆放，保留尚未用完的慢放时间。
+    if (game.paused && !tracking) return
+    const mode = this.mode === 'off' && !this.learned && game.sparks ? 'lamp' : this.mode
+    const step = tracking ? undefined : nextLesson(game, choice, mode, sell)
+    if (!step) return this.hide()
+    if (step.id !== 'pick' && step.id !== 'light') this.endFocus()
+    const signature = [
+      step.id,
+      step.anchor,
+      step.benefit,
+      game.phase,
+      game.towers.length,
+      game.crystals.length,
+      choice.site,
+      game.focus?.type,
+    ].join('/')
+    if (this.view === board && signature === this.stamp) return
+    const spot = document.querySelector<HTMLElement>(step.anchor)
+    if (!spot || spot.hidden) return this.hide()
+    this.view = board
+    this.stamp = signature
+    this.root.hidden = false
+    this.root.dataset.step = step.id
+    this.root.classList.toggle('before-battle', game.phase === 'ready')
+    ;(this.note.querySelector('b') as HTMLElement).textContent = step.action
+    ;(this.note.querySelector('small') as HTMLElement).textContent = step.benefit
+    place(this.root, this.note, spot, board, step)
+  }
+
+  gain(from: Point, board: Viewport, reduced: boolean) {
+    const button = document.getElementById('wings') as HTMLElement
+    if (reduced) return
+    const start = board.project(from)
+    const target = button.getBoundingClientRect()
+    const layer = document.querySelector('.hud') as HTMLElement
+    const bounds = layer.getBoundingClientRect()
+    const end = {
+      x: target.left + target.width / 2 - bounds.left,
+      y: target.top + target.height / 2 - bounds.top,
+    }
+    const flight = document.createElement('span')
+    flight.className = 'spark-flight'
+    flight.innerHTML = pic('spark')
+    const point = (x: number, y: number, zoom: number) =>
+      `translate(${x}px,${y}px) translate(-50%,-50%) scale(${zoom})`
+    layer.append(flight)
+    flight.animate(
+      [
+        { transform: point(start.x, start.y, 0.45), opacity: 0.4 },
+        { transform: point(start.x, start.y - 18, 1.25), opacity: 1, offset: 0.24 },
+        {
+          transform: point((start.x + end.x) / 2, Math.max(44, (start.y + end.y) / 2 - 50), 1.04),
+          opacity: 1,
+          offset: 0.65,
+        },
+        { transform: point(end.x, end.y, 0.6), opacity: 0.8 },
+      ],
+      { duration: 680, easing: 'ease-in-out' },
+    ).onfinish = () => flight.remove()
+  }
+
+  light(game: Combat) {
+    this.activeUntil = Math.max(...game.towers.map((t) => t.litUntil))
+    this.stop()
+    this.clock(game, true)
+  }
+
+  clock(game: Combat, force = false) {
+    if (!this.activeUntil || (!force && game.tick < this.nextExpiry)) return
+    this.nextExpiry = Infinity
+    let count = 0
+    let until = 0
+    for (const t of game.towers)
+      if (t.litUntil > game.tick) {
+        count++
+        until = Math.max(t.litUntil, until)
+        this.nextExpiry = Math.min(this.nextExpiry, t.litUntil)
+      }
+    this.activeUntil = until
+    if (until) this.nextExpiry = Math.min(this.nextExpiry, game.tick + 1 + ((until - game.tick - 1) % HZ))
+    const text = count ? `×2 ${Math.ceil((until - game.tick) / HZ)}s` : ''
+    const stamp = `${count}/${text}`
+    if (stamp === this.meter) return
+    this.meter = stamp
+    const label = document.getElementById('light-time') as HTMLElement
+    label.hidden = !text
+    label.dataset.count = String(count)
+    label.textContent = text
+    label.title = count ? `${count} 座塔正在加速` : ''
+  }
+}

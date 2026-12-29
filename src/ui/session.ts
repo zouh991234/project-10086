@@ -3,7 +3,7 @@ import type { Sound } from '../audio/sound'
 import { Battle } from '../core/battle'
 import { FixedClock } from '../core/clock'
 import { TOWERS } from '../core/content'
-import { HERO_SKILLS, type HeroId, nextHeroSkill } from '../core/hero'
+import { HERO_SKILLS, type HeroId, type HeroSkill, nextHeroSkill } from '../core/hero'
 import { HERO_NAMES } from '../camp/heroes'
 import { type Command, HZ, isBoss, type Level, type Point, type TowerKind, WORLD } from '../core/types'
 import type { Pictures } from '../rendering/atlas'
@@ -13,6 +13,8 @@ import { nextTarget, pickTarget } from '../rendering/hit'
 import { Viewport } from '../rendering/viewport'
 import type { Checkpoints } from '../storage/checkpoint'
 import type { Progress } from '../storage/profile'
+import { FieldGuide } from './field-guide'
+import { lampAdvice } from './lesson'
 import { Finale } from './finale'
 import { Hud, hud } from './hud'
 import { waveCue } from './waves'
@@ -20,9 +22,11 @@ import { waveCue } from './waves'
 const blank = (): Preview => ({ site: null, kind: null, lighting: false })
 const reduced = window.matchMedia('(prefers-reduced-motion: reduce)')
 
-export function notice(text: string, bad = false, duration = 1800) {
+export function notice(text: string, bad = false, duration = 1800, skill?: HeroSkill) {
   const node = document.querySelector('#announcements') as HTMLElement
   node.textContent = text
+  if (skill) node.dataset.skill = skill
+  else delete node.dataset.skill
   node.classList.toggle('bad', bad)
   node.hidden = !text
   window.clearTimeout(clearAfter)
@@ -48,6 +52,7 @@ export class Session {
   readonly game: Battle
   readonly board: Board
   private readonly finale?: Finale
+  private readonly guide: FieldGuide
   private readonly clock = new FixedClock()
   private readonly effects = new Effects()
   private readonly hud = new Hud(document.querySelector('#targets') as HTMLDivElement)
@@ -97,6 +102,7 @@ export class Session {
       level.theme === '月露菌林',
       leader,
     )
+    this.guide = new FieldGuide(this.game, progress.profile.taught)
     if (level.id === 'sanctum') this.finale = new Finale()
     this.resize()
     // 动态地址栏或宿主面板可以在 window.resize 之后单独改变战场高度。
@@ -225,6 +231,16 @@ export class Session {
     if (game.tick < game.hero.readyAt) return
     if (this.send({ op: 'hero', hero: this.leader })) {
       this.sound.hero(skill, this.speed)
+      const hits = game.hero.last?.targets.length
+      const suffix = hits && hits > 1 ? ` · ${hits} 只` : ''
+      notice(`${HERO_NAMES[this.leader]} · ${HERO_SKILLS[skill].name}${suffix}`, false, 1450, skill)
+      if (!reduced.matches)
+        document
+          .querySelector('.skill-portrait')
+          ?.animate(
+            [{ scale: '1' }, { scale: '1.24', offset: 0.28, filter: 'brightness(1.35)' }, { scale: '1' }],
+            { duration: 380, easing: 'ease-out' },
+          )
       this.deselect()
       this.draw()
     }
@@ -242,6 +258,8 @@ export class Session {
       this.tracking,
     )
     if (this.tracking) this.hud.watch(this.game, this.tracking)
+    this.guide.update(this.game, this.selection, this.v, this.sell, this.tracking)
+    this.guide.clock(this.game, true)
     this.lastDraw = 0
   }
 
@@ -258,7 +276,7 @@ export class Session {
       reduced.matches ? 0 : hurt,
       this.clock.fraction,
     )
-    this.effects.draw(c, this.v, this.art, this.time, reduced.matches, this.cash, layout)
+    this.effects.draw(c, this.v, this.art, this.time, reduced.matches, this.cash, layout, this.game)
     this.finale?.render(this.game, reduced.matches)
   }
 
@@ -270,8 +288,10 @@ export class Session {
     if (!document.hidden) {
       this.time += delta
       const before = game.tick
-      this.clock.advance(delta, this.speed, () => game.step())
+      this.clock.advance(this.guide.battleTime(delta), this.speed, () => game.step())
       this.receive()
+      const wasLit = this.guide.running
+      if (before !== game.tick) this.guide.clock(game)
       if ((game.phase === 'break' && this.lastPhase !== 'break') || game.tick - this.savedTick >= 300)
         this.saveRun()
       this.lastPhase = game.phase
@@ -294,7 +314,7 @@ export class Session {
         enemy?.shield,
         Math.ceil(game.breakLeft / 30),
         game.enemies.find((e) => isBoss(e.kind))?.enraged,
-        this.selection.site !== null && (game.sparks > 0 || this.selection.hover === 'prism')
+        wasLit || (this.selection.site !== null && (game.sparks > 0 || this.selection.hover === 'prism'))
           ? game.towers.map((t) => Number(t.litUntil > game.tick)).join('')
           : '',
       ].join()
@@ -337,10 +357,11 @@ export class Session {
 
   private receive() {
     for (const e of this.game.drain()) {
-      this.effects.receive(e, this.time)
+      this.effects.receive(e, this.time, this.game)
       this.sound.event(e)
       if (e.type === 'boss') this.sound.music('boss')
       if (e.type === 'clear') {
+        this.guide.gain(e, this.v, reduced.matches)
         const status = this.game.crystals.length ? '蜜晶开了！' : '蜜晶全清 · 通关加一星'
         notice(`${status}  +${e.amount} 金   +1 萤火`)
       }
@@ -348,13 +369,25 @@ export class Session {
         const wave = this.game.level.waves[e.amount - 1]
         notice(`第 ${e.amount} 波　${waveCue(this.game.level, wave, this.v.vertical)}`, false, 1600)
       }
-      if (e.type === 'light' && !this.progress.profile.taught) {
-        this.progress.profile.taught = true
-        this.progress.save()
-        this.sound.configure(this.progress.profile.settings)
-        if (this.progress.warning) notice(this.progress.warning, true, 4200)
+      if (e.type === 'light') {
+        this.guide.light(this.game)
+        this.markTaught()
       }
     }
+  }
+
+  private markTaught() {
+    if (this.progress.profile.taught) return
+    this.progress.profile.taught = true
+    this.progress.save()
+    this.sound.configure(this.progress.profile.settings)
+    if (this.progress.warning) notice(this.progress.warning, true, 4200)
+  }
+
+  replayGuide() {
+    this.guide.mode = this.game.phase === 'ready' && this.game.level.id === 'meadow' ? 'begin' : 'lamp'
+    this.deselect()
+    if (!this.guide.showing) notice(lampAdvice(this.game), false, 3200)
   }
 
   private send(cmd: Command) {
@@ -503,6 +536,14 @@ export class Session {
   action(name: string, kind?: TowerKind) {
     if (this.game.paused || this.ended) return
     if (name === 'hero') return this.useSkill()
+    if (name === 'skip-lesson') {
+      this.guide.stop()
+      this.markTaught()
+      this.sound.cue('tap')
+      this.refresh()
+      if (!this.progress.warning) notice('指引已跳过，可在暂停时重看', false, 2100)
+      return
+    }
     const site = this.selection.site
     if (name === 'tower' && kind && this.game.gold < TOWERS[kind].ranks[0].cost) {
       // 改选了买不起的塔，不能让上一次预选在下个木台扣款。
@@ -544,6 +585,7 @@ export class Session {
       return
     }
     if (name === 'speed') {
+      this.guide.endFocus()
       this.speed = this.speed === 1 ? 2 : 1
       this.saveRun()
     }
@@ -551,11 +593,20 @@ export class Session {
       if (this.send({ op: 'launch' })) this.deselect()
     }
     if (name === 'deselect') this.deselect()
+    if ((name === 'spark' || name === 'light') && !this.game.sparks) {
+      if (this.game.crystals.length) {
+        this.guide.mode = 'lamp'
+        this.deselect()
+        this.hud.revealCrystals(reduced.matches)
+        notice(lampAdvice(this.game), false, 2700)
+      } else notice('本关的萤火已用完')
+      return
+    }
     if (name === 'spark') {
-      if (!this.game.sparks) notice('点蜜晶，打碎后获得萤火')
-      else if (!this.game.towers.some((t) => t.kind !== 'fan')) notice('先在木台上建一座攻击塔')
+      if (!this.game.towers.some((t) => t.kind !== 'fan')) notice('先在木台上建一座攻击塔')
       else {
         this.sell = false
+        if (!this.selection.lighting) this.guide.beginFocus(this.game, this.tracking)
         this.selection = { ...blank(), lighting: !this.selection.lighting }
       }
     }

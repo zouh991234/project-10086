@@ -1,0 +1,326 @@
+/* 指引只接收“跳过”按钮的输入。手套、气泡和聚光框不会吞掉战场触摸。 */
+#lesson {
+  --hand: clamp(34px, 7dvh, 57px);
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  pointer-events: none;
+}
+.lesson-ring {
+  position: absolute;
+  border: clamp(2px, 0.24vw, 4px) solid #fffbd6;
+  border-radius: 50%;
+  --shine: 0 0 0 3px #e89616, 0 0 18px 5px #fff57fcc;
+  box-shadow: var(--shine);
+}
+#lesson:is([data-step="upgrade"], [data-step="light"], [data-step="start"], [data-step="spark"])
+  .lesson-ring {
+  border-radius: 24px;
+}
+#lesson.before-battle .lesson-ring {
+  box-shadow:
+    var(--shine),
+    0 0 0 200vmax #14271850;
+}
+.lesson-ring::after {
+  content: "";
+  position: absolute;
+  inset: -8px;
+  border-radius: inherit;
+  border: 3px solid #ffffac;
+}
+.lesson-glove {
+  position: absolute;
+  width: var(--hand);
+  height: var(--hand);
+  left: calc(50% + 23% * var(--flip-x));
+  top: calc(50% + 23% * var(--flip-y));
+  translate: calc((var(--flip-x) - 1) * 50%) calc((var(--flip-y) - 1) * 50%);
+  scale: var(--flip-x) var(--flip-y);
+  filter: drop-shadow(1px 3px 1px #67360c75);
+}
+.lesson-note {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  border-radius: 1.45em;
+  width: max-content;
+  max-width: calc(100% - 14px);
+  font-size: clamp(17px, min(1.64vw, 2.78dvh), 25px);
+  color: #53280f;
+  padding: 0.48em 0.45em 0.48em 0.52em;
+  gap: 0.53em;
+  background: linear-gradient(#fffdeb, #ffe9ab);
+  box-shadow:
+    inset 0 0 0 2px #fffddc,
+    inset 0 -0.24em 0.24em #e5a74c4d,
+    0 0.14em 0 #794119,
+    0 0.31em 0.45em #45231152;
+  border: 3px solid #87460f;
+  pointer-events: none;
+  white-space: nowrap;
+  line-height: 1.3;
+  text-align: left;
+}
+.lesson-note :is(b, small) {
+  display: block;
+}
+.lesson-note b {
+  font-weight: 950;
+  letter-spacing: 0.012em;
+}
+.lesson-note small {
+  font-size: max(12px, 0.77em);
+  margin-top: 0.2em;
+  color: #276635;
+  font-weight: 800;
+}
+.lesson-note .lesson-speaker {
+  width: 2.87em;
+  margin-left: -0.15em;
+  filter: drop-shadow(0 2px 0 #c77a29a6);
+}
+.lesson-note button {
+  color: #875023;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  font-size: max(12px, 0.64em);
+  font-weight: 800;
+  gap: 0.08em;
+  min-height: 44px;
+  min-width: 44px;
+  border-radius: 1.2em;
+  background: #dc9b4333;
+  box-shadow: inset 0 0 0 1px #bd84343b;
+}
+.lesson-note .icon {
+  width: 1.28em;
+  height: 1.28em;
+}
+.lesson-note button:focus-visible {
+  outline-color: #1a845a;
+}
+#game:has(#lesson:not([hidden])) #targets [data-upgrade-hint] svg,
+#game:has(#lesson:not([hidden]))
+  :is(#targets [data-upgrade-hint], #shop.teach-upgrade [data-act="upgrade"])::before {
+  display: none;
+}
+.hud:has(#lesson[data-step]:not([data-step="site"], [data-step="seed"])) #tip {
+  opacity: 0;
+}
+#light-time {
+  position: absolute;
+  white-space: nowrap;
+  bottom: -2px;
+  line-height: 1.4;
+  border-radius: 999px;
+  background: #175536;
+  padding: 0.12em 0.35em;
+  border: 2px solid #ffe16d;
+  color: #fffbca;
+  font-size: max(11px, 0.8em);
+  box-shadow: 0 2px #774916;
+  z-index: 3;
+  pointer-events: none;
+}
+#ui .spark-flight {
+  position: absolute;
+  inset: 0 auto auto 0;
+  font-size: clamp(32px, 6vh, 64px);
+  filter: drop-shadow(0 0 9px #ffff81);
+  pointer-events: none;
+  z-index: 9;
+}
+#ui .spark-flight .pic {
+  width: 1em;
+}
+[aria-label] .rank-up {
+  position: absolute;
+  color: #fff8a4;
+  right: -4%;
+  top: -22%;
+  display: grid;
+  place-content: center;
+  height: clamp(16px, 1.9vw, 26px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #268440;
+  border: 2px solid #fffcae;
+  box-shadow:
+    0 2px #244d18,
+    0 0 0 1px #67882a;
+}
+.rank-up .icon {
+  width: clamp(12px, 1.44vw, 20px);
+  height: auto;
+}
+#game:has(.hud #lesson:not([hidden]), #build-picker:not([hidden]), #shop:not(:empty)) .rank-up {
+  display: none;
+}
+#wings:has(#light-time:not([hidden])) .spark-label {
+  visibility: hidden;
+}
+#wings:has(#light-time:not([hidden])) {
+  box-shadow:
+    0 0 0 2px #fff772,
+    0 0 10px #ffde57;
+}
+#light-time[data-count="2"]::before {
+  content: "2塔 ";
+}
+#light-time[data-count="3"]::before {
+  content: "3塔 ";
+}
+@media (max-width: 970px), (max-height: 620px), (max-aspect-ratio: 10 / 11) {
+  #wings #light-time {
+    font-size: 11px;
+    padding: 0.02em 0.27em;
+    bottom: -2px;
+  }
+  #light-time[data-count]::before {
+    content: none;
+  }
+}
+@media (max-aspect-ratio: 10 / 11), (max-width: 550px) {
+  #wings .spark-label {
+    display: none;
+  }
+  #wings:has(#light-time:not([hidden])) .pic {
+    transform: translateY(-10%) scale(0.8);
+  }
+}
+#panel .replay-guide {
+  margin: 0.36em auto 0.2em;
+  min-height: 44px;
+  display: flex;
+  padding: 0.36em 1.15em;
+  font-size: 0.96em;
+  background: linear-gradient(#80b742, #286e49);
+  color: #fffec7;
+  text-shadow: 0 1px 0 #224d18;
+}
+#panel .replay-guide .pic {
+  width: 1.8em;
+}
+@media (max-width: 550px) and (max-height: 450px) {
+  .hud #lesson .lesson-note {
+    border-width: 1.6px;
+    gap: 1px;
+    padding: 0 0.14em 0 0.56em;
+    font-size: 13px;
+  }
+  .hud #lesson .lesson-note small {
+    margin-top: 0;
+    font-size: 11px;
+  }
+  .hud #lesson .lesson-speaker {
+    display: none;
+  }
+  #game:has(#lesson[data-step]) #announcements:not(.bad, [data-skill]) {
+    opacity: 0;
+    animation: none;
+  }
+  .hud:has(#lesson[data-step]) #tip {
+    opacity: 0;
+  }
+}
+@media (max-width: 760px), (max-height: 510px) {
+  .lesson-note {
+    font-size: 15px;
+    padding: 0.32em 0.26em 0.32em 0.46em;
+    gap: 0.36em;
+    border-width: 2px;
+  }
+  .lesson-note .lesson-speaker {
+    width: 2.46em;
+  }
+  .lesson-note button {
+    min-width: 44px;
+  }
+  .lesson-ring {
+    --shine: 0 0 0 2px #e48814, 0 0 11px 2px #fff57fcc;
+  }
+}
+@media (max-width: 370px), (max-height: 365px) {
+  .lesson-note {
+    font-size: 14px;
+    padding: 0.17em 0.23em 0.17em 0.65em;
+  }
+  .lesson-note .lesson-speaker {
+    display: none;
+  }
+  .lesson-note small {
+    font-size: 11px;
+  }
+}
+#game:has(#lesson[data-slow]) #speed {
+  font-size: 0;
+}
+#game:has(#lesson[data-slow]) #speed::after {
+  content: "慢放";
+  font-size: clamp(12px, 1.1vw, 17px);
+  color: #feffcb;
+}
+#game:has(#lesson[data-slow]) [data-act="speed"] {
+  background: linear-gradient(#47ab83, #1f5748);
+  text-shadow: 0 1px #17352a;
+}
+/* 让出一瞬间给出招动画，避免引导挡住英雄。 */
+#game:has(#announcements[data-skill]:not([hidden])) #lesson {
+  visibility: hidden;
+}
+#game.playing #announcements[data-skill] {
+  background: linear-gradient(100deg, #662342, #2a142d 65%, #6f2c41);
+  color: #ffefac;
+  text-shadow: 0 1px 2px #340b11;
+  box-shadow:
+    0 3px #4e241cff,
+    inset 0 0 0 2px #eebc522e;
+}
+#game.playing #announcements[data-skill="fish"] {
+  background: #16576b;
+}
+#game.playing #announcements[data-skill="egg"] {
+  background: #7c4213;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .lesson-ring::after {
+    animation: guide-pulse 1.4s ease-out infinite;
+  }
+  .lesson-glove {
+    animation: guide-finger 0.92s ease-in-out infinite;
+  }
+  .lesson-note {
+    animation: guide-note 0.2s ease-out;
+  }
+  .rank-up {
+    animation: guide-note 0.21s ease-out;
+  }
+  @keyframes guide-finger {
+    0%,
+    100% {
+      transform: translate(11%, 11%);
+    }
+    46%,
+    60% {
+      transform: translate(-5%, -5%) scale(0.9);
+    }
+  }
+  @keyframes guide-pulse {
+    from {
+      transform: scale(0.9);
+      opacity: 0.9;
+    }
+    to {
+      transform: scale(1.32);
+      opacity: 0;
+    }
+  }
+  @keyframes guide-note {
+    from {
+      transform: scale(0.9);
+      opacity: 0;
+    }
+  }
+}

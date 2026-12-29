@@ -10,6 +10,7 @@ import './ui/medal-watch.css'
 import './ui/squad.css'
 import './ui/festival.css'
 import './ui/hero-story.css'
+import './ui/field-guide.css'
 import { tracksLevel } from './achievements'
 import { Sound } from './audio/sound'
 import { type GalleryState, gallery, type MedalView } from './collection/gallery'
@@ -647,6 +648,12 @@ game.addEventListener('click', (event) => {
       return void play(index, undefined, session?.tracking)
     case 'next':
       return void play(index + 1)
+    case 'replay-guide':
+      if (modal === 'pause' && session) {
+        close()
+        session.replayGuide()
+      }
+      return
     case 'pause':
       return pause()
     case 'reload':

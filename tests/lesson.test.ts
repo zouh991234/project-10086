@@ -1,0 +1,106 @@
+import { expect, test } from 'vitest'
+import { Battle } from '../src/core/battle'
+import { LEVELS } from '../src/core/content'
+import type { Command } from '../src/core/types'
+import type { Preview } from '../src/rendering/board'
+import { hint } from '../src/ui/hud'
+import { firstUpgrade, lampAdvice, nextLesson } from '../src/ui/lesson'
+
+const meadow = LEVELS[0]
+const target = (site: number | null = null): Preview => ({ site, lighting: false, kind: null })
+function send(game: Battle, ...choices: Command[]) {
+  for (const cmd of choices) expect(game.command(cmd)).toEqual({ ok: true })
+}
+
+test('木台和蜜晶指路以当前局面为准，升级后不用额外点空地', () => {
+  const game = new Battle(meadow)
+  const view = (sel: Preview = target()) => nextLesson(game, sel, 'begin', false)
+  expect(view()?.anchor).toBe('#targets [data-site="2"]')
+  expect(view(target(2))?.id).toBe('seed')
+  expect(view({ ...target(2), hover: 'nut' })).toBeUndefined()
+  send(game, { op: 'build', site: 2, kind: 'pod' })
+  expect(view()?.id).toBe('built')
+  expect(view(target(2))?.id).toBe('upgrade')
+  send(game, { op: 'upgrade', site: 2 })
+  const goal = view(target(2))
+  expect(goal?.anchor).toBe('#targets [data-site="8"]')
+  expect(goal?.benefit).toContain('45 金')
+  send(game, { op: 'focus', target: { type: 'crystal', site: 8 } })
+  expect(view()?.id).toBe('start')
+  send(game, { op: 'launch' })
+  expect(view()).toBeUndefined()
+  for (let i = 0; i < 68; i++) game.step()
+  expect(view()?.id).toBe('spark')
+  expect(view({ ...target(), lighting: true })?.anchor).toBe('#targets [data-site="2"]')
+  expect(view(target(2))?.benefit).toContain('1 座塔射速翻倍 6 秒')
+  expect(game.gold).toBe(55)
+  expect(game.sparks).toBe(1)
+  expect(game.stats.lights).toBe(0)
+  expect(game.record).toHaveLength(4)
+})
+
+test('换台、主动跳过、出售、暂停时不误指一个已不存在的操作', () => {
+  const game = new Battle(meadow)
+  send(game, { op: 'build', kind: 'pod', site: 1 }, { op: 'upgrade', site: 1 })
+  expect(nextLesson(game, target(1), 'begin', false)?.id).toBe('start')
+  expect(nextLesson(game, target(1), 'off', false)).toBeUndefined()
+  expect(nextLesson(game, target(1), 'begin', true)).toBeUndefined()
+  send(game, { op: 'sell', site: 1 }, { op: 'build', kind: 'nut', site: 3 })
+  expect(nextLesson(game, target(), 'begin', false)?.anchor).toBe('#targets [data-site="9"]')
+  send(game, { op: 'pause' })
+  expect(nextLesson(game, target(), 'lamp', false)).toBeUndefined()
+})
+
+test('萤火提示适配补塔与不同射程，金线预览不消耗资源', () => {
+  const game = new Battle(meadow)
+  send(game, { op: 'build', kind: 'pod', site: 1 })
+  expect(nextLesson(game, target(), 'lamp', false)?.anchor).toBe('#targets [data-site="2"]')
+  send(
+    game,
+    { op: 'build', kind: 'pod', site: 2 },
+    { op: 'focus', target: { type: 'crystal', site: 8 } },
+    { op: 'launch' },
+  )
+  for (let i = 0; i < 98; i++) game.step()
+  expect(game.sparks).toBe(1)
+  for (const site of [1, 2])
+    expect(nextLesson(game, target(site), 'lamp', false)?.benefit).toContain('2 座塔')
+  expect(game.sparks).toBe(1)
+})
+
+test('2 号台升级后仍够不到蜜晶，新手有钱补塔时不会建议先升级', () => {
+  const game = new Battle(meadow)
+  send(game, { op: 'build', kind: 'pod', site: 1 })
+  expect(firstUpgrade(game, false)).toBeUndefined()
+  expect(nextLesson(game, target(), 'begin', false)?.anchor).toBe('#targets [data-site="2"]')
+  expect(nextLesson(game, target(2), 'begin', false)?.id).toBe('seed')
+  send(game, { op: 'upgrade', site: 1 }, { op: 'launch' })
+  expect(lampAdvice(game)).toContain('先攒到 90 金')
+  expect(hint(game, target(), false, false)).not.toContain('点蜜晶')
+})
+
+test('追踪禁点灯的挑战不再推荐使用萤火', () => {
+  const game = new Battle(LEVELS[2])
+  send(game, { op: 'build', kind: 'pod', site: 2 }, { op: 'launch' })
+  game.sparks = 1
+  expect(hint(game, target(), false, false, 'bridge-watch')).not.toContain('点灯')
+  expect(hint(game, target(2), false, false, 'bridge-watch')).toContain('不点灯')
+})
+
+test('手动重看可以在点名小兽期间指路，不改变集火对象', () => {
+  const game = new Battle(meadow)
+  send(game, { op: 'build', kind: 'pod', site: 2 }, { op: 'launch' })
+  while (!game.enemies.length && game.tick < 100) game.step()
+  game.sparks = 1
+  game.focus = { type: 'enemy', id: game.enemies[0].id }
+  expect(nextLesson(game, target(), 'lamp', false)?.id).toBe('spark')
+  expect(game.focus?.type).toBe('enemy')
+})
+
+test('单座霜铃先守路，不鼓励替怪物让路去抢清障', () => {
+  const game = new Battle(meadow)
+  send(game, { op: 'build', site: 2, kind: 'bell' })
+  expect(nextLesson(game, target(), 'begin', false)?.id).toBe('start')
+  send(game, { op: 'launch' })
+  expect(nextLesson(game, target(), 'begin', false)).toBeUndefined()
+})

@@ -8,7 +8,9 @@ import type { Preview } from '../rendering/board'
 import { previewLinks } from '../rendering/link-preview'
 import type { Viewport } from '../rendering/viewport'
 import { showPicker } from './build-picker'
+import { lessonLayer } from './field-guide'
 import { icon, pic } from './icons'
+import { canClear, firstUpgrade } from './lesson'
 import { waveSummary } from './waves'
 
 type Field =
@@ -61,7 +63,7 @@ export function hud(levelName: string, night = false, leader: HeroId = 'guo') {
     <button id="target-card" data-act="unfocus" aria-label="取消集火" hidden><span></span>${icon('close')}</button>
     <div id="build-picker" role="group" hidden></div>
     <div class="dock">
-      <button id="wings" class="spark-action wood" data-act="spark" aria-label="选择点灯的塔" aria-pressed="false">${pic('spark')}<b id="charge"></b><span>萤火</span></button>
+      <button id="wings" class="spark-action wood" data-act="spark" aria-label="选择点灯的塔" title="打碎蜜晶获得萤火，选塔点灯后射速翻倍 6 秒" aria-pressed="false">${pic('spark')}<b id="charge"></b><span class="spark-label">萤火</span><small id="light-time" hidden></small></button>
       <div id="shop-wrap"><div id="tip" hidden></div><div id="shop"></div></div>
       <div class="wave-actions">
         <button data-act="forecast" id="forecast" class="foe-hint"></button>
@@ -70,6 +72,7 @@ export function hud(levelName: string, night = false, leader: HeroId = 'guo') {
       </div>
     </div>
     <div class="location" id="location">${levelName}</div>
+    ${lessonLayer()}
   </div>`
 }
 
@@ -127,16 +130,10 @@ function offer(game: Combat, selection: Preview, sell: boolean) {
   if (selection.lighting)
     return `<div class="spark-prompt wood">
       ${pic('spark')}
-      <span role="status">选一座圈里的塔<small>再按「点灯」，消耗 1 枚萤火</small></span>
+      <span role="status">选一座攻击塔<small>再按「点灯」· 消耗 1 枚萤火</small></span>
       <button class="mini" data-act="deselect">取消</button>
     </div>`
   return ''
-}
-
-function firstUpgrade(game: Combat, taught: boolean) {
-  if (taught || game.level.id !== 'meadow' || game.phase !== 'ready' || game.towers.length !== 1) return
-  const first = game.towers[0]
-  if (first.kind === 'pod' && first.grade === 1 && game.gold >= TOWERS.pod.ranks[1].cost) return first.site
 }
 
 export function hint(game: Combat, selection: Preview, taught: boolean, sell: boolean, tracking?: string) {
@@ -154,6 +151,7 @@ export function hint(game: Combat, selection: Preview, taught: boolean, sell: bo
       return n ? `正在为 ${n} 座邻塔加速 · 同类取最高` : '圈内建攻击塔，风车才会生效'
     }
     if (game.sparks) {
+      if (tracking === 'bridge-watch' || tracking === 'prism-falls') return '当前挑战要求全程不点灯'
       const group = lightTargets(game.towers, tower.site, game.tick)
       const relays = group.filter((t) => t.from)
       if (!relays.length) {
@@ -197,7 +195,7 @@ export function hint(game: Combat, selection: Preview, taught: boolean, sell: bo
       return `${spec.name} · ${spec.role} · ${price}`
     }
     if (!taught && game.level.id === 'meadow' && selection.site === 2 && !game.towers.length)
-      return '选一种塔 · 试试豆荚连射'
+      return '选一种塔 · 也可以长按预览射程'
     return '选一种塔 · 点按建造，长按预览'
   }
   if (game.focus?.type === 'crystal')
@@ -239,10 +237,11 @@ export function hint(game: Combat, selection: Preview, taught: boolean, sell: bo
     (taught || !game.sparks || game.stats.lights)
   )
     return '点左上英雄头像出招 · 冷却 24 秒'
-  if (taught) return ''
+  if (taught || tracking) return ''
   if (game.phase === 'ready') return '准备好了就开始战斗'
   if (game.sparks && !game.stats.lights && game.wave <= 3) return '选塔点灯，射速翻倍'
-  if (!game.stats.cleared && game.towers.length && game.wave <= 2) return '点蜜晶得金币和萤火 · 清光多一星'
+  if (!game.stats.cleared && game.towers.length && game.wave <= 2 && canClear(game))
+    return '点蜜晶得金币和萤火 · 清光多一星'
   return ''
 }
 
@@ -312,6 +311,8 @@ export class Hud {
     element('wave-progress').style.width = `${(100 * game.wave) / game.level.waves.length}%`
     element('wings').classList.toggle('bright', game.sparks > 0)
     const wings = element('wings')
+    const lampName = `萤火 ${game.sparks} 枚，${game.sparks ? '选择点灯的塔' : '点蜜晶清障获得'}，点灯后最多三座塔射速翻倍 6 秒`
+    if (wings.getAttribute('aria-label') !== lampName) wings.setAttribute('aria-label', lampName)
     wings.classList.toggle('chosen', selection.lighting)
     if (wings.getAttribute('aria-pressed') !== String(selection.lighting))
       wings.setAttribute('aria-pressed', String(selection.lighting))
@@ -336,7 +337,7 @@ export class Hud {
     }
     const upgrade = element('shop').querySelector<HTMLButtonElement>('[data-act="upgrade"][data-cost]')
     if (upgrade) upgrade.disabled = game.gold < Number(upgrade.dataset.cost)
-    const tip = hint(game, selection, taught, sell, tracking)
+    const tip = hint(game, selection, taught || !!tracking, sell, tracking)
     element('tip').hidden = !tip
     setText(element('tip'), tip)
 
@@ -378,12 +379,21 @@ export class Hud {
       warning.setAttribute('aria-pressed', String(chosen))
     }
 
-    const tutor = firstUpgrade(game, taught)
+    const tutor = firstUpgrade(game, taught || !!tracking)
     const showUpgrade =
       tutor !== undefined && selection.site === null && !selection.kind && !selection.lighting
     element('shop').classList.toggle('teach-upgrade', tutor !== undefined && selection.site === tutor)
+    const upgradable = new Set(
+      game.towers
+        .filter((t) => {
+          const next = TOWERS[t.kind].ranks[t.grade]
+          return next && game.gold >= next.cost && t.litUntil <= game.tick
+        })
+        .map((t) => t.site),
+    )
     const targetKey = [
       showUpgrade,
+      ...upgradable,
       game.towers.map((t) => [t.kind, t.site, t.grade].join(':')),
       game.crystals.map((t) => t.site),
     ].join('/')
@@ -407,8 +417,11 @@ export class Hud {
           const width = Math.max(44, v.scale * 116)
           const marker = crystal ? 'data-crystal' : showUpgrade && tutor === i ? 'data-upgrade-hint' : ''
           const lamp = built && built.kind !== 'fan' ? 'data-can-light' : ''
+          const badge = upgradable.has(i)
+            ? `<span class="rank-up" aria-hidden="true">${icon('up')}</span>`
+            : ''
           const menu = built || crystal ? '' : 'aria-controls="build-picker" aria-expanded="false"'
-          return `<button data-act="site" data-site="${i}" ${menu} ${marker} ${lamp} aria-label="${i + 1} 号${label}" style="left:${p.x}px;top:${p.y}px;width:${width}px;height:${width}px">${showUpgrade && tutor === i ? upgradeArrow : ''}</button>`
+          return `<button data-act="site" data-site="${i}" ${menu} ${marker} ${lamp} aria-label="${i + 1} 号${label}" style="left:${p.x}px;top:${p.y}px;width:${width}px;height:${width}px">${showUpgrade && tutor === i ? upgradeArrow : badge}</button>`
         })
         .join('')
       if (keepFocus !== undefined)
