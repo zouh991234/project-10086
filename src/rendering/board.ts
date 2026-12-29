@@ -16,6 +16,7 @@ import { drawSprite, type Pictures } from './atlas'
 import { drawShots } from './effects'
 import { arrangeBars } from './health-bars'
 import { previewLinks } from './link-preview'
+import { drawMarshTrail } from './marsh-trail'
 import { drawMillEntrance, millEntrance } from './mill-entrance'
 import { flag, gauge, type Pen, star, TAU } from './paint'
 import type { Viewport } from './viewport'
@@ -125,6 +126,7 @@ export class Board {
       drawSprite(c, this.art, 'firefly', at.x + 25 * u, at.y - (67 + Math.sin(time / 340) * 8) * u, 78 * u)
     }
     if (game.phase === 'ready') this.trail(c, v, time)
+    drawMarshTrail(c, v, game, time)
     if (this.entrance) drawMillEntrance(c, v, this.art, this.entrance, game, time)
     if (site !== null) {
       const tower = game.towers.find((item) => item.site === site)

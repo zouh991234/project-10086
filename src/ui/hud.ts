@@ -225,6 +225,8 @@ export function hint(game: Combat, selection: Preview, taught: boolean, sell: bo
     if (!game.towers.length) return `点 ＋ 建塔 · 无伤、清光 ${game.crystals.length} 颗蜜晶各加一星`
     return '守住星灯过关，无伤和清光蜜晶各加一星'
   }
+  if (game.level.id === 'marsh' && game.phase === 'break' && game.wave === 1)
+    return '下波绕外圈，两队在红桥前会合'
   if (game.phase === 'break' && game.wave === game.level.waves.length - 1 && game.crystals.length)
     return `还剩 ${game.crystals.length} 颗蜜晶，点左上角蜜晶找位置`
   if (taught) return ''

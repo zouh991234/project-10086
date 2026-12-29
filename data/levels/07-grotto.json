@@ -3,7 +3,7 @@
   "name": "晶芽石窟",
   "theme": "月露菌林",
   "map": "grotto",
-  "objective": "在第一道弯敲开蜜晶，搭风车苔给邻塔加速",
+  "objective": "先在弯道布防，风车苔只给邻塔加速",
   "difficulty": 7,
   "gold": 270,
   "hearts": 10,
