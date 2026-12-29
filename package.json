@@ -1,0 +1,39 @@
+{
+  "name": "project-10086",
+  "version": "0.2.0",
+  "private": true,
+  "description": "芽灯小队 · 单机塔防",
+  "license": "UNLICENSED",
+  "type": "module",
+  "engines": {
+    "node": "^24.0.0"
+  },
+  "packageManager": "npm@11.6.0",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "typecheck": "tsc --noEmit",
+    "lint": "biome lint src tests tools",
+    "test": "vitest run",
+    "validate": "tsx tools/validate.ts && tsx tools/art.ts",
+    "assets": "tsx tools/art.ts --encode",
+    "balance": "tsx tools/balance.ts",
+    "check": "npm run typecheck && npm run lint && npm run validate && npm test",
+    "build": "npm run typecheck && vite build --base=./",
+    "preview": "vite preview --host 127.0.0.1",
+    "test:e2e": "python tests/browser/play.py",
+    "test:perf": "python tests/browser/performance.py",
+    "test:windows": "python tests/browser/windows.py",
+    "build:editor": "vite build --config vite.editor.config.ts",
+    "build:wechat": "node tools/wechat.mjs",
+    "test:wechat": "npm run build:wechat && node --test tests/wechat.mjs"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.12",
+    "@types/node": "24.19.5",
+    "esbuild": "0.28.2",
+    "tsx": "4.23.16",
+    "typescript": "7.1.2",
+    "vite": "8.4.6",
+    "vitest": "5.1.2"
+  }
+}
