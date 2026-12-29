@@ -17,15 +17,16 @@ import { FieldGuide } from './field-guide'
 import { lampAdvice } from './lesson'
 import { Finale } from './finale'
 import { Hud, hud } from './hud'
-import { waveCue } from './waves'
+import { nextSwarm, waveCue } from './waves'
 
 const blank = (): Preview => ({ site: null, kind: null, lighting: false })
 const reduced = window.matchMedia('(prefers-reduced-motion: reduce)')
 
-export function notice(text: string, bad = false, duration = 1800, skill?: HeroSkill) {
+export function notice(text: string, bad = false, duration = 1800, accent?: HeroSkill | 'swarm') {
   const node = document.querySelector('#announcements') as HTMLElement
   node.textContent = text
-  if (skill) node.dataset.skill = skill
+  node.classList.toggle('swarm-note', accent === 'swarm')
+  if (accent && accent !== 'swarm') node.dataset.skill = accent
   else delete node.dataset.skill
   node.classList.toggle('bad', bad)
   node.hidden = !text
@@ -367,7 +368,9 @@ export class Session {
       }
       if (e.type === 'wave' && e.amount) {
         const wave = this.game.level.waves[e.amount - 1]
-        notice(`第 ${e.amount} 波　${waveCue(this.game.level, wave, this.v.vertical)}`, false, 1600)
+        const swarm = nextSwarm(this.game)
+        if (swarm) notice(swarm, false, 2700, 'swarm')
+        else notice(`第 ${e.amount} 波　${waveCue(this.game.level, wave, this.v.vertical)}`, false, 1600)
       }
       if (e.type === 'light') {
         this.guide.light(this.game)

@@ -11,7 +11,7 @@ import { showPicker } from './build-picker'
 import { lessonLayer } from './field-guide'
 import { icon, pic } from './icons'
 import { canClear, firstUpgrade } from './lesson'
-import { waveSummary } from './waves'
+import { nextSwarm, waveSummary } from './waves'
 
 type Field =
   | 'life'
@@ -212,14 +212,13 @@ export function hint(game: Combat, selection: Preview, taught: boolean, sell: bo
     return game.level.objective
   if (game.phase === 'ready' && game.towers.length && game.towers.every((t) => t.kind === 'fan'))
     return '风车负责加速，还要建一座攻击塔'
-  if (
-    game.level.id === 'meadow' &&
-    game.phase === 'break' &&
-    game.wave === 8 &&
-    !game.towers.some((t) => t.kind === 'nut' && t.grade === 3)
-  ) {
-    if (tracking === 'one-variety') return '下波龟群扎堆，给同种塔留好萤火'
-    return '下波龟群扎堆，在弯道升满爆栗炮'
+  const swarm = nextSwarm(game)
+  if (swarm) {
+    if (game.phase === 'break' && !game.towers.some((t) => t.kind === 'nut' && t.grade === 3)) {
+      if (tracking === 'one-variety') return '下波龟群扎堆，给同种塔留好萤火'
+      return '下波龟群扎堆，在弯道升满爆栗炮'
+    }
+    return swarm
   }
   if (game.phase === 'ready' && game.level.id === 'meadow') {
     if (firstUpgrade(game, taught) !== undefined) return '点场上刚建好的塔，再点「升级」'
@@ -352,10 +351,11 @@ export class Hud {
     launch.hidden = active
     element('cycle').hidden = !active
     if (!active) {
-      setText(
-        launch.querySelector('span') as HTMLElement,
-        game.phase === 'break' ? `开波 ${Math.ceil(game.breakLeft / HZ)}s` : '开始战斗',
-      )
+      const seconds = Math.ceil(game.breakLeft / HZ)
+      const boost = game.phase === 'break' && !game.focus && game.towers.some((t) => t.litUntil > game.tick)
+      launch.classList.toggle('boost-wave', boost)
+      const next = boost ? `趁亮开波\n${seconds} 秒后自动` : `开波 ${seconds}s`
+      setText(launch.querySelector('span') as HTMLElement, game.phase === 'break' ? next : '开始战斗')
     }
     const index = Math.min(game.wave, game.level.waves.length - 1)
     const preview = element('forecast')
@@ -369,8 +369,10 @@ export class Hud {
       mini.hidden = active
       mini.innerHTML = mixed ? `共 ${count} 只` : `${pic(kind)}×${count}`
       preview.innerHTML = `${pic(kind)}<span>${label} · ${mixed ? '共' : ''}${count} 只</span>${icon('arrow')}`
-      preview.setAttribute('aria-label', `${label} ${count} 只，查看预告`)
+      const swarm = nextSwarm(game)
+      preview.setAttribute('aria-label', `${swarm ?? `${label} ${count} 只`}，查看预告`)
       preview.classList.toggle('solo', active)
+      preview.classList.toggle('wave-danger', !!swarm)
     }
     const boss = game.enemies.find((e) => isBoss(e.kind))
     const warning = element('threat')

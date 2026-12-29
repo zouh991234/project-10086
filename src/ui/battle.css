@@ -281,6 +281,34 @@
 :where(#launch) .icon {
   width: 1em;
 }
+/* 沿用开波按钮的触点，保留自动开波倒计时。 */
+#launch.boost-wave {
+  padding: 0 0.28em;
+  color: #fff8cc;
+  border-color: #4e3618;
+  background: linear-gradient(#79c652, #248552 53%, #14613e);
+  box-shadow: inset 0 0 0 2px #ffe483, 0 3px 0 #4e3618, 0 0 10px #ffdf70;
+  text-shadow: 0 1px 1px #104b26;
+}
+#launch.boost-wave .icon {
+  display: none;
+}
+#launch.boost-wave span {
+  white-space: pre;
+  font-size: max(11px, 0.72em);
+  line-height: 1.15;
+}
+#launch.boost-wave span::first-line {
+  font-size: 1.23em;
+  font-weight: 950;
+}
+#game.playing #announcements.swarm-note,
+#forecast.wave-danger {
+  background: #96391d;
+  border-color: #ffe5a1;
+  color: #fff8d2;
+  box-shadow: 0 0 0 2px #ffb74c;
+}
 .foe-hint {
   color: #fff3ba;
   background: #502b19ed;

@@ -1,4 +1,5 @@
-import { type EnemyKind, isBoss, type Level, type Wave } from '../core/types'
+import { ENEMIES } from '../core/content'
+import { type Combat, type EnemyKind, isBoss, type Level, type Wave } from '../core/types'
 
 // 区分有不同入口的道路和同一个入口的多条分支。竖屏顺时针旋转，上方入口移动到右侧。
 export function gateNames(level: Level, vertical: boolean): string[] {
@@ -29,6 +30,15 @@ export function waveRoster(level: Level, wave: Wave, vertical: boolean) {
     else rows.set(key, { kind: g.kind, gate, count: g.count })
   }
   return [...rows.values()]
+}
+
+// 第八波就能看到下波威胁。混编总数和岩甲龟只数分别取自配置。
+export function nextSwarm(game: Combat) {
+  if (game.level.id !== 'meadow' || game.wave !== 8) return
+  const next = game.level.waves[game.wave]
+  if (!next) return
+  const armor = next.groups.reduce((sum, g) => sum + (g.kind === 'turtle' ? g.count : 0), 0)
+  if (armor) return `下波共 ${waveSummary(next).count} 只 · ${armor} 只${ENEMIES.turtle.name}`
 }
 
 export function waveSummary(wave: Wave) {

@@ -131,6 +131,18 @@ test('2 号台升级后仍够不到蜜晶，新手有钱补塔时不会建议先
   expect(hint(game, target(), false, false)).not.toContain('点蜜晶')
 })
 
+test('草甸进入第八波就分清下波混编总数与龟群只数，选中防御塔仍优先展示该塔信息', () => {
+  const game = new Battle(meadow)
+  send(game, { op: 'build', site: 2, kind: 'pod' }, { op: 'launch' })
+  game.wave = 8
+  expect(hint(game, target(), true, false, 'one-variety')).toBe('下波共 36 只 · 14 只岩甲龟')
+  expect(hint(game, target(2), true, false)).toContain('射程')
+  game.phase = 'break'
+  expect(hint(game, target(), true, false, 'one-variety')).toContain('给同种塔留好萤火')
+  game.wave = 9
+  expect(hint(game, target(), true, false)).not.toContain('岩甲龟')
+})
+
 test('追踪禁点灯的挑战不再推荐使用萤火', () => {
   const game = new Battle(LEVELS[2])
   send(game, { op: 'build', kind: 'pod', site: 2 }, { op: 'launch' })

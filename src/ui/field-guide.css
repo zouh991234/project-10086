@@ -220,7 +220,7 @@
   .hud #lesson .lesson-speaker {
     display: none;
   }
-  #game:has(#lesson[data-step]) #announcements:not(.bad, [data-skill]) {
+  #game:has(#lesson[data-step]) #announcements:not(.bad, [data-skill], .swarm-note) {
     opacity: 0;
     animation: none;
   }
@@ -269,8 +269,9 @@
   background: linear-gradient(#47ab83, #1f5748);
   text-shadow: 0 1px #17352a;
 }
-/* 让出一瞬间给出招动画，避免引导挡住英雄。 */
-#game:has(#announcements[data-skill]:not([hidden])) #lesson {
+/* 短暂让出战场给出招和密集波预告，避免与手套气泡重叠。 */
+#game:has(#announcements:is([data-skill], .swarm-note):not([hidden])) #lesson,
+#game:has(#announcements.swarm-note:not([hidden])) #tip {
   visibility: hidden;
 }
 #game.playing #announcements[data-skill] {

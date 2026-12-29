@@ -223,14 +223,24 @@ def last_touch(browser, url, held=False):
         game.click(START)
         expect(find("#world")).to_be_visible()
         page.evaluate("renderStart()")
+        checked_warning = False
         for entry in plan["record"]:
             step = entry["tick"]
             assert page.evaluate("n => playUntil([n,0,0,0])", step) == [step, ""]
+            if not checked_warning and find("#wave").text_content() == "第 8 / 10 波":
+                checked_warning = True
+                warning = find("#announcements.swarm-note")
+                expect(warning).to_be_visible()
+                expect(warning).to_have_css("opacity", "1")
+                expect(warning).to_contain_text("下波共 36 只 · 14 只岩甲龟")
+                expect(find("#forecast")).to_have_attribute("aria-label", "下波共 36 只 · 14 只岩甲龟，查看预告")
+                page.screenshot(path=OUT / f"turtle-alert-{size[0]}.png", animations="disabled")
             game.command(entry["command"])
             if held and entry["command"].get("target") == {"type": "crystal", "site": 7}:
                 # 左上角的集火卡曾盖住同排木台，触摸松手后又立即取消集火。
                 expect(find("#target-card")).to_contain_text("蜜晶")
                 game.check_sites()
+        assert checked_warning, "第 8 波缺少预警取样"
         assert page.evaluate("n => playUntil([n,0,0,0])", finish - 1) == [finish - 1, ""]
         expect(find("#crystal-count")).to_have_text("4/4")
         expect(find("#crystal-goal.complete")).to_be_visible()

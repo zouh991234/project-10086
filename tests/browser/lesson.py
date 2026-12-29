@@ -255,6 +255,7 @@ def wait_for_wave(browser, url, root, w, h):
         expect(find('[data-act=light]')).to_be_enabled()
         assert not page.evaluate(CHECK)
         page.screenshot(path=root / f"{w}x{h}-reserve.png")
+        expect(find("#launch")).not_to_contain_text("趁亮开波")
         page.evaluate("playUntil([490,0,0,0])")
         expect(guide).to_have_attribute("data-step", "light")
         expect(find(".lesson-ring")).to_be_visible()
@@ -267,6 +268,49 @@ def wait_for_wave(browser, url, root, w, h):
         lights = [item for item in save["record"] if item["command"]["op"] == "light"]
         assert len(lights) == 1 and lights[0]["command"]["site"] == 2 and lights[0]["tick"] == 490
         print(f"{w}×{h} 场上仍有小兽时能点灯，波间保留萤火，第二波手势恢复，在原塔只确认一次。")
+
+
+def early_wave(browser, url, root):
+    with browser.new_context(viewport={"width": 390, "height": 844}, has_touch=True, reduced_motion="reduce") as ctx:
+        ctx.add_init_script(FRAMES)
+        page = ctx.new_page()
+        page.goto(url, wait_until="networkidle")
+        game = play.Meadow(page, True)
+        find = game.find
+        game.click(".home [data-act=start]")
+        game.site(2)
+        game.click("[data-kind=pod]")
+        game.site(2)
+        game.click("[data-act=upgrade]")
+        game.site(8)
+        game.click("#launch")
+        page.evaluate("renderStart()")
+        page.evaluate("playUntil([300,0,0,0])")
+        game.site(2)
+        game.click("[data-act=light]")
+        page.evaluate("playUntil([350,0,0,0])")
+        launch = find("#launch")
+        expect(launch).to_contain_text("趁亮开波")
+        expect(launch).to_contain_text("秒后自动")
+        expect(find("#light-time")).to_be_visible()
+        expect(find("#charge")).to_have_text("0")
+        for w, h in ((390, 844), (320, 568), (320, 320), (568, 320), (844, 390), (1366, 768)):
+            page.set_viewport_size({"width": w, "height": h})
+            page.wait_for_function("document.querySelector('#world').width === innerWidth", polling=25)
+            check_controls(page, ".hud button")
+            assert launch.evaluate("el => el.scrollHeight <= el.clientHeight + 1 && el.scrollWidth <= el.clientWidth + 1")
+            page.screenshot(path=root / f"{w}x{h}-early-wave.png", animations="disabled")
+        game.click("#launch")
+        expect(launch).to_be_hidden()
+        expect(find("#wave")).to_have_text("第 2 / 10 波")
+        expect(find("#light-time")).to_be_visible()
+        page.evaluate("playUntil([481,0,0,0])")
+        expect(find("#light-time")).to_be_hidden()
+        game.click('[data-act=pause]')
+        record = page.evaluate("JSON.parse(localStorage.getItem('project10086.run')).record")
+        assert [c["tick"] for c in record if c["command"]["op"] == "light"] == [300]
+        assert [c["tick"] for c in record if c["command"]["op"] == "launch"] == [0, 350]
+        print("六种屏幕提前开波可点，只有一次点灯，按原战斗时间到期。")
 
 
 def skill_during_guide(browser,url,root,w,h):
@@ -311,6 +355,7 @@ if __name__=='__main__':
         assert not failures,failures
         explore(browser,url,out,390,844)
         slow_clock(browser,url,out)
+        early_wave(browser,url,out)
         for size in [(1366, 768), (360, 780), (568, 320), (320, 320)]:
             wait_for_wave(browser, url, out, *size)
         for size in [(412,412), (320,568)]:
