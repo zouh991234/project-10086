@@ -57,6 +57,8 @@ jobs:
         run: |
           npm run test:e2e
           npm run test:quality
+          npm run test:first
+          npm run test:placement
           npm run test:shortcuts
           npm run test:journey
           npm run test:audio
