@@ -1,0 +1,63 @@
+---
+scope: "芽灯小队的私有仓库接入、Web 候选构建、发布和回退"
+keywords: ["GitHub Actions", "私有仓库", "发布", "回滚", "存档"]
+module: "发布运维"
+triggers: "首次推送、制作候选版本、升级依赖或处理故障时"
+last_updated: "2026-12-29"
+---
+
+# 《芽灯小队》发布与回退手册
+
+> 版本: v1.0 | 状态: 草稿 | 维护人: 项目组 | 最后更新: 2026/12/29
+
+本手册规定发布条件。实际交付记录应分别给出本地检查、远程提交、CI、渠道版本和设备验收结果。打包后默认保留为内部候选，公开发布、付费、签名和商店提审另需授权。
+
+## 首次推送前
+
+1. 确认登录账户归属、目标所有者和仓库名 `project-10086`。仅创建本人的新 Private 仓库。若已重名、归属不清或需要组织授权，保留本地提交，停止相关远程操作。不要把已有仓库当作空仓覆盖。
+2. 在仓库所有者的 [Billing](https://docs.github.com/en/billing/how-tos/products/view-productlicense-use) 核对当期计算与存储余量、并发任务及[超额停止设置](https://docs.github.com/en/billing/how-tos/set-up-budgets)。仅有邮件提醒仍可能收费。未经授权不修改账户预算，不使用付费资源。
+3. **确保首次推送及随后触发的工作流均不超出免费额度。** 无法确认时先保留本地检查，工作流只允许[手动触发](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow)或保持自动作业关闭。若推送会直接触发未受控的付费作业，先停止这一步。手动工作流需先进入默认分支。
+4. 复核待推送历史。正式测试、锁文件、构建配置及权属明确的游戏资源随代码提交。排除密钥、账户资料、机器设置、真实存档、原始日志和临时构建。首次推送后重新核对 Private 标记、默认分支、远端提交 SHA 和对应工作流的最终结果。未触发、跳过、取消和失败都要单列。
+
+### 成本与工作流
+
+截至 **2026-12-29**，[GitHub Actions 计费说明](https://docs.github.com/en/billing/concepts/product-billing/github-actions)列出个人 Free 每月含 12 美元等值计算额度，与其他合资格任务共用。产物与 Packages 共享 500 MB，缓存另按每仓 10 GB 计算。存储按小时累计，删除文件不能撤销已发生的用量。以上为套餐示例，实际余额以所有者账户为准。
+
+- [标准 Linux x64 双核](https://docs.github.com/en/billing/reference/actions-runner-pricing)每分钟消耗 0.006 美元等值额度，每个作业单独向上取整。例如一个限时 10 分钟的作业按 0.06 美元预估，重跑另算。建议先用单个 Linux 作业，设置超时，并[取消同分支过时检查](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-workflow-concurrency)。
+- 同日核对官方稳定发行版 [checkout v7.0.1](https://github.com/actions/checkout/releases/tag/v7.0.1)、[setup-node v7.2.0](https://github.com/actions/setup-node/releases/tag/v7.2.0)、[setup-python v7.1.0](https://github.com/actions/setup-python/releases/tag/v7.1.0)、[upload-artifact v7.0.2](https://github.com/actions/upload-artifact/releases/tag/v7.0.2)。这些是选型依据。实际采用版本看仓内工作流，按[官方安全建议](https://docs.github.com/en/actions/reference/security/secure-use)锁定依赖，验证作业仅需读取代码。
+- 每月检查依赖与浏览器发行说明。引擎、打包器、Playwright、工作流组件分批升级，分别复验锁文件、同种子结果和截图。大图与录屏先评估版本增长。GitHub 对[超过 100 MiB 的普通文件](https://docs.github.com/en/repositories/working-with-files/managing-large-files/about-large-files-on-github)有限制，[Git LFS](https://docs.github.com/en/billing/concepts/product-billing/git-lfs)按完整版本占用存储，CI 下载也消耗流量。核实额度后再决定迁移。
+
+## 制作候选版本
+
+在候选提交的独立干净目录运行。使用 Node.js 24、仓库约定的 npm、Python 和匹配的 Playwright 浏览器。以下命令以仓库根为起点。Windows PowerShell 如禁用脚本入口，可调用 `npm.cmd`。
+
+| 顺序 | 操作 | 完成信号 |
+| --- | --- | --- |
+| 1 | `npm ci` | 根据锁文件安装成功。若清单与锁文件不符，按[安装规则](https://docs.npmjs.com/cli/v11/commands/npm-ci/)回开发分支修复 |
+| 2 | `npm run check` | 类型、代码规范、数据校验和 Vitest 全部通过 |
+| 3 | `npm run balance` | 对照相同种子与输入的经济、漏怪和胜负变化，能解释关卡难度调整 |
+| 4 | `npm run build` | 生成网页入口及完整资源。按资源清单核对缺失项、许可、版本、图片透明度和实际体积 |
+| 5 | `npm run test:e2e` | 浏览器用例执行完成。对生产构建另按[验收矩阵](../testing/acceptance.md)核对目标设备和手动操作，缺失的测试环境单列 |
+
+**候选档案**应包含提交 SHA、版本、锁文件、资源版本与使用凭据、存档格式、完整构建包和校验值、验收记录及上一可用版本。若缺少已确认的品牌或素材授权，只能保留在允许的内部范围。正式发布前核查账号、域名、图标、标题、音乐、字体、第三方声明与目标渠道资质。
+
+**发布步骤**为更新变更日志、完成独立复审和人工放行、从已验收提交创建唯一的 `v主.次.补丁` 标签、校验归档、按授权切换目标渠道。临时 [Actions 产物会过期](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/download-workflow-artifacts)，正式包应独立保存。若使用 [GitHub Release](https://docs.github.com/en/repositories/releasing-projects-on-github/managing-releases-in-a-repository)，先存草稿并附齐资料。启用不可变发布后，已发资产不能替换。首发验证冷启动、首关、结算、刷新读档及缓存更新后再扩大范围。
+
+## 故障与回退
+
+出现启动白屏、存档损坏、重复扣金币、无法完成关卡或资源权属疑问时暂停分发。记录受影响的平台、版本、操作与首个异常，保留故障包及上一可用包，避免在玩家原档上试修。
+
+| 情况 | 处理与确认 |
+| --- | --- |
+| CI 失败 | 区分环境、依赖和代码错误。确认额度后只重试可恢复故障。[重跑](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/re-run-workflows-and-jobs)沿用原提交，代码修复必须验证新提交 |
+| Web 版本异常 | 先在隔离环境用新版合成存档验证旧版读取与写回。兼容后按授权整包切回上一版本，保留旧资源供打开中的页面使用。空缓存和带缓存各验证一次 |
+| 存档不兼容 | 先保留原值及版本。用副本执行升级，再读回核对关卡、星级与音量。若旧版会覆盖新字段，停止降级，先发布兼容修复。仅在用户明确授权且备份完整时恢复受影响的键，不清空整站数据 |
+| 代码需撤回 | 通过[撤销合并的复审流程](https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/reverting-a-pull-request)或新增反向提交修复主分支。不得移动已发标签或强推改写历史。已安装应用按渠道政策暂停推广或发布更高版本的修复包 |
+
+恢复后复跑触发故障的操作、一次完整胜负闭环和存档升级，记录恢复的版本、验证范围与未覆盖设备。无历史包的首次发布若失败，撤下故障入口，保留测试环境等待修复。
+
+## 修改记录
+
+| 日期 | 版本 | 修改内容 |
+| --- | --- | --- |
+| 2026/12/29 | v1.0 | 制定私有仓库成本控制、候选构建、发布与存档恢复流程。 |

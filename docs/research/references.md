@@ -38,9 +38,13 @@ last_updated: "2026-12-29"
 | [Playwright 设备模拟](https://playwright.dev/python/docs/emulation)、[测试时钟](https://playwright.dev/python/docs/clock) | 能控制视口、触摸能力与时间推进 | 加快功能路径，性能记录使用真实时钟。模拟视口与物理手机结论分开 |
 | [GitHub CLI 私有建仓](https://cli.github.com/manual/gh_repo_create)、[Actions 计费](https://docs.github.com/en/billing/concepts/product-billing/github-actions) | 仓库可设为私有，私库托管执行器有共享限额 | 远端须回读可见性。未确认可用免费额度时采用本地验证并记录证据 |
 
+## 品牌与资产来源
+
+2026/12/29 查阅 [Codeensis 的同名英文游戏](https://codeensis.com/sproutguard)，已有作品使用 Sprout Guard，弃用这一候选英文名。中文工作名“芽灯小队”的普通搜索未给出显著同名结果，正式命名前仍需核对商店、目标市场与 [WIPO 品牌数据库](https://www.wipo.int/en/web/global-brand-database)。[生成服务条款](https://openai.com/policies/terms-of-use/)涉及输出权利与结果可能相似，实际发行要按适用账户条款、授权链和所在地法规复核。[原创资产台账](../art/assets.md)保留原件与生成依据。
+
 ## 证据边界
 
-竞品媒体只作观察，不随仓库保存。图像资产的生成依据和商用核对另记在素材台账。名称普通搜索没有发现明显同名产品，不能排除异体字、不同法域、未索引商店或在先使用。发布前应由权利方复核名称、商标、素材协议与目标市场。
+竞品媒体只作观察，不随仓库保存。图像资产的生成依据和商用核对另记在素材台账。中文名称普通搜索不能排除异体字、不同法域、未索引商店或在先使用。发布前应由权利方复核名称、商标、素材协议与目标市场。
 
 ## 修改记录
 
