@@ -45,23 +45,31 @@ jobs:
           npm ci --no-audit --no-fund
           npm run check
           npm run balance
+          mkdir -p test-results
+          node --import tsx tools/campaign-study.ts --json > test-results/chapter-balance.json
           npm run build
       - name: 安装测试浏览器和中文字体
         run: |
           python -m pip install -r tests/browser/requirements.txt
           python -m playwright install --with-deps chromium
-          sudo apt-get install -y --no-install-recommends fonts-noto-cjk
+          sudo apt-get install -y --no-install-recommends fonts-noto-cjk ffmpeg
       - name: 从营地到结算
         run: |
           npm run test:e2e
           npm run test:quality
-          python tests/browser/shortcuts.py
+          npm run test:shortcuts
+          npm run test:journey
           npm run test:audio
           npm run test:campaign
+          npm run test:finale
+          npm run test:medals
+      - name: 游戏账号与跨设备进度
+        run: npm run test:accounts
       - name: 关卡工坊与离线更新
         run: |
           npm run test:editor
-          python tests/browser/offline.py
+          npm run test:offline
+          npm run test:wechat
       - name: 归档通过检查的候选包
         if: inputs.archive
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -71,5 +79,6 @@ jobs:
             dist/
             dist-editor/
             test-results/campaign.json
+            test-results/chapter-balance.json
           if-no-files-found: error
           retention-days: 1
