@@ -2,7 +2,7 @@ import { ACHIEVEMENTS, evaluateAchievements } from '../achievements'
 import type { MedalView } from '../collection/gallery'
 import { LEVELS } from '../core/content'
 import type { Combat } from '../core/types'
-import { isCommand } from '../storage/checkpoint'
+import { readMedalProof } from './proof'
 import type { StoragePort } from '../storage/profile'
 import { isPlayerSave, type MedalEntry, type PlayerSave, type Proof, object } from './schema'
 
@@ -24,43 +24,7 @@ function empty(): Cabinet {
 
 function isProof(id: string, proof: unknown): proof is Proof {
   const item = catalog.get(id)
-  if (
-    item?.tier !== 'prism' ||
-    !object(proof) ||
-    Object.keys(proof).length !== 5 ||
-    proof.id !== id ||
-    proof.levelId !== item.levelId ||
-    proof.seed !== 10086
-  )
-    return false
-  const level = LEVELS.find((l) => l.id === item.levelId)
-  const { tick, record } = proof
-  if (
-    !level ||
-    typeof tick !== 'number' ||
-    !Number.isInteger(tick) ||
-    tick < 1 ||
-    tick > 27000 ||
-    !Array.isArray(record) ||
-    record.length === 0 ||
-    record.length > 1024
-  )
-    return false
-  let last = 0
-  for (const e of record) {
-    if (
-      !object(e) ||
-      Object.keys(e).length !== 2 ||
-      typeof e.tick !== 'number' ||
-      !Number.isInteger(e.tick) ||
-      e.tick < last ||
-      e.tick >= tick ||
-      !isCommand(e.command, level)
-    )
-      return false
-    last = e.tick
-  }
-  return true
+  return item?.tier === 'prism' && !!readMedalProof(proof, item)
 }
 
 function decode(raw: string | null): Cabinet {
@@ -120,10 +84,14 @@ export class Album {
     return ACHIEVEMENTS.map((a) => ({ ...a, ...(this.data.medals[a.id] ?? { value: 0 }) }))
   }
 
-  private combine(source: Cabinet) {
+  private combine(source: Cabinet, fromStore = false) {
     for (const [id, v] of Object.entries(source.medals)) add(this.data.medals, id, v)
-    for (const [id, p] of Object.entries(source.proofs))
-      if (!this.data.medals[id]?.verified) this.data.proofs[id] ??= p
+    // 同档另一页可能已替换或撤下未通过的证明。写入失败时仍要保留本页尚未落盘的新局。
+    if (fromStore && !this.warning) {
+      this.data.proofs = source.proofs
+    } else {
+      for (const [id, p] of Object.entries(source.proofs)) this.data.proofs[id] ??= p
+    }
     for (const id of Object.keys(this.data.proofs))
       if (this.data.medals[id]?.verified) delete this.data.proofs[id]
   }
@@ -144,7 +112,7 @@ export class Album {
       this.warning = '奖章记录损坏或版本不兼容，原档已保留'
       return false
     }
-    this.combine(other)
+    this.combine(other, true)
     if (!preservePin) {
       this.data.equipped = other.equipped
       this.data.pinChanged = other.pinChanged
@@ -184,7 +152,7 @@ export class Album {
       const isNew = value >= item.target && (!prev || prev.value < item.target)
       if (isNew) gained.add(item.id)
       add(this.data.medals, item.id, isNew ? { value, earnedAt: now } : { value })
-      if (item.tier === 'prism' && value === item.target && !prev?.verified && !this.data.proofs[item.id]) {
+      if (item.tier === 'prism' && value === item.target && !prev?.verified) {
         const proof = {
           id: item.id,
           levelId: game.level.id,
@@ -225,6 +193,37 @@ export class Album {
     const known: Record<string, number> = {}
     for (const { id } of LEVELS) if (stars[id]) known[id] = stars[id]
     return { version: 1, stars: known, medals: structuredClone(this.data.medals), equipped: this.equipped }
+  }
+
+  // 每次只提交一枚待复算的炫彩。其余本机奖章不能覆盖云端名片，包括尚在排队的下一枚。
+  upload(stars: PlayerSave['stars'], remote: PlayerSave | null, proof?: Proof) {
+    const save = this.snapshot(stars)
+    for (const id of Object.keys(save.medals)) {
+      if (catalog.get(id)?.tier !== 'prism' || remote?.medals[id]?.verified || id === proof?.id) continue
+      delete save.medals[id]
+      if (save.equipped === id) save.equipped = remote?.equipped ?? null
+    }
+    return save
+  }
+
+  reject(proof: Proof) {
+    this.reread()
+    // 等待旧局回包期间，玩家可能又达成一次，甚至用了完全一样的操作。
+    if (this.data.proofs[proof.id] !== proof) return
+    delete this.data.proofs[proof.id]
+    this.persist()
+  }
+
+  localOnly(remote: PlayerSave | null) {
+    const medals = ACHIEVEMENTS.filter(
+      (item) =>
+        item.tier === 'prism' &&
+        this.data.medals[item.id]?.value === item.target &&
+        !remote?.medals[item.id]?.verified,
+    )
+    if (!medals.length) return ''
+    const name = medals.length === 1 ? `「${medals[0].name}」` : `${medals.length} 枚炫彩`
+    return `${name}仅在本机获得，请重新达成后同步`
   }
 
   // 服务器回包才能标记复算通过。合并时保留请求飞行期间取得的新奖章、刚修改的佩戴项。

@@ -371,6 +371,74 @@ describe('跨页换号和本机身份', () => {
     expect(new PlayerSlot(local, first).progress.profile.stars.meadow).toBe(2)
   })
 
+  it('未同步时普通退出仍保留断点、音量和奖章，重新登录后只上传原账号的数据', async () => {
+    const local = new Device()
+    const cloud = new Cloud()
+    const transport: Transport = async (action, body, id) => {
+      if (action === 'login') return { status: 200, data: { user: first } }
+      if (action === 'logout') return { status: 200, data: { ok: true } }
+      if (id !== first.id) throw new Error('写错玩家')
+      if (action === 'readSave') return { status: 200, data: await cloud.read(id) }
+      if (action === 'writeSave') {
+        const data = body as { revision: number; save: PlayerSave & { proof?: Proof } }
+        const { proof, ...save } = data.save
+        return { status: 200, data: await cloud.write(id, data.revision, save, proof) }
+      }
+      throw new Error('其他请求')
+    }
+    const hub = new PlayerHub(local, transport)
+    await hub.signIn('login', first.name, '')
+    hub.slot.progress.profile.settings.musicVolume = 0.33
+    win(hub.slot, trials[0].pass)
+    leaveCheckpoint(hub.slot)
+    await hub.change('logout')
+    expect(hub.slot.checkpoints.load()).toBeUndefined()
+    expect(hub.slot.album.size).toBe(0)
+    const reconnect = new PlayerHub(local, transport)
+    await reconnect.signIn('login', first.name, '')
+    expect(reconnect.slot.checkpoints.load()?.speed).toBe(2)
+    expect(reconnect.slot.progress.profile.settings.musicVolume).toBe(0.33)
+    expect(reconnect.slot.progress.profile.stars.meadow).toBe(3)
+    expect((await cloud.read(first.id)).save?.medals['prism-meadow'].verified).toBe(true)
+  })
+
+  it('会话已失效时，显式合并也不能把游客星级先留在前一个账号', async () => {
+    const local = new Device()
+    const hub = new PlayerHub(local, async (action) => {
+      if (action === 'login') return { status: 200, data: { user: first } }
+      if (action === 'session') return { status: 200, data: { user: second } }
+      if (action === 'readSave') return { status: 200, data: { revision: 0, save: null } }
+      throw new Error('过期会话不应执行写操作')
+    })
+    hub.slot.progress.award('meadow', 3)
+    await hub.signIn('login', first.name, '')
+    expect(await hub.adopt()).toContain('重新登录')
+    expect(hub.slot.user).toBeUndefined()
+    expect(hub.slot.progress.profile.stars.meadow).toBe(3)
+    expect(new PlayerSlot(local, first).progress.profile.stars).toEqual({})
+  })
+
+  it('另一页注销后，不等跨页事件送达也拒绝旧战斗重新写回', async () => {
+    const local = new Device()
+    const transport: Transport = async (action) => {
+      if (action === 'login') return { status: 200, data: { user: first } }
+      if (action === 'readSave') return { status: 200, data: { revision: 0, save: null } }
+      if (action === 'delete') return { status: 200, data: { ok: true } }
+      throw new Error('意外的写操作')
+    }
+    const a = new PlayerHub(local, transport)
+    const b = new PlayerHub(local, transport)
+    await a.signIn('login', first.name, '')
+    await b.signIn('login', first.name, '')
+    const stale = b.slot
+    await a.change('delete', '')
+    stale.progress.award('meadow', 2)
+    expect(stale.warning).not.toBe('')
+    expect(b.detachIfChanged()).toBe(true)
+    expect(b.slot.user).toBeUndefined()
+    expect(local.size).toBe(0)
+  })
+
   it('注销清除本机该账号三类数据，同名重建不会复用旧进度，游客保持原样', async () => {
     const local = new Device()
     let current = first

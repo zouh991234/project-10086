@@ -2,7 +2,7 @@ import { Checkpoints } from '../storage/checkpoint'
 import { Progress, type StoragePort } from '../storage/profile'
 import { Album } from './album'
 import { AccountError, type CloudPort } from './client'
-import type { PlayerId, PlayerSave } from './schema'
+import type { PlayerId, PlayerSave, Proof } from './schema'
 
 export type LocalPort = StoragePort & { removeItem(key: string): void }
 
@@ -45,6 +45,7 @@ export class PlayerSlot {
   private changed = false
   private closed = false
   state = ''
+  syncWarning = ''
 
   constructor(
     local: LocalPort,
@@ -92,9 +93,11 @@ export class PlayerSlot {
       return this.pending
     }
     this.state = '同步中…'
+    this.syncWarning = ''
     this.pending = this.exchange(this.cloud, this.user.id)
       .catch((error: unknown) => {
         this.state = error instanceof AccountError ? error.message : '同步中断，请稍后重试'
+        this.syncWarning = this.state
         throw error
       })
       .finally(() => {
@@ -105,29 +108,45 @@ export class PlayerSlot {
 
   private async exchange(cloud: CloudPort, id: string) {
     let retried = false
+    let rejected: Proof | undefined
     let remote = await cloud.read(id)
     while (!this.closed) {
       this.changed = false
       this.refresh()
       this.apply(remote.save)
-      const save = this.album.snapshot(this.progress.profile.stars)
-      const proof = this.album.proof
-      if (!proof && !pending(save, remote.save)) break
+      const proof = rejected ? undefined : this.album.proof
+      const save = this.album.upload(this.progress.profile.stars, remote.save, proof)
+      if (!proof && !pending(save, remote.save)) {
+        if (!rejected) break
+        this.album.reject(rejected)
+        rejected = undefined
+        continue
+      }
       try {
         const reply = await cloud.write(id, remote.revision, save, proof)
         if (this.closed) return
-        if (proof && !reply.save?.medals[proof.id]?.verified)
-          throw new AccountError('unverified', '炫彩记录尚未验证')
+        if (rejected) this.album.reject(rejected)
+        if (proof && !reply.save?.medals[proof.id]?.verified) this.album.reject(proof)
+        rejected = undefined
         this.apply(reply.save, save.equipped)
         remote = reply
         if (!this.changed && !this.album.proof) break
       } catch (error) {
-        if (!(error instanceof AccountError) || error.code !== 'revision_conflict' || retried) throw error
+        if (this.closed) return
+        if (!(error instanceof AccountError)) throw error
+        // invalid_save 也可能是进度本身不兼容。先确认普通进度已保存，再撤下这一局的证明。
+        if (proof && error.code === 'invalid_save') {
+          rejected = proof
+          continue
+        }
+        if (error.code !== 'revision_conflict' || retried) throw error
         retried = true
         remote = await cloud.read(id)
       }
     }
-    if (!this.closed) this.state = this.warning ? '云端已更新，请检查本机存储' : '已同步'
+    if (this.closed) return
+    this.syncWarning = this.album.localOnly(remote.save)
+    this.state = this.syncWarning || (this.warning ? '云端已更新，请检查本机存储' : '已同步')
   }
 
   close(remove = false) {

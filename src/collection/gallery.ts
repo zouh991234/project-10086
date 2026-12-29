@@ -21,6 +21,7 @@ export type MedalView = {
 export type GalleryState = {
   filter: 'all' | MedalView['category'] | 'earned'
   selected?: string
+  recent?: readonly MedalView[]
   equipped?: string
   openLevels: readonly string[]
 }
@@ -75,7 +76,6 @@ const flares = `<svg class="medal-flares" viewBox="0 0 100 100" aria-hidden="tru
 const enamel: Partial<Record<string, SpriteId>> = {
   'first-light': 'medalLeaf',
   'first-trio': 'medalHero',
-  'frost-burst': 'medalIce',
   'two-crowns': 'medalMoth',
   'prism-meadow': 'medalLamp',
   'prism-falls': 'medalMaple',
@@ -190,9 +190,18 @@ function detail(item: MedalView, state: GalleryState) {
     </article>`
 }
 
+function newAwards(item: MedalView, batch?: readonly MedalView[]) {
+  if (!batch || batch.length < 2 || !batch.some((m) => m.id === item.id)) return ''
+  const buttons = batch.map((m) =>
+    `<button data-act="prize-review" data-medal="${escapeHtml(m.id)}" aria-pressed="${m.id === item.id}" aria-label="本局获得 · ${escapeHtml(m.name)}">${badge(m)}</button>`,
+  )
+  return `<nav class="prize-batch" aria-label="本局新成就"><strong>本局获得</strong>${buttons.join('')}</nav>`
+}
+
 export function gallery(items: readonly MedalView[], state: GalleryState): string {
   const selected = items.find((item) => item.id === state.selected)
-  if (selected) return frame('成就收藏室', detail(selected, state), 'close', 'medal-gallery')
+  if (selected)
+    return frame('成就收藏室', newAwards(selected, state.recent) + detail(selected, state), 'close', 'medal-gallery')
   const count = items.filter(earned).length
   const tally = `<span class="medal-tally" role="img" aria-label="已获得 ${count} 枚，共 ${items.length} 枚">${count}/${items.length}</span>`
   return frame(`${pic('book')}成就收藏室${tally}`, rack(items, state), 'close', 'medal-gallery')

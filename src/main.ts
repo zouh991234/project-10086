@@ -5,7 +5,7 @@ import './collection/gallery.css'
 import './ui/identity.css'
 import { gallery, type GalleryState, type MedalView } from './collection/gallery'
 import { gameTransport } from './player/client'
-import { PlayerHub } from './player/hub'
+import { lastPlayer, PlayerHub } from './player/hub'
 import { AccountPanel } from './ui/account-panel'
 import { campIdentity, collectionButton, prizeStrip } from './ui/identity'
 import { Sound } from './audio/sound'
@@ -61,7 +61,7 @@ function saveFeedback() {
   const paper = panel.querySelector('.paper')
   if (!paper) return
   const current = paper.querySelector('.save-warning')
-  const message = players.slot.warning
+  const message = players.slot.warning || players.slot.syncWarning
   if (!message) {
     current?.remove()
     return
@@ -80,6 +80,24 @@ function saveFeedback() {
   if (!current) paper.prepend(warning)
 }
 
+// 自动同步不阻塞营地、结算和战斗。旧请求结束时不能把内容画到另一个玩家的名片上。
+async function syncPlayer() {
+  const slot = players.slot
+  if (!slot.user) return
+  try {
+    await slot.sync()
+  } catch {
+    // PlayerSlot 已区分本机保存与云端同步失败，给当前玩家保留离线成绩并展示原因。
+    if (slot === players.slot && !panel.open && !session) notice(slot.syncWarning, true, 4500)
+  }
+  if (slot !== players.slot) return
+  if (!session && !loading) paintCamp()
+  if (modal === 'account' && panel.querySelector('[data-act="sync"]') && !accounts.busy)
+    accounts.handle('account')
+  if (modal === 'medals' || modal === 'result') saveFeedback()
+  if (modal === 'levels' && !session) show(stageSelect(progress.profile), 'levels')
+}
+
 function showOfflineStatus() {
   const message = panel.querySelector<HTMLElement>('#offline-status')
   if (!message) return
@@ -92,7 +110,7 @@ function show(content: string, kind: string) {
   if (!panel.open) beforeDialog = document.activeElement as HTMLElement
   modal = kind
   panel.innerHTML = content
-  if (kind === 'result' || kind === 'settings' || kind === 'pause') saveFeedback()
+  if (['result', 'settings', 'pause', 'medals'].includes(kind)) saveFeedback()
   if (kind === 'settings') showOfflineStatus()
   if (!panel.open) panel.showModal()
   const initial = panel.querySelector<HTMLElement>(
@@ -183,8 +201,14 @@ function paintCamp() {
   slot.refresh()
   saved = checkpoints.load((level) => unlocked(LEVELS.indexOf(level), progress.profile))
   sound.configure(progress.profile.settings)
-  ui.innerHTML = titleScreen(progress.profile, saved?.game, campIdentity(slot,!!players.accounts), collectionButton(slot))
-  if (slot.warning || players.message) notice(slot.warning || players.message, true, 4500)
+  ui.innerHTML = titleScreen(
+    progress.profile,
+    saved?.game,
+    campIdentity(slot, !!players.accounts),
+    collectionButton(slot),
+  )
+  const issue = slot.warning || players.message || slot.syncWarning
+  if (issue) notice(issue, true, 4500)
   players.message = ''
 }
 
@@ -198,6 +222,7 @@ function showGallery(selected?: string) {
   shelf = {
     ...shelf,
     selected,
+    recent: session ? awards : undefined,
     equipped: album.equipped ?? undefined,
     openLevels: LEVELS.filter((_, i) => unlocked(i, progress.profile)).map((l) => l.id),
   }
@@ -237,9 +262,14 @@ async function play(i: number, restore?: ReturnType<Checkpoints['load']>) {
   reset()
   index = i
   const level = LEVELS[i]
+  const owner = players.slot
   try {
     const required = battleArt(level)
     await art.load(...required)
+    if (owner !== players.slot) {
+      loading = false
+      return await home()
+    }
     art.keep(required)
     field.hidden = false
     game.className = 'playing'
@@ -256,7 +286,7 @@ async function play(i: number, restore?: ReturnType<Checkpoints['load']>) {
         const slot = players.slot
         if (session.game.phase === 'won') {
           awards = slot.album.award(progress.profile.stars, session.game)
-          if (slot.user) void slot.sync().catch(() => saveFeedback())
+          if (slot.user) void syncPlayer()
         }
         showResult()
       },
@@ -332,6 +362,10 @@ game.addEventListener('click', (event) => {
       panel.querySelector<HTMLElement>('.medal-filters [aria-pressed=true]')?.focus({ preventScroll: true })
       return
     }
+    case 'prize-review':
+      showGallery(control.dataset.medal)
+      panel.querySelector<HTMLElement>('.prize-batch [aria-pressed="true"]')?.focus()
+      return
     case 'medal-detail':
       shelfScroll = panel.querySelector('.paper')?.scrollTop ?? 0
       showGallery(control.dataset.medal)
@@ -353,7 +387,7 @@ game.addEventListener('click', (event) => {
       if (!session) paintCamp()
       showGallery(shelf.selected)
       panel.querySelector<HTMLElement>('[data-act=medal-equip]')?.focus()
-      if (slot.user) void slot.sync().catch(() => saveFeedback())
+      if (slot.user) void syncPlayer()
       if (slot.album.warning) saveFeedback()
       return
     }
@@ -491,7 +525,23 @@ window.addEventListener('keydown', (e) => {
   const kind = session.game.level.available[Number(e.key) - 1]
   if (kind) session.action('tower', kind)
 })
+function checkAccount() {
+  if (!players.detachIfChanged()) return
+  // 先终止旧战场，不能把它的暂停或结算再写入已经注销的账号。
+  pointer = undefined
+  session?.dispose()
+  session = undefined
+  saved = undefined
+  clearModal()
+  if (!loading) void home()
+}
+
+window.addEventListener('storage', (event) => {
+  if (event.key === lastPlayer || event.key === null) checkAccount()
+})
+window.addEventListener('pageshow', checkAccount)
 document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) checkAccount()
   if (document.hidden) {
     pointer = undefined
     pause()
@@ -513,4 +563,7 @@ window.addEventListener('resize', () => {
   } else if (!loading) cover.style.backgroundImage = `url("./art/${banner()}.webp")`
 })
 
-void players.restore().then(home)
+void players.restore().then(async () => {
+  await home()
+  if (players.slot.user) void syncPlayer()
+})

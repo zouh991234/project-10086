@@ -23,7 +23,7 @@ function numbers(slot: PlayerSlot) {
   return { stars, total: LEVELS.length * 3, count: slot.album.size }
 }
 
-export function campIdentity(slot: PlayerSlot, online:boolean) {
+export function campIdentity(slot: PlayerSlot, online: boolean) {
   const equipped = slot.album.items().find((i) => i.id === slot.album.equipped)
   const label = slot.user?.name ?? '游客'
   return `<button class="player-card wood" data-act="account" aria-label="游戏账号，${escapeText(label)}">
@@ -40,7 +40,7 @@ export function prizeStrip(items: MedalView[]) {
   if (!items.length) return ''
   const top = items[0]
   return `<button type="button" class="prize-strip" data-act="prizes" data-medal="${top.id}" data-tier="${top.tier}">
-    ${badge(top)}<span><small>${top.tier === 'prism' ? '炫彩达成' : '新成就'}${items.length > 1 ? ` · 共 ${items.length} 枚` : ''}</small><b>${escapeText(top.name)}</b></span>${icon('arrow')}
+    ${badge(top)}<span><small>${top.tier === 'prism' ? '炫彩达成' : '新成就'}${items.length > 1 ? ` · 另获 ${items.length - 1} 枚` : ''}</small><b>${escapeText(top.name)}</b></span>${icon('arrow')}
   </button>`
 }
 
@@ -91,7 +91,7 @@ const privacyText = `<div class="privacy-text">
   <p>请用游戏昵称和专用口令。为登录和同步，服务器保存随机玩家编号、账号名、加盐口令哈希、会话摘要、各关最高星数、成就进度与日期、佩戴的徽章。不收集真实姓名、电话或邮箱。</p>
   <p>新的炫彩奖章会提交本局种子、步号和操作记录复算。通过后只保留结果。局中续玩和声音设置留在设备上。只有你主动选择合并时，才会将本机游客的星级与奖章并入账号。</p>
   <h3>存多久，如何删除</h3>
-  <p>登录会话最长七天，退出即撤销。账号资料存至注销。隐私请求只存一个问题类别、编号、时间、状态和回复，撤回或注销后清除。操作「注销账号」并验证口令会删除服务器的账号、进度、会话和隐私请求，无法恢复。其他设备的离线副本可在对应设备上清理。</p>
+  <p>登录会话最长七天，退出即撤销。退出后，本机仍保留该账号的进度、奖章、续局和设置，再次登录同一账号可用。账号资料存至注销。隐私请求只存一个问题类别、编号、时间、状态和回复，撤回或注销后清除。操作「注销账号」并验证口令会删除服务器的账号、进度、会话、隐私请求和此设备的账号存档，无法恢复。其他设备的离线副本可在对应设备上清理。</p>
   <p>请勿在共用设备上保留登录。游客无需授权账号服务即可继续游玩。未成年人请与监护人一起阅读本说明，未经监护人同意请勿注册。</p>
 </div>`
 
@@ -112,7 +112,7 @@ function form(page: 'login' | 'register' | 'password' | 'delete') {
   const title = { register: '注册账号', login: '登录', delete: '注销账号', password: '修改口令' }[page]
   const fields = [
     page === 'delete'
-      ? '<p class="account-description danger">注销会永久删除云端进度、奖章、账号和全部登录状态。游客存档不受影响。</p>'
+      ? '<p class="account-description danger">注销会永久删除账号、云端进度、奖章、全部登录状态和这台设备的账号存档。游客存档不受影响。</p>'
       : '',
     creating || page === 'login'
       ? field('name', '游戏账号', '4–20 位英文字母、数字或下划线', 'username')

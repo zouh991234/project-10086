@@ -92,6 +92,7 @@ export class AccountPanel {
       if (mode === 'register' || mode === 'login') await this.hub.signIn(mode, field('name'), password)
       else if (mode === 'delete' || mode === 'password') await this.hub.change(mode, password, next)
       else return
+      if (!this.panel.contains(form)) return
       form.reset()
       this.repaint()
       this.open(
@@ -111,6 +112,7 @@ export class AccountPanel {
     const id = slot.user.id
     void this.perform(async () => {
       const request = await accounts.privacy(id, kind)
+      if (slot !== this.hub.slot) return
       this.page = 'contact'
       this.show(accountPanel(this.hub, 'contact', request), 'account')
       if (kind) this.message(kind === 'cancel' ? '请求已撤回' : '已收到请求，请稍后在这里查看回复')
@@ -135,14 +137,16 @@ export class AccountPanel {
       this.privacy(kind as PrivacyKind)
     else if (action === 'request-cancel') this.privacy('cancel')
     else if (action === 'sync' || action === 'adopt-now' || action === 'logout') {
+      const view = this.panel.querySelector('.account-body')
       void this.perform(async () => {
         let text = ''
         if (action === 'logout') {
           await this.hub.change('logout')
-          text = this.hub.message || '已退出，当前为游客'
+          text = this.hub.message || '已退出。本机续局和设置将在同一账号登录后恢复。'
         } else {
           text = (action === 'sync' ? await this.hub.refresh() : await this.hub.adopt()) ?? ''
         }
+        if (!view?.isConnected) return
         this.repaint()
         this.open('account', text)
       })
