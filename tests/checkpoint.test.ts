@@ -102,7 +102,9 @@ test('追踪与断点分开保存，布阵与写入失败保留原目标，正�
   slot.save(other, 1, 'quill-row')
   expect(store.data.get(watch)).toBe('meadow:one-variety')
   issue(other, launch)
-  store.setItem.mockImplementationOnce(() => { throw new Error('设备已满') })
+  store.setItem.mockImplementationOnce(() => {
+    throw new Error('设备已满')
+  })
   slot.save(other, 1, 'quill-row')
   expect(store.data.get(key)).toBe(original)
   expect(store.data.get(watch)).toBe('meadow:one-variety')
@@ -151,7 +153,9 @@ test('损坏或不可写的追踪不妨碍断点恢复，旧版声音写入不�
   expect(new Checkpoints(store).load()?.tracking).toBeUndefined()
   store.data.set(watch, 'meadow:<x>')
   expect(new Checkpoints(store).load()?.tracking).toBeUndefined()
-  store.setItem.mockImplementationOnce(() => { throw new Error('无剩余配额') })
+  store.setItem.mockImplementationOnce(() => {
+    throw new Error('无剩余配额')
+  })
   slot.save(game, 1, 'pod-pair')
   expect(slot.warning).toBe('')
   expect(slot.watchWarning).toContain('无法保存奖章追踪')
@@ -462,7 +466,11 @@ test('0.4 漏王后仍在进行的有效断点只重打末波，原档等下一�
   const old = new Battle(level, plan.seed, '0.4.0')
   const record = plan.record.filter((e) => e.tick < 5750)
   let pos = 0
-  const sales = new Map([[5750, 2], [5815, 0], [5880, 3]])
+  const sales = new Map([
+    [5750, 2],
+    [5815, 0],
+    [5880, 3],
+  ])
   for (let tick = 0; tick < 6560; tick++) {
     while (record[pos]?.tick === tick) issue(old, record[pos++].command)
     const site = sales.get(tick)

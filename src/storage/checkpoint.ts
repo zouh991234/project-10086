@@ -105,7 +105,14 @@ function restore(raw: string, allowed?: (level: Level) => boolean): Run | 'locke
   if (!replay(legacy, record, tick)) return
   const start = legacy.launchedAt
   const current = new Battle(level, seed)
-  if (!replay(current, legacy.record.filter((entry) => entry.tick <= start), start)) return
+  if (
+    !replay(
+      current,
+      legacy.record.filter((entry) => entry.tick <= start),
+      start,
+    )
+  )
+    return
   return { game: current, speed, restartedFinale: true }
 }
 

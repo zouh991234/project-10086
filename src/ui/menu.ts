@@ -1,11 +1,11 @@
 import { ACHIEVEMENTS, medalStatus, tracksLevel } from '../achievements'
 import { ENEMIES, LEVELS, TOWERS } from '../core/content'
 import { openingOf } from '../core/opening'
-import { HZ, type Combat, type EnemyKind, type Level, type TowerKind } from '../core/types'
+import { type Combat, type EnemyKind, HZ, type Level, type TowerKind } from '../core/types'
 import { towerArt } from '../rendering/atlas'
 import type { Profile, Settings } from '../storage/profile'
-import { stageInfo } from './route'
 import { icon, pic, stars } from './icons'
+import { stageInfo } from './route'
 import { waveRoster } from './waves'
 
 export function unlocked(index: number, profile: Profile) {
@@ -148,25 +148,39 @@ function watchControl(game: Combat, tracking?: string) {
   const choices = ACHIEVEMENTS.filter(({ id }) => tracksLevel(id, game.level))
   if (!choices.length) return ''
   const groups = { challenge: '挑战', mastery: '精通', prism: '炫彩' }
-  const options = Object.entries(groups).map(([key, label]) => {
-    const list = choices.filter(({ category }) => category === key)
-    if (!list.length) return ''
-    const rows = list.map(({ id, name }) =>
-      `<option value="${id}"${tracking === id ? ' selected' : ''}>${name}</option>`,
-    ).join('')
-    return `<optgroup label="${label}">${rows}</optgroup>`
-  }).join('')
+  const options = Object.entries(groups)
+    .map(([key, label]) => {
+      const list = choices.filter(({ category }) => category === key)
+      if (!list.length) return ''
+      const rows = list
+        .map(
+          ({ id, name }) => `<option value="${id}"${tracking === id ? ' selected' : ''}>${name}</option>`,
+        )
+        .join('')
+      return `<optgroup label="${label}">${rows}</optgroup>`
+    })
+    .join('')
   return `<section class="medal-control" data-state="${goal ? goal.state : 'off'}">
     <label class="medal-choice">${pic('star')}追踪奖章
       <select id="watch-choice" aria-label="追踪奖章"><option value="">不追踪</option>${options}</select>
     </label>
-    ${goal ? `<strong>${goal.summary}</strong>
+    ${
+      goal
+        ? `<strong>${goal.summary}</strong>
       <p>${goal.description}</p>
-      ${goal.reason ? `<p class="rule-warning">${goal.state === 'adjust' ? '开波前可调整' : '本局未达标'} · ${goal.reason}</p>` : ''}` : ''}
+      ${goal.reason ? `<p class="rule-warning">${goal.state === 'adjust' ? '开波前可调整' : '本局未达标'} · ${goal.reason}</p>` : ''}`
+        : ''
+    }
   </section>`
 }
 
-export function audioPanel(settings: Settings, paused: boolean, saved = false, game?: Combat, tracking?: string) {
+export function audioPanel(
+  settings: Settings,
+  paused: boolean,
+  saved = false,
+  game?: Combat,
+  tracking?: string,
+) {
   const sliders = audioRow(settings, 'music', '音乐') + audioRow(settings, 'sfx', '音效')
   return frame(
     paused ? '休息一下' : '声音设置',

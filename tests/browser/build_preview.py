@@ -1,0 +1,169 @@
+"""构建 Web 后运行 python -B tests/browser/build_preview.py，检查建塔前连线和触控购买。"""
+
+import argparse
+import sys
+from pathlib import Path
+from urllib.parse import urlsplit
+
+from play import DIST, ROOT, Meadow
+from playwright.sync_api import Browser, Route, expect, sync_playwright
+
+OUTPUT = ROOT / "test-results" / "preview-links"
+URL = "http://build-preview.test/"
+PROFILE = """
+localStorage.setItem('project10086.profile', JSON.stringify({
+  version: 2, taught: true,
+  stars: {meadow:1, mill:1, brook:1, hive:1, falls:1, nocturne:1, grotto:1},
+  settings: {music:false, sfx:false, musicVolume:.55, sfxVolume:.75}
+}))
+"""
+
+# 从塔位按钮的屏幕中心向目标采样。避开两端的塔身，允许中间有蜜晶、星光或虚线间隔。
+LINK_PIXELS = """
+kind => {
+  const canvas = document.querySelector('#world')
+  const {width, height} = canvas
+  const rect = canvas.getBoundingClientRect()
+  const pixels = canvas.getContext('2d').getImageData(0, 0, width, height).data
+  const center = i => {
+    const r = document.querySelector('[data-site="' + i + '"]').getBoundingClientRect()
+    return [(r.x + r.width / 2 - rect.x) * width / rect.width,
+            (r.y + r.height / 2 - rect.y) * height / rect.height]
+  }
+  const [x, y] = center(4)
+  const hits = (target, rgb) => {
+    const [tx, ty] = center(target)
+    let count = 0
+    for (let i = 20; i < 80; i++) {
+      const px = Math.floor(x + (tx - x) * i / 100)
+      const py = Math.floor(y + (ty - y) * i / 100)
+      const offset = (py * width + px) * 4
+      if (rgb.every((v, j) => Math.abs(pixels[offset + j] - v) < 14)) count++
+    }
+    return count
+  }
+  const colors = kind === 'fan' ? {加速: hits(2, [168,255,235])}
+                                : {点亮: hits(3, [255,245,130]), 余光: hits(0, [255,190,241])}
+  return Object.values(colors).every(n => n >= 5) && colors
+}
+"""
+
+
+def check(game: Meadow, kind: str, short: bool, label: str) -> None:
+    page, find = game.page, game.find
+    prefix = f"{label}-{kind}" + ("-short" if short else "")
+    if kind == "fan":
+        index, level, gold = 6, "晶芽石窟", 270
+        setup = [(2, "nut", "爆栗炮", 135)] if short else [(2, "pod", "豆荚连射", 90)]
+        name, price, benefit = "风车苔", 140, "新增加速 1 座"
+    else:
+        index, level, gold = 7, "月莲环池", 335
+        setup = [(3, "pod", "豆荚连射", 90), (0, "pod", "豆荚连射", 90)]
+        name, price, benefit = "逐光盏", 155, "点亮 2 座 · 余光 1 座"
+
+    page.goto(URL, wait_until="networkidle")
+    game.click(".home [data-act=levels]")
+    game.click(f'[data-act=stage][data-index="{index}"]')
+    expect(find("#location")).to_have_text(level)
+    expect(find("#cash")).to_have_text(str(gold))
+    for site, tower, title, cost in setup:
+        game.site(site)
+        game.click(f"[data-kind={tower}]")
+        gold -= cost
+        expect(find("#cash")).to_have_text(str(gold))
+        expect(find(f'[data-site="{site}"]')).to_have_attribute("aria-label", f"{site + 1} 号{title} 1 级")
+
+    def state(step: str = "", bought: bool = False) -> None:
+        expect(find("#charge")).to_have_text("0")
+        expect(find("#cash")).to_have_text(str(gold - price if bought else gold))
+        expected = f"5 号{name} 1 级" if bought else "5 号空塔位"
+        expect(find('[data-site="4"]')).to_have_attribute("aria-label", expected)
+        if step:
+            page.screenshot(path=OUTPUT / f"{prefix}-{step}.png", timeout=20000)
+
+    game.site(4)
+    tip = find("#tip")
+    expect(tip).to_contain_text("选一种塔")
+    state("before")
+    card = find(f"[data-act=tower][data-kind={kind}]")
+    if game.touch:
+        cdp = page.context.new_cdp_session(page)
+        box = card.bounding_box()
+        assert box
+        point = {"x": box["x"] + box["width"] / 2, "y": box["y"] + box["height"] / 2}
+        cdp.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [point]})
+        page.wait_for_timeout(400)  # 超过 340 毫秒，使用原生时钟。
+    else:
+        card.hover()
+
+    expect(tip).to_be_visible()
+    expect(tip).to_be_in_viewport(ratio=1)
+    expect(tip).to_contain_text(benefit)
+    expect(tip).to_contain_text("还差 5 金" if short else f"{price} 金")
+    # 竖屏的金线有一段在蜜晶后面，等移动的星光离开剩余线段再取证。
+    pixels = page.wait_for_function(LINK_PIXELS, arg=kind, polling=60, timeout=2000).json_value()
+    state("preview")
+
+    if game.touch:
+        cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+        state("release")
+        expect(tip).to_contain_text("选一种塔")
+        # 另做一次快速拖离，不靠长按超时取消购买。
+        cdp.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [point]})
+        moved = {"x": point["x"], "y": point["y"] - 100}
+        cdp.send("Input.dispatchTouchEvent", {"type": "touchMove", "touchPoints": [moved]})
+        cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+        cdp.detach()
+        state()  # 快速拖离后立即短点，截图等待可能掩盖浏览器误吞下一次短点的问题。
+        expect(tip).to_contain_text("选一种塔")
+    else:
+        page.mouse.move(1, 1)
+        expect(tip).to_contain_text("选一种塔")
+        state("leave")
+
+    game.click(f"[data-act=tower][data-kind={kind}]")
+    if short:
+        expect(find("#announcements")).to_have_text("还差 5 金")
+    state("tap", bought=not short)
+    print(f"{prefix} 连线采样 {pixels}，预览 {gold} 金，短点后 {find('#cash').inner_text()} 金")
+
+
+def run(browser: Browser, dist: Path, width: int, height: int, touch: bool) -> None:
+    def serve(route: Route) -> None:
+        path = (dist / (urlsplit(route.request.url).path.lstrip("/") or "index.html")).resolve()
+        if route.request.url.startswith(URL) and path.is_relative_to(dist) and path.is_file():
+            route.fulfill(path=path)
+        else:
+            route.abort()
+
+    label = f"{width}x{height}-{'touch' if touch else 'mouse'}"
+    with browser.new_context(
+        viewport={"width": width, "height": height}, device_scale_factor=2 if touch else 1,
+        has_touch=touch, is_mobile=touch, service_workers="block",
+    ) as context:
+        page = context.new_page()
+        errors = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.set_default_timeout(5000)
+        page.route("**/*", serve)
+        page.add_init_script(PROFILE)
+        game = Meadow(page, touch)
+        for kind, short in (("fan", False), ("prism", False), ("fan", True)):
+            check(game, kind, short, label)
+            assert not errors, errors
+
+
+if __name__ == "__main__":
+    if sys.platform == "win32" and not sys.stdout.isatty():
+        sys.stdout.reconfigure(encoding="utf-8", line_buffering=True)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--dist", type=Path, default=DIST, help="指定普通 Web 构建目录")
+    dist = parser.parse_args().dist.resolve()
+    if not (dist / "index.html").is_file():
+        raise FileNotFoundError(dist / "index.html")
+    OUTPUT.mkdir(parents=True, exist_ok=True)
+    with sync_playwright() as p, p.chromium.launch(headless=True) as browser:
+        print(f"Chromium {browser.version} 无头模式，{dist.name}，合成解锁进度，原生时钟与界面输入")
+        run(browser, dist, 1366, 768, False)
+        run(browser, dist, 390, 844, True)
+        run(browser, dist, 844, 390, True)

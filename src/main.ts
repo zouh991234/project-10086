@@ -7,18 +7,18 @@ import './ui/journey.css'
 import './ui/finale.css'
 import './ui/medal-watch.css'
 import { tracksLevel } from './achievements'
-import { stageSelect } from './ui/journey'
-import { gallery, type GalleryState, type MedalView } from './collection/gallery'
-import { gameTransport } from './player/client'
-import { lastPlayer, PlayerHub } from './player/hub'
-import { AccountPanel } from './ui/account-panel'
-import { campIdentity, collectionButton, prizeStrip } from './ui/identity'
 import { Sound } from './audio/sound'
+import { type GalleryState, gallery, type MedalView } from './collection/gallery'
 import { LEVELS } from './core/content'
 import { openingOf } from './core/opening'
 import type { TowerKind } from './core/types'
 import { ArtLibrary, battleLayers } from './platform/images'
+import { gameTransport } from './player/client'
+import { lastPlayer, PlayerHub } from './player/hub'
 import type { Checkpoints } from './storage/checkpoint'
+import { AccountPanel } from './ui/account-panel'
+import { campIdentity, collectionButton, prizeStrip } from './ui/identity'
+import { chapterTrials, stageSelect } from './ui/journey'
 import {
   audioPanel,
   forecast,
@@ -152,6 +152,8 @@ function openForecast() {
 
 function clearModal() {
   fieldPress = undefined
+  pressCard = undefined
+  previewOnly = undefined
   accounts.dispose()
   if (panel.open) panel.close()
   panel.replaceChildren()
@@ -162,6 +164,11 @@ function clearModal() {
 
 function close() {
   if (accounts.busy) return
+  if (modal === 'chapter-trials') {
+    show(stageSelect(progress.profile), 'levels')
+    panel.querySelector<HTMLButtonElement>('.trials-link')?.focus({ preventScroll: true })
+    return
+  }
   if ((modal === 'levels' && session) || (modal === 'medals' && session?.game.phase === 'won')) {
     showResult(true)
     return
@@ -328,6 +335,7 @@ function pausePanel() {
 
 function pause() {
   if (!session || panel.open) return
+  pressCard = undefined
   session.pause()
   show(pausePanel(), 'pause')
 }
@@ -341,7 +349,60 @@ function changeTrack(id: 'music' | 'sfx') {
   panel.querySelector<HTMLButtonElement>(`[data-act="toggle-${id}"]`)?.focus({ preventScroll: true })
 }
 
-// 鼠标移入、键盘聚焦或手指按住均可预看，只在 click 时购买。
+// 鼠标与键盘保留原有点选。触屏只把原位短按当成购买，长按看完松手不花金币。
+let pressCard:
+  | { id: number; button: HTMLButtonElement; at: number; x: number; y: number; dragged: boolean }
+  | undefined
+let previewOnly: HTMLButtonElement | undefined
+ui.addEventListener('pointerdown', (event) => {
+  previewOnly = undefined
+  if (event.pointerType === 'mouse' || !event.isPrimary || !session) return
+  const button = (event.target as Element).closest<HTMLButtonElement>('button[data-act="tower"]')
+  if (button)
+    pressCard = {
+      id: event.pointerId,
+      button,
+      at: event.timeStamp,
+      x: event.clientX,
+      y: event.clientY,
+      dragged: false,
+    }
+})
+ui.addEventListener('pointermove', (event) => {
+  if (!pressCard || event.pointerId !== pressCard.id || pressCard.dragged) return
+  if (Math.hypot(event.clientX - pressCard.x, event.clientY - pressCard.y) > 16) {
+    pressCard.dragged = true
+    session?.previewTower()
+  }
+})
+ui.addEventListener(
+  'touchmove',
+  (event) => {
+    // 快速拖离塔卡取消时，避免浏览器把紧随其后的原位短按也当成滑动尾声。
+    if (
+      pressCard?.dragged &&
+      event.cancelable &&
+      (event.target as Element).closest('button[data-act="tower"]') === pressCard.button
+    )
+      event.preventDefault()
+  },
+  { passive: false },
+)
+ui.addEventListener('pointercancel', () => {
+  pressCard = undefined
+})
+ui.addEventListener('pointerup', (event) => {
+  const press = pressCard
+  if (!press || press.id !== event.pointerId) return
+  pressCard = undefined
+  const over = document.elementFromPoint(event.clientX, event.clientY)
+  if (press.dragged || !press.button.contains(over) || event.timeStamp - press.at >= 340) {
+    previewOnly = press.button
+    session?.previewTower()
+  }
+})
+
+// 鼠标移入、键盘聚焦或手指按住均可预看。
 for (const name of ['pointerover', 'pointerdown', 'focusin', 'pointerout', 'pointercancel', 'focusout']) {
   ui.addEventListener(name, (event) => {
     const card = (event.target as Element).closest<HTMLButtonElement>('button[data-kind]')
@@ -372,9 +433,16 @@ game.addEventListener('click', (event) => {
     fieldPress &&
     event.timeStamp - fieldPress.at < 420 &&
     Math.hypot(event.clientX - fieldPress.x, event.clientY - fieldPress.y) <= 44
-  ) return
+  )
+    return
   const control = (event.target as Element).closest<HTMLButtonElement>('button[data-act]')
   if (!control || loading || (panel.open && !panel.contains(control))) return
+  if (control === previewOnly && event.detail > 0) {
+    previewOnly = undefined
+    // 部分触摸浏览器在抬手与合成点击之间又会聚焦卡片。
+    session?.previewTower()
+    return
+  }
   const { act, tab, kind, site } = control.dataset
   if (!act) return
   sound.unlock()
@@ -430,7 +498,10 @@ game.addEventListener('click', (event) => {
     }
     case 'medal-play': {
       const level = panel.querySelector<HTMLSelectElement>('#medal-stage')?.value ?? control.dataset.level
-      return startSelected(LEVELS.findIndex((l) => l.id === level), control.dataset.track)
+      return startSelected(
+        LEVELS.findIndex((l) => l.id === level),
+        control.dataset.track,
+      )
     }
     case 'start': {
       if (!saved) return void play(nextLevel(progress.profile))
@@ -446,6 +517,10 @@ game.addEventListener('click', (event) => {
     }
     case 'levels':
       return show(stageSelect(progress.profile), 'levels')
+    case 'chapter-trials':
+      show(chapterTrials(progress.profile, players.slot.album.items()), 'chapter-trials')
+      panel.querySelector<HTMLButtonElement>('.trial [data-act=medal-play]')?.focus({ preventScroll: true })
+      return
     case 'guide':
       return show(guide(tab ?? 'how'), 'guide')
     case 'stage':

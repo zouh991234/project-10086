@@ -190,6 +190,7 @@
   min-height: 5.3em;
 }
 .build-card {
+  touch-action: none;
   color: var(--ink);
   text-shadow: none;
   border-radius: 0.94em;
@@ -362,12 +363,17 @@
   width: 4.1em;
 }
 .tower-name small {
-  font-size: 0.76em;
+  /* 等级和指标名占一组，前后数值与箭头作为整体换行。 */
+  flex-wrap: wrap;
+  justify-content: center;
+  line-height: 1.25;
 }
 .tower-name {
   margin-right: 0.25em;
+  white-space: nowrap;
 }
 .manage .mini {
+  flex: none;
   height: 3.94em;
   min-width: 4.3em;
   border-radius: 0.9em;
@@ -383,7 +389,7 @@
   display: flex;
   align-items: center;
   font-size: 0.85em;
-  gap: 0.25em;
+  gap: 0 0.25em;
 }
 .manage .light small {
   color: #214617;
@@ -391,7 +397,7 @@
   font-weight: 850;
 }
 .manage .dismiss {
-  width: 2.4em;
+  min-width: max(44px, 2.4em);
   min-height: 44px;
 }
 #shop .sell-prompt.wood {
@@ -500,9 +506,6 @@
     font-size: 12px;
     padding: 0.3em;
   }
-  .manage .dismiss {
-    width: 2em;
-  }
 }
 @media (max-height: 470px) and (orientation: landscape) {
   .dock {
@@ -555,9 +558,6 @@
   .foe-hint.solo {
     min-height: 42px;
   }
-  .tower-name {
-    display: none;
-  }
   .build-card {
     width: clamp(70px, 14.6vw, 92px);
     gap: 0;
@@ -580,6 +580,19 @@
   }
   .manage .mini {
     min-width: 4em;
+  }
+}
+@media (max-width: 640px) {
+  #shop .manage.wood {
+    padding-right: 0.3em;
+  }
+  .tower-name {
+    margin-right: 0;
+  }
+}
+@media (max-width: 640px) and (min-aspect-ratio: 10 / 11) {
+  .tower-name .pic {
+    display: none;
   }
 }
 @media (max-aspect-ratio: 10 / 11), (max-width: 550px) {
@@ -679,20 +692,24 @@
     font-size: 13px;
   }
   .tower-name {
-    flex-direction: column;
+    display: grid;
+    grid-template-columns: auto auto;
+    column-gap: 0.25em;
+  }
+  .tower-name > div {
+    display: contents;
   }
   .tower-name .pic {
-    width: 34px;
+    justify-self: end;
+    width: 30px;
   }
   .tower-name small {
-    font-size: 10px;
+    grid-column: 1 / -1;
+    font-size: 12px;
   }
   .manage .mini {
     height: 58px;
     min-width: 49px;
-  }
-  .manage .dismiss {
-    width: 30px;
   }
   .sell-prompt > span {
     flex: 1;

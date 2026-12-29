@@ -158,7 +158,11 @@ class Quality(Campaign):
             expect(self.find('[data-site="2"]')).to_have_attribute("aria-label", "3 号空塔位")
             self.shot(f"{kind}-preview")
             if cdp:
+                self.page.wait_for_timeout(370)
                 cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+                expect(self.find("#cash")).to_have_text("225")
+                expect(self.find('[data-site="2"]')).to_have_attribute("aria-label", "3 号空塔位")
+                card.tap()
             else:
                 card.click()
             expect(self.find("#cash")).to_have_text(str(225 - price))

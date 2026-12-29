@@ -1,9 +1,10 @@
 import { medalStatus } from '../achievements'
-import { ENEMIES, TOWERS } from '../core/content'
 import { lightTargets } from '../core/abilities'
-import { HZ, LIGHT, isBoss, type Combat, type TowerKind } from '../core/types'
+import { ENEMIES, TOWERS } from '../core/content'
+import { type Combat, HZ, isBoss, LIGHT, type TowerKind } from '../core/types'
 import { towerArt } from '../rendering/atlas'
 import type { Preview } from '../rendering/board'
+import { previewLinks } from '../rendering/link-preview'
 import type { Viewport } from '../rendering/viewport'
 import { icon, pic } from './icons'
 import { waveSummary } from './waves'
@@ -30,7 +31,8 @@ type Field =
   | 'shop-wrap'
   | 'target-card'
 const element = (name: Field) => document.getElementById(name) as HTMLElement
-const upgradeArrow = '<svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 27"><path d="M5 2L18 7L31 2Q36 2 33 8L21 23Q18 27 15 23L3 8Q0 2 5 2" fill="#ffcd30" stroke="#794211" stroke-width="2.2"/><path d="M6 6L18 11L30 6" stroke="#fffaab" stroke-linecap="round" stroke-width="3" fill="none"/></svg>'
+const upgradeArrow =
+  '<svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 27"><path d="M5 2L18 7L31 2Q36 2 33 8L21 23Q18 27 15 23L3 8Q0 2 5 2" fill="#ffcd30" stroke="#794211" stroke-width="2.2"/><path d="M6 6L18 11L30 6" stroke="#fffaab" stroke-linecap="round" stroke-width="3" fill="none"/></svg>'
 
 export function hud(levelName: string, night = false) {
   return `<div class="hud enter">
@@ -108,7 +110,7 @@ function offer(game: Combat, selection: Preview, sell: boolean) {
       <button class="mini" data-act="cancel-sell">取消</button><button class="primary" data-act="sell-now">确认出售</button>
     </div>`
     return `<div class="manage wood">
-        <div class="tower-name">${pic(towerArt(tower.kind, tower.grade))}<div><b>${spec.name}</b><small>${tower.grade} 级 · ${metric} ${metricValue(rank)}${next ? ` → ${metricValue(next)}` : ''}</small></div></div>
+        <div class="tower-name">${pic(towerArt(tower.kind, tower.grade))}<div><b>${spec.name}</b><small>${tower.grade} 级 · ${metric} <span>${metricValue(rank)}${next ? ` → ${metricValue(next)}` : ''}</span></small></div></div>
         <button class="mini" data-act="upgrade" aria-label="${next ? `升级 ${next.cost} 金` : '已满级'}" ${next ? '' : 'disabled'}>${icon('up')}<span>${next ? '升级' : '满级'}${next ? `<small>${pic('coin')} ${next.cost}</small>` : ''}</span></button>
         ${tower.kind === 'fan' ? '' : lightButton(game, tower.site)}
         <button class="mini" data-act="sell" aria-label="出售，收回 ${amount} 金"><span>出售<small>${pic('coin')} ${amount}</small></span></button>
@@ -167,11 +169,32 @@ export function hint(game: Combat, selection: Preview, taught: boolean, sell: bo
       const spec = TOWERS[selection.hover]
       const shortage = spec.ranks[0].cost - game.gold
       const price = shortage > 0 ? `还差 ${shortage} 金` : `${spec.ranks[0].cost} 金`
+      const links = previewLinks(game, selection.site, selection.hover)
+      if (links && selection.hover === 'fan') {
+        const center = game.level.sites[selection.site]
+        const inReach = game.towers.some(
+          (ally) =>
+            ally.kind !== 'fan' && Math.hypot(ally.x - center.x, ally.y - center.y) <= spec.ranks[0].range,
+        )
+        const effect = links.direct.length
+          ? `新增加速 ${links.direct.length} 座`
+          : inReach
+            ? '邻塔已有加速'
+            : '范围内没有攻击塔'
+        return `${spec.name} · ${effect} · ${price}`
+      }
+      if (links) {
+        const effect =
+          links.direct.length === 1 && !links.relay.length
+            ? '只亮自己'
+            : `点亮 ${links.direct.length} 座 · 余光 ${links.relay.length} 座`
+        return `${spec.name} · ${effect} · ${price}`
+      }
       return `${spec.name} · ${spec.role} · ${price}`
     }
     if (!taught && game.level.id === 'meadow' && selection.site === 2 && !game.towers.length)
       return '选一种塔 · 先试试快速单攻'
-    return '选一种塔 · 按住预览射程'
+    return '选一种塔 · 短点建造，长按预览'
   }
   if (game.focus?.type === 'crystal')
     return game.phase === 'ready' ? '开波后开始清障' : '正在清障 · 再点一次取消'
@@ -219,7 +242,10 @@ export class Hud {
     const label = element('medal-watch')
     if (label.dataset.state !== goal.state) label.dataset.state = goal.state
     const message = goal.state === 'adjust' ? '开波前可调整' : goal.name
-    setText(element('medal-text'), goal.reason ? `${message} · ${goal.reason}` : `${goal.name} · ${goal.summary}`)
+    setText(
+      element('medal-text'),
+      goal.reason ? `${message} · ${goal.reason}` : `${goal.name} · ${goal.summary}`,
+    )
   }
 
   revealCrystals(reduced: boolean) {
@@ -244,9 +270,10 @@ export class Hud {
       const goal = element('crystal-goal')
       setText(count, progress)
       goal.classList.toggle('complete', !remaining)
-      goal.setAttribute('aria-label', remaining
-        ? `蜜晶 ${progress}，清光加一星，点按标出剩余蜜晶`
-        : '蜜晶已清光，通关加一星')
+      goal.setAttribute(
+        'aria-label',
+        remaining ? `蜜晶 ${progress}，清光加一星，点按标出剩余蜜晶` : '蜜晶已清光，通关加一星',
+      )
     }
     setText(element('speed'), `${speed}×`)
     const total = game.level.waves.length
