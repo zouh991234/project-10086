@@ -8,9 +8,9 @@ last_updated: "2026-12-29"
 
 # 《芽灯小队》Windows 试玩版
 
-> 版本: v1.3 | 状态: 试玩 | 维护人: Project 10086 制作组 | 最后更新: 2026/12/29
+> 版本: v1.4 | 状态: 试玩 | 维护人: Project 10086 制作组 | 最后更新: 2026/12/29
 
-**0.5.0 提供未签名的 Windows x64 便携试玩版。** 解压后保留同目录的 `yadeng-xiaodui.exe`、`WebView2Loader.dll` 和 `THIRD-PARTY-NOTICES.txt`，双击 EXE。电脑须已有 [Microsoft Edge WebView2 Runtime](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/distribution)。关卡、插画与战斗都在本机运行，游客可直接游玩。安装包和签名仍待完成。
+**0.5.1 提供未签名的 Windows x64 便携试玩版。** 解压后保留同目录的 `yadeng-xiaodui.exe`、`WebView2Loader.dll` 和 `THIRD-PARTY-NOTICES.txt`，双击 EXE。电脑须已有 [Microsoft Edge WebView2 Runtime](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/distribution)。关卡、插画与战斗都在本机运行，游客可直接游玩。安装包和签名仍待完成。
 
 [账号包](windows-account.md)可通过同一游戏账号在 Web 和 Windows 间同步最高星、奖章与佩戴状态。退出程序后需重新登录。战斗断点、声音设置和教学标记留在各自设备，详见[存档说明](../development/saves.md)。
 
@@ -46,11 +46,11 @@ Get-Item -LiteralPath src-tauri/target/release/yadeng-xiaodui.exe, src-tauri/tar
 
 ## 真实窗口回归与性能取样
 
-安装[固定版本的 Playwright](../../tests/browser/requirements.txt) 后，从仓库根依次运行。示例指向 0.5.0 交付目录，省略目录时使用 `src-tauri/target/release`。取样期间让游戏保持前台，避免同时编译、录屏或执行其他性能测试。
+安装[固定版本的 Playwright](../../tests/browser/requirements.txt) 后，从仓库根依次运行。示例指向 0.5.1 交付目录，省略目录时使用 `src-tauri/target/release`。取样期间让游戏保持前台，避免同时编译、录屏或执行其他性能测试。
 
 ```powershell
-python -B -X utf8 tests/browser/windows.py outputs/v0.5.0/Windows --evidence test-results/windows05-smoke-repeat
-python -B -X utf8 tests/browser/windows.py outputs/v0.5.0/Windows --performance --evidence test-results/windows05-performance-repeat
+python -B -X utf8 tests/browser/windows.py outputs/v0.5.1/Windows --evidence test-results/windows51-smoke-repeat
+python -B -X utf8 tests/browser/windows.py outputs/v0.5.1/Windows --performance --evidence test-results/windows51-performance-repeat
 ```
 
 [窗口脚本](../../tests/browser/windows.py)只给本次启动的 WebView2 指定临时用户目录和本机回环调试端口。常规回归检查开局、建塔扣费、开波、暂停、F11、Esc 和返回营地。性能模式另存 `performance.json` 和截图。再次取样时更换 `--evidence` 目录以保留原记录。
@@ -62,6 +62,12 @@ python -B -X utf8 tests/browser/windows.py outputs/v0.5.0/Windows --performance 
 | 点击和暂停 | 另开一局，点击豆荚卡片 10 次，记录从点击事件时间戳到下一次 RAF 确认选中状态切换的时间。这是软件估算，未包含显示器呈现。暂停后另取 2 秒统计页面 RAF 回调次数和同步耗时。 |
 | 连续重开 | 预热后与重开第 1、5、10 次分别回到空场布阵，等过场结束、强制 GC 后记录 JS 已用堆、DOM 节点和监听器。JS 堆仅覆盖脚本运行时，不能据此推算进程总内存、显存或长期泄漏。 |
 | 退出续玩 | 双倍速打碎第 9 号塔位蜜晶，保存回营并正常关闭窗口。用同一隔离目录重启 EXE，检查波次、步号、塔位、金币、萤火和倍速，再确认战斗继续推进。 |
+
+### 0.5.1 便携版实测
+
+`aa8102d` 使用 Windows 11、WebView2 154.0.4258.37、Radeon 880M 和 150% 缩放。1280 × 720 窗口绘制到 1920 × 1080 画布。EXE 为 22,452,224 字节，SHA-256 前 12 位 `80df72a75386`。真实窗口已操作开局、建造、暂停恢复、F11、Esc 和保存回营。重启后两倍速续玩从第 113 步到第 177 步。
+
+首波 10 秒中记录 1,200 个帧间隔，P95 为 8.5 ms，回调本身 P95 为 0.5 ms。暂停 2 秒无帧回调。十次点击到下一帧的 P50 为 4.0 ms，P95 为 7.3 ms。重开第 1 次至第 10 次，文档 1 份、DOM 节点 214、监听器 69，回收后 JS 堆由 3.153 MiB 增至 3.308 MiB。回调频率不代表物理屏幕的实际显示延迟。记录在 `test-results/windows51-performance/performance.json`。
 
 ### 0.5.0 便携版实测
 
@@ -99,4 +105,5 @@ Playwright 1.62.0 驱动前台窗口，内容区 1280 × 720 CSS 像素，144 DP
 
 | 日期 | 版本 | 修改内容 |
 | --- | --- | --- |
+| 2026/12/29 | v1.4 | 记录 0.5.1 账号便携包运行、按键和性能实测。 |
 | 2026/12/29 | v1.3 | 记录构建、全屏按键、账号与本机存档边界，补充 0.5.0 实窗性能及重启续玩结果，保留 0.4.0 对照。 |

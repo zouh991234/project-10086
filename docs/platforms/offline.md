@@ -8,7 +8,7 @@ last_updated: "2026-12-29"
 
 # 《芽灯小队》离线试玩
 
-> 版本: v1.1 | 状态: 试玩 | 维护人: Project 10086 制作组 | 最后更新: 2026/12/29
+> 版本: v1.2 | 状态: 试玩 | 维护人: Project 10086 制作组 | 最后更新: 2026/12/29
 
 首次联网打开试玩网址，在营地右上角点齿轮。浏览器下载完关卡和插画后，面板会显示「已可离线游玩」。出门前可断网重开一次，进入战场确认。若显示「离线包未就绪」，请恢复网络并重开。普通网页构建、工坊和不支持离线包的容器不显示该状态。
 
@@ -18,7 +18,7 @@ last_updated: "2026-12-29"
 - [Android 的 Chrome](https://support.google.com/chrome/answer/9658361?co=GENIE.Platform%3DAndroid&hl=zh-Hans) 中打开试玩页，在“更多”菜单中选择安装应用或添加到主屏幕，按浏览器提示确认。菜单名称随版本而异。
 - 若在聊天应用内找不到安装入口，可用系统浏览器打开。游戏不主动弹出安装要求，也不申请通知权限。
 
-添加后请从主屏幕图标联网打开一次，再试断网启动。浏览器、内嵌网页和独立窗口可能使用不同的本机存储。**请在计划长期使用的入口开始游戏。** 无痕模式、清除站点数据、系统回收空间或更换设备可能导致缓存或进度丢失。游戏没有云端备份。
+添加后请从主屏幕图标联网打开一次，再试断网启动。浏览器、内嵌网页和独立窗口可能使用不同的本机存储。**请在计划长期使用的入口开始游戏。** 无痕模式、清除站点数据、系统回收空间或更换设备可能导致缓存或进度丢失。游客没有云端备份。[账号版](../architecture/accounts.md)仅在同步成功后能从另一台设备恢复星级与奖章。离线重开可能先使用游客档，需重新登录原账号才能访问该账号的本机副本。
 
 ## 构建与发布
 
@@ -26,7 +26,7 @@ last_updated: "2026-12-29"
 
 ```sh
 npm run build
-node tools/offline.mjs dist test-results/offline/candidate 0.4.0-abc1234
+node tools/offline.mjs dist test-results/offline/candidate 0.5.2-abc1234
 ```
 
 [打包脚本](../../tools/offline.mjs)只读源目录，输出完整独立站点，拒绝复用已有目录。若要加备案页脚，先复制 `dist/`，在副本内改好页面，再将该副本作为源目录。**生成后不再改动 HTML、脚本和图片。** 任何改动都应重新生成整包，否则浏览器会拒绝有差异的资源。Windows 与移动端仍使用普通 `dist/`，微信和工坊保留各自入口。
@@ -42,13 +42,20 @@ node tools/offline.mjs dist test-results/offline/candidate 0.4.0-abc1234
 
 [缓存逻辑](../../tools/offline/sw.js)按完整作用域和内容版本分开存放，安装时逐项[校验资源内容](https://developer.mozilla.org/en-US/docs/Web/API/RequestInit#integrity)，全部成功才可使用。只匹配清单内的完整 GET 地址，另将目录首页导航映射到缓存的 `index.html`。参数不同的地址、其他页面、第三方请求和区间请求交给浏览器处理。域名根站和相邻目录的缓存不参与清理。本机进度沿用游戏的存档键，同一浏览器存储分区内的同源路径可能共享进度。
 
-联网重开或刷新可触发浏览器检查更新。下载失败会保留旧版。下载完成后，[新版会等待旧版窗口全部关闭](https://web.dev/articles/service-worker-lifecycle#waiting)。先保存回营，关闭所有试玩标签和主屏幕窗口，再重新进入。仅刷新一个标签时仍可能看到旧版。
+联网重开或刷新会检查更新。下载失败会保留旧版。0.5.1 起，先取页面、代码、样式和清单，再以最多三个并行任务准备图片。仅从当前目录的旧版缓存[查找同地址图片](https://developer.mozilla.org/en-US/docs/Web/API/Cache/match)，按[SHA-256](https://developer.mozilla.org/en-US/docs/Web/API/SubtleCrypto/digest)复核响应正文后才能[写入新包](https://developer.mozilla.org/en-US/docs/Web/API/Cache/put)。没有原图、旧图不可读或摘要不同就通过网络重取。首次安装可用带摘要验证的 HTTP 缓存补齐营地已下载的图片。换包中断仅回收本次新建的候选缓存。
 
-设置页监听[安装状态](https://developer.mozilla.org/en-US/docs/Web/API/ServiceWorker/statechange_event)和[待激活版本](https://developer.mozilla.org/en-US/docs/Web/API/ServiceWorkerRegistration/waiting)。显示「新版已就绪」后先保存回营，关闭所有试玩页，再重新打开。安装状态不能保证系统日后不会清除缓存。
+点击「立即更新」时，等待中的工作线程先[统计同目录窗口](https://developer.mozilla.org/en-US/docs/Web/API/Clients/matchAll)。另有试玩页时提醒先关闭，单页才[激活新版](https://developer.mozilla.org/en-US/docs/Web/API/ServiceWorkerGlobalScope/skipWaiting)。切换期间阻止误关设置，收到[接管事件](https://developer.mozilla.org/en-US/docs/Web/API/ServiceWorkerContainer/controllerchange_event)后在营地刷新。主动关闭所有窗口仍沿用[浏览器默认等待机制](https://web.dev/articles/service-worker-lifecycle#waiting)。账号和存档请求始终绕过静态资源缓存。
+
+设置页监听[安装状态](https://developer.mozilla.org/en-US/docs/Web/API/ServiceWorker/statechange_event)和[待激活版本](https://developer.mozilla.org/en-US/docs/Web/API/ServiceWorkerRegistration/waiting)。战斗中先保存回营。0.5.1 的设置页会在下次准备好更新时提供按钮。旧版没有此按钮，显示「新版已就绪」后先关闭所有试玩标签页和主屏幕窗口，再重新打开。安装状态不能保证系统日后不会清除缓存。
 
 回退前按[存档说明](../development/saves.md)核对旧版能否正确读写新版进度。已安装工作线程的站点不能直接换回缺少 `sw.js` 的网页目录。将上一个确认可用的静态包连同所需页脚用现行 `tools/offline.mjs` 重新封装，指定独立回退版本号，在原路径切换整包，再执行联网更新、关闭、重开。不要清空站点数据或强制接管正在运行的游戏。
 
 使用 `python -B tests/browser/rollback.py <旧版静态目录> dist` 验证真实跨版本切换。两个参数都是未注入离线脚本的独立 Web 构建。0.3.0 的旧包从提交 `3661393` 单独构建。脚本验证原版首关三星、升级后第二关保存、回退后重玩与调整音效、再次升级后离线重启续玩。旧版看不到新版战斗记录，必须保留其原文，不能删除。
+
+### 用真实版本复查
+
+1. 构建普通网页后执行 `npm run campaign`。运行 `python -B tests/browser/finale_migration.py <0.4.0普通网页包> dist`，从旧版实际打到漏王后的第 6560 步，升级后续玩、保存、回退并重新升级。脚本只预置此前九关的星级。
+2. 对已封装的相邻离线包运行 `python -B tests/browser/update_traffic.py <旧离线包目录> <新离线包目录>`。脚本在本机记录更新请求，断网校验缓存原文并继续游戏。容量按文件字节数，线上传输压缩单独记。两种口径和限制见[第一章验收](../testing/0.5.0.md)。
 
 ## 图标和回归
 
@@ -60,5 +67,6 @@ node tools/offline.mjs dist test-results/offline/candidate 0.4.0-abc1234
 
 | 日期 | 版本 | 修改内容 |
 | --- | --- | --- |
+| 2026/12/29 | v1.2 | 增加图片复用、单窗口更新、多页保护与流量核对，区分游客与已同步成绩。 |
 | 2026/12/29 | v1.1 | 增加营地状态和跨版本回退步骤。 |
 | 2026/12/29 | v1.0 | 记录独立 Web 试玩包构建、离线启动、主屏幕入口、更新与回退。 |
