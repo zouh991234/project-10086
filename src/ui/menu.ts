@@ -155,6 +155,22 @@ export function newBattlePrompt(run: Combat, next: number, goal?: string) {
   )
 }
 
+export function challengeRetry(game: Combat, name: string, reason?: string) {
+  const reuse = openingOf(game)
+  return frame(
+    '重试挑战',
+    `<h3>${name} · 第 ${game.wave} 波</h3>
+    <p>${reason ?? '本局已无法达成'}。从首波重来，继续追踪奖章。</p>
+    <div class="menu-row">
+      <button class="${reuse ? 'wood' : 'primary'}" data-act="retry">重新布阵</button>
+      ${reuse ? '<button class="primary" data-act="reuse">沿用开局</button>' : ''}
+    </div>
+    <button class="continue-goal" data-act="keep-playing">${icon('play')}继续本局</button>`,
+    'close',
+    'retry-goal',
+  )
+}
+
 function watchControl(game: Combat, tracking?: string) {
   const goal = tracking && medalStatus(game, tracking)
   const choices = ACHIEVEMENTS.filter(({ id }) => tracksLevel(id, game.level))
@@ -241,10 +257,10 @@ function nextButton(index: number) {
   const fresh = next.available.find(
     (kind) => !LEVELS.slice(0, index + 1).some((level) => level.available.includes(kind)),
   )
-  const surprise = fresh ? `新塔 · ${TOWERS[fresh].name}` : next.id === 'sanctum' ? '决战蛾王' : next.name
-  return `<button class="primary next-stage" data-act="next" aria-label="下一关，${next.name}${fresh ? `，${surprise}` : ''}">
+  const surprise = fresh ? `新塔 · ${TOWERS[fresh].name}` : stageInfo(next.id).point.teaser
+  return `<button class="primary next-stage" data-act="next" aria-label="下一关，${next.name}${surprise ? `，${surprise}` : ''}">
     ${fresh ? pic(towerArt(fresh, 1)) : ''}
-    <span>下一关<small>${surprise}</small></span>
+    <span>下一关<small>${surprise ?? next.name}</small></span>
     ${icon('arrow')}
   </button>`
 }

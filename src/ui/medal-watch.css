@@ -25,9 +25,57 @@
 }
 #medal-watch[data-state="missed"] {
   background: #713137;
+  padding-inline: 0.76em 0;
 }
 #medal-watch[data-state="missed"] .pic {
-  filter: grayscale(1);
+  display: none;
+}
+#medal-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* 徽带高度固定，失效时不移动地图。金色按钮保留上下触摸余量。 */
+#retry-goal {
+  flex: none;
+  min-width: 48px;
+  height: 44px;
+  border-radius: 22px;
+}
+#retry-goal span {
+  display: grid;
+  place-items: center;
+  min-height: 24px;
+  width: 100%;
+  padding: 0.28em 0.64em;
+  color: #5d290d;
+  background: linear-gradient(#fff297, #ffae29);
+  border-radius: 999px;
+  box-shadow: inset 0 0 0 2px #fff3bb, 0 2px #913b0e;
+  text-shadow: none;
+}
+.retry-goal .paper {
+  text-align: center;
+}
+.retry-goal h3 {
+  color: #6a3471;
+}
+.retry-goal .menu-row button {
+  min-height: 44px;
+  padding-inline: 0.77em;
+}
+.continue-goal {
+  color: #23634c;
+  min-height: 44px;
+  padding-inline: 1em;
+}
+@media (max-height: 420px) {
+  .retry-goal .paper {
+    padding-block: 25px 6px;
+    font-size: 13px;
+  }
+  .retry-goal .menu-row {
+    margin-block: 6px 0;
+  }
 }
 #panel .parchment:has(.medal-control) h2 {
   padding-inline: 0.9em;

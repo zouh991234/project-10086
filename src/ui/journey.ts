@@ -61,6 +61,7 @@ export function chapterTrials(profile: Profile, items: readonly MedalView[]): st
       .map((item) => {
         const name = escapeHtml(item.name)
         const earned = item.value >= item.target
+        const action = earned ? '再次挑战' : '挑战并追踪'
         return `<article class="trial" data-earned="${earned}" data-tier="${item.tier}">
           <div class="medal-portrait" aria-hidden="true">
             <img alt="" draggable="false" src="./art/thumbs/${level.map}.webp">${badge(item)}
@@ -73,7 +74,7 @@ export function chapterTrials(profile: Profile, items: readonly MedalView[]): st
           <div class="trial-action">
             <span>${earned ? `${icon('check')}已获得` : '未达成'}</span>
             <button type="button" class="mini" data-act="medal-play" data-level="${level.id}" data-track="${item.id}"
-              aria-label="挑战并追踪 · ${name}" aria-describedby="rule-${item.id}">${icon('play')}挑战并追踪</button>
+              aria-label="${action} · ${name}" aria-describedby="rule-${item.id}">${icon('play')}${action}</button>
           </div>
         </article>`
       })

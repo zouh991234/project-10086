@@ -19,6 +19,7 @@ type Field =
   | 'charge'
   | 'medal-watch'
   | 'medal-text'
+  | 'retry-goal'
   | 'crystal-goal'
   | 'crystal-count'
   | 'wave'
@@ -51,7 +52,9 @@ export function hud(levelName: string, night = false, leader: HeroId = 'guo') {
         ${pic(night ? 'moonCrystal' : 'crystal')}<strong id="crystal-count"></strong>${pic('star', 'bonus-star')}
       </button>
     </div>
-    <div id="medal-watch" hidden>${pic('star')}<span id="medal-text"></span></div>
+    <div id="medal-watch" hidden>${pic('star')}<span id="medal-text"></span>
+      <button id="retry-goal" data-act="retry-goal" aria-label="重试挑战" aria-describedby="medal-text" aria-haspopup="dialog" hidden><span>重试</span></button>
+    </div>
     <button class="wave-plaque wood" data-act="forecast" aria-label="查看来袭预告">
       ${pic('pennant')}<span id="wave"></span><span id="mini-wave"></span><span class="wave-track"><i id="wave-progress"></i></span>
     </button>
@@ -257,7 +260,10 @@ export class Hud {
     const goal = medalStatus(game, id)
     if (!goal) return
     const label = element('medal-watch')
-    if (label.dataset.state !== goal.state) label.dataset.state = goal.state
+    if (label.dataset.state !== goal.state) {
+      label.dataset.state = goal.state
+      element('retry-goal').hidden = goal.state !== 'missed'
+    }
     const message = goal.state === 'adjust' ? '开波前可调整' : goal.name
     setText(
       element('medal-text'),

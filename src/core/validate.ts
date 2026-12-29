@@ -333,6 +333,7 @@ export function validateChapters(chapters: unknown, levels: Level[]): string[] {
           check.errors.push(`${at}.${view} 需要两个画面内的百分比坐标`)
       }
       if (stage.after !== undefined) check.text(stage.after, `${at}.after`)
+      if (stage.teaser !== undefined) check.text(stage.teaser, `${at}.teaser`)
       const last = j === stages.length - 1
       if (last ? stage.rank !== 'boss' : stage.rank !== 'normal' && stage.rank !== 'elite')
         check.errors.push(`${at}.rank 只有最后一关标记为章末首领`)

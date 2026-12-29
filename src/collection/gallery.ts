@@ -149,6 +149,10 @@ function earnedDate(timestamp?: number) {
   return `<time datetime="${date.toISOString()}">${date.getFullYear()}年${date.getMonth() + 1}月${date.getDate()}日达成</time>`
 }
 
+export function trackAt(won: boolean, order: number) {
+  return `${won ? '再战' : '追踪'}第 ${order} 关`
+}
+
 function detail(item: MedalView, state: GalleryState) {
   const won = earned(item)
   const wearing = won && state.equipped === item.id
@@ -178,13 +182,15 @@ function detail(item: MedalView, state: GalleryState) {
   const equip = won
     ? `<button type="button" class="${wearing ? 'wood' : 'primary'}" data-act="medal-equip" data-medal="${escapeHtml(item.id)}" aria-pressed="${wearing}">${wearing ? '从名片卸下' : '佩戴到名片'}</button>`
     : ''
-  const goalLabel =
-    choices.length > 1
-      ? `<span class="track-at">追踪第 ${LEVELS.indexOf(level) + 1} 关</span>`
-      : '挑战并追踪'
-  const play = open
-    ? `<button type="button" class="${won ? 'wood' : 'primary'}" data-act="medal-play" data-level="${escapeHtml(level.id)}" ${targeted ? `data-track="${escapeHtml(item.id)}"` : ''}>${icon('play')}${targeted ? goalLabel : `挑战${escapeHtml(level.name)}`}</button>`
-    : ''
+  let play = ''
+  if (open) {
+    const track = targeted ? ` data-track="${escapeHtml(item.id)}"` : ''
+    let label = targeted ? '挑战并追踪' : `挑战${escapeHtml(level.name)}`
+    if (choices.length > 1)
+      label = `<span class="track-at">${trackAt(won, LEVELS.indexOf(level) + 1)}</span>`
+    else if (won) label = '再次挑战'
+    play = `<button type="button" class="${won ? 'wood' : 'primary'}" data-act="medal-play" data-level="${escapeHtml(level.id)}"${track}>${icon('play')}${label}</button>`
+  }
   let gate = ''
   if ((item.levelId || eligible.length) && !open) {
     const index = LEVELS.indexOf(level)

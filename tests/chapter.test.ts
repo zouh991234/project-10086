@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import chapters from '../data/chapters.json'
 import { ACHIEVEMENTS } from '../src/achievements'
+import { Battle } from '../src/core/battle'
 import { LEVELS } from '../src/core/content'
+import { settlement } from '../src/ui/menu'
 import { validateChapters } from '../src/core/validate'
 import { createProfile } from '../src/storage/profile'
 import { chapterTrials, stageSelect } from '../src/ui/journey'
@@ -22,6 +24,17 @@ describe('第一章世界地图与章末条件', () => {
     expect(map).toContain('第 6 关 蓝伞夜径 可挑战')
     expect(map).toContain('第 10 关 星灯古树 章末首领 未解锁')
     expect(stageInfo('nocturne')).toMatchObject({ order: 6, title: '第一章' })
+  })
+
+  it('战报优先预告新塔，没有新塔时透露下一关的战术目标', () => {
+    const clues = ['新塔', '双桥分兵', '新塔', '迎战暮冠兽', '新塔', '新塔', '新塔', '双路拦冲刺', '决战蛾王']
+    for (const [i, clue] of clues.entries()) {
+      const game = new Battle(LEVELS[i])
+      game.phase = 'won'
+      const result = settlement(game, i)
+      expect(result).toContain(`下一关，${LEVELS[i + 1].name}，${clue}`)
+      expect(result).toContain(`下一关<small>${clue}`)
+    }
   })
 
   it('拒绝缺关、重复关、非法坐标和提前标注的首领', () => {

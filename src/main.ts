@@ -11,9 +11,9 @@ import './ui/squad.css'
 import './ui/festival.css'
 import './ui/hero-story.css'
 import './ui/field-guide.css'
-import { tracksLevel } from './achievements'
+import { medalStatus, tracksLevel } from './achievements'
 import { Sound } from './audio/sound'
-import { type GalleryState, gallery, type MedalView } from './collection/gallery'
+import { type GalleryState, gallery, type MedalView, trackAt } from './collection/gallery'
 import { LEVELS } from './core/content'
 import { openingOf } from './core/opening'
 import type { TowerKind } from './core/types'
@@ -29,6 +29,7 @@ import { campIdentity, collectionButton, prizeStrip } from './ui/identity'
 import { chapterTrials, stageSelect } from './ui/journey'
 import {
   audioPanel,
+  challengeRetry,
   forecast,
   guide,
   homecoming,
@@ -630,22 +631,32 @@ game.addEventListener('click', (event) => {
       sound.music('menu')
       return
     }
+    case 'keep-playing':
     case 'close':
       return close()
-    case 'reuse': {
-      if (session?.game.phase !== 'lost') return
-      const layout = openingOf(session.game)
-      if (layout) return void play(index, { game: layout, speed: 1 }, session.tracking)
+    case 'retry-goal': {
+      if (!session?.tracking || panel.open) return
+      const goal = medalStatus(session.game, session.tracking)
+      if (goal?.state !== 'missed') return
+      session.pause()
+      show(challengeRetry(session.game, goal.name, goal.reason), 'retry-goal')
+      panel.querySelector<HTMLButtonElement>('[data-act="keep-playing"]')?.focus({ preventScroll: true })
       return
     }
     case 'retry-save':
       if (modal !== 'result' || !victory?.canRetry) return
       void saveVictory(victory, true)
       return
-    case 'retry':
-      if (!progress.pendingWin && (session?.game.phase === 'active' || session?.game.phase === 'break'))
-        checkpoints.clear(session.game)
-      return void play(index, undefined, session?.tracking)
+    case 'reuse':
+    case 'retry': {
+      if (!session) return
+      const run = session.game
+      if (act === 'reuse' && run.phase !== 'lost' && modal !== 'retry-goal') return
+      const layout = act === 'reuse' ? openingOf(run) : undefined
+      if (act === 'reuse' && !layout) return
+      if (!progress.pendingWin && (run.phase === 'active' || run.phase === 'break')) checkpoints.clear(run)
+      return void play(index, layout ? { game: layout, speed: 1 } : undefined, session.tracking)
+    }
     case 'next':
       return void play(index + 1)
     case 'replay-guide':
@@ -699,7 +710,8 @@ panel.addEventListener('change', (event) => {
       const label = button?.querySelector('.track-at')
       if (button && label) {
         button.dataset.level = level.id
-        label.textContent = `追踪第 ${LEVELS.indexOf(level) + 1} 关`
+        const earned = button.closest('.medal-detail')?.getAttribute('data-earned') === 'true'
+        label.textContent = trackAt(earned, LEVELS.indexOf(level) + 1)
       }
     }
   }

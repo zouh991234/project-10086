@@ -31,6 +31,7 @@
       },
       {
         "id": "brook",
+        "teaser": "双桥分兵",
         "rank": "normal",
         "wide": [
           25.65,
@@ -55,6 +56,7 @@
       },
       {
         "id": "falls",
+        "teaser": "迎战暮冠兽",
         "after": "瀑布那头，蓝伞菇照亮了夜路。",
         "rank": "elite",
         "wide": [
@@ -104,6 +106,7 @@
       },
       {
         "id": "ruins",
+        "teaser": "双路拦冲刺",
         "after": "古树上，月冠蛾王睁开了眼。",
         "rank": "normal",
         "wide": [
@@ -117,6 +120,7 @@
       },
       {
         "id": "sanctum",
+        "teaser": "决战蛾王",
         "after": "第一章完成，栗栗把星灯送到了古树下。",
         "rank": "boss",
         "wide": [
