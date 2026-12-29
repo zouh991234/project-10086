@@ -1,6 +1,6 @@
 {
   "name": "project-10086",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "private": true,
   "description": "芽灯小队 · 单机塔防",
   "license": "UNLICENSED",
@@ -45,7 +45,7 @@
     "build:accounts": "node tools/account-build.mjs",
     "accounts:local": "node tools/account-local.mjs --port 0",
     "test:accounts": "node --test server/accounts/test.mjs && npm run build:accounts && python tests/browser/accounts.py && python tests/browser/cloud_play.py && python tests/browser/account_switch.py",
-    "test:medals": "tsx tools/achievement-trials.ts && python tests/browser/medals.py && python tests/browser/tracking.py && python tests/browser/prize_navigation.py",
+    "test:medals": "tsx tools/achievement-trials.ts && python tests/browser/medals.py && python tests/browser/tracking.py && python tests/browser/prize_navigation.py && python tests/browser/retry_challenge.py",
     "test:shortcuts": "python tests/browser/shortcuts.py",
     "test:compat": "python tests/browser/compatibility.py",
     "test:offline": "python tests/browser/offline.py",
