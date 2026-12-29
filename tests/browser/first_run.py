@@ -193,6 +193,10 @@ def last_touch(browser, url, held=False):
             step = entry["tick"]
             assert page.evaluate("n => playUntil([n,0,0,0])", step) == [step, ""]
             game.command(entry["command"])
+            if held and entry["command"].get("target") == {"type": "crystal", "site": 7}:
+                # 左上角的集火卡曾盖住同排木台，触摸松手后又立即取消集火。
+                expect(find("#target-card")).to_contain_text("蜜晶")
+                game.check_sites()
         assert page.evaluate("n => playUntil([n,0,0,0])", finish - 1) == [finish - 1, ""]
         expect(find("#crystal-count")).to_have_text("4/4")
         expect(find("#crystal-goal.complete")).to_be_visible()
