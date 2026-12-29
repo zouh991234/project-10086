@@ -572,19 +572,32 @@
   }
 }
 
-/* 胜利后只横排这局新得的徽章，不挤占营地收藏页。 */
+/* 本局奖章的位置只随视口变化。长详情单独滚动，佩戴后仍能直接换下一枚。 */
+.medal-gallery .paper:has(> .prize-batch) {
+  display: flex;
+  flex-direction: column;
+  height: max(424px, 28em);
+  scroll-padding-top: 0;
+}
 .prize-batch {
   display: flex;
+  flex: none;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: safe center;
+  justify-content: center;
   gap: 0.25em;
   padding: var(--headroom) 0.3em 0.36em;
   background: #c886392e;
   border-radius: 16px;
-  overflow-x: auto;
 }
 .prize-batch ~ .medal-detail {
+  flex: 1;
+  min-height: 104px;
+  grid-auto-rows: max-content;
+  align-content: safe center;
   padding-top: 0.9em;
+  overflow-y: auto;
+  scrollbar-width: thin;
 }
 .medal-gallery .save-warning {
   margin: calc(var(--headroom) + 5px) 1em 0.25em;
@@ -614,4 +627,22 @@
 @media (max-width: 540px) {
   .prize-batch strong { display: none; }
   .prize-batch .medal-badge { font-size: 34px; }
+}
+@media (max-width: 550px) and (orientation: portrait), (max-width: 470px) {
+  .medal-gallery .paper:has(> .prize-batch) {
+    height: 640px;
+  }
+}
+@media (max-width: 386px) {
+  .prize-batch:has(> button:nth-of-type(7)) button {
+    flex-basis: 20%;
+  }
+}
+@media (min-width: 471px) and (orientation: landscape) and (max-height: 510px) {
+  .prize-batch ~ .medal-detail .medal-portrait {
+    position: sticky;
+    top: 0;
+    align-self: start;
+    font-size: clamp(92px, 35dvh, 156px);
+  }
 }
