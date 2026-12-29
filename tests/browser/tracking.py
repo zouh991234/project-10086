@@ -7,6 +7,7 @@ from playwright.sync_api import expect, sync_playwright
 
 from campaign import FRAMES
 from first_run import SIZES, check_controls
+from journey import seed
 from medals import Collector, GALLERY, ORIGIN, PLAY, serve
 from play import ROOT
 
@@ -14,6 +15,51 @@ OUT = ROOT / "test-results" / "tracking"
 START = ".home [data-act=start]"
 CHOICE = "#watch-choice"
 WATCH = "#medal-watch"
+
+
+def check_track_centers(browser):
+    # 先在选关页提供挑战入口，只预置解锁状态。点击与集火走真实触控链路。
+    sizes = [(568, 320), (552, 320), (600, 320), (640, 320), (640, 360),
+             (844, 390), (390, 844), (320, 568), (320, 320), (360, 360),
+             (375, 375), (480, 520), (550, 600), (551, 601), (640, 480), (1366, 768)]
+    with browser.new_context(has_touch=True, is_mobile=True, service_workers="block",
+                             viewport={"width": 568, "height": 320}) as context:
+        context.route("**/*", serve)
+        page = context.new_page()
+        page.goto(ORIGIN + "/", wait_until="networkidle")
+        seed(page, 10, 1)
+        game = Collector(page, True)
+
+        def trials():
+            game.click(".home [data-act=levels]")
+            game.click(".trials-link")
+
+        trials()
+        goals = game.find(".trial button[data-track]").evaluate_all("els => els.map(el=>el.dataset.track)")
+        assert len(goals) == 11 and "prism-marsh" in goals
+        for index, goal in enumerate(goals):
+            if index:
+                trials()
+            game.click(f'.trial button[data-track="{goal}"]')
+            expect(game.find(WATCH)).to_be_visible()
+            expect(game.find('[data-site="0"]')).to_be_attached()
+            for width, height in sizes:
+                page.set_viewport_size({"width": width, "height": height})
+                page.wait_for_function("""() => {
+                    const c = document.querySelector('#world')
+                    return c.width === innerWidth && c.height === innerHeight
+                }""", polling=25)
+                game.check_sites()
+                if goal == "prism-marsh" and (width, height) == (568, 320):
+                    game.site(1)
+                    game.click("[data-kind=pod]")
+                    game.site(8)
+                    expect(game.find("#target-card")).to_be_visible()
+                    expect(game.find("#target-card")).to_contain_text("蜜晶")
+                    page.screenshot(path=OUT / "marsh-touch.png", animations="disabled")
+                    game.click("#target-card")
+            game.leave()
+        print(f"{len(goals)} 项关卡挑战 × {len(sizes)} 个视口，追踪时塔位中心和月莲蜜晶触控通过")
 
 
 def open_goal(game):
@@ -243,6 +289,7 @@ def ordinary(browser, touch, run):
 if __name__ == "__main__":
     OUT.mkdir(exist_ok=True, parents=True)
     with sync_playwright() as driver, driver.chromium.launch(headless=True) as chromium:
+        check_track_centers(chromium)
         single = single_tower_run()
         for simulated in (False, True):
             ordinary(chromium, simulated, single)

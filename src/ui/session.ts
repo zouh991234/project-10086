@@ -3,7 +3,7 @@ import type { Sound } from '../audio/sound'
 import { Battle } from '../core/battle'
 import { FixedClock } from '../core/clock'
 import { TOWERS } from '../core/content'
-import { type Command, isBoss, type Level, type Point, type TowerKind } from '../core/types'
+import { type Command, isBoss, type Level, type Point, type TowerKind, WORLD } from '../core/types'
 import type { Pictures } from '../rendering/atlas'
 import { Board, type Preview, paintTerrain } from '../rendering/board'
 import { Effects } from '../rendering/effects'
@@ -118,17 +118,22 @@ export class Session {
     ribbon.style.top = `${header}px`
     const top = this.tracking ? header + ribbon.offsetHeight + 5 : header
     document.getElementById('announcements')?.style.setProperty('--after-watch', `${top + 3}px`)
-    const compact = this.world.clientWidth <= 550
-    const v = new Viewport(this.world.clientWidth, this.world.clientHeight, {
+    const { clientWidth: width, clientHeight: height } = this.world
+    const compact = width <= 550
+    // 古树上路紧贴波次牌。整局沿用同一套构图，避免蛾王登场时塔位移到手指下方。
+    const landscapeTop = compact ? top : this.finale || this.tracking ? Math.max(0, top - height * 0.05) : 0
+    let landscapeBottom = compact ? Math.min(height * 0.36, 134) : 0
+    if (this.tracking && !compact && height <= width * 1.1) {
+      // 追踪条会把横屏路线向下推。给最低一排蜜晶与操作栏之间留出半个指尖。
+      const lastRow = Math.max(...this.game.level.sites.map((s) => s.y)) / WORLD.height
+      const safeHeight = (dock.offsetTop - landscapeTop - 16) / lastRow
+      landscapeBottom = Math.max(0, height - landscapeTop - safeHeight)
+    }
+    const v = new Viewport(width, height, {
       top,
-      // 古树上路紧贴波次牌。整局沿用同一套构图，避免蛾王登场时塔位移到手指下方。
-      landscapeTop: compact
-        ? top
-        : this.finale || this.tracking
-          ? Math.max(0, top - this.world.clientHeight * 0.05)
-          : 0,
-      landscapeBottom: compact ? Math.min(this.world.clientHeight * 0.36, 134) : 0,
-      bottom: Math.min(this.world.clientHeight * 0.33, parseFloat(getComputedStyle(dock).bottom) + 166),
+      landscapeTop,
+      landscapeBottom,
+      bottom: Math.min(height * 0.33, parseFloat(getComputedStyle(dock).bottom) + 166),
     })
     this.v = v
     this.ctx = context(this.world, v)
