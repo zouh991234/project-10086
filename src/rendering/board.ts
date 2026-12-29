@@ -1,4 +1,5 @@
 import { ENEMIES, TOWERS } from '../core/content'
+import { lightTargets } from '../core/abilities'
 import { Path } from '../core/path'
 import {
   type Combat,
@@ -20,6 +21,7 @@ export interface Preview {
   site: number | null
   kind: TowerKind | null
   lighting: boolean
+  hover?: TowerKind
 }
 
 export function paintTerrain(c: Pen, v: Viewport, art: Pictures, level: Level) {
@@ -113,35 +115,38 @@ export class Board {
     if (game.phase === 'ready') this.trail(c, v, time)
     if (site !== null) {
       const tower = game.towers.find((item) => item.site === site)
-      const current = tower?.kind ?? kind ?? this.level.available[0]
+      const current = tower?.kind ?? selection.hover ?? kind
       const grade = tower?.grade ?? 1
-      const spec = TOWERS[current]
       const point = this.level.sites[site]
-      paintRange(c, v, point, spec.ranks[grade - 1].range, false)
-      if (tower && grade < 3) paintRange(c, v, point, spec.ranks[grade].range, true)
+      if (current) {
+        const spec = TOWERS[current]
+        paintRange(c, v, point, spec.ranks[grade - 1].range, false)
+        if (tower && grade < 3) paintRange(c, v, point, spec.ranks[grade].range, true)
+      }
       if (tower && (game.sparks > 0 || tower.kind === 'fan')) {
-        const anchor = v.project(point)
         const fan = tower.kind === 'fan'
         const links = fan
           ? game.towers
               .filter(
                 (ally) =>
                   ally.kind !== 'fan' &&
-                  Math.hypot(ally.x - point.x, ally.y - point.y) <= spec.ranks[grade - 1].range,
+                  Math.hypot(ally.x - point.x, ally.y - point.y) <= TOWERS.fan.ranks[grade - 1].range,
               )
-              .map((ally) => ally.site)
-          : game.links(site).slice(1)
+              .map((ally) => ({ tower: ally, from: undefined }))
+          : lightTargets(game.towers, site, game.tick).slice(1)
         c.save()
         c.lineCap = 'round'
-        for (const id of links) {
-          const p = v.project(this.level.sites[id])
+        for (const { tower: target, from } of links) {
+          const anchor = v.project(from ?? point)
+          const p = v.project(target)
+          c.setLineDash(from ? [14 * u, 12 * u] : [])
           c.beginPath()
           c.moveTo(anchor.x, anchor.y)
           c.lineTo(p.x, p.y)
           c.strokeStyle = fan ? '#008880ca' : '#ad5f16ca'
           c.lineWidth = 10 * u
           c.stroke()
-          c.strokeStyle = fan ? '#a8ffeb' : '#fff582'
+          c.strokeStyle = fan ? '#a8ffeb' : from ? '#ffbef1' : '#fff582'
           c.lineWidth = 6 * u
           c.stroke()
           const t = (time / 1150) % 1
@@ -172,6 +177,13 @@ export class Board {
         chosen || hint ? 1.2 + Math.sin(time * 0.006) : 0,
         night,
       )
+      if (site === index && selection.hover) {
+        const anchor = v.project(spot)
+        c.save()
+        c.globalAlpha = 0.77
+        drawSprite(c, this.art, selection.hover, anchor.x, anchor.y + 34 * u, 120 * u, 0.98)
+        c.restore()
+      }
     }
     for (const crystal of game.crystals)
       drawCrystal(c, this.art, v.project(crystal), u, crystal, game, time)

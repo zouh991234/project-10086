@@ -105,6 +105,22 @@ export const frames = {
   moth1: ['wings', 312, 947, 311, 232],
   moth2: ['wings', 633, 950, 284, 234],
   moth3: ['wings', 959, 947, 269, 228],
+  idle0: ['lili', 12, 5, 301, 294],
+  idle1: ['lili', 324, 5, 307, 294],
+  idle2: ['lili', 638, 5, 303, 294],
+  idle3: ['lili', 953, 5, 299, 294],
+  alert0: ['lili', 12, 323, 301, 292],
+  alert1: ['lili', 324, 323, 307, 292],
+  alert2: ['lili', 638, 323, 303, 292],
+  alert3: ['lili', 953, 323, 299, 292],
+  hurt0: ['lili', 12, 635, 301, 295],
+  hurt1: ['lili', 324, 635, 307, 295],
+  hurt2: ['lili', 638, 635, 303, 295],
+  hurt3: ['lili', 953, 635, 299, 295],
+  cheer0: ['lili', 12, 944, 301, 298],
+  cheer1: ['lili', 324, 944, 307, 298],
+  cheer2: ['lili', 638, 944, 303, 298],
+  cheer3: ['lili', 953, 944, 299, 298],
 } as const satisfies Record<string, Frame>
 export type SpriteId = keyof typeof frames
 export type Pictures = Record<string, HTMLImageElement>

@@ -1,6 +1,6 @@
 import { ENEMIES } from '../core/content'
 import { type Combat, type Crystal, type Enemy, LIGHT, type Point, type Tower } from '../core/types'
-import { drawSprite, frames, type Pictures, towerArt } from './atlas'
+import { drawSprite, frames, type Pictures, type SpriteId, towerArt } from './atlas'
 import { gauge, halo, oval, type Pen, reticle, shadow, star, TAU } from './paint'
 import type { Viewport } from './viewport'
 
@@ -125,6 +125,24 @@ export function drawTower(c: Pen, art: Pictures, v: Viewport, tower: Tower, tick
   }
 }
 
+/** 准星、点击命中与角色绘制共享重心。跳跃、腾空和受击回弹都在此结算。 */
+export function enemyAnchor(enemy: Enemy, tick: number, position: Point, scale: number) {
+  const step = enemy.kind === 'fox' ? 88 : enemy.kind === 'puff' ? 64 : 73
+  const stride = (enemy.distance / step + enemy.id * 0.27) % 1
+  const hop =
+    enemy.kind === 'moth'
+      ? 20 + 8 * Math.sin((tick - enemy.born) / 7.8)
+      : Math.sin(stride * Math.PI) *
+        (enemy.kind === 'puff' || enemy.kind === 'bud'
+          ? 15
+          : enemy.kind === 'fox' || enemy.kind === 'seed'
+            ? 8
+            : 3)
+  const recoil = Math.max(0, 1 - (tick - enemy.hitAt) / 5)
+  const feet = position.y + (12 - hop - recoil * 6) * scale
+  return { x: position.x, y: feet - 0.36 * scale * ENEMIES[enemy.kind].size, feet, recoil, stride }
+}
+
 export function drawEnemy(
   c: Pen,
   art: Pictures,
@@ -138,19 +156,7 @@ export function drawEnemy(
   const { x, y } = position
   const u = v.scale
   const width = u * ENEMIES[enemy.kind].size
-  const step = enemy.kind === 'fox' ? 88 : enemy.kind === 'puff' ? 64 : 73
-  const stride = (enemy.distance / step + enemy.id * 0.27) % 1
-  const hop =
-    enemy.kind === 'moth'
-      ? 20 + 8 * Math.sin(time / 260)
-      : Math.sin(stride * Math.PI) *
-        (enemy.kind === 'puff' || enemy.kind === 'bud'
-          ? 15
-          : enemy.kind === 'fox' || enemy.kind === 'seed'
-            ? 8
-            : 3)
-  const recoil = Math.max(0, 1 - (game.tick - enemy.hitAt) / 5)
-  const cy = y + (12 - hop - recoil * 6) * u
+  const { y: centerY, feet: cy, recoil, stride } = enemyAnchor(enemy, game.tick, position, u)
   const focus = game.focus?.type === 'enemy' && game.focus.id === enemy.id
   shadow(c, x, y + 11 * u, width * 0.93)
   if (enemy.slow > 0) {
@@ -197,7 +203,7 @@ export function drawEnemy(
   if (kind === 'mole' && (game.tick - enemy.born) % 120 >= 99) {
     star(c, x, cy - width * 0.84, (12 + 5 * Math.sin(time / 60)) * u, '#ffff75')
   }
-  if (focus) reticle(c, x, cy - 0.36 * width, width * 0.59, time)
+  if (focus) reticle(c, x, centerY, width * 0.59, time)
 }
 
 export function drawHero(c: Pen, art: Pictures, v: Viewport, game: Combat, time: number, hurt: number) {
@@ -209,7 +215,21 @@ export function drawHero(c: Pen, art: Pictures, v: Viewport, game: Combat, time:
   const w = 183 * u
   shadow(c, x, y + 39 * u, w)
   halo(c, x, y - 34 * u, w * 0.85, alarm ? '#ff9153aa' : '#fff78b99')
-  const pose = game.phase === 'won' ? 'happy' : alarm || hurt || game.phase === 'lost' ? 'worried' : 'hero'
+  let pose: SpriteId =
+    game.phase === 'won' ? 'happy' : alarm || hurt || game.phase === 'lost' ? 'worried' : 'hero'
+  if (art.lili) {
+    const blink = time % 3650
+    const idle = blink < 3070 ? 0 : blink < 3170 ? 1 : blink < 3310 ? 2 : 3
+    const state =
+      game.phase === 'won' ? 'cheer' : hurt > 0 ? 'hurt' : alarm || game.phase === 'lost' ? 'alert' : 'idle'
+    const step =
+      state === 'idle'
+        ? idle
+        : state === 'hurt'
+          ? Math.floor((1 - hurt) * 4)
+          : Math.floor(time / (state === 'cheer' ? 165 : 310)) % 4
+    pose = `${state}${step as 0 | 1 | 2 | 3}`
+  }
   drawSprite(
     c,
     art,
@@ -221,7 +241,8 @@ export function drawHero(c: Pen, art: Pictures, v: Viewport, game: Combat, time:
     false,
     bounce * (alarm ? 0.07 : 0.024),
   )
-  halo(c, x - 42 * u, y - (5 + bounce * 4) * u, w * 0.26, '#ffffac82')
-  star(c, x - 51 * u, y - (21 + bounce * 4) * u, u * (8 + 5 * bounce), '#fffed1')
+  const lightY = pose === 'cheer2' ? 74 : pose === 'cheer1' ? 32 : 12
+  halo(c, x - 42 * u, y - (lightY + bounce * 4) * u, w * 0.26, '#ffffac82')
+  star(c, x - 51 * u, y - (lightY + 10 + bounce * 4) * u, u * (8 + 5 * bounce), '#fffed1')
   if (alarm || hurt > 0) gauge(c, x, y - 156 * u, w * 0.68, game.hearts / game.level.hearts, '#ff7860')
 }

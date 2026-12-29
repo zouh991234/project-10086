@@ -143,13 +143,13 @@
       1254
     ],
     "release": [
-      1254,
-      1254
+      768,
+      768
     ],
     "alpha": true,
-    "quality": 90,
+    "quality": 91,
     "compression": 6,
-    "version": "0.2.0",
+    "version": "0.4.0",
     "origin": "内置 image_gen 原创生成",
     "status": "项目私有使用，发行前复核",
     "references": [
@@ -504,5 +504,55 @@
       "visitors"
     ],
     "prompt": "undefinedFirst row: Reference middle LEFT forest nurse, the pale mint round little leaf fairy with big green hat and white blossom carrying blue dewdrop watering pouch and a tiny cross on a green badge. Four poses leaping forwards, alternate raised and extended feet and fluttering leaf cape. Row two: Reference middle CENTER bright orange crab with large cute claws and black determined eyes. Four running poses of the orange crab WITHOUT its blue shield. IMPORTANT omit the shield bubble entirely; just its orange round shell, claws moving up-down and bare scuttling orange legs. Row three: Reference middle RIGHT brown mole wearing brass goggles, four running and digging frames, long ivory claw on front paw. Alternate left and right forward paw cycle and arched lower and higher positions. Bottom row: Four poses of the royal purple moth boss with shiny gold diamond tiara and fluffy white collar, reference bottom CENTER. Each frame has TWO navy violet wings with unmistakable golden crescent moon motif, gold trim, moving in an obvious flap cycle: wings spread upwards, spread outwards, spread low swooping down, then partially folded upward. Boss body always faces slightly right. Ensure all sixteen figures equally distributed in square cells."
+  },
+  {
+    "id": "lili",
+    "purpose": "栗栗待机、紧张、受伤与庆祝，四组各四帧",
+    "source": "lili.png",
+    "original": [
+      1254,
+      1254
+    ],
+    "release": [
+      1024,
+      1024
+    ],
+    "alpha": true,
+    "quality": 90,
+    "compression": 5,
+    "version": "0.4.0",
+    "origin": "内置 image_gen 原创生成",
+    "status": "项目私有使用，发行前复核",
+    "references": [
+      "actors",
+      "ranks"
+    ],
+    "prompt": "Use case: stylized-concept. Using the tiny squirrel at the BOTTOM LEFT of first supplied atlas and BOTTOM CENTER and RIGHT of second as our original game character, create a brand new transparent square textbook frame-by-frame animation atlas. ONLY this friendly squirrel character, never towers, monsters or any written text. Exactly 4 rows and 4 columns, 16 non-touching cute transparent PNG RGBA sprites, stable figure width. Character is a single chubby brown young flying squirrel seated facing LEFT, very large fluffy upward curl tail with a cream stripe to its right, round cream muzzle, pink cheeks, a red neck silk scarf and two green round leaves on top of its head, holding a golden 5-pointed glowing star against its belly, two tiny feet. Extremely polished rounded cel-painted game art with smooth clean dark-brown outline, glowy golden highlights, polished clear readable eyes and expression, grounded perspective and stable scale. Use one exact coherent character model. Draw full character in ALL cells with generous transparent gaps, the invisible grid lines at 25%,50%,75% must not be crossed. NO scene, NO shadow, NO backdrop, NO confetti and no ground, no motion lines covering edges. \nRow 1: Four frame idle breathing and blinking sequence, looking alertly to left, eyes open head slightly raised, eyelids soften, eyes fully shut in cheerful blink, eyes open again. Tail softly curling and unfurling. All seated facing LEFT at same camera angle.\nRow 2: Four-frame warning pose, spotting incoming creature to left, eyebrows raising, ears back, little worried open mouth, squeezing the star closer, leaf drooping, ending in tense surprised look. \nRow 3: Four-frame hit and recovery: eyes squeezed, ducking down, clutches the star, opens one eye cautiously then bounces up. Head reacting and tail changing posture.\nRow 4: Four distinct celebration frames, star against chest squeezes shut in joy, raises star above head with both front paws open laughing, holds it triumphant, returns star to chest winking, joyful smile. Each frame fully inside its invisible cell, same size and camera as first row. Transparent alpha between every cutout."
+  },
+  {
+    "id": "homecoming",
+    "purpose": "星灯古树绽放，守护旅途终章纪念画",
+    "source": "homecoming.png",
+    "original": [
+      1672,
+      941
+    ],
+    "release": [
+      1672,
+      941
+    ],
+    "alpha": false,
+    "quality": 88,
+    "compression": 5,
+    "version": "0.4.0",
+    "origin": "内置 image_gen 原创生成",
+    "status": "项目私有使用，发行前复核",
+    "references": [
+      "haven",
+      "sanctum",
+      "actors",
+      "visitors"
+    ],
+    "prompt": "Use case: stylized-concept. A new premium hand-painted widescreen 16:9 concluding illustration in this exact original illustrated cartoon game universe. This is the emotionally satisfying reward for completing ten tough rounds in the magical night forest. Use the same chubby flying squirrel with fresh green two leaves sprouting from her head and cream tail stripe and red scarf from the first illustration, same distinct look as character, in the moonlit magical forest with tree from the second. Squirrel sits slightly RIGHT of center in the foreground, THREE QUARTERS REAR PROFILE with the cute face and one large joyful eye clearly visible, gazing in delighted awe up to the right. She is offering a small five-pointed glowing gold star high in her front paws. Rising from the star, an immense magical tree unfurls with thousands of little golden stars like warm flowers lighting up giant lush teal branches contrasting against a rich royal indigo night sky. This massive tree grows from a little island on the right, warm lantern-like glow spreading throughout new green foliage. The star's rich yellow light embraces her face, the leaf tuft and a luminous stream rippling below. Gather a few of the original tiny cute creatures (reference 3 purple horned puff, spotted mushroom pair from reference 4 and red winged fox) at her feet gazing at the tree, all new friends. A serene little village, twinkling window dots, crescent moon and rosy mountains far away to the left, soft reflection on a sapphire lake. Leave the left 35 percent airy, dark calm low-contrast lake and night sky for text added separately, keep the magnificently bright focal character and tree in the central right area. Art direction: rich midnight blue, jade greens and glowing oranges. Enchanting, atmospheric and heartwarming. Strong clean graphic shape language, very polished painterly family-friendly storybook, rim lights and soft graphic outlines match references. Full bleed art ONLY. No UI, no text, no logo, no buttons or watermark, no cards, no empty frames, no visible path for game play. Wide horizontal composition."
   }
 ]

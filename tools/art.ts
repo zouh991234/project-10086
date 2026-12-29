@@ -83,7 +83,7 @@ for (const [id, [key, x, y, w, h]] of Object.entries(frames)) {
   )
     throw new Error(`图块越界 ${id}`)
 }
-for (const name of [...LEVELS.map((l) => l.map), 'title', 'portrait', 'haven']) {
+for (const name of [...LEVELS.map((l) => l.map), 'title', 'portrait', 'haven', 'homecoming']) {
   if (!names.has(name)) throw new Error(`缺少场景 ${name}`)
 }
 if (!existsSync('public/sprig.svg')) throw new Error('缺少图标')

@@ -3,7 +3,7 @@ import { frames, type Pictures } from '../rendering/atlas'
 
 // 每关只解码这局实际会用的图集，选关预览单独用缩略图。
 export function battleArt(level: Level) {
-  const keys = new Set(['actors', 'ranks', 'tokens', level.map])
+  const keys = new Set(['actors', 'ranks', 'tokens', 'lili', level.map])
   if (level.theme === '月露菌林') keys.add('relays')
   for (const kind of level.available) keys.add(frames[kind][0])
   for (const wave of level.waves) {
@@ -19,8 +19,10 @@ export function battleArt(level: Level) {
 export class ArtLibrary {
   readonly pictures: Pictures = {}
   private pending = new Map<string, Promise<void>>()
+  private wanted = new Set<string>()
 
   keep(names: string[]) {
+    this.wanted = new Set(names)
     for (const key of Object.keys(this.pictures)) {
       if (!names.includes(key)) delete this.pictures[key]
     }
@@ -29,13 +31,15 @@ export class ArtLibrary {
   async load(...names: string[]) {
     await Promise.all(
       names.map((name) => {
+        this.wanted.add(name)
         if (this.pictures[name]) return Promise.resolve()
         let task = this.pending.get(name)
         if (!task) {
           task = new Promise<void>((resolve, reject) => {
             const image = new Image()
             image.onload = () => {
-              this.pictures[name] = image
+              // 慢网下营地预读可能晚于下一张地图完成。只留当前仍需使用的插图。
+              if (this.wanted.has(name)) this.pictures[name] = image
               resolve()
             }
             image.onerror = () => reject(new Error(`无法载入插画 ${name}`))
