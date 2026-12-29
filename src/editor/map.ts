@@ -1,7 +1,8 @@
+import { TOWERS } from '../core/content'
 import { distance } from '../core/path'
 import { type Level, type Point, WORLD } from '../core/types'
 import { drawStump } from '../rendering/actors'
-import { drawSprite, type Pictures } from '../rendering/atlas'
+import { drawSprite, type Pictures, towerArt } from '../rendering/atlas'
 import { paintTerrain } from '../rendering/board'
 import { flag, oval, type Pen, shadow, TAU } from '../rendering/paint'
 import { Viewport } from '../rendering/viewport'
@@ -44,7 +45,8 @@ function line(c: Pen, points: Point[], color: string, width: number) {
   c.stroke()
 }
 
-function route(c: Pen, points: Point[], path: number, active: boolean, unit: number) {
+function route(c: Pen, paths: Point[][], path: number, active: boolean, unit: number) {
+  const points = paths[path]
   const ink = inks[path % inks.length]
   const stroke = (active ? 3 : 2) * unit
   line(c, points, cream, stroke + 3 * unit)
@@ -58,7 +60,8 @@ function route(c: Pen, points: Point[], path: number, active: boolean, unit: num
     oval(c, p.x, p.y, radius, radius, start || end ? ink : cream)
     ring(c, p, radius, start || end ? cream : ink, unit * 2)
     if (start || end) {
-      const title = start ? `入口 ${path + 1}` : '终点'
+      const shared = start && paths.some((other) => other !== points && distance(other[0], p) === 0)
+      const title = !start ? '终点' : shared ? '共用入口' : `入口 ${path + 1}`
       const x = Math.max(32 * unit, Math.min(p.x, WORLD.width - 32 * unit))
       const y = p.y + (p.y > WORLD.height - 48 * unit ? -29 : 28) * unit
       flag(c, title, { x, y }, 14 * unit, cream, ink)
@@ -70,7 +73,6 @@ export class MapView {
   readonly canvas = byId<HTMLCanvasElement>('map')
   readonly viewport = new Viewport(WORLD.width, WORLD.height)
   readonly pen: Pen
-  range = 0
 
   constructor(readonly art: Pictures) {
     const pen = this.canvas.getContext('2d')
@@ -84,7 +86,7 @@ export class MapView {
     return Math.max(1, Math.min(3.5, WORLD.width / this.canvas.getBoundingClientRect().width))
   }
 
-  point(event: PointerEvent) {
+  point(event: Pick<PointerEvent, 'clientX' | 'clientY'>) {
     const rect = this.canvas.getBoundingClientRect()
     const v = new Viewport(rect.width, rect.height)
     return v.unproject({ x: event.clientX - rect.left, y: event.clientY - rect.top })
@@ -130,6 +132,8 @@ export class MapView {
     const active = selected(level, cursor)
     const main = level.paths[0]
     const end = main[main.length - 1]
+    const night = level.theme === '月露菌林'
+    const crystal = night ? 'moonCrystal' : 'crystal'
     const routeVisible = layer('paths').checked
     const crystals = layer('crystals').checked
     const sites = layer('sites').checked
@@ -138,24 +142,39 @@ export class MapView {
     c.save()
     c.lineCap = 'round'
     c.lineJoin = 'round'
-    if (highlight && site !== null && this.range > 0) {
-      oval(c, active.x, active.y, this.range, this.range, '#1662423d')
-      ring(c, active, this.range, '#176744', 2 * unit)
+    const tower = highlight && site !== null && !level.sites[site].crystal ? level.available[cursor.tower] : null
+    if (tower) {
+      const { range } = TOWERS[tower].ranks[cursor.grade - 1]
+      oval(c, active.x, active.y, range, range, '#1662423d')
+      ring(c, active, range, cream, 4 * unit)
+      ring(c, active, range, '#176744', 2 * unit)
     }
     if (onMap(end)) drawSprite(c, this.art, 'hero', end.x, end.y + 20, 145, 0.97)
     if (routeVisible) {
-      level.paths.forEach((points, i) => {
-        if (i !== path) route(c, points, i, false, unit)
-      })
-      route(c, level.paths[path], path, cursor.tab === 'map', unit)
+      const order = level.paths.map((_, i) => i).filter((i) => i !== path)
+      order.push(path)
+      if (cursor.tab === 'waves') {
+        const used = new Set(level.waves[cursor.wave].groups.map((group) => group.path))
+        c.globalAlpha = 0.4
+        for (const i of order) if (!used.has(i)) route(c, level.paths, i, false, unit)
+        c.globalAlpha = 1
+        for (const i of used) route(c, level.paths, i, false, unit)
+      } else {
+        for (const i of order) route(c, level.paths, i, i === path && cursor.tab === 'map', unit)
+      }
     }
     level.sites.forEach((spot, i) => {
       if (!onMap(spot)) return
       if (spot.crystal && crystals) {
         shadow(c, spot.x, spot.y + 29, 119)
-        drawSprite(c, this.art, 'crystal', spot.x, spot.y + 32, 119, 0.98)
+        drawSprite(c, this.art, crystal, spot.x, spot.y + 32, 119, 0.98)
       }
-      if (!spot.crystal && sites) drawStump(c, this.art, spot, 1, highlight && site === i, 0)
+      if (!spot.crystal && sites) {
+        if (tower && site === i) {
+          shadow(c, spot.x, spot.y + 27, 130)
+          drawSprite(c, this.art, towerArt(tower, cursor.grade), spot.x, spot.y + 38, 121 + cursor.grade * 8, 0.99)
+        } else drawStump(c, this.art, spot, 1, false, 0, night)
+      }
     })
     if (highlight) {
       const r = site === null ? unit * 13 : Math.max(73, unit * 18)
@@ -164,9 +183,9 @@ export class MapView {
     }
     if (preview && tool !== 'select') {
       c.globalAlpha = 0.85
-      if (tool === 'site' || tool === 'crystal') {
-        drawSprite(c, this.art, tool === 'site' ? 'stump' : tool, preview.x, preview.y, 120)
-      } else {
+      if (tool === 'site') drawStump(c, this.art, preview, 1, true, 0, night)
+      else if (tool === 'crystal') drawSprite(c, this.art, crystal, preview.x, preview.y + 32, 119, 0.98)
+      else {
         const points = level.paths[path]
         const i = Math.min(node + 1, points.length - 1)
         c.setLineDash([5 * unit, 5 * unit])

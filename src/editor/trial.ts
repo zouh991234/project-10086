@@ -3,6 +3,7 @@ import { FixedClock } from '../core/clock'
 import { ENEMIES, TOWERS } from '../core/content'
 import { type Command, HZ, type Level, type Point } from '../core/types'
 import { Board, paintTerrain, type Preview } from '../rendering/board'
+import { Effects } from '../rendering/effects'
 import { button, byId, dropdown, element, row, sprite, waveChart } from './controls'
 import type { MapView } from './map'
 
@@ -20,6 +21,9 @@ const blank = (): Preview => ({ kind: null, site: null, lighting: false })
 export class Trial {
   private game: Battle
   private board: Board
+  private effects = new Effects()
+  private reduced = matchMedia('(prefers-reduced-motion: reduce)')
+  private cash = { x: 0, y: 0 }
   private clock = new FixedClock()
   private frame = 0
   private last = 0
@@ -57,6 +61,7 @@ export class Trial {
   private restart() {
     this.stop()
     this.game = testBattle(this.source, this.single)
+    this.effects = new Effects()
     this.selection = blank()
     this.wave = -1
     this.refresh()
@@ -66,12 +71,18 @@ export class Trial {
   private run() {
     this.clock.reset()
     this.last = 0
+    this.resize()
     this.draw()
     this.frame = requestAnimationFrame(this.advance)
   }
 
   stop() {
     cancelAnimationFrame(this.frame)
+  }
+
+  resize() {
+    const bounds = this.stats.children[1].getBoundingClientRect()
+    this.cash = this.view.point({ clientX: bounds.left + bounds.width / 2, clientY: bounds.top + bounds.height / 2 })
   }
 
   pause(onlyPause = false) {
@@ -88,6 +99,7 @@ export class Trial {
     this.last = time
     for (let i = 0; i < this.speed; i++) this.clock.advance(delta, 1, () => this.game.step())
     const events = this.game.drain()
+    for (const event of events) this.effects.receive(event, this.game.tick * 1000 / HZ)
     if (this.finished || events.some((event) => event.type === 'clear')) this.refresh()
     this.draw()
     if (!this.finished) this.frame = requestAnimationFrame(this.advance)
@@ -107,7 +119,9 @@ export class Trial {
       pen.stroke()
     }
     pen.restore()
-    this.board.draw(pen, viewport, game, selection, game.tick * 1000 / HZ)
+    const now = game.tick * 1000 / HZ
+    this.board.draw(pen, viewport, game, selection, now, this.reduced.matches ? 0 : this.effects.hurt(now))
+    this.effects.draw(pen, viewport, art, now, this.reduced.matches, this.cash)
     const wave = this.single ?? game.wave - 1
     if (this.wave !== wave) {
       this.wave = wave
@@ -188,13 +202,6 @@ export class Trial {
   hit(point: Point) {
     if (this.finished || this.game.paused) return
     const game = this.game
-    const target = game.enemies.find((e) =>
-      !this.selection.kind && Math.hypot(e.x - point.x, e.y - point.y - 24) < ENEMIES[e.kind].size / 2
-    )
-    if (target) {
-      this.send({ op: 'focus', target: { type: 'enemy', id: target.id } })
-      return
-    }
     let site = -1
     let nearest = Infinity
     for (const [i, spot] of game.level.sites.entries()) {
@@ -207,6 +214,18 @@ export class Trial {
       }
     }
     const kind = this.selection.kind
+    if (!kind) {
+      let target: number | undefined
+      for (const enemy of game.enemies) {
+        const spot = this.board.position(this.view.viewport, enemy)
+        const d = Math.hypot(spot.x - point.x, spot.y - point.y - 24)
+        if (d < nearest && d < ENEMIES[enemy.kind].size / 2) {
+          nearest = d
+          target = enemy.id
+        }
+      }
+      if (target !== undefined) return this.send({ op: 'focus', target: { type: 'enemy', id: target } })
+    }
     if (game.crystals.some((c) => c.site === site)) this.send({ op: 'focus', target: { type: 'crystal', site } })
     else if (site >= 0 && kind && !game.towers.some((t) => t.site === site)) this.send({ op: 'build', site, kind })
     else {

@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { LEVELS } from '../src/core/content'
+import { LEVELS, TOWERS } from '../src/core/content'
+import { ENEMY_IDS, TOWER_IDS } from '../src/core/types'
 import { validateLevel } from '../src/core/validate'
 import {
   Draft,
   locate,
+  maps,
   place,
   referencingWave,
   removePath,
@@ -15,6 +17,43 @@ import { testBattle } from '../src/editor/trial'
 const meadow = LEVELS[0]
 
 describe('关卡工坊 · 导入、导出与历史', () => {
+  it('登记的十张底图都能逐关打开，原图、路线、编队、塔种与预览状态随关卡切换', () => {
+    expect(maps).toHaveLength(10)
+    expect(new Set(LEVELS.map((level) => level.theme)).size).toBe(2)
+    const draft = new Draft(meadow)
+    for (const level of LEVELS) {
+      Object.assign(draft.cursor, {
+        tab: 'waves', path: draft.level.paths.length - 1, node: 1, site: draft.level.sites.length - 1,
+        wave: draft.level.waves.length - 1, tower: 2, grade: 3,
+      })
+      const before = structuredClone(draft.cursor)
+      expect(draft.open(JSON.stringify(level))).toEqual([])
+      expect(draft.cursor).toEqual({ tab: 'map', path: 0, node: 0, site: null, wave: 0, tower: 0, grade: 1 })
+      expect(selected(draft.level, draft.cursor)).toEqual(level.paths[0][0])
+      expect(draft.level.available).toHaveLength(3)
+      expect(JSON.parse(draft.exportJson() ?? 'null')).toEqual(level)
+      draft.undo()
+      expect(draft.cursor).toEqual(before)
+      draft.redo()
+      expect(draft.level).toEqual(level)
+    }
+  })
+
+  it('一至三种塔保留选择顺序，四种或仅有辅助塔时拒绝导入与导出', () => {
+    const draft = new Draft(meadow)
+    for (const available of [['quill'], ['fan', 'prism'], ['volt', 'wax', 'quill']]) {
+      expect(draft.open(JSON.stringify({ ...meadow, available }))).toEqual([])
+      expect(JSON.parse(draft.exportJson() ?? 'null').available).toEqual(available)
+    }
+    for (const available of [[], ['fan'], ['quill', 'nut', 'wax', 'prism']]) {
+      expect(draft.open(JSON.stringify({ ...meadow, available }))[0]).toContain('level.available')
+      expect(draft.level.available).toEqual(['volt', 'wax', 'quill'])
+    }
+    draft.change((level) => { level.available.push('pod') })
+    expect(draft.exportJson()).toBeNull()
+    expect(draft.errors[0]).toContain('level.available')
+  })
+
   it('导入坏文件不覆盖草稿和撤销历史，也不从未登记的名称查找底图', () => {
     const draft = new Draft(meadow)
     draft.change((level) => { level.gold = 250 })
@@ -144,6 +183,46 @@ describe('关卡工坊 · 地图与入口', () => {
 })
 
 describe('关卡工坊 · 真实战斗试跑', () => {
+  it.each(LEVELS)('$name 的每波均能独立试跑，编队从配置入口出发，首笔建造不回写关卡', (level) => {
+    const draft = new Draft(level)
+    const site = level.sites.findIndex((spot) => !spot.crystal)
+    const kind = level.available.find((id) => TOWERS[id].ranks[0].cost <= level.gold)
+    if (!kind) throw new Error('开场无法建塔')
+    for (const [index, wave] of level.waves.entries()) {
+      const game = testBattle(draft.level, index)
+      expect(game.level.waves).toEqual([wave])
+      expect(game.level.waves[0]).not.toBe(draft.level.waves[index])
+      expect(game.crystals).toHaveLength(level.sites.filter((spot) => spot.crystal).length)
+      const first = Math.min(...wave.groups.map((group) => group.at))
+      for (let tick = 0; tick <= first; tick++) game.step()
+      expect(game.enemies.map(({ kind, path }) => ({ kind, path }))).toEqual(
+        wave.groups.filter((group) => group.at === first).map(({ kind, path }) => ({ kind, path })),
+      )
+      expect(game.command({ op: 'build', site, kind }).ok).toBe(true)
+      expect(game.gold).toBe(level.gold - TOWERS[kind].ranks[0].cost)
+    }
+    expect(draft.level).toEqual(level)
+    expect(draft.canUndo).toBe(false)
+  })
+
+  it('八种塔与十二种敌人可编入自定义草稿，试跑支持分裂子代和辅助塔', () => {
+    const draft = new Draft(meadow)
+    draft.change((level) => {
+      level.gold = 1000
+      level.waves[0].groups = ENEMY_IDS.map((kind) => ({ kind, count: 1, at: 0, gap: 1, path: 0 }))
+    })
+    for (const kind of TOWER_IDS) {
+      draft.change((level) => { level.available = kind === 'fan' ? [kind, 'pod'] : [kind] })
+      expect(draft.errors).toEqual([])
+      const saved = draft.exportJson()
+      const game = testBattle(draft.level, 0)
+      expect(game.command({ op: 'build', site: 0, kind }).ok).toBe(true)
+      game.step()
+      expect(game.enemies.map((enemy) => enemy.kind)).toEqual(ENEMY_IDS)
+      expect(draft.exportJson()).toBe(saved)
+    }
+  })
+
   it('单波按改派入口与时间出怪，初始资源来自草稿，消耗与结算不会改写草稿', () => {
     const draft = new Draft(meadow)
     draft.change(place('entry', { x: 114, y: 754 }))

@@ -1,5 +1,5 @@
 import { LEVELS } from '../core/content'
-import type { Level, Point } from '../core/types'
+import type { Grade, Level, Point } from '../core/types'
 import { validateLevel } from '../core/validate'
 
 export type Tab = 'map' | 'waves' | 'rules'
@@ -10,6 +10,8 @@ export interface Cursor {
   node: number
   site: number | null
   wave: number
+  tower: number
+  grade: Grade
 }
 
 interface Snapshot {
@@ -30,7 +32,7 @@ function check(value: unknown): string[] {
 }
 
 function initial(): Cursor {
-  return { tab: 'map', path: 0, node: 0, site: null, wave: 0 }
+  return { tab: 'map', path: 0, node: 0, site: null, wave: 0, tower: 0, grade: 1 }
 }
 
 /** 选中对象随内容一起回退，切换面板和单纯点选不占用撤销次数。 */

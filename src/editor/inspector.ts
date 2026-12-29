@@ -1,14 +1,16 @@
-import { ENEMIES, TOWERS } from '../core/content'
+import { ENEMIES, LEVELS, TOWERS } from '../core/content'
 import { Path } from '../core/path'
-import { type Group, HZ, type Level, type Site, WORLD } from '../core/types'
-import { button, byId, dropdown, element, enemies, row, sprite, towers } from './controls'
+import {
+  ENEMY_IDS as enemies, type Grade, type Group, HZ, type Level, type Site, TOWER_IDS as towers, WORLD,
+} from '../core/types'
+import { button, byId, dropdown, element, row, sprite } from './controls'
 import {
   canRemove, type Draft, type Edit, maps, referencingWave, removePath, removePoint, selected,
 } from './draft'
-import type { MapView } from './map'
 
 const ticks = (n: number) => Number.isFinite(n) ? `${Number((n / HZ).toFixed(2))} 秒` : '—'
 const siteName = (site: Site, i: number) => `${site.crystal ? '蜜晶' : '塔位'} ${i + 1}`
+const mapLabels = maps.map((map) => `${LEVELS.find((level) => level.map === map)?.name} · ${map}`)
 
 function field(label: string, input: HTMLElement, key: string) {
   input.dataset.key = key
@@ -22,12 +24,9 @@ function section(title: string, ...children: Node[]) {
 export class Inspector {
   private root = byId('properties')
   private updates: (() => void)[] = []
-  private previewTower = towers[0]
-  private previewGrade = 0
 
   constructor(
     private draft: Draft,
-    private view: MapView,
     private refresh: () => void,
     private update: () => void,
     private tryWave: () => void,
@@ -84,7 +83,6 @@ export class Inspector {
     const { level, cursor } = this.draft
     this.root.replaceChildren()
     this.updates = []
-    this.view.range = 0
     if (cursor.tab === 'rules') this.rules(level)
     else if (cursor.tab === 'waves') this.waves(level)
     else this.map(level)
@@ -177,22 +175,23 @@ export class Inspector {
       else data.sites[index].crystal = { hp: 144, gold: 45 }
     })))
     if (crystal || !level.available.length) return
-    if (!level.available.includes(this.previewTower)) this.previewTower = level.available[0]
-    const tower = dropdown('预览塔种', level.available.map((id) => TOWERS[id].name),
-      level.available.indexOf(this.previewTower), (i) => {
-        this.previewTower = level.available[i]
-        this.update()
-      })
-    const grade = dropdown('预览等级', ['一级', '二级', '三级'], this.previewGrade, (i) => {
-      this.previewGrade = i
+    const cursor = this.draft.cursor
+    const tower = dropdown('预览塔种', level.available.map((id) => TOWERS[id].name), cursor.tower, (i) => {
+      cursor.tower = i
       this.update()
     })
-    this.root.append(section('射程预览', row(tower, grade), this.note((data) => {
-      const ranks = TOWERS[this.previewTower].ranks.slice(0, this.previewGrade + 1)
+    const grade = dropdown('预览等级', ['一级', '二级', '三级'], cursor.grade - 1, (i) => {
+      cursor.grade = (i + 1) as Grade
+      this.update()
+    })
+    this.root.append(section('防御塔预览', row(tower, grade), this.note((data) => {
+      const spec = TOWERS[data.available[cursor.tower]]
+      const ranks = spec.ranks.slice(0, cursor.grade)
       const cost = ranks.reduce((total, rank) => total + rank.cost, 0)
-      this.view.range = ranks[this.previewGrade].range
+      const rank = ranks[cursor.grade - 1]
       const gap = cost - data.gold
-      return `射程 ${this.view.range} px · 总价 ${cost} 金${gap > 0 ? ` · 开局差 ${gap} 金` : ''}`
+      const role = rank.boost ? `邻塔加速 ${Math.round(rank.boost * 100)}%` : spec.role
+      return `${role} · 范围 ${rank.range} px · 总价 ${cost} 金${gap > 0 ? ` · 开局差 ${gap} 金` : ''}`
     })))
   }
 
@@ -203,9 +202,12 @@ export class Inspector {
       const input = element('input')
       input.type = 'checkbox'
       input.checked = level.available.includes(kind)
-      input.onchange = () => this.change((data) => {
+      input.disabled = input.checked ? level.available.length === 1 : level.available.length >= 3
+      input.onchange = () => this.change((data, next) => {
         if (input.checked) data.available.push(kind)
         else data.available = data.available.filter((id) => id !== kind)
+        next.tower = 0
+        next.grade = 1
       })
       const spec = TOWERS[kind]
       choices.append(element('label', '', input, sprite(kind), spec.name, element('span', '', `${spec.ranks[0].cost} 金`)))
@@ -217,14 +219,16 @@ export class Inspector {
         row(this.number('敌人生命倍率', 'hpScale', level.hpScale, (data, n) => { data.hpScale = n }, 0),
           this.number('波间休息（步）', 'breakTicks', level.breakTicks, (data, n) => { data.breakTicks = n }, 0)),
         this.note((data) => `每秒 ${HZ} 步，波间休息 ${ticks(data.breakTicks)}`)),
-      section('允许建造', choices),
+      section(`允许建造 · 已选 ${level.available.length} / 3`, choices,
+        element('p', 'note', '选 1 至 3 种，至少一种能攻击。勾选顺序决定建造栏顺序。')),
       section('关卡信息',
         row(this.text('关卡名称', 'name', level.name, (data, text) => { data.name = text }),
           this.text('标识符', 'id', level.id, (data, text) => { data.id = text })),
         row(this.text('主题', 'theme', level.theme, (data, text) => { data.theme = text }),
           this.number('难度', 'difficulty', level.difficulty, (data, n) => { data.difficulty = n })),
         this.text('关卡目标', 'objective', level.objective, (data, text) => { data.objective = text }),
-        field('底图', dropdown('底图', maps, maps.indexOf(level.map), (i) => this.change((data) => { data.map = maps[i] })), 'map')),
+        field('底图', dropdown('底图', mapLabels, maps.indexOf(level.map), (i) => this.change((data) => { data.map = maps[i] })), 'map'),
+        element('p', 'note', '只替换插画。要一并载入路线、塔位和编队，请用「打开关卡」。')),
     )
   }
 
@@ -260,7 +264,7 @@ export class Inspector {
         const groups = data.waves[index].groups
         const count = groups.reduce((sum, g) => sum + g.count, 0)
         const gold = groups.reduce((sum, g) => sum + ENEMIES[g.kind].gold * g.count, 0)
-        return Number.isFinite(count) ? `${count} 只 · 全歼 ${gold} 金 · 每秒 ${HZ} 步` : '请填写敌人数量'
+        return Number.isFinite(count) ? `编队 ${count} 只 · 基础赏金 ${gold} 金 · 每秒 ${HZ} 步` : '请填写敌人数量'
       }),
     ))
     wave.groups.forEach((group, i) => { this.group(level, group, index, i) })
@@ -288,7 +292,7 @@ export class Inspector {
         this.number('间隔（步）', `${key}.gap`, group.gap, (data, n) => { target(data).gap = n })),
       this.note((data) => {
         const g = target(data)
-        return `计划出场 ${ticks(g.at)} 至 ${ticks(g.at + (g.count - 1) * g.gap)}`
+        return `${ENEMIES[g.kind].trait} · 出场 ${ticks(g.at)} 至 ${ticks(g.at + (g.count - 1) * g.gap)}`
       }),
     )
     groupBox.dataset.key = key

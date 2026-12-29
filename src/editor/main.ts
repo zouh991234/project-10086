@@ -2,7 +2,8 @@ import './editor.css'
 import { LEVELS } from '../core/content'
 import { type Point, WORLD } from '../core/types'
 import { ArtLibrary } from '../platform/images'
-import { button, byId, element, legend, waveChart } from './controls'
+import { frames } from '../rendering/atlas'
+import { button, byId, element, waveChart } from './controls'
 import { canRemove, Draft, locate, maps, place, removePoint, selected, type Tab, type Tool } from './draft'
 import { Inspector } from './inspector'
 import { type Hit, MapView } from './map'
@@ -13,7 +14,7 @@ const draft = new Draft(LEVELS[0])
 const { cursor } = draft
 const view = new MapView(art.pictures)
 const { canvas } = view
-const inspector = new Inspector(draft, view, refresh, update, () => startTrial(cursor.wave))
+const inspector = new Inspector(draft, refresh, update, () => startTrial(cursor.wave))
 const tools = document.querySelectorAll<HTMLButtonElement>('[data-tool]')
 const tabs = document.querySelectorAll<HTMLButtonElement>('[data-tab]')
 const properties = byId('properties')
@@ -108,6 +109,7 @@ function startTrial(single?: number) {
   byId('playback').hidden = byId('exit').hidden = false
   properties.scrollTop = 0
   trial = new Trial(view, draft.level, single)
+  byId('playback').scrollIntoView({ block: 'nearest' })
 }
 
 function endTrial() {
@@ -143,12 +145,25 @@ function load(text: string) {
   }
   reader.close()
   saved = JSON.stringify(draft.level)
+  for (const box of byId('layers').querySelectorAll('input')) box.checked = true
+  byId('coords').textContent = ''
+  byId('chart').scrollLeft = 0
   properties.scrollTop = 0
   refresh()
 }
 
 function files() {
-  LEVELS.forEach((level, i) => { open.add(new Option(level.name, String(i))) })
+  const themes = new Map<string, HTMLOptGroupElement>()
+  LEVELS.forEach(({ theme, name }, i) => {
+    let group = themes.get(theme)
+    if (!group) {
+      group = element('optgroup')
+      group.label = theme
+      themes.set(theme, group)
+      open.append(group)
+    }
+    group.append(new Option(`${i + 1} · ${name}`, String(i)))
+  })
   open.onchange = () => {
     load(JSON.stringify(LEVELS[Number(open.value)]))
     open.value = ''
@@ -316,21 +331,23 @@ function controls() {
     }
   })
   window.addEventListener('resize', () => {
-    if (!trial) draw()
+    if (trial) trial.resize()
+    else draw()
   })
 }
 
 async function boot() {
   const loading = byId('loading')
+  loading.textContent = '正在载入底图与图集…'
   try {
-    await art.load(...maps, 'actors', 'ranks', 'tokens')
+    const sheets = new Set(Object.values(frames).map(([sheet]) => sheet))
+    await art.load(...maps, ...sheets)
   } catch (error) {
     const message = error instanceof Error ? error.message : '无法加载地图'
     loading.replaceChildren(message, button('重新载入', () => void boot()))
     return
   }
   loading.hidden = true
-  legend()
   files()
   controls()
   pointers()

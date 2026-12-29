@@ -1,9 +1,6 @@
-import { ENEMIES, TOWERS } from '../core/content'
-import type { EnemyKind, Level, TowerKind } from '../core/types'
+import { ENEMIES } from '../core/content'
+import { ENEMY_IDS as enemies, type Level } from '../core/types'
 import { frames, type SpriteId } from '../rendering/atlas'
-
-export const enemies = Object.keys(ENEMIES) as EnemyKind[]
-export const towers = Object.keys(TOWERS) as TowerKind[]
 
 export function byId<T extends HTMLElement = HTMLElement>(id: string) {
   return document.getElementById(id) as T
@@ -38,12 +35,16 @@ export function dropdown(label: string, entries: string[], index: number, pick: 
 
 export function sprite(id: SpriteId) {
   const [sheet, x, y, w, h] = frames[id]
-  const image = element('span', 'sprite')
-  image.setAttribute('aria-hidden', 'true')
+  const image = element('span')
+  const edge = Math.max(w, h)
+  image.style.width = `${100 * w / edge}%`
+  image.style.height = `${100 * h / edge}%`
   image.style.backgroundImage = `url("./art/${sheet}.webp")`
   image.style.backgroundSize = `${125400 / w}% ${125400 / h}%`
   image.style.backgroundPosition = `${100 * x / (1254 - w)}% ${100 * y / (1254 - h)}%`
-  return image
+  const box = element('span', 'sprite', image)
+  box.setAttribute('aria-hidden', 'true')
+  return box
 }
 
 export function waveChart(level: Level, current: number, choose: ((index: number) => void) | null) {
@@ -57,6 +58,10 @@ export function waveChart(level: Level, current: number, choose: ((index: number
   const peak = Math.max(1, ...data.map((row) => row.total))
   const total = data.reduce((sum, wave) => sum + wave.total, 0)
   byId('totals').textContent = `${data.length} 波 · ${total} 只`
+  const used = enemies.filter((_, i) => data.some(({ counts }) => counts[i] > 0))
+  byId('legend').replaceChildren(...used.map((kind) =>
+    element('span', '', element('i', kind), sprite(kind), ENEMIES[kind].name)
+  ))
   const chart = byId('chart')
   const left = chart.scrollLeft
   chart.replaceChildren(...data.map(({ counts, total }, i) => {
@@ -83,10 +88,4 @@ export function waveChart(level: Level, current: number, choose: ((index: number
   const bounds = active.getBoundingClientRect()
   if (bounds.right > frame.right) chart.scrollLeft += bounds.right - frame.right
   else if (bounds.left < frame.left) chart.scrollLeft -= frame.left - bounds.left
-}
-
-export function legend() {
-  byId('legend').replaceChildren(...enemies.map((kind) =>
-    element('span', '', element('i', kind), sprite(kind), ENEMIES[kind].name)
-  ))
 }
