@@ -276,6 +276,91 @@ def opening(game: Campaign, commands: list[dict]):
     live(page, 60)
 
 
+def lesson(rec: Recorder, game: HeroGame):
+    """从空档连续实点手套指向的操作，只使用游戏自带的选塔慢放。"""
+    page = game.page
+    guide = game.find("#lesson")
+    timer = game.find("#light-time")
+
+    def follow(step: str, frames: int):
+        page.mouse.move(2, 2)
+        expect(guide).to_have_attribute("data-step", step)
+        expect(guide.locator(".lesson-glove")).to_be_visible()
+        if step in ("pick", "light"):
+            expect(guide).to_have_attribute("data-slow", "true")
+        live(page, frames)
+
+    expect(game.find(".home [data-act=start]")).to_contain_text("开始守护")
+    if any(game.stored(key) is not None for key in ("camp", "profile", "run", "medals")):
+        raise RuntimeError("新手指引必须从独立空白游客档开始")
+    page.keyboard.press("Shift")
+    page.wait_for_timeout(250)
+    with rec.take(page, "从建塔到点灯"):
+        page.wait_for_timeout(1900)
+        game.click(".home [data-act=start]")
+        game.field("guo")
+        follow("site", 63)
+        game.site(2)
+        follow("seed", 38)
+        pod = game.find('#build-picker[data-anchor="2"] [data-kind=pod]')
+        pod.hover()
+        live(page, 24)
+        pod.click()
+        expect(game.find("#cash")).to_have_text("90")
+        follow("built", 48)
+        game.site(2)
+        follow("upgrade", 56)
+        game.click("#shop [data-act=upgrade]")
+        expect(game.find('[data-site="2"]')).to_have_attribute("aria-label", "3 号豆荚连射 2 级")
+        expect(game.find("#cash")).to_have_text("10")
+        follow("crystal", 65)
+        game.site(8)
+        expect(game.find("#target-card")).to_contain_text("蜜晶")
+        follow("start", 54)
+        game.click("#launch")
+        page.mouse.move(2, 2)
+        live(page, 68)
+        expect(game.find("#cash")).to_have_text("55")
+        expect(game.find("#charge")).to_have_text("1")
+        expect(game.find('[data-site="8"]')).to_have_attribute("aria-label", "9 号空塔位")
+        follow("spark", 52)
+
+        # 开波后 120 步点萤火。初次选塔 4 秒只走 30 个战斗步，按下点灯即恢复原速。
+        game.click("#wings")
+        follow("pick", 56)
+        game.site(2)
+        follow("light", 64)
+        game.click("#shop [data-act=light]")
+        page.mouse.move(2, 2)
+        expect(guide).to_be_hidden()
+        expect(game.find("#charge")).to_have_text("0")
+        expect(timer).to_have_text("×2 6s")
+        live(page, 90)
+        expect(timer).to_have_text("×2 3s")
+        live(page, 60)
+        expect(timer).to_have_text("×2 1s")
+        game.skill("egg", True, "技能")
+        game.click(BUTTON)
+        page.mouse.move(2, 2)
+        expect(game.find("#announcements")).to_contain_text("金蛋弹退")
+        live(page, 30)
+        expect(timer).to_be_hidden()
+        live(page, 48)
+        expect(game.find("#cash")).to_have_text("97")
+        run = game.stored("run")
+        commands = [
+            {"tick": 0, "command": {"op": "build", "site": 2, "kind": "pod"}},
+            {"tick": 0, "command": {"op": "upgrade", "site": 2}},
+            {"tick": 0, "command": {"op": "focus", "target": {"type": "crystal", "site": 8}}},
+            {"tick": 0, "command": {"op": "launch"}},
+            {"tick": 150, "command": {"op": "light", "site": 2}},
+            {"tick": 300, "command": {"op": "hero", "hero": "guo"}},
+        ]
+        if not run or run["speed"] != 1 or run["record"] != commands or not game.stored("profile")["taught"]:
+            raise RuntimeError("新手指引、点灯时刻或英雄出招与真实续局不一致")
+    print("手套 9 步、初次选塔慢放、6 秒双倍射速和金蛋弹退均已核对", flush=True)
+
+
 def record(rec: Recorder, game: Campaign, plan: Plan):
     page = game.page
     if plan.id == "meadow":
@@ -355,15 +440,21 @@ def coronation(rec: Recorder, game: HeroGame):
 
     with rec.take(page, "星冠降临"):
         page.wait_for_timeout(1750)
-        show(".home [data-act=bulletin]", "#panel .bulletin", 4200)
+        show(".home [data-act=bulletin]", "#panel .bulletin", 3100)
+        story = "#panel .bulletin [data-act=hero-story]"
+        if game.find(story).is_visible():
+            show(story, "#panel .hero-story[data-page='0']", 0)
+            game.find(".story-plate img").evaluate("img => img.decode()")
+            page.wait_for_timeout(3100)
+            show("#panel .story-prev", "#panel .bulletin", 700)
         show("#panel [data-act=festival]", "#panel .poster.pose-m14", 2600)
         show("#panel [data-act=king-pose][data-pose=awm]", "#panel .poster.pose-awm", 2400)
         show("#panel [data-act=first-gift]", "#panel .charge-prompt", 2200)
-        expect(game.find("#panel")).to_contain_text("不会扣款")
+        expect(game.find("#panel .gift-cost")).to_contain_text("¥0.00")
         show("#panel [data-act=charge-confirm]", "#panel .coronated", 3000)
         first = game.stored("camp")
         if not first or not first["firstGift"] or first["hero"] != "guo" or first["points"] != 6:
-            raise RuntimeError("模拟首充未按预期入队或自动替换了出战英雄")
+            raise RuntimeError("领取首礼后未按预期入队或自动替换了出战英雄")
         show("#panel [data-act=king-equip]", "#panel .roster[data-hero=king]", 2500)
         expect(game.find("#panel [data-act=leader-play]")).to_have_text("开始守护")
         if game.stored("camp")["hero"] != "king":
@@ -454,25 +545,32 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dist", type=Path, default=ROOT / "dist")
     parser.add_argument("--plan", type=Path, default=ROOT / "test-results/campaign.json")
-    parser.add_argument("--festival", action="store_true", help="空白游客档实录首期活动、魔王郭双式和草甸三星")
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--festival", action="store_true", help="空白游客档实录首期活动、魔王郭双式和草甸三星")
+    modes.add_argument("--lesson", action="store_true", help="空白游客档实录建塔、升级、清障、点灯和英雄出招")
     parser.add_argument("--hero-plan", type=Path, default=BALANCE, help="活动实战方案，默认 test-results/hero-balance.json")
-    parser.add_argument("--output", type=Path, default=ROOT / "test-results/trailer/demo.mp4")
+    parser.add_argument("--output", type=Path, help="指定未占用的 MP4 文件名")
     args = parser.parse_args()
-    output = args.output.resolve()
+    default = "lamp-film/lesson.mp4" if args.lesson else "trailer/demo.mp4"
+    output = (args.output or ROOT / "test-results" / default).resolve()
     if output.exists():
         raise FileExistsError(f"请为复录指定新的 --output 文件名，已有 {output.name}")
     output.parent.mkdir(parents=True, exist_ok=True)
     play.DIST = args.dist.resolve()
     hero = festival_plan(args.hero_plan) if args.festival else None
-    plans = [] if args.festival else load_plans(args.plan)
-    if not args.festival and len(plans) != 10:
+    campaign = not (args.lesson or args.festival)
+    plans = load_plans(args.plan) if campaign else []
+    if campaign and len(plans) != 10:
         raise ValueError("需要完整十关的通关指令")
     with TemporaryDirectory(dir=output.parent) as folder, play.serve_build() as url, sync_playwright() as pw:
         rec = Recorder(Path(folder))
         browser = pw.chromium.launch(headless=True)
         print(f"Chromium {browser.version}，1920×1080，{FPS} fps", flush=True)
         try:
-            if hero:
+            if args.lesson:
+                with recording_page(browser, url) as page:
+                    lesson(rec, HeroGame(page, False))
+            elif hero:
                 with recording_page(browser, url) as page:
                     festival(rec, HeroGame(page, False), hero)
             for index, plan in enumerate(plans):
