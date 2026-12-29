@@ -1,6 +1,7 @@
 import { readFileSync, readdirSync } from 'node:fs'
+import chapters from '../data/chapters.json'
 import { LEVELS } from '../src/core/content'
-import { validateContent } from '../src/core/validate'
+import { validateChapters, validateContent } from '../src/core/validate'
 
 const files = readdirSync('data/levels')
   .filter((name) => name.endsWith('.json'))
@@ -23,11 +24,12 @@ levels.forEach((level, i) => {
     errors.push(`data/levels/${files[i]} 未按文件顺序登记到 LEVELS[${i}]`)
   }
 })
+if (!errors.length) errors.push(...validateChapters(chapters, LEVELS))
 if (errors.length) {
   console.error(errors.join('\n'))
   process.exitCode = 1
 } else {
   console.log(
-    `配置校验通过，${LEVELS.length} 关，共 ${LEVELS.reduce((sum, level) => sum + level.waves.length, 0)} 波。`,
+    `配置校验通过，${chapters.length} 章，${LEVELS.length} 关，共 ${LEVELS.reduce((sum, level) => sum + level.waves.length, 0)} 波。`,
   )
 }

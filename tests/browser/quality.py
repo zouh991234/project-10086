@@ -199,6 +199,7 @@ class Quality(Campaign):
             rows = wave.locator("div > span")
             boss = rows.filter(has_text="月冠蛾王")
             expect(boss).to_have_count(1)
+            expect(boss).to_contain_text("抵达古树即落败")
             expect(boss.locator("small b")).to_have_text("右路" if vertical else "上路")
             counts = rows.evaluate_all("rows => rows.map(r => r.innerText.match(/×\\s*(\\d+)/)[1])")
             assert sum(map(int, counts)) == 25, counts

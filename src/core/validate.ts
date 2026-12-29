@@ -303,3 +303,50 @@ export function validateContent(
   })
   return check.errors
 }
+
+/** 关卡在地图上的次序必须与通关解锁、存档及主线重放使用的次序一致。 */
+export function validateChapters(chapters: unknown, levels: Level[]): string[] {
+  const check = new Checks()
+  const ids = new Set<string>()
+  let index = 0
+  for (const [i, chapter] of check.list(chapters, 'chapters').entries()) {
+    const key = `chapters[${i}]`
+    if (!check.requireObject(chapter, key)) continue
+    check.text(chapter.name, `${key}.name`)
+    for (const field of ['id', 'map', 'portrait']) {
+      const value = chapter[field]
+      if (typeof value !== 'string' || !identifier.test(value)) check.errors.push(`${key}.${field} 标识无效`)
+    }
+    if (typeof chapter.id === 'string') {
+      if (ids.has(chapter.id)) check.errors.push(`${key}.id 重复章节`)
+      ids.add(chapter.id)
+    }
+    const stages = check.list(chapter.stages, `${key}.stages`)
+    for (const [j, stage] of stages.entries()) {
+      const at = `${key}.stages[${j}]`
+      const level = levels[index++]
+      if (!check.requireObject(stage, at)) continue
+      if (!level || level.id !== stage.id) check.errors.push(`${at}.id 未按关卡解锁顺序登记`)
+      for (const view of ['wide', 'tall']) {
+        const pair = stage[view]
+        if (!Array.isArray(pair) || pair.length !== 2 || pair.some((n) => !positive(n) || n >= 100))
+          check.errors.push(`${at}.${view} 需要两个画面内的百分比坐标`)
+      }
+      if (stage.after !== undefined) check.text(stage.after, `${at}.after`)
+      const last = j === stages.length - 1
+      if (last ? stage.rank !== 'boss' : stage.rank !== 'normal' && stage.rank !== 'elite')
+        check.errors.push(`${at}.rank 只有最后一关标记为章末首领`)
+      if (!level) continue
+      const moths = level.waves.flatMap((wave) => wave.groups.filter((g) => g.kind === 'moth'))
+      if (last) {
+        const boss = level.waves.at(-1)?.groups.find((group) => group.kind === 'moth')
+        if (boss?.count !== 1 || moths.length !== 1 || ENEMIES.moth.leak < level.hearts)
+          check.errors.push(`${at} 应在末波安排一只必须拦截的月冠蛾王`)
+      } else if (moths.length) check.errors.push(`${at} 章末之前不应出现月冠蛾王`)
+      if (stage.rank === 'elite' && !level.waves.some((w) => w.groups.some((g) => g.kind === 'crown')))
+        check.errors.push(`${at} 精英关缺少暮冠兽`)
+    }
+  }
+  if (index !== levels.length) check.errors.push('章节没有完整覆盖主线关卡')
+  return check.errors
+}

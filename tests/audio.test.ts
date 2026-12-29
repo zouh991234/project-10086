@@ -154,7 +154,7 @@ test('音效与音乐分别调音、开关和归零，重新开启不叠播', ()
   expect(vi.getTimerCount()).toBe(1)
 })
 
-test('昼夜切换沿用营地和白天曲调，夜战与夜间首领各用独立乐句，暂停后沿用本局章节', () => {
+test('昼夜切换沿用营地和白天曲调，夜战与夜间首领各用独立乐句，暂停后沿用本局地貌', () => {
   const { audio, sound } = setup()
   sound.music('menu')
   sound.unlock()

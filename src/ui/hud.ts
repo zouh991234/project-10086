@@ -142,7 +142,11 @@ export function hint(game: Combat, selection: Preview, taught: boolean, sell: bo
   }
   if (game.focus?.type === 'crystal')
     return game.phase === 'ready' ? '开波后开始清障' : '正在清障 · 再点一次取消'
-  if (game.focus) return '已集火 · 再点一次取消'
+  if (game.focus) {
+    const id = game.focus.id
+    // 蛾王牌已高亮，另有可取消的目标卡，避免下路再叠一层重复提示。
+    return game.enemies.some((e) => e.id === id && e.kind === 'moth') ? '' : '已集火 · 再点一次取消'
+  }
   if (game.phase === 'ready' && game.level.id !== 'meadow' && !game.towers.length)
     return game.level.objective
   if (game.phase === 'ready' && game.towers.length && game.towers.every((t) => t.kind === 'fan'))

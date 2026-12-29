@@ -225,6 +225,13 @@ class Campaign(Meadow):
                     raise AssertionError(f"{plan.name} 第 {tick} 步操作失败 {event['command']}") from error
         expect(self.find("#panel-title")).to_have_text("守护成功")
         expect(self.find(".outcome h3")).to_have_text(plan.name)
+        expect(self.find(".outcome .journey-link")).to_contain_text("第一章")
+        if plan.id in ("falls", "ruins"):
+            expect(self.find(".outcome .ending")).to_contain_text("蓝伞菇" if plan.id == "falls" else "月冠蛾王")
+            self.click(".outcome .journey-link")
+            expect(self.find(".level.current")).to_have_attribute("data-index", "5" if plan.id == "falls" else "9")
+            self.click(".chapter-map .close")
+            expect(self.find("#panel-title")).to_have_text("守护成功")
         expect(self.find(".outcome .earned")).to_have_count(plan.stars)
         expect(self.find(".criterion.pass")).to_have_count(plan.stars)
         if "first" not in pictures or (plan.waves > 1 and "last" not in pictures):

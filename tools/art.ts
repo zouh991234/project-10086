@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import catalog from '../art-source/manifest.json'
+import chapters from '../data/chapters.json'
 import { LEVELS } from '../src/core/content'
 import { frames } from '../src/rendering/atlas'
 
@@ -83,7 +84,11 @@ for (const [id, [key, x, y, w, h]] of Object.entries(frames)) {
   )
     throw new Error(`图块越界 ${id}`)
 }
-for (const name of [...LEVELS.map((l) => l.map), 'title', 'portrait', 'haven', 'homecoming']) {
+for (const name of [
+  ...LEVELS.map((l) => l.map),
+  ...chapters.flatMap((chapter) => [chapter.map, chapter.portrait]),
+  'title', 'portrait', 'haven', 'homecoming', 'medals',
+]) {
   if (!names.has(name)) throw new Error(`缺少场景 ${name}`)
 }
 if (!existsSync('public/sprig.svg')) throw new Error('缺少图标')

@@ -18,7 +18,7 @@ export type Achievement = {
 type Scores = Readonly<Record<string, number>>
 type Rule<T> = Achievement & { icon: SpriteId; measure: (input: T) => number | boolean }
 
-// 固定首两章的成员。追加地图、改显示名或重排选关列表都不会改变已发行的星数目标。
+// 固定第一章的两个地貌区域。追加地图、改显示名或重排选关列表都不会改变已发行的星数目标。
 const morning = ['meadow', 'mill', 'brook', 'hive', 'falls']
 const moon = ['nocturne', 'grotto', 'marsh', 'ruins', 'sanctum']
 const chapters = [...morning, ...moon]
@@ -65,7 +65,7 @@ const journey: Rule<Scores>[] = [
   {
     id: 'starlit-pack',
     name: '满袋星砂',
-    description: '在前两章合计收集 18 颗星。',
+    description: '在第一章收集 18 颗星。',
     category: 'journey',
     tier: 'amber',
     target: 18,
@@ -98,7 +98,7 @@ const journey: Rule<Scores>[] = [
   {
     id: 'paired-stars',
     name: '双星引路',
-    description: '前两章的十关都拿到至少两星。',
+    description: '第一章的十关都拿到至少两星。',
     category: 'journey',
     tier: 'moon',
     target: 10,
@@ -109,7 +109,7 @@ const journey: Rule<Scores>[] = [
   {
     id: 'forest-sky',
     name: '林海星图',
-    description: '集齐前两章的 30 颗星。',
+    description: '集齐第一章的 30 颗星。',
     category: 'journey',
     tier: 'moon',
     target: 30,
@@ -370,7 +370,7 @@ const prisms = [
     'ruins',
     '星晷余刻',
     'flash',
-    '星晷遗迹最多建 6 座塔，只点灯 1 次且结算时灯还亮着',
+    '星晷遗迹最多建 6 座塔，只点灯 1 次，点灯后 6 秒内获胜',
     (game) =>
       game.towers.length <= 6 &&
       game.stats.lights === 1 &&
@@ -380,7 +380,7 @@ const prisms = [
     'sanctum',
     '十二秒接星',
     'moth',
-    '星灯古树最多建 5 座塔，仅在最后 12 秒点灯 2 次，换塔且相隔至少 6 秒',
+    '星灯古树最多建 5 座塔，仅在最后 12 秒为不同的塔点灯 2 次，相隔至少 6 秒',
     (game) => {
       if (game.towers.length > 5) return false
       const lights = game.record.flatMap(({ tick, command }) =>

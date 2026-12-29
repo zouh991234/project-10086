@@ -11,6 +11,7 @@ import { Viewport } from '../rendering/viewport'
 import type { Progress } from '../storage/profile'
 import type { Checkpoints } from '../storage/checkpoint'
 import { Hud, hud } from './hud'
+import { Finale } from './finale'
 import { waveCue } from './waves'
 
 const blank = (): Preview => ({ site: null, kind: null, lighting: false })
@@ -43,6 +44,7 @@ function context(canvas: HTMLCanvasElement, v: Viewport) {
 export class Session {
   readonly game: Battle
   readonly board: Board
+  private readonly finale?: Finale
   private readonly clock = new FixedClock()
   private readonly effects = new Effects()
   private readonly hud = new Hud(document.querySelector('#targets') as HTMLDivElement)
@@ -78,6 +80,7 @@ export class Session {
     this.savedTick = this.game.tick
     this.board = new Board(level, art)
     ;(document.getElementById('ui') as HTMLElement).innerHTML = hud(level.name)
+    if (level.id === 'sanctum') this.finale = new Finale()
     this.resize()
     this.animation = requestAnimationFrame(this.frame)
     sound.setNight(level.theme === '月露菌林')
@@ -87,8 +90,11 @@ export class Session {
   resize() {
     const controls = document.querySelector('.controls') as HTMLElement
     const dock = document.querySelector('.dock') as HTMLElement
+    const top = controls.offsetTop + controls.offsetHeight + 10
     const v = new Viewport(this.world.clientWidth, this.world.clientHeight, {
-      top: controls.offsetTop + controls.offsetHeight + 10,
+      top,
+      // 古树上路紧贴波次牌。整局沿用同一套构图，避免蛾王登场时塔位移到手指下方。
+      landscapeTop: this.finale ? Math.max(0, top - this.world.clientHeight * 0.05) : 0,
       bottom: Math.min(this.world.clientHeight * 0.33, parseFloat(getComputedStyle(dock).bottom) + 166),
     })
     this.v = v
@@ -132,6 +138,7 @@ export class Session {
       this.clock.fraction,
     )
     this.effects.draw(c, this.v, this.art, this.time, reduced.matches, this.cash)
+    this.finale?.render(this.game, reduced.matches)
   }
 
   private frame = (now: number) => {

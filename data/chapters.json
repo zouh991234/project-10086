@@ -1,0 +1,133 @@
+[
+  {
+    "id": "starwood",
+    "name": "星灯归林",
+    "map": "journey",
+    "portrait": "journey-tall",
+    "stages": [
+      {
+        "id": "meadow",
+        "rank": "normal",
+        "wide": [
+          13.7,
+          76.2
+        ],
+        "tall": [
+          36,
+          91.8
+        ]
+      },
+      {
+        "id": "mill",
+        "rank": "normal",
+        "wide": [
+          18.6,
+          48
+        ],
+        "tall": [
+          70.1,
+          81.7
+        ]
+      },
+      {
+        "id": "brook",
+        "rank": "normal",
+        "wide": [
+          25.65,
+          29.8
+        ],
+        "tall": [
+          23.5,
+          68.4
+        ]
+      },
+      {
+        "id": "hive",
+        "rank": "normal",
+        "wide": [
+          34.9,
+          50.5
+        ],
+        "tall": [
+          77.5,
+          64.5
+        ]
+      },
+      {
+        "id": "falls",
+        "after": "瀑布那头，蓝伞菇照亮了夜路。",
+        "rank": "elite",
+        "wide": [
+          47.4,
+          65.3
+        ],
+        "tall": [
+          29.1,
+          54.45
+        ]
+      },
+      {
+        "id": "nocturne",
+        "rank": "normal",
+        "wide": [
+          58.5,
+          51.6
+        ],
+        "tall": [
+          42.7,
+          39.5
+        ]
+      },
+      {
+        "id": "grotto",
+        "rank": "normal",
+        "wide": [
+          67.3,
+          43.8
+        ],
+        "tall": [
+          77.4,
+          39.9
+        ]
+      },
+      {
+        "id": "marsh",
+        "rank": "normal",
+        "wide": [
+          76.15,
+          45.6
+        ],
+        "tall": [
+          22.2,
+          29.7
+        ]
+      },
+      {
+        "id": "ruins",
+        "after": "古树上，月冠蛾王睁开了眼。",
+        "rank": "normal",
+        "wide": [
+          79.1,
+          29.3
+        ],
+        "tall": [
+          47,
+          18.9
+        ]
+      },
+      {
+        "id": "sanctum",
+        "after": "第一章完成，栗栗把星灯送到了古树下。",
+        "rank": "boss",
+        "wide": [
+          90,
+          24
+        ],
+        "tall": [
+          82.7,
+          16.8
+        ]
+      }
+    ]
+  }
+]

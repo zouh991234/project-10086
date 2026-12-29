@@ -3,6 +3,7 @@ import { openingOf } from '../core/opening'
 import { HZ, type Combat, type EnemyKind, type Level, type TowerKind } from '../core/types'
 import { towerArt } from '../rendering/atlas'
 import type { Profile, Settings } from '../storage/profile'
+import { stageInfo } from './route'
 import { icon, pic, stars } from './icons'
 import { waveRoster } from './waves'
 
@@ -18,6 +19,8 @@ export function nextLevel(profile: Profile) {
 }
 
 export function titleScreen(profile: Profile, run?: Combat, identity = '', medals = '') {
+  const stage = stageInfo(run?.level.id ?? LEVELS[nextLevel(profile)].id)
+  const ribbon = `${stage.title} · 第 ${stage.order} 关`
   const returning = LEVELS.some((level) => profile.stars[level.id])
   const medal = LEVELS.reduce((total, level) => total + (profile.stars[level.id] ?? 0), 0)
   return `<div class="home enter">
@@ -29,7 +32,7 @@ export function titleScreen(profile: Profile, run?: Combat, identity = '', medal
     <div class="title-group">
       <h1><img src="./art/title.webp" alt="芽灯小队" draggable="false" /></h1>
       <nav class="main-actions" aria-label="营地">
-        <button class="primary start" data-act="start">${icon('play')}<span>${run ? `继续第 ${run.wave} 波<small>${run.level.name} · 剩余 ${run.hearts} 点灯火</small>` : medal === 3 * LEVELS.length ? '重温终章' : returning ? '继续守护' : '开始守护'}</span></button>
+        <button class="primary start" data-act="start" ${run ? '' : `data-route="${ribbon}"`} aria-description="${ribbon}">${icon('play')}<span>${run ? `继续第 ${run.wave} 波<small>${run.level.name} · 剩余 ${run.hearts} 点灯火</small>` : medal === 3 * LEVELS.length ? '再战首领' : returning ? '继续守护' : '开始守护'}</span></button>
         <div class="home-links">
           <button data-act="levels" class="wood">${pic('map')}<span>选关</span>${returning ? `<b class="camp-stars">${pic('star')}${medal}/${3 * LEVELS.length}</b>` : ''}</button>
           <button data-act="guide" class="wood">${pic('book')}<span>图鉴</span></button>
@@ -67,32 +70,6 @@ export function homecoming(profile: Profile) {
     </div>
     <button class="close medallion" data-act="close" aria-label="关闭">${icon('close')}</button>
   </section>`
-}
-
-export function stageSelect(profile: Profile) {
-  const current = nextLevel(profile)
-  const themes = Array.from(new Set(LEVELS.map((l) => l.theme)))
-  return frame(
-    '选择关卡',
-    themes
-      .map(
-        (theme, chapter) => `<section class="chapter">
-    <h3>${pic(chapter ? 'moonCrystal' : 'sapling')}${theme}</h3>
-    <div class="stage-list">${LEVELS.map((level, i) => {
-      if (level.theme !== theme) return ''
-      const open = unlocked(i, profile)
-      return `<button class="level ${current === i ? 'current' : ''}" data-act="stage" data-index="${i}" ${open ? '' : 'disabled'}>
-        <span class="level-land" style="background-image:url('./art/thumbs/${level.map}.webp')">
-        <b>${i + 1}</b>${open ? '' : icon('lock')}</span>
-        <strong>${level.name}</strong>
-        ${open ? stars(profile.stars[level.id] ?? 0) : '<small>尚未解锁</small>'}
-      </button>`
-    }).join('')}</div></section>`,
-      )
-      .join(''),
-    'close',
-    'wide stages',
-  )
 }
 
 const ability: Record<TowerKind, string> = {
@@ -138,8 +115,8 @@ export function guide(section: string) {
       <article class="catalog">${pic('crystal')}<div><h3>点蜜晶，换金币和新塔位</h3><p>开波后，附近的塔会优先打你点的目标。再点一次取消，也可以点敌人集火。</p></div></article>
       <article class="catalog">${pic('spark')}<div><h3>用萤火点亮一片塔</h3><p>一颗蜜晶给一枚萤火。选塔后看金线，点灯让它和最多两座近邻以双倍射速攻击 6 秒。</p></div></article>
       <article class="catalog">${pic('hero')}<div><h3>守住栗栗的星灯</h3><p>通过所有波次得一星，星灯无伤、清光蜜晶各加一星。通关就能往前走。</p></div></article>`
-    body += `<article class="catalog">${pic('crown')}<div><h3>瞄准拥挤的路口</h3><p>点首领提示直接集火。准星按钮优先找出露珠医，再点可切换目标。点血量旁的叉取消。按住塔卡可先看射程。</p></div></article>
-      <article class="catalog keyboard-help">${pic('pennant')}<div><h3>键盘操作</h3><p>方向键找塔位，回车选中，数字 1 至 3 选塔。U 升级，L 点灯，B 集火首领，Q 切换目标，C 取消集火。V 看预告，X 调倍速，Esc 取消或暂停。</p></div></article>`
+    body += `<article class="catalog">${pic('crown')}<div><h3>瞄准拥挤的路口</h3><p>点精英或首领的提示牌集火。准星按钮优先找出露珠医，再点可切换目标。点血量旁的叉取消。按住塔卡可先看射程。</p></div></article>
+      <article class="catalog keyboard-help">${pic('pennant')}<div><h3>键盘操作</h3><p>方向键找塔位，回车选中，数字 1 至 3 选塔。U 升级，L 点灯，B 集火精英或首领，Q 切换目标，C 取消集火。V 看预告，X 调倍速，Esc 取消或暂停。</p></div></article>`
   }
   return frame('森林图鉴', header + body, 'close', 'guide wide')
 }
@@ -208,6 +185,7 @@ export function settlement(game: Combat, index: number, prizes = '') {
     [game.hearts === game.level.hearts, '星灯无伤'],
     [game.crystals.length === 0, '清光蜜晶'],
   ] as const
+  const stage = stageInfo(game.level.id)
   const failure = advice(game, missed)
   return frame(
     win ? '守护成功' : '星灯熄灭了',
@@ -215,8 +193,10 @@ export function settlement(game: Combat, index: number, prizes = '') {
     <div class="outcome ${win ? 'won' : 'lost'}">
       ${win ? stars(game.stars) : ''}
       <div class="result-art">${pic(win ? 'happy' : 'worried')}
-        <div> <h3>${game.level.name}</h3>
-        ${win && index === LEVELS.length - 1 ? '<p class="ending">栗栗把星灯送到了古树下。</p>' : ''}
+        <div>
+        <button class="journey-link" data-act="levels" aria-label="查看${stage.title}地图，第 ${stage.order} 关，共 ${stage.chapter.stages.length} 关">${pic('map')}${stage.title} · ${stage.order} / ${stage.chapter.stages.length}${icon('arrow')}</button>
+        <h3>${game.level.name}</h3>
+        ${win && stage.point.after ? `<p class="ending">${stage.point.after}</p>` : ''}
         ${
           win
             ? conditions
@@ -258,7 +238,7 @@ function advice(game: Combat, missed: EnemyKind | null) {
     case 'crown':
       return '暮冠兽半血后会加速，给终点前的塔留一枚萤火。'
     case 'moth':
-      return '蛾王半血会召来小菇，等小菇出现再点亮拱门附近的爆栗炮。'
+      return '蛾王冲到了古树。点首领牌集火，半血召援时点亮爆栗炮。'
     case 'medic':
       return '点名露珠医，抢在它给同伴治疗前拦下它。'
     case 'snail':

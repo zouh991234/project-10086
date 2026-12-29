@@ -72,7 +72,7 @@ describe('成就目录与旅程', () => {
     expect(evaluateAchievements(invalid)).toEqual(empty)
   })
 
-  it('各关只计一次，章节、星数、双首领和两星覆盖分别计量，满星旧档只补发旅程', () => {
+  it('各关只计一次，地貌、星数、精英与章末首领和两星覆盖分别计量，满星旧档只补发旅程', () => {
     const partial = evaluateAchievements({ meadow: 3, mill: 2, brook: 1, falls: 3, sanctum: 2, other: 3 })
     expect(partial).toMatchObject({
       'first-light': 1,

@@ -1,0 +1,238 @@
+/* 让出右上角的暂停、倍速和首领途经的塔位。小屏只收紧文字，整块仍可集火。 */
+#threat.finale {
+  --boss-size: clamp(44px, 5 * var(--unit), 80px);
+  --boss-gap: max(10px, 1vw);
+  --boss-controls: calc(var(--right) + 2 * var(--boss-size) + var(--boss-gap) + 12px);
+  container: moth / inline-size;
+  top: var(--top);
+  right: var(--boss-controls);
+  width: min(clamp(215px, 23vw, 350px), 50vw - var(--boss-controls) - max(88px, 10 * var(--unit)));
+  min-width: 44px;
+  height: clamp(44px, 5.2 * var(--unit), 74px);
+  min-height: 0;
+  padding: 0 0.58em;
+  gap: 0.3em;
+  border: 2px solid #ffe296;
+  border-radius: 1.5em;
+  background:
+    radial-gradient(circle at 5% 10%, #8255aa, transparent 45%), linear-gradient(#47286d, #21143f);
+  box-shadow:
+    inset 0 2px #c78ddd,
+    0 0 0 2px #462038,
+    0 4px 0 #35182d;
+  color: #fff3ca;
+  text-shadow: 0 1px 1px #1a0d2f;
+  font-size: clamp(12px, 1.06vw, 17px);
+}
+#threat.finale[data-phase="summoned"] {
+  background:
+    radial-gradient(circle at 5% 10%, #c95872, transparent 45%), linear-gradient(#912d56, #4d1638);
+  box-shadow:
+    inset 0 2px #f88f86,
+    0 0 0 2px #552230,
+    0 4px 0 #48152a;
+}
+#threat.finale[aria-pressed="true"] {
+  background: linear-gradient(#247b58, #12534b);
+  border-color: #aaffc5;
+  box-shadow:
+    inset 0 2px #73d291,
+    0 0 0 2px #113c38,
+    0 4px 0 #13332a;
+}
+#threat.finale:focus-visible {
+  outline: 3px solid #fff58d;
+  outline-offset: 4px;
+}
+.finale .finale-cameo {
+  order: -1;
+  width: 3.38em;
+  margin-left: -0.43em;
+  filter: drop-shadow(0 1px 1px #1c0c3594);
+}
+.finale > .icon,
+.finale > span:first-of-type,
+.finale-cue,
+.finale-percent {
+  margin-bottom: 0.84em;
+}
+.finale > .icon {
+  width: 1.08em;
+  height: 1.08em;
+}
+.finale-cue {
+  display: none;
+}
+.finale-percent {
+  min-width: 2.95em;
+  text-align: right;
+  font-weight: 950;
+  color: #ffdf74;
+}
+.finale-meter {
+  position: absolute;
+  bottom: 14%;
+  left: 4em;
+  right: 1em;
+  height: max(6px, 0.56em);
+  background: #23152b;
+  border-radius: 8px;
+  box-shadow:
+    0 0 0 1px #241325,
+    0 1px 0 1px #ffe18a;
+}
+.finale-meter i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(#ceffff, #59f0ff 40%, #4ba2f9);
+  transform-origin: left;
+  transform: scaleX(var(--moth-life));
+}
+[data-phase="summoned"] .finale-meter i {
+  background: linear-gradient(#fff594, #ffbb65 34%, #fa6753);
+}
+/* 半血分界。标记固定在全长的中点，不随生命值一起缩放。 */
+.finale-meter::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0.47em;
+  height: 0.47em;
+  border: 1px solid #5a2c24;
+  background: #ffef9d;
+  transform: translate(-50%, -50%) rotate(45deg);
+  box-shadow: 0 0 0 1px #ffc851;
+}
+@media (max-width: 850px), (max-height: 510px) {
+  #threat.finale {
+    --boss-size: 44px;
+    font-size: 12px;
+  }
+}
+@media (max-height: 470px) and (orientation: landscape) {
+  #threat.finale {
+    top: 4px;
+  }
+}
+@media (max-width: 550px) and (min-aspect-ratio: 10 / 11) {
+  #threat.finale {
+    top: max(56px, calc(var(--top) + 51px));
+    right: var(--right);
+    width: min(43vw, 172px);
+    height: 39px;
+  }
+}
+@media (max-width: 550px) and (max-height: 470px) and (min-aspect-ratio: 10 / 11) {
+  /* 右上蜜晶中心在画面横向的 79.3%，给它保留半个按钮的触摸空间。 */
+  #threat.finale {
+    width: calc(20.7vw - var(--right) - 24px);
+  }
+}
+@media (max-aspect-ratio: 10 / 11) {
+  #threat.finale {
+    top: auto;
+    right: var(--right);
+    width: min(310px, 50vw - var(--right) - 4px);
+    height: 40px;
+    font-size: clamp(11px, 2.6vw, 13px);
+  }
+  /* 竖屏左侧未集火时，把临时提示放在首领条旁边，保留栗栗和终点。 */
+  #game.playing:has(.finale:not([hidden])):has(#target-card[hidden]) #announcements:not(:empty) {
+    bottom: calc(max(13px, var(--bottom)) + 135px);
+    left: var(--left);
+    max-width: calc(50% - var(--left) - 4px);
+    transform: none;
+    font-size: 12px;
+    line-height: 1.15;
+    padding: 0.25em 0.55em;
+    text-wrap: balance;
+  }
+}
+@container moth (max-width: 210px) {
+  .finale > span:first-of-type {
+    display: none;
+  }
+  .finale-cue {
+    display: inline;
+  }
+  .finale-cue::before {
+    content: "半血召援";
+  }
+  [data-phase="summoned"] .finale-cue::before {
+    content: "已召援";
+  }
+}
+@container moth (max-width: 158px) {
+  .finale .finale-cameo {
+    width: 2.7em;
+  }
+  .finale-meter {
+    left: 3.2em;
+  }
+  .finale-percent {
+    min-width: 2.75em;
+  }
+}
+@container moth (max-width: 144px) {
+  .finale > .icon {
+    display: none;
+  }
+}
+@container moth (max-width: 119px) {
+  .finale .finale-cameo {
+    display: none;
+  }
+  .finale-meter {
+    left: 0.85em;
+    right: 0.85em;
+  }
+}
+@container moth (max-width: 95px) {
+  .finale-percent {
+    display: none;
+  }
+}
+@container moth (max-width: 52px) {
+  .finale-cue {
+    display: none;
+  }
+  .finale > .icon {
+    display: inline;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .finale-arrival .finale-cameo {
+    animation: moth-arrival 510ms ease-out;
+  }
+  .finale-arrival .finale-meter {
+    animation: moon-light 660ms ease-out;
+  }
+  .finale-call .finale-meter::after {
+    animation: moon-call 680ms ease-out;
+  }
+  @keyframes moth-arrival {
+    from {
+      transform: translate(0.65em, -0.6em) rotate(-18deg) scale(0.6);
+    }
+    55% {
+      transform: rotate(6deg) scale(1.14);
+    }
+    to {
+      transform: none;
+    }
+  }
+  @keyframes moon-light {
+    from {
+      box-shadow: 0 0 14px 5px #fdffdf;
+    }
+  }
+  @keyframes moon-call {
+    32% {
+      background: white;
+      box-shadow: 0 0 8px 5px #ffae55;
+      transform: translate(-50%, -50%) rotate(135deg) scale(1.8);
+    }
+  }
+}

@@ -3,6 +3,9 @@ import './ui/battle.css'
 import './ui/panels.css'
 import './collection/gallery.css'
 import './ui/identity.css'
+import './ui/journey.css'
+import './ui/finale.css'
+import { stageSelect } from './ui/journey'
 import { gallery, type GalleryState, type MedalView } from './collection/gallery'
 import { gameTransport } from './player/client'
 import { lastPlayer, PlayerHub } from './player/hub'
@@ -22,7 +25,6 @@ import {
   newBattlePrompt,
   nextLevel,
   settlement,
-  stageSelect,
   titleScreen,
   unlocked,
 } from './ui/menu'
@@ -119,7 +121,7 @@ function show(content: string, kind: string) {
   initial?.focus({ preventScroll: true })
   const paper = panel.querySelector('.paper')
   if (paper) paper.scrollTop = 0
-  if (kind === 'levels') panel.querySelector('.level.current')?.scrollIntoView({ block: 'nearest' })
+  if (kind === 'levels') panel.querySelector<HTMLElement>('.level.current')?.focus({ preventScroll: true })
 }
 
 function openForecast() {
@@ -157,7 +159,7 @@ function clearModal() {
 
 function close() {
   if (accounts.busy) return
-  if (modal === 'medals' && session?.game.phase === 'won') {
+  if ((modal === 'levels' && session) || (modal === 'medals' && session?.game.phase === 'won')) {
     showResult()
     return
   }

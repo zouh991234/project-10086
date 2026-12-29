@@ -3,7 +3,7 @@
   "name": "星灯古树",
   "theme": "月露菌林",
   "map": "sanctum",
-  "objective": "守住三条树根路，留萤火迎战月冠蛾王",
+  "objective": "守住三路，蛾王抵达古树即落败",
   "difficulty": 10,
   "gold": 370,
   "hearts": 10,

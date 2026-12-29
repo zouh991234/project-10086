@@ -123,14 +123,24 @@ class Collector(Campaign):
         self.focus = None
         self.page.evaluate("renderStart()")
         self.check_sites()
-        # 只推进帧时间，不把战斗结果或奖章写入游戏。终章第二次点灯早一步都会错失奖章。
+        # 暂停在两个演出节点拍照，不追加操作。完成后比对整份复演输入。
+        scenes = [(6100, "approach"), (6350, "summoned")] if level == "sanctum" else []
         for entry in run["record"]:
+            while scenes and scenes[0][0] <= entry["tick"]:
+                target, phase = scenes.pop(0)
+                assert self.page.evaluate("n => playUntil([n, 0, 0, 0])", target) == [target, ""]
+                self.reachable("#threat.finale")
+                expect(self.find("#threat")).to_have_attribute("data-phase", phase)
+                percent = int(self.find(".finale-percent").text_content().rstrip("%"))
+                assert (percent <= 50) == (phase == "summoned")
+                self.shot(f"sanctum-{phase}")
             reached, state = self.page.evaluate("n => playUntil([n, 0, 0, 0])", entry["tick"])
             assert reached == entry["tick"] and not state, (level, entry, reached, state)
             try:
                 self.command(entry["command"])
             except Exception as error:
                 raise AssertionError(f"{level} 第 {reached} 步操作失败 {entry['command']}") from error
+        assert not scenes
         reached, _ = self.page.evaluate("n => playUntil([n, 0, 0, 0])", run["tick"])
         assert reached == run["tick"]
         expect(self.find("#panel-title")).to_have_text("守护成功")
@@ -141,6 +151,14 @@ class Collector(Campaign):
         self.click("[data-act=prizes]")
         self.detail(level, True)
         self.shot(f"{level}-detail")
+        batch = self.find(".prize-batch [data-act=prize-review]")
+        if level == "sanctum" and self.touch:
+            assert batch.count() >= 2
+            batch.nth(1).tap()
+            expect(batch.nth(1)).to_have_attribute("aria-pressed", "true")
+            expect(self.find(".medal-detail h3")).not_to_have_text(NAMES[level])
+            batch.first.tap()
+            self.detail(level, True)
         self.click(EQUIP)
         expect(self.find(EQUIP)).to_have_attribute("aria-pressed", "true")
         self.click("#panel .close")

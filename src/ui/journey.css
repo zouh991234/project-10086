@@ -1,0 +1,513 @@
+/* 横竖构图分别绘制，木台坐标跟随各自插画的山路。*/
+#panel:has(.chapter-map) {
+  width: min(96vw, 163dvh, 1480px);
+  max-width: none;
+  max-height: 100dvh;
+  padding: 0;
+  border-radius: 25px;
+  margin: auto;
+}
+#panel:has(.chapter-map)::backdrop {
+  background: #112535de;
+  backdrop-filter: blur(4px);
+}
+.chapter-map {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1672 / 941;
+  border-radius: inherit;
+  isolation: isolate;
+  background: #416945;
+  box-shadow:
+    0 0 0 3px #ffe794,
+    0 0 0 6px #8b451c,
+    0 6px 0 6px #4d2b19,
+    0 18px 48px #03192e82;
+  container-type: inline-size;
+}
+.journey-paint,
+.journey-paint img,
+.journey-stages {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+}
+.journey-paint {
+  overflow: hidden;
+}
+.journey-paint::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow:
+    inset 0 0 0 2px #8c562eb8,
+    inset 0 0 30px #20321566;
+}
+#panel .chapter-map h2 {
+  position: absolute;
+  top: 2.75%;
+  transform: translateX(-50%);
+  font-size: clamp(18px, 2.32cqw, 34px);
+  display: flex;
+  align-items: center;
+  gap: 0.55em;
+  padding: 0.3em 1.12em 0.34em;
+  border-radius: 1.2em;
+  box-shadow:
+    inset 0 0 0 2px #eda852,
+    inset 0 5px #ffe292,
+    0 4px #5b2e16,
+    0 7px 10px #16221e5c;
+  pointer-events: none;
+}
+.chapter-map :where(h2) small {
+  color: #ffe779;
+  font-size: 0.67em;
+  line-height: 1;
+  padding-right: 0.75em;
+  border-right: 2px solid #ffce7ac9;
+}
+#panel .chapter-map .close {
+  top: 2.4%;
+  right: 1.4%;
+  width: clamp(44px, 4.5cqw, 62px);
+  height: clamp(44px, 4.5cqw, 62px);
+}
+.journey-stars,
+.trail-note {
+  display: flex;
+  align-items: center;
+  position: absolute;
+  border: 2px solid #ffda76;
+  box-shadow:
+    0 3px #65340bbe,
+    inset 0 0 0 2px #69300e44;
+  border-radius: 1.15em;
+  color: #fff4ca;
+  background: linear-gradient(120deg, #4c2919ee, #613923ed);
+  text-shadow: 0 2px 0 #4f2010;
+  line-height: 1;
+}
+.journey-stars {
+  top: 4%;
+  left: 3.8%;
+  gap: 0.3em;
+  font-size: clamp(16px, 2.1cqw, 28px);
+  padding: 0.27em 0.7em 0.27em 1.14em;
+}
+.journey-stars span {
+  font-size: 0.78em;
+  color: #ffe096;
+}
+.journey-stars .pic {
+  position: absolute;
+  width: 1.87em;
+  left: -0.66em;
+  transform: rotate(-10deg);
+}
+.trail-note {
+  pointer-events: none;
+  bottom: 4.4%;
+  right: 3%;
+  font-size: clamp(15px, 1.7cqw, 26px);
+  padding: 0.46em 1em 0.46em 2.66em;
+  color: white;
+  background: linear-gradient(130deg, #62347b, #312a65ee);
+}
+.trail-note .pic {
+  position: absolute;
+  width: 3.8em;
+  left: -1.3em;
+}
+.trail-note small {
+  display: block;
+  color: #ffed99;
+  font-size: 0.63em;
+  margin-bottom: 0.4em;
+}
+.journey-stages {
+  --diameter: clamp(40px, 5.35cqw, 84px);
+  z-index: 1;
+}
+.waypoint {
+  left: var(--x);
+  top: var(--y);
+  transform: translate(-50%, -50%);
+  position: absolute;
+  width: max(44px, var(--diameter));
+  height: max(44px, var(--diameter));
+  min-height: 0;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  line-height: 1;
+  color: #fff6ce;
+  transition:
+    filter 0.12s,
+    scale 0.12s;
+}
+.waypoint[data-rank="boss"] {
+  --diameter: clamp(45px, 6.5cqw, 94px);
+}
+#panel .waypoint:active {
+  transform: translate(-50%, -46%);
+}
+.station {
+  position: relative;
+  font-size: var(--diameter);
+  width: 1em;
+  height: 0.92em;
+  display: grid;
+  place-items: center;
+  border: 0.038em solid #62290e;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at 46% 18%, #ffd875, #db781f 76%);
+  box-shadow:
+    0 0.06em #933f14,
+    0 0.105em #633415,
+    0 0.16em 0.04em #4f270c66,
+    inset 0 0.035em 0.01em #fffdd9,
+    inset 0 0 0 0.07em #ffdf70;
+}
+.station b {
+  font-size: 0.5em;
+  font-weight: 1000;
+  color: #6b300e;
+  text-shadow: 0 0.04em 0 #ffe799;
+  letter-spacing: -0.045em;
+  padding-right: 0.04em;
+  -webkit-text-stroke: 0.03em;
+}
+.waypoint:disabled .station {
+  background: radial-gradient(ellipse at 46% 14%, #ac8261, #6c4d40 76%);
+  border-color: #502d1a;
+  box-shadow:
+    0 0.05em #603419,
+    0 0.1em #492811,
+    0 0.16em 0.06em #341f1590,
+    inset 0 0.025em 0.02em #ffe1a1,
+    inset 0 0 0 0.071em #c79866;
+}
+.waypoint:disabled b,
+.waypoint.current b,
+.waypoint[data-rank="boss"] b {
+  color: #fffbda;
+  text-shadow: 0 0.05em 0.04em #502209;
+}
+.waypoint.current .station {
+  background: radial-gradient(ellipse at 42% 5%, #b5f964 0%, #3fb86f 58%, #157552 92%);
+  box-shadow:
+    0 0.06em #a45317,
+    0 0.11em #593410,
+    0 0.14em 0.12em #805722a6,
+    inset 0 0.045em #fffee2,
+    inset 0 0 0 0.087em #ffdb40;
+}
+.waypoint[data-rank="boss"] .station {
+  background: radial-gradient(ellipse at 52% 17%, #bd477e, #602875 78%);
+  border-color: #572657;
+  box-shadow:
+    0 0.07em #902a43,
+    0 0.11em #492849,
+    0 0.12em 0.12em #3e0c4999,
+    inset 0 0.045em #fff5b4,
+    inset 0 0 0 0.08em #ffb746;
+}
+.waypoint.current .station::before {
+  content: "";
+  position: absolute;
+  inset: -0.115em;
+  border: 3px solid #fff587;
+  box-shadow:
+    0 0 0.23em #f9d92d,
+    inset 0 0 0.18em #fff46e;
+  border-radius: 50%;
+  animation: call-next 1.75s ease-in-out infinite;
+}
+@keyframes call-next {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(1.11);
+  }
+}
+.way-lock {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  font-size: 0.23em;
+  background: linear-gradient(#846862, #453735);
+  color: #fff0c7;
+  width: 1.58em;
+  height: 1.58em;
+  border: 1.6px solid #ffcf79;
+  border-radius: 50%;
+  right: -0.42em;
+  bottom: -0.26em;
+  box-shadow: 0 2px 0 #4d261b;
+}
+.way-lock .icon {
+  width: 1em;
+  height: 1em;
+}
+.station .stars {
+  position: absolute;
+  top: -0.91em;
+  font-size: 0.226em;
+  z-index: 2;
+  gap: 0;
+  filter: drop-shadow(0 2px 1px #623014);
+}
+:where(.station) .stars .pic:where(:nth-child(2)) {
+  transform: translateY(-0.35em) scale(1.17);
+}
+.station .stars .empty {
+  opacity: 0.95;
+  filter: brightness(0.38) sepia(0.8);
+}
+.station .guardian {
+  position: absolute;
+  width: 1.14em;
+  left: -0.08em;
+  bottom: 83%;
+  filter: drop-shadow(0 0.025em #582b21);
+}
+.station:has(.guardian) .stars {
+  bottom: -0.57em;
+  top: auto;
+}
+:where(.station:has(.guardian)) .stars .pic:where(:nth-child(2)) {
+  transform: translateY(0.18em) scale(1.1);
+}
+.choose-mark {
+  position: absolute;
+  font-size: 0.4em;
+  bottom: 83%;
+  left: 62%;
+  transform: rotate(12deg);
+}
+.choose-mark .pic {
+  width: 1.68em;
+}
+.station:has(.guardian) .choose-mark {
+  display: none;
+}
+.waypoint strong {
+  position: absolute;
+  top: 107%;
+  width: max-content;
+  max-width: 17cqw;
+  font-size: clamp(12px, 1.34cqw, 20px);
+  line-height: 1.23;
+  padding: 0.18em 0.48em;
+  border-radius: 0.7em;
+  border: 1px solid #ffd282ab;
+  color: #fff3d6;
+  background: #48281bea;
+  text-shadow: 0 1px #2c1813;
+  box-shadow: 0 2px 0 #301f10a1;
+}
+.waypoint:where(:has(.guardian):not(:disabled)) strong {
+  top: 122%;
+}
+#panel .waypoint em {
+  display: none;
+  margin: 0;
+}
+.waypoint.current strong {
+  color: #482310;
+  background: #ffdb6a;
+  border-color: #fff6bd;
+  text-shadow: none;
+}
+.waypoint[data-rank="boss"] strong {
+  background: #682153;
+  color: #fff3d6;
+}
+@media (hover: hover) {
+  .waypoint:not(:disabled):hover .station {
+    transform: translateY(-5%);
+    filter: brightness(1.1);
+  }
+}
+@media (max-aspect-ratio: 10 / 11) {
+  #panel:has(.chapter-map) {
+    width: min(94vw, 53dvh, 765px);
+  }
+  .chapter-map {
+    aspect-ratio: 941 / 1672;
+  }
+  .journey-stages {
+    --diameter: clamp(38px, 10.45cqw, 68px);
+  }
+  .waypoint {
+    left: var(--vx);
+    top: var(--vy);
+  }
+  .waypoint[data-rank="boss"] {
+    --diameter: clamp(43px, 12cqw, 80px);
+  }
+  #panel .chapter-map h2 {
+    font-size: clamp(17px, 4.5cqw, 27px);
+    padding: 0.36em 0.58em;
+    top: 2.1%;
+  }
+  #panel .chapter-map .close {
+    width: 42px;
+    height: 42px;
+    min-height: 42px;
+    top: 1.5%;
+    right: 2.4%;
+  }
+  .journey-stars {
+    font-size: clamp(13px, 3.7cqw, 19px);
+    top: 2.5%;
+    left: 4.7%;
+  }
+  .trail-note {
+    display: none;
+  }
+  .waypoint strong {
+    max-width: 32cqw;
+    font-size: clamp(11px, 3cqw, 18px);
+  }
+  #panel .waypoint[data-rank="boss"] em {
+    color: #fff099;
+    display: block;
+    font-style: normal;
+  }
+  .waypoint[data-index="0"] strong {
+    top: 99%;
+  }
+  .waypoint[data-rank="boss"] .guardian {
+    left: -0.48em;
+    bottom: 72%;
+    width: 1.03em;
+  }
+}
+@media (max-aspect-ratio: 10 / 11) and (max-width: 355px) {
+  #panel .chapter-map h2 {
+    font-size: 15px;
+  }
+  .journey-stars {
+    font-size: 12px;
+  }
+}
+@media (min-aspect-ratio: 10 / 11) and (max-width: 900px),
+  (min-aspect-ratio: 10 / 11) and (max-height: 540px) {
+  .waypoint strong {
+    font-size: clamp(10px, 1.5cqw, 13px);
+  }
+  .waypoint:disabled:where(:not([data-rank="boss"])) strong {
+    display: none;
+  }
+  .trail-note {
+    font-size: 13px;
+  }
+  .waypoint[data-index="8"] strong {
+    display: none;
+  }
+  .station .guardian {
+    width: 0.97em;
+    left: 0;
+  }
+}
+@media (min-aspect-ratio: 10 / 11) and (max-height: 411px),
+  (min-aspect-ratio: 10 / 11) and (max-width: 660px) {
+  .journey-stages {
+    --diameter: 35px;
+  }
+  .waypoint:not(.current) strong {
+    display: none;
+  }
+  #panel .chapter-map h2 {
+    font-size: 16px;
+    top: 2%;
+    padding: 0.26em 0.7em;
+  }
+  .journey-stars {
+    font-size: 13px;
+  }
+  #panel .chapter-map .close {
+    top: auto;
+    right: 2.5%;
+    bottom: 4%;
+    width: 44px;
+    height: 44px;
+    min-height: 44px;
+  }
+  .trail-note {
+    display: none;
+  }
+  .station .guardian {
+    width: 0.82em;
+    bottom: 79%;
+  }
+  .waypoint[data-rank="boss"] .guardian {
+    left: -0.32em;
+    bottom: 68%;
+    width: 0.86em;
+  }
+}
+
+/* 结算时可以直接回到路线选关，关卡序号不随昼夜变化重置。 */
+.journey-link {
+  min-height: 44px;
+  font-size: max(12px, 0.81em);
+  gap: 0.28em;
+  color: #70501c;
+  margin: -0.45em 0 -0.24em;
+}
+.journey-link .pic {
+  width: 1.78em;
+  transform: rotate(-7deg);
+}
+.journey-link .icon {
+  width: 1em;
+  color: #9c4d13;
+}
+.start[data-route]::before {
+  content: attr(data-route);
+  position: absolute;
+  top: 0;
+  transform: translateY(-73%);
+  border-radius: 1em;
+  padding: 0.18em 1.02em 0.26em;
+  background: linear-gradient(#397753, #20513e);
+  color: #fff5cb;
+  border: 2px solid #ffdf75;
+  box-shadow: 0 2px #784419;
+  font-size: clamp(13px, 0.42em, 20px);
+  font-weight: 850;
+  -webkit-text-stroke: 0;
+  text-shadow: 0 1px #144431;
+}
+@media (max-height: 540px) and (orientation: landscape) {
+  .start[data-route]::before {
+    display: none;
+  }
+}
+@media (min-width: 910px) and (min-height: 540px) {
+  #panel .waypoint[data-rank="elite"] em {
+    display: inline;
+    color: #ffdc8b;
+    padding-right: 0.36em;
+  }
+  #panel .waypoint.current[data-rank="elite"] em {
+    color: #7a3119;
+  }
+}
+@media (min-aspect-ratio: 10 / 11) and (max-width: 520px) {
+  .waypoint[data-index="4"] { left: 46%; top: 67%; }
+  .waypoint[data-index="5"] { left: 55%; top: 51%; }
+  .waypoint[data-index="6"] { left: 65%; top: 38%; }
+  .waypoint[data-index="7"] { left: 75%; top: 51%; }
+  .waypoint[data-index="8"] { left: 78%; top: 27%; }
+  .waypoint[data-index="9"] { left: 91%; }
+}

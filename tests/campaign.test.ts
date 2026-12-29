@@ -10,7 +10,7 @@ import { nextLevel, unlocked } from '../src/ui/menu'
 import { campaign } from '../tools/campaign-plans'
 import { simulate } from '../tools/strategies'
 
-describe('两章护送', () => {
+describe('第一章星灯归林', () => {
   it('每个塔种都在主线出场，新敌人与姿态都有真实裁片', () => {
     expect(new Set(LEVELS.map((l) => l.map)).size).toBe(LEVELS.length)
     expect(new Set(LEVELS.map((l) => l.theme)).size).toBeGreaterThanOrEqual(2)
