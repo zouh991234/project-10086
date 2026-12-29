@@ -2,7 +2,7 @@ import { type Combat, HZ, type Point } from '../core/types'
 import type { Preview } from '../rendering/board'
 import type { Viewport } from '../rendering/viewport'
 import { icon, pic } from './icons'
-import { type LessonMode, type LessonStep, nextLesson } from './lesson'
+import { type LessonMode, type LessonStep, nextLesson, reserveSpark } from './lesson'
 
 // 只在真实手势区域旁画手套，不替玩家点击，不占画布命中区。
 const glove = `<svg class="lesson-glove" viewBox="0 0 80 90" aria-hidden="true">
@@ -173,7 +173,8 @@ export class FieldGuide {
       tracking ||
       !game.sparks ||
       game.level.id !== 'meadow' ||
-      game.phase !== 'active'
+      game.phase !== 'active' ||
+      reserveSpark(game)
     )
       return
     this.assisted = true

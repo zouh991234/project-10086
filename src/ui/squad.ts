@@ -27,7 +27,7 @@ export function squadDoors(s: Collection) {
       ${crown}<span>贵族</span>${card.available ? '<i class="unread"></i>' : ''}
     </button>
     <button class="door-festival" data-act="festival" aria-label="首期超级活动，魔王郭，${s.firstGift ? '已加入小队' : '首充 6 元礼，免费领取'}">
-      ${pic('king', '', true)}<span><b>魔王郭</b><small>${s.firstGift ? '星冠降临' : '首充好礼'}</small></span>
+      ${pic('king', '', true)}<span><b>魔王郭</b><small>${s.firstGift ? '星冠降临' : '免费领取'}</small></span>
     </button>
   </nav>`
 }

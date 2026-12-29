@@ -39,6 +39,58 @@ test('木台和蜜晶指路以当前局面为准，升级后不用额外点空�
   expect(game.record).toHaveLength(4)
 })
 
+test('最后一只仍可能漏过，一级豆荚此时点灯能守住首波', () => {
+  for (const light of [false, true]) {
+    const game = new Battle(meadow)
+    send(
+      game,
+      { op: 'build', kind: 'pod', site: 2 },
+      { op: 'focus', target: { type: 'crystal', site: 8 } },
+      { op: 'launch' },
+    )
+    while (game.tick < 392) game.step()
+    expect(game.stats.kills).toBe(5)
+    expect(game.enemies).toHaveLength(1)
+    expect(nextLesson(game, target(2), 'begin', false)?.id).toBe('light')
+    if (light) send(game, { op: 'light', site: 2 })
+    while (game.phase === 'active' && game.tick < 720) game.step()
+    expect(game.phase).toBe('break')
+    expect(game.hearts).toBe(light ? 10 : 9)
+  }
+})
+
+test('草甸空场收起点灯手势，等下波出现再指向确认，不自动扣萤火', () => {
+  const game = new Battle(meadow)
+  send(
+    game,
+    { op: 'build', kind: 'pod', site: 2 },
+    { op: 'upgrade', site: 2 },
+    { op: 'focus', target: { type: 'crystal', site: 8 } },
+    { op: 'launch' },
+  )
+  const view = (site: number | null) => nextLesson(game, target(site), 'begin', false)
+  while (game.tick < 300) game.step()
+  expect(game.enemies).toHaveLength(1)
+  expect(view(2)?.id).toBe('light')
+  while (game.tick < 350) game.step()
+  expect(game.phase).toBe('break')
+  expect(view(null)?.id).toBe('reserve')
+  expect(view(2)?.id).toBe('reserve')
+  send(
+    game,
+    { op: 'build', kind: 'pod', site: 8 },
+    { op: 'focus', target: { type: 'crystal', site: 7 } },
+  )
+  expect(view(8)?.id).toBe('light')
+  send(game, { op: 'focus', target: null })
+  expect(view(2)?.id).toBe('reserve')
+  while (game.tick < 490) game.step()
+  expect(game.wave).toBe(2)
+  expect(view(2)?.id).toBe('light')
+  expect(game.sparks).toBe(1)
+  expect(game.stats.lights).toBe(0)
+})
+
 test('换台、主动跳过、出售、暂停时不误指一个已不存在的操作', () => {
   const game = new Battle(meadow)
   send(game, { op: 'build', kind: 'pod', site: 1 }, { op: 'upgrade', site: 1 })

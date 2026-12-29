@@ -8,7 +8,7 @@ import type { Preview } from '../rendering/board'
 export type LessonMode = 'off' | 'begin' | 'lamp'
 
 export type LessonStep = {
-  id: 'site' | 'seed' | 'built' | 'upgrade' | 'crystal' | 'start' | 'spark' | 'pick' | 'light'
+  id: 'site' | 'seed' | 'built' | 'upgrade' | 'crystal' | 'start' | 'spark' | 'pick' | 'light' | 'reserve'
   anchor: string
   action: string
   benefit: string
@@ -34,6 +34,11 @@ export function firstUpgrade(game: Combat, taught: boolean) {
 
 export function canClear(game: Combat) {
   return game.crystals.some((c) => game.towers.some((t) => inRange(t, c)))
+}
+
+// 没有目标时先留住萤火。波间仍可点名蜜晶，哪怕只剩一只小兽也可能需要加速。
+export function reserveSpark(game: Combat) {
+  return !game.focus && !game.enemies.length && (game.phase === 'break' || game.phase === 'active')
 }
 
 export function lampAdvice(game: Combat) {
@@ -97,7 +102,15 @@ export function nextLesson(
 
   // 萤火不自动消费。准备和实战中都可以直接从已选塔进入最后一步。
   if (sparks) {
-    if (chosen && chosen.kind !== 'fan') {
+    if (chosen?.kind === 'fan') return
+    if (reserveSpark(game))
+      return {
+        id: 'reserve',
+        anchor: chosen ? '#shop [data-act="light"]' : '#wings',
+        action: '萤火先留着',
+        benefit: '等小兽来了再点灯',
+      }
+    if (chosen) {
       const count = lightTargets(towers, chosen.site, game.tick).filter((link) => !link.from).length
       return {
         id: 'light',
@@ -117,7 +130,7 @@ export function nextLesson(
         benefit: links > 1 ? '顺着金线，一起加速' : '选中后再确认，不会误用',
       }
     }
-    if (chosen || (focus?.type === 'enemy' && mode !== 'lamp')) return
+    if (focus?.type === 'enemy' && mode !== 'lamp') return
     return {
       id: 'spark',
       anchor: '#wings',

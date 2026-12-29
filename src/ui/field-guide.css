@@ -22,6 +22,9 @@
     var(--shine),
     0 0 0 200vmax #14271850;
 }
+#lesson[data-step="reserve"] .lesson-ring {
+  display: none;
+}
 .lesson-ring::after {
   content: "";
   position: absolute;

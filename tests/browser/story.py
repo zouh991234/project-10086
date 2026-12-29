@@ -146,6 +146,7 @@ class Reader(Camp):
 def exercise(game: Reader, out: Path, size: str):
     page, click, find = game.page, game.click, game.find
     game.copy(".home")
+    expect(find(".home [data-act=festival] small")).to_have_text("免费领取")
     assert not game.saved()
     click(".home [data-act=heroes]")
     expect(find(BOOK)).to_have_count(0)
@@ -206,6 +207,7 @@ def exercise(game: Reader, out: Path, size: str):
     click(CLOSE)
     page.reload(wait_until="networkidle")
     expect(find(".home [data-act=heroes]")).to_have_attribute("data-hero", "king")
+    expect(find(".home [data-act=festival] small")).to_have_text("星冠降临")
     click(".home [data-act=heroes]")
     click(BOOK)
     game.read(0)

@@ -224,6 +224,51 @@ def slow_clock(browser,url,root):
         print("首次选塔临时慢放，2 秒推进 15 步，8 秒推进 60 步，暂停不耗时间，重复选择不重发，通过。")
 
 
+def wait_for_wave(browser, url, root, w, h):
+    # 在最后一只紫绒球还活着时选塔。玩家读完提示已进入波间，仍要保留原塔和萤火。
+    with browser.new_context(viewport={"width": w, "height": h}, has_touch=True, reduced_motion="reduce") as ctx:
+        ctx.add_init_script(FRAMES)
+        page = ctx.new_page()
+        page.goto(url, wait_until="networkidle")
+        game = play.Meadow(page, True)
+        find = game.find
+        guide = find("#lesson")
+        game.click(".home [data-act=start]")
+        game.site(2)
+        game.click("[data-kind=pod]")
+        game.site(2)
+        game.click("[data-act=upgrade]")
+        game.site(8)
+        game.click("#launch")
+        page.evaluate("renderStart()")
+        page.evaluate("playUntil([300,0,0,0])")
+        expect(guide).to_have_attribute("data-step", "spark")
+        game.site(2)
+        expect(guide).to_have_attribute("data-step", "light")
+        page.evaluate("playUntil([350,0,0,0])")
+        expect(guide).to_have_attribute("data-step", "reserve")
+        assert not guide.get_attribute("data-slow")
+        expect(find("#launch")).to_be_visible()
+        expect(find("#charge")).to_have_text("1")
+        expect(guide).to_contain_text("等小兽来了再点灯")
+        expect(find(".lesson-ring")).to_be_hidden()
+        expect(find('[data-act=light]')).to_be_enabled()
+        assert not page.evaluate(CHECK)
+        page.screenshot(path=root / f"{w}x{h}-reserve.png")
+        page.evaluate("playUntil([490,0,0,0])")
+        expect(guide).to_have_attribute("data-step", "light")
+        expect(find(".lesson-ring")).to_be_visible()
+        expect(find("#charge")).to_have_text("1")
+        game.click('[data-act=light]')
+        expect(find("#charge")).to_have_text("0")
+        expect(find("#light-time")).to_contain_text("6s")
+        game.click('[data-act=pause]')
+        save = page.evaluate("JSON.parse(localStorage.getItem('project10086.run'))")
+        lights = [item for item in save["record"] if item["command"]["op"] == "light"]
+        assert len(lights) == 1 and lights[0]["command"]["site"] == 2 and lights[0]["tick"] == 490
+        print(f"{w}×{h} 场上仍有小兽时能点灯，波间保留萤火，第二波手势恢复，在原塔只确认一次。")
+
+
 def skill_during_guide(browser,url,root,w,h):
     with browser.new_context(viewport={"width":w,"height":h},has_touch=True) as context:
         context.add_init_script(FRAMES)
@@ -266,5 +311,7 @@ if __name__=='__main__':
         assert not failures,failures
         explore(browser,url,out,390,844)
         slow_clock(browser,url,out)
+        for size in [(1366, 768), (360, 780), (568, 320), (320, 320)]:
+            wait_for_wave(browser, url, out, *size)
         for size in [(412,412), (320,568)]:
             skill_during_guide(browser,url,out,*size)
