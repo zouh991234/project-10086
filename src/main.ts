@@ -3,13 +3,17 @@ import './ui/battle.css'
 import './ui/panels.css'
 import { Sound } from './audio/sound'
 import { LEVELS } from './core/content'
+import { openingOf } from './core/opening'
 import type { TowerKind } from './core/types'
 import { ArtLibrary, battleArt } from './platform/images'
 import { Progress } from './storage/profile'
+import { Checkpoints } from './storage/checkpoint'
 import {
   audioPanel,
   forecast,
   guide,
+  homecoming,
+  newBattlePrompt,
   nextLevel,
   settlement,
   stageSelect,
@@ -31,16 +35,56 @@ const progress = new Progress({
   setItem: (key, value) => localStorage.setItem(key, value),
 })
 sound.configure(progress.profile.settings)
+const checkpoints = new Checkpoints({
+  getItem: (key) => localStorage.getItem(key),
+  setItem: (key, value) => localStorage.setItem(key, value),
+  removeItem: (key) => localStorage.removeItem(key),
+})
+let saved: ReturnType<Checkpoints['load']>
 let session: Session | undefined
 let index = 0
 let loading = false
 let modal = ''
 let beforeDialog: HTMLElement | null = null
+let forecastScroll = 0
+
+function saveFeedback() {
+  const paper = panel.querySelector('.paper')
+  if (!paper) return
+  const current = paper.querySelector('.save-warning')
+  const message = progress.warning || checkpoints.warning
+  if (!message) {
+    current?.remove()
+    return
+  }
+  const warning = current ?? document.createElement('p')
+  warning.className = 'save-warning'
+  warning.setAttribute('role', 'alert')
+  warning.textContent = message
+  if (modal === 'result' && session?.game.phase === 'won' && progress.canRetryWin) {
+    const retry = document.createElement('button')
+    retry.dataset.act = 'retry-save'
+    retry.className = 'wood'
+    retry.textContent = '重试保存'
+    warning.append(retry)
+  }
+  if (!current) paper.prepend(warning)
+}
+
+function showOfflineStatus() {
+  const message = panel.querySelector<HTMLElement>('#offline-status')
+  if (!message) return
+  message.textContent = document.documentElement.dataset.offline ?? ''
+  message.hidden = !message.textContent
+}
+document.addEventListener('offline-status', showOfflineStatus)
 
 function show(content: string, kind: string) {
   if (!panel.open) beforeDialog = document.activeElement as HTMLElement
   modal = kind
   panel.innerHTML = content
+  if (kind === 'result' || kind === 'settings' || kind === 'pause') saveFeedback()
+  if (kind === 'settings') showOfflineStatus()
   if (!panel.open) panel.showModal()
   const initial = panel.querySelector<HTMLElement>(
     'button[aria-pressed="true"].tab, .menu-row .primary, .middle, .level.current, .close',
@@ -49,6 +93,30 @@ function show(content: string, kind: string) {
   const paper = panel.querySelector('.paper')
   if (paper) paper.scrollTop = 0
   if (kind === 'levels') panel.querySelector('.level.current')?.scrollIntoView({ block: 'nearest' })
+}
+
+function openForecast() {
+  if (!session) return
+  if (modal !== 'forecast') forecastScroll = 0
+  session.pause()
+  const state = session.game
+  const first = state.phase === 'active' ? state.wave - 1 : state.wave
+  show(forecast(state.level, Math.max(0, first), banner() === 'portrait'), 'forecast')
+  const paper = panel.querySelector('.paper')
+  if (!paper) return
+  // resize 发生时旧容器也已经重排，必须在滚动时保留阅读位置。
+  const width = innerWidth,
+    height = innerHeight
+  paper.scrollTop = forecastScroll * (paper.scrollHeight - paper.clientHeight)
+  paper.addEventListener(
+    'scroll',
+    () => {
+      if (width !== innerWidth || height !== innerHeight || !paper.isConnected) return
+      const range = paper.scrollHeight - paper.clientHeight
+      if (range > 0) forecastScroll = Math.min(1, Math.max(0, paper.scrollTop / range))
+    },
+    { passive: true },
+  )
 }
 
 function clearModal() {
@@ -60,7 +128,7 @@ function clearModal() {
 }
 
 function close() {
-  if (modal === 'result') {
+  if (modal === 'result' || (modal === 'ending' && session)) {
     void home()
     return
   }
@@ -82,6 +150,7 @@ function banner() {
 }
 
 function reset() {
+  if (session?.game.phase === 'won' && progress.canRetryWin) session.saveVictory()
   clearModal()
   session?.dispose()
   session = undefined
@@ -98,12 +167,14 @@ async function home() {
   try {
     const bg = banner()
     await art.load(bg, 'title', 'tokens')
+    progress.refreshScores()
+    saved = checkpoints.load((level) => unlocked(LEVELS.indexOf(level), progress.profile))
     cover.style.backgroundImage = `url("./art/${bg}.webp")`
     game.className = 'camp'
-    ui.innerHTML = titleScreen(progress.profile)
+    ui.innerHTML = titleScreen(progress.profile, saved?.game)
     sound.music('menu')
-    if (progress.warning) notice(progress.warning, true, 4500)
-    const ahead = battleArt(LEVELS[nextLevel(progress.profile)])
+    if (progress.warning || checkpoints.warning) notice(progress.warning || checkpoints.warning, true, 4500)
+    const ahead = battleArt(saved?.game.level ?? LEVELS[nextLevel(progress.profile)])
     art.keep([bg, 'title', ...ahead])
     void art.load(...ahead).catch((e: Error) => console.warn(e.message))
   } catch (e) {
@@ -113,7 +184,7 @@ async function home() {
   }
 }
 
-async function play(i: number) {
+async function play(i: number, restore?: ReturnType<Checkpoints['load']>) {
   if (loading || !LEVELS[i] || !unlocked(i, progress.profile)) return
   loading = true
   reset()
@@ -126,12 +197,20 @@ async function play(i: number) {
     field.hidden = false
     game.className = 'playing'
     cover.style.backgroundImage = `url("./art/${level.map}.webp")`
-    session = new Session(level, art.pictures, sound, progress, () => {
-      if (!session) return
-      notice('')
-      show(settlement(session.game, index), 'result')
-      if (progress.warning) notice(progress.warning, true, 4200)
-    })
+    session = new Session(
+      level,
+      art.pictures,
+      sound,
+      progress,
+      checkpoints,
+      () => {
+        if (!session) return
+        notice('')
+        show(settlement(session.game, index), 'result')
+      },
+      restore,
+    )
+    saved = undefined
     if (document.hidden) pause()
   } catch (error) {
     field.hidden = true
@@ -141,19 +220,40 @@ async function play(i: number) {
   }
 }
 
+function canSaveRun() {
+  return session?.game.phase !== 'ready' && !progress.pendingWin && !checkpoints.warning
+}
+
 function pause() {
   if (!session || panel.open) return
   session.pause()
-  show(audioPanel(progress.profile.settings, true), 'pause')
+  show(audioPanel(progress.profile.settings, true, canSaveRun()), 'pause')
 }
 
 function changeTrack(id: 'music' | 'sfx') {
   const settings = progress.profile.settings
   settings[id] = !settings[id]
-  sound.configure(settings)
   progress.save()
-  show(audioPanel(settings, modal === 'pause'), modal)
+  sound.configure(settings)
+  show(audioPanel(settings, modal === 'pause', canSaveRun()), modal)
   panel.querySelector<HTMLButtonElement>(`[data-act="toggle-${id}"]`)?.focus({ preventScroll: true })
+}
+
+// 鼠标移入、键盘聚焦或手指按住均可预看，只在 click 时购买。
+for (const name of ['pointerover', 'pointerdown', 'focusin', 'pointerout', 'pointercancel', 'focusout']) {
+  ui.addEventListener(name, (event) => {
+    const card = (event.target as Element).closest<HTMLButtonElement>('button[data-kind]')
+    if (!card || !session) return
+    const leaving = name === 'pointerout' || name === 'focusout' || name === 'pointercancel'
+    if (
+      leaving &&
+      event instanceof PointerEvent &&
+      event.relatedTarget instanceof Node &&
+      card.contains(event.relatedTarget)
+    )
+      return
+    session.previewTower(leaving ? undefined : (card.dataset.kind as TowerKind))
+  })
 }
 
 game.addEventListener('click', (event) => {
@@ -165,12 +265,17 @@ game.addEventListener('click', (event) => {
   if (!session || panel.open) sound.cue('tap')
   switch (act) {
     case 'start':
-      return void play(nextLevel(progress.profile))
+      return saved
+        ? void play(LEVELS.indexOf(saved.game.level), saved)
+        : void play(nextLevel(progress.profile))
     case 'levels':
       return show(stageSelect(progress.profile), 'levels')
     case 'guide':
       return show(guide(tab ?? 'how'), 'guide')
     case 'stage':
+      if (saved) return show(newBattlePrompt(saved.game, Number(control.dataset.index)), 'switch')
+      return void play(Number(control.dataset.index))
+    case 'fresh':
       return void play(Number(control.dataset.index))
     case 'settings':
       return show(audioPanel(progress.profile.settings, false), 'settings')
@@ -180,9 +285,30 @@ game.addEventListener('click', (event) => {
       return changeTrack('sfx')
     case 'home':
       return void home()
+    case 'ending': {
+      const last = LEVELS[LEVELS.length - 1]
+      if (!progress.profile.stars[last.id]) return
+      show(homecoming(progress.profile), 'ending')
+      sound.music('menu')
+      return
+    }
     case 'close':
       return close()
+    case 'reuse': {
+      if (session?.game.phase !== 'lost') return
+      const layout = openingOf(session.game)
+      if (layout) return void play(index, { game: layout, speed: 1 })
+      return
+    }
+    case 'retry-save':
+      if (modal !== 'result' || !progress.canRetryWin || !session) return
+      session.saveVictory()
+      saveFeedback()
+      panel.querySelector<HTMLButtonElement>('[data-act=retry-save], .outcome .primary')?.focus()
+      return
     case 'retry':
+      if (!progress.pendingWin && (session?.game.phase === 'active' || session?.game.phase === 'break'))
+        checkpoints.clear()
       return void play(index)
     case 'next':
       return void play(index + 1)
@@ -191,13 +317,7 @@ game.addEventListener('click', (event) => {
     case 'reload':
       return location.reload()
     case 'forecast':
-      if (session) {
-        session.pause()
-        const state = session.game
-        const first = state.phase === 'active' ? state.wave - 1 : state.wave
-        show(forecast(state.level, Math.max(0, first)), 'forecast')
-      }
-      return
+      return openForecast()
     case 'site':
       return session?.site(Number(site))
     default:
@@ -214,8 +334,9 @@ panel.addEventListener('input', (event) => {
   const out = slider.nextElementSibling
   if (out) out.textContent = `${slider.value}%`
   sound.unlock()
-  sound.configure(settings)
   progress.save()
+  sound.configure(settings)
+  saveFeedback()
 })
 panel.addEventListener('change', () => sound.cue('focus'))
 panel.addEventListener('cancel', (event) => {
@@ -249,14 +370,28 @@ window.addEventListener('keydown', (e) => {
   sound.unlock()
   if (!session) return
   if (e.key === 'Escape') {
-    if (document.querySelector('.manage,.sell-prompt,.build-card[aria-pressed=true]')) session.deselect()
+    // 同一按键的浏览器默认动作会立即取消刚打开的原生 dialog。
+    e.preventDefault()
+    if (session.hasSelection()) session.deselect()
     else pause()
+    return
+  }
+  if (e.key.startsWith('Arrow')) {
+    e.preventDefault()
+    session.navigate(e.key)
+    return
   }
   if (e.code === 'Space' && !(e.target instanceof HTMLButtonElement)) {
     e.preventDefault()
     pause()
   }
   if (e.key === 'x' || e.key === 'X') session.action('speed')
+  if (e.code === 'KeyU') session.action('upgrade')
+  if (e.code === 'KeyQ') session.action('cycle')
+  if (e.code === 'KeyL') session.action('light')
+  if (e.code === 'KeyB') session.action('boss')
+  if (e.code === 'KeyC') session.action('unfocus')
+  if (e.code === 'KeyV') return openForecast()
   if (e.key === 'Enter' && !(e.target instanceof HTMLButtonElement) && session.game.phase !== 'active')
     session.action('launch')
   const kind = session.game.level.available[Number(e.key) - 1]
@@ -278,8 +413,10 @@ window.addEventListener('blur', () => {
   if (session?.game.phase === 'active' || session?.game.phase === 'break') pause()
 })
 window.addEventListener('resize', () => {
-  if (session) session.resize()
-  else if (!loading) cover.style.backgroundImage = `url("./art/${banner()}.webp")`
+  if (session) {
+    session.resize()
+    if (modal === 'forecast') openForecast()
+  } else if (!loading) cover.style.backgroundImage = `url("./art/${banner()}.webp")`
 })
 
 void home()

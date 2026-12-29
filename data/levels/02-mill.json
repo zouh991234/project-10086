@@ -3,7 +3,7 @@
   "name": "风车麦丘",
   "theme": "晨光森林",
   "map": "mill",
-  "objective": "用棘羽矢守长坡，第五波起兼顾下方木门",
+  "objective": "用棘羽矢守长坡，第五波起留意第二扇木门",
   "difficulty": 2,
   "gold": 210,
   "hearts": 10,
@@ -121,7 +121,7 @@
       ]
     },
     {
-      "title": "下方木门开了",
+      "title": "第二扇木门开了",
       "groups": [
         { "kind": "turtle", "count": 2, "at": 0, "gap": 85, "path": 0 },
         { "kind": "puff", "count": 6, "at": 60, "gap": 22, "path": 0 },

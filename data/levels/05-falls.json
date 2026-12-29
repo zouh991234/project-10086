@@ -118,7 +118,7 @@
   ],
   "waves": [
     {
-      "title": "枫洞在右边",
+      "title": "枫洞里有动静",
       "groups": [
         { "kind": "puff", "count": 6, "at": 0, "gap": 34, "path": 0 },
         { "kind": "snail", "count": 2, "at": 57, "gap": 91, "path": 0 }

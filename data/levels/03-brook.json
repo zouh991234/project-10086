@@ -150,7 +150,7 @@
   ],
   "waves": [
     {
-      "title": "上桥先行，下桥随后",
+      "title": "两座桥先后来客",
       "groups": [
         { "kind": "puff", "count": 3, "at": 0, "gap": 55, "path": 0 },
         { "kind": "puff", "count": 3, "at": 81, "gap": 55, "path": 1 }
@@ -172,7 +172,7 @@
       ]
     },
     {
-      "title": "上下桥换队",
+      "title": "两座桥交换队伍",
       "groups": [
         { "kind": "snail", "count": 3, "at": 0, "gap": 56, "path": 0 },
         { "kind": "fox", "count": 5, "at": 63, "gap": 20, "path": 1 },

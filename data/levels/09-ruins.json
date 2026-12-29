@@ -113,7 +113,7 @@
   "available": ["volt", "wax", "bell"],
   "waves": [
     {
-      "title": "上路追星，下路紧跟",
+      "title": "两路追星",
       "groups": [
         { "kind": "puff", "count": 4, "at": 0, "gap": 36, "path": 0 },
         { "kind": "puff", "count": 4, "at": 51, "gap": 36, "path": 1 }

@@ -1,8 +1,10 @@
 import { ENEMIES, LEVELS, TOWERS } from '../core/content'
+import { openingOf } from '../core/opening'
 import { HZ, type Combat, type EnemyKind, type Level, type TowerKind } from '../core/types'
 import { towerArt } from '../rendering/atlas'
 import type { Profile, Settings } from '../storage/profile'
 import { icon, pic, stars } from './icons'
+import { waveRoster } from './waves'
 
 export function unlocked(index: number, profile: Profile) {
   return index === 0 || (profile.stars[LEVELS[index - 1].id] ?? 0) > 0
@@ -15,17 +17,18 @@ export function nextLevel(profile: Profile) {
   return imperfect < 0 ? LEVELS.length - 1 : imperfect
 }
 
-export function titleScreen(profile: Profile) {
+export function titleScreen(profile: Profile, run?: Combat) {
   const returning = LEVELS.some((level) => profile.stars[level.id])
   const medal = LEVELS.reduce((total, level) => total + (profile.stars[level.id] ?? 0), 0)
   return `<div class="home enter">
     <div class="home-options">
+      ${profile.stars[LEVELS.at(-1)?.id ?? ''] ? `<button class="medallion memory" data-act="ending" aria-label="纪念画 · 星灯归林">${pic('star')}</button>` : ''}
       <button class="medallion" data-act="settings" aria-label="声音设置">${pic('gear')}</button>
     </div>
     <div class="title-group">
       <h1><img src="./art/title.webp" alt="芽灯小队" draggable="false" /></h1>
       <nav class="main-actions" aria-label="营地">
-        <button class="primary start" data-act="start">${icon('play')}<span>${medal === 3 * LEVELS.length ? '重温终章' : returning ? '继续守护' : '开始守护'}</span></button>
+        <button class="primary start" data-act="start">${icon('play')}<span>${run ? `继续第 ${run.wave} 波<small>${run.level.name} · 剩余 ${run.hearts} 点灯火</small>` : medal === 3 * LEVELS.length ? '重温终章' : returning ? '继续守护' : '开始守护'}</span></button>
         <div class="home-links">
           <button data-act="levels" class="wood">${pic('map')}<span>选关</span>${returning ? `<b class="camp-stars">${pic('star')}${medal}/${3 * LEVELS.length}</b>` : ''}</button>
           <button data-act="guide" class="wood">${pic('book')}<span>图鉴</span></button>
@@ -45,6 +48,22 @@ export function frame(title: string, body: string, close = 'close', extra = '') 
     <h2 id="panel-title">${title}</h2>
     <button class="close medallion" data-act="${close}" aria-label="关闭">${icon('close')}</button>
     <div class="paper">${body}</div>
+  </section>`
+}
+
+export function homecoming(profile: Profile) {
+  const medals = LEVELS.reduce((n, level) => n + (profile.stars[level.id] ?? 0), 0)
+  const all = medals === LEVELS.length * 3
+  return `<section class="keepsake">
+    <img class="postcard" src="./art/homecoming.webp" alt="栗栗举起星灯，小兽们围在身旁，古树开满了金色的花。" />
+    <div class="motes" aria-hidden="true">${Array.from({ length: 14 }, (_, i) => `<i style="--k:${i};left:${(i * 31) % 97}%;top:${(i * 43) % 72}%"></i>`).join('')}</div>
+    <div class="postcard-text">
+      <h2 id="panel-title">星灯归林</h2>
+      <p>栗栗把星灯举过头顶。<br>整座森林，一朵一朵地亮了。</p>
+      <div class="medal-count">${pic('star')} ${medals} / ${LEVELS.length * 3} ${all ? ' · 满星守护' : ''}</div>
+      <button class="primary middle" data-act="home">${icon('home')}回营地</button>
+    </div>
+    <button class="close medallion" data-act="close" aria-label="关闭">${icon('close')}</button>
   </section>`
 }
 
@@ -117,6 +136,8 @@ export function guide(section: string) {
       <article class="catalog">${pic('crystal')}<div><h3>点蜜晶，换金币和新塔位</h3><p>开波后，附近的塔会优先打你点的目标。再点一次取消，也可以点敌人集火。</p></div></article>
       <article class="catalog">${pic('spark')}<div><h3>用萤火点亮一片塔</h3><p>一颗蜜晶给一枚萤火。选塔后看金线，点灯让它和最多两座近邻以双倍射速攻击 6 秒。</p></div></article>
       <article class="catalog">${pic('hero')}<div><h3>守住栗栗的星灯</h3><p>通过所有波次得一星，星灯无伤、清光蜜晶各加一星。通关就能往前走。</p></div></article>`
+    body += `<article class="catalog">${pic('crown')}<div><h3>瞄准拥挤的路口</h3><p>点首领提示直接集火。准星按钮优先找出露珠医，再点可切换目标。点血量旁的叉取消。按住塔卡可先看射程。</p></div></article>
+      <article class="catalog keyboard-help">${pic('pennant')}<div><h3>键盘操作</h3><p>方向键找塔位，回车选中，数字 1 至 3 选塔。U 升级，L 点灯，B 集火首领，Q 切换目标，C 取消集火。V 看预告，X 调倍速，Esc 取消或暂停。</p></div></article>`
   }
   return frame('森林图鉴', header + body, 'close', 'guide wide')
 }
@@ -130,33 +151,42 @@ function audioRow(s: Settings, id: 'music' | 'sfx', label: string) {
   </div>`
 }
 
-export function audioPanel(settings: Settings, paused: boolean) {
+export function newBattlePrompt(run: Combat, next: number) {
+  return frame(
+    '还有一局在进行',
+    `<p>已保留「${run.level.name}」第 ${run.wave} 波。重开「${LEVELS[next].name}」并出怪后，会替换这份进度。</p>
+    <div class="menu-row"><button class="wood" data-act="fresh" data-index="${next}">重新布阵</button>
+    <button class="primary" data-act="start">继续旧局</button></div>`,
+    'levels',
+  )
+}
+
+export function audioPanel(settings: Settings, paused: boolean, saved = false) {
   const sliders = audioRow(settings, 'music', '音乐') + audioRow(settings, 'sfx', '音效')
   return frame(
     paused ? '休息一下' : '声音设置',
     `<div class="sliders">${sliders}</div>
     ${
       paused
-        ? `<div class="menu-row"><button class="wood" data-act="home">${icon('home')} 回营地</button>
+        ? `<div class="menu-row"><button class="wood" data-act="home">${icon('home')} ${saved ? '保存回营' : '回营地'}</button>
       <button class="wood" data-act="retry">${icon('replay')} 重新挑战</button></div>`
-        : ''
+        : '<p id="offline-status" role="status" hidden></p>'
     }
     <button class="primary middle" data-act="close">${icon(paused ? 'play' : 'check')}${paused ? '继续游戏' : '完成'}</button>`,
   )
 }
 
-export function forecast(level: Level, first: number) {
+export function forecast(level: Level, first: number, vertical = false) {
   return frame(
     '来袭预告',
     `<div class="forecasts">${level.waves
       .slice(first)
       .map((wave, i) => {
-        const counts = new Map<EnemyKind, number>()
-        for (const g of wave.groups) counts.set(g.kind, (counts.get(g.kind) ?? 0) + g.count)
-        return `<article><h3>第 ${i + 1 + first} 波 <em>${wave.title}</em></h3><div>${Array.from(counts)
+        const enemies = waveRoster(level, wave, vertical)
+        return `<article><h3>第 ${i + 1 + first} 波 <em>${wave.title}</em></h3><div>${enemies
           .map(
-            ([kind, n]) =>
-              `<span>${pic(kind)}<span>${ENEMIES[kind].name} × ${n}<small>${ENEMIES[kind].trait}</small></span></span>`,
+            ({ kind, count, gate }) =>
+              `<span>${pic(kind)}<span>${ENEMIES[kind].name} × ${count}<small>${gate ? `<b>${gate}</b> · ` : ''}${ENEMIES[kind].trait}</small></span></span>`,
           )
           .join('')}</div></article>`
       })
@@ -168,6 +198,7 @@ export function forecast(level: Level, first: number) {
 
 export function settlement(game: Combat, index: number) {
   const win = game.phase === 'won'
+  const reuse = !win && !!openingOf(game)
   const total = game.level.sites.filter((site) => site.crystal).length
   const missed = game.stats.lastLeak
   const conditions = [
@@ -175,7 +206,7 @@ export function settlement(game: Combat, index: number) {
     [game.hearts === game.level.hearts, '星灯无伤'],
     [game.crystals.length === 0, '清光蜜晶'],
   ] as const
-  const failure = advice(game.level, missed)
+  const failure = advice(game, missed)
   return frame(
     win ? '守护成功' : '星灯熄灭了',
     `
@@ -183,7 +214,7 @@ export function settlement(game: Combat, index: number) {
       ${win ? stars(game.stars) : ''}
       <div class="result-art">${pic(win ? 'happy' : 'worried')}
         <div> <h3>${game.level.name}</h3>
-        ${win && index === LEVELS.length - 1 ? '<p class="ending">星灯到家了，古树长出了新芽。</p>' : ''}
+        ${win && index === LEVELS.length - 1 ? '<p class="ending">栗栗把星灯送到了古树下。</p>' : ''}
         ${
           win
             ? conditions
@@ -198,7 +229,13 @@ export function settlement(game: Combat, index: number) {
       </div>
       <div class="results"><span>${pic('heart')} ${game.hearts}/${game.level.hearts}</span><span>${pic('crystal')} ${game.stats.cleared}/${total}</span><span>${pic('puff')} 拦下 ${game.stats.kills} 只</span></div>
       <div class="menu-row"><button class="wood" data-act="home">${icon('home')}回营地</button>
-      ${win && index + 1 < LEVELS.length ? `<button class="wood" data-act="retry">${icon('replay')}再试</button><button class="primary" data-act="next">下一关 ${icon('arrow')}</button>` : `<button class="primary" data-act="retry">${icon('replay')}重新挑战</button>`}
+      ${
+        win
+          ? `<button class="wood" data-act="retry">${icon('replay')}再试</button>${index + 1 < LEVELS.length ? `<button class="primary" data-act="next">下一关 ${icon('arrow')}</button>` : `<button class="primary" data-act="ending">点亮古树${icon('arrow')}</button>`}`
+          : reuse
+            ? `<button class="wood" data-act="retry">重新布阵</button><button class="primary" data-act="reuse">${icon('replay')}沿用开局</button>`
+            : `<button class="primary" data-act="retry">${icon('replay')}重新挑战</button>`
+      }
       </div>
     </div>`,
     'home',
@@ -206,7 +243,8 @@ export function settlement(game: Combat, index: number) {
   )
 }
 
-function advice(level: Level, missed: EnemyKind | null) {
+function advice(game: Combat, missed: EnemyKind | null) {
+  const { level } = game
   const has = (kind: TowerKind) => level.available.includes(kind)
   switch (missed) {
     case 'fox':
@@ -228,6 +266,11 @@ function advice(level: Level, missed: EnemyKind | null) {
     case 'bud':
       return '小菇分裂后还要拦一次，给后半程留一组塔。'
     case 'turtle':
+      if (has('nut')) {
+        if (game.towers.some((t) => t.kind === 'nut' && t.grade === 3))
+          return '龟群挤到弯道时，给爆栗炮点灯，多炸几轮。'
+        return '岩甲龟扎堆时最怕爆炸。在回弯处把爆栗炮升到三级。'
+      }
       return has('pod')
         ? '把弯道的豆荚升到三级，多打几轮岩甲龟。'
         : '岩甲龟血厚，尽早集火，在弯道点灯追击。'

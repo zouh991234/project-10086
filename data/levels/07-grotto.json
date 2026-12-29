@@ -3,7 +3,7 @@
   "name": "晶芽石窟",
   "theme": "月露菌林",
   "map": "grotto",
-  "objective": "在左峰下敲开蜜晶，搭风车苔帮邻塔击破螯盾",
+  "objective": "在第一道弯敲开蜜晶，搭风车苔给邻塔加速",
   "difficulty": 7,
   "gold": 270,
   "hearts": 10,
@@ -94,7 +94,7 @@
   "available": ["nut", "pod", "fan"],
   "waves": [
     {
-      "title": "脚步翻过左峰",
+      "title": "脚步翻过第一座山",
       "groups": [
         { "kind": "puff", "count": 7, "at": 0, "gap": 30, "path": 0 },
         { "kind": "fox", "count": 3, "at": 104, "gap": 25, "path": 0 }

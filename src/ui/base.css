@@ -95,7 +95,7 @@ button:not(:disabled):active {
 }
 #game {
   height: 100dvh;
-  overflow: hidden;
+  overflow: clip;
   isolation: isolate;
   user-select: none;
   -webkit-user-select: none;
@@ -108,7 +108,6 @@ button:not(:disabled):active {
 }
 #game.playing #cover {
   filter: blur(20px) brightness(0.58);
-  transform: scale(1.1);
 }
 #world {
   touch-action: none;
@@ -259,9 +258,13 @@ button:not(:disabled):active {
 }
 .home-options {
   display: flex;
+  gap: min(2vw, 1em);
   position: absolute;
   right: max(2.8vw, var(--right));
   top: max(3.5vh, var(--top));
+}
+.home-options .memory {
+  background: linear-gradient(#69c6dd, #2975a4);
 }
 .title-group {
   position: absolute;
@@ -315,6 +318,13 @@ h1 img {
   stroke: #81410b;
   stroke-width: 1.8;
   filter: drop-shadow(0 3px #bd660d);
+}
+.start small {
+  display: block;
+  font-size: clamp(12px, 0.45em, 18px);
+  -webkit-text-stroke: 0;
+  margin-top: 0.15em;
+  color: #703610;
 }
 .home-links {
   display: flex;

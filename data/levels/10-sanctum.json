@@ -157,7 +157,7 @@
       ]
     },
     {
-      "title": "下路来籽，上路来螯",
+      "title": "籽团先来，玻璃螯随后",
       "groups": [
         { "kind": "seed", "count": 12, "at": 0, "gap": 7, "path": 2 },
         { "kind": "crab", "count": 3, "at": 105, "gap": 78, "path": 0 },
@@ -190,7 +190,7 @@
       ]
     },
     {
-      "title": "上下两路齐冲",
+      "title": "两侧齐冲",
       "groups": [
         { "kind": "turtle", "count": 5, "at": 0, "gap": 48, "path": 1 },
         { "kind": "mole", "count": 5, "at": 66, "gap": 36, "path": 0 },
@@ -230,7 +230,7 @@
       ]
     },
     {
-      "title": "月冠蛾王从上路来",
+      "title": "月冠蛾王现身",
       "groups": [
         { "kind": "snail", "count": 4, "at": 0, "gap": 47, "path": 1 },
         { "kind": "moth", "count": 1, "at": 47, "gap": 1, "path": 0 },

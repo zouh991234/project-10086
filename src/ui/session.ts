@@ -2,13 +2,16 @@ import type { Sound } from '../audio/sound'
 import { Battle } from '../core/battle'
 import { FixedClock } from '../core/clock'
 import { TOWERS } from '../core/content'
+import { pickTarget, nextTarget } from '../rendering/hit'
 import { type Command, type Level, type Point, type TowerKind, isBoss } from '../core/types'
 import type { Pictures } from '../rendering/atlas'
 import { Board, paintTerrain, type Preview } from '../rendering/board'
 import { Effects } from '../rendering/effects'
 import { Viewport } from '../rendering/viewport'
 import type { Progress } from '../storage/profile'
+import type { Checkpoints } from '../storage/checkpoint'
 import { Hud, hud } from './hud'
+import { waveCue } from './waves'
 
 const blank = (): Preview => ({ site: null, kind: null, lighting: false })
 const reduced = window.matchMedia('(prefers-reduced-motion: reduce)')
@@ -56,20 +59,29 @@ export class Session {
   private cash = { x: 0, y: 0 }
   private lastHud = ''
   private ended = false
+  private savedTick = 0
+  private lastDraw = 0
+  private lastPhase = ''
+  private keyboardSite: number | null = null
 
   constructor(
     level: Level,
     private readonly art: Pictures,
     private readonly sound: Sound,
     private readonly progress: Progress,
+    private readonly checkpoints: Checkpoints,
     private readonly finish: () => void,
+    resume?: { game: Battle; speed: 1 | 2 },
   ) {
-    this.game = new Battle(level)
+    this.game = resume?.game ?? new Battle(level)
+    this.speed = resume?.speed ?? 1
+    this.savedTick = this.game.tick
     this.board = new Board(level, art)
     ;(document.getElementById('ui') as HTMLElement).innerHTML = hud(level.name)
     this.resize()
     this.animation = requestAnimationFrame(this.frame)
-    sound.music('battle')
+    sound.setNight(level.theme === '月露菌林')
+    sound.music(this.game.enemies.some((e) => isBoss(e.kind)) ? 'boss' : 'battle')
   }
 
   resize() {
@@ -103,6 +115,7 @@ export class Session {
 
   private refresh() {
     this.hud.update(this.game, this.selection, this.v, this.speed, this.progress.profile.taught, this.sell)
+    this.lastDraw = 0
   }
 
   private draw() {
@@ -122,14 +135,17 @@ export class Session {
   }
 
   private frame = (now: number) => {
-    if (this.ended) return
+    if (this.ended || this.game.paused) return
     const delta = this.last ? Math.min(250, now - this.last) : 0
     this.last = now
     const game = this.game
-    if (!game.paused && !document.hidden) {
+    if (!document.hidden) {
       this.time += delta
       this.clock.advance(delta, this.speed, () => game.step())
       this.receive()
+      if ((game.phase === 'break' && this.lastPhase !== 'break') || game.tick - this.savedTick >= 300)
+        this.saveRun()
+      this.lastPhase = game.phase
       const signature = [
         game.wave,
         game.phase,
@@ -140,21 +156,47 @@ export class Session {
         game.focus ? game.tick : 0,
         Math.ceil(game.breakLeft / 30),
         game.enemies.find((e) => isBoss(e.kind))?.enraged,
+        this.selection.site !== null && game.sparks > 0
+          ? game.towers.map((t) => Number(t.litUntil > game.tick)).join('')
+          : '',
       ].join()
       if (signature !== this.lastHud) {
         this.refresh()
         this.lastHud = signature
       }
-      this.draw()
+      // 布阵时没有敌人，路线和眨眼只需每秒约 30 帧。实际操作会立即要求重画。
+      if (game.phase !== 'ready' || !this.lastDraw || now - this.lastDraw >= 32) {
+        this.draw()
+        this.lastDraw = now
+      }
       if (game.phase === 'won' || game.phase === 'lost') {
         this.ended = true
         this.sound.music('silent')
-        if (game.phase === 'won') this.progress.award(game.level.id, game.stars)
+        if (game.phase === 'won') this.saveVictory()
+        else if (!this.progress.pendingWin) this.checkpoints.clear()
         this.finish()
         return
       }
     }
     this.animation = requestAnimationFrame(this.frame)
+  }
+
+  saveVictory() {
+    if (this.game.phase !== 'won') return
+    this.progress.award(this.game.level.id, this.game.stars)
+    // 先写入通关星数。配额不足时，玩家还可以从最后一份战斗进度重试。
+    if (!this.progress.pendingWin) this.checkpoints.clear()
+    this.sound.configure(this.progress.profile.settings)
+  }
+
+  private saveRun() {
+    if (this.progress.pendingWin) return
+    if (this.game.phase !== 'active' && this.game.phase !== 'break') return
+    const before = this.checkpoints.warning
+    this.checkpoints.save(this.game, this.speed)
+    this.savedTick = this.game.tick
+    if (this.checkpoints.warning && before !== this.checkpoints.warning)
+      notice(this.checkpoints.warning, true, 4000)
   }
 
   private receive() {
@@ -165,11 +207,13 @@ export class Session {
       if (e.type === 'clear') notice(`蜜晶开了！  +${e.amount} 金   +1 萤火`)
       if (e.type === 'wave' && e.amount) {
         const wave = this.game.level.waves[e.amount - 1]
-        notice(`第 ${e.amount} 波　${wave.title}`, false, 1400)
+        notice(`第 ${e.amount} 波　${waveCue(this.game.level, wave, this.v.vertical)}`, false, 1600)
       }
       if (e.type === 'light' && !this.progress.profile.taught) {
         this.progress.profile.taught = true
         this.progress.save()
+        this.sound.configure(this.progress.profile.settings)
+        if (this.progress.warning) notice(this.progress.warning, true, 4200)
       }
     }
   }
@@ -204,12 +248,14 @@ export class Session {
     }
     notice('')
     this.receive()
+    if (cmd.op !== 'resume') this.saveRun()
     return true
   }
 
   pause() {
     if (this.ended || this.game.paused) return
     this.send({ op: 'pause' })
+    cancelAnimationFrame(this.animation)
     this.sound.cue('pause')
     this.sound.music('silent')
   }
@@ -219,6 +265,7 @@ export class Session {
     this.send({ op: 'resume' })
     this.last = 0
     this.clock.reset()
+    this.animation = requestAnimationFrame(this.frame)
     this.sound.music(this.game.enemies.some((e) => isBoss(e.kind)) ? 'boss' : 'battle')
     this.refresh()
   }
@@ -229,8 +276,49 @@ export class Session {
     this.refresh()
   }
 
+  hasSelection() {
+    const selection = this.selection
+    return selection.site !== null || selection.kind !== null || selection.lighting || this.sell
+  }
+
+  navigate(key: string) {
+    const spots = this.game.level.sites.map((p) => this.v.project(p))
+    const active = document.activeElement as HTMLElement
+    const current =
+      active.dataset.site !== undefined
+        ? Number(active.dataset.site)
+        : (this.selection.site ?? this.keyboardSite)
+    let next = current ?? (this.game.level.id === 'meadow' ? 2 : 0)
+    if (current !== null) {
+      const dx = key === 'ArrowLeft' ? -1 : key === 'ArrowRight' ? 1 : 0
+      const dy = key === 'ArrowUp' ? -1 : key === 'ArrowDown' ? 1 : 0
+      let closest = Infinity
+      for (const [i, spot] of spots.entries()) {
+        const x = spot.x - spots[current].x,
+          y = spot.y - spots[current].y
+        const forward = x * dx + y * dy
+        if (forward <= 0) continue
+        const score = forward + Math.abs(x * dy - y * dx) * 2
+        if (score < closest) {
+          closest = score
+          next = i
+        }
+      }
+    }
+    this.keyboardSite = next
+    document.querySelector<HTMLButtonElement>(`[data-site="${next}"]`)?.focus({ preventScroll: true })
+  }
+
   private build(site: number, kind: TowerKind) {
     if (this.send({ op: 'build', site, kind })) this.deselect()
+  }
+
+  previewTower(kind?: TowerKind) {
+    const { site } = this.selection
+    if (this.game.paused || site === null || this.game.towers.some((t) => t.site === site)) return
+    this.selection.hover = kind
+    this.refresh()
+    if (kind) this.draw()
   }
 
   site(index: number) {
@@ -238,6 +326,10 @@ export class Session {
     this.sell = false
     const tower = this.game.towers.find((t) => t.site === index)
     const crystal = this.game.crystals.find((b) => b.site === index)
+    if (this.selection.kind && (crystal || tower)) {
+      notice('请在空木台上建塔')
+      return
+    }
     if (this.selection.lighting && !tower) {
       notice('请点一座已经建好的塔')
       return
@@ -263,31 +355,15 @@ export class Session {
   hit(p: Point) {
     const game = this.game
     if (game.paused || this.ended) return
-    let proximity = Infinity
-    let site = -1
-    let enemy = -1
-    const u = this.v.scale
-    const target = this.v.unproject(p)
-    for (const [i, b] of game.level.sites.entries()) {
-      const built = game.towers.some((t) => t.site === i)
-      const crystal = game.crystals.some((k) => k.site === i)
-      const spot = this.v.project(b)
-      const d = Math.hypot(p.x - spot.x, p.y - spot.y + (built ? 29 : crystal ? 20 : 0) * u)
-      if (d < Math.max(23, u * (built ? 76 : 65)) && d < proximity) {
-        site = i
-        proximity = d
-      }
-    }
-    if (!this.selection.kind && !this.selection.lighting) {
-      for (const e of game.enemies) {
-        const spot = this.board.position(this.v, e, this.clock.fraction)
-        const d = Math.hypot(spot.x - p.x, spot.y - p.y - u * 24)
-        if (d < Math.max(23, (isBoss(e.kind) ? 80 : 52) * u) && d < proximity) {
-          enemy = e.id
-          proximity = d
-        }
-      }
-    }
+    const { site, enemy, blocked } = pickTarget(
+      game,
+      this.board,
+      this.v,
+      p,
+      this.selection,
+      this.clock.fraction,
+    )
+    if (blocked >= 0) return this.site(blocked)
     if (enemy >= 0) {
       if (this.send({ op: 'focus', target: { type: 'enemy', id: enemy } })) {
         this.sound.cue('focus')
@@ -295,6 +371,7 @@ export class Session {
       }
     } else if (site >= 0) this.site(site)
     else {
+      const target = this.v.unproject(p)
       const path = game.level.paths[0]
       const goal = path[path.length - 1]
       if (Math.hypot(goal.x - target.x, goal.y - target.y) < 96) notice('守住栗栗，别让星灯熄灭')
@@ -305,8 +382,30 @@ export class Session {
   action(name: string, kind?: TowerKind) {
     if (this.game.paused || this.ended) return
     const site = this.selection.site
+    if ((name === 'upgrade' || name === 'light') && !this.game.towers.some((t) => t.site === site)) return
     this.sound.cue('tap')
-    if (name === 'speed') this.speed = this.speed === 1 ? 2 : 1
+    if (name === 'cycle') {
+      const target = nextTarget(this.game)
+      if (!target) return notice('等小兽进入射程再集火')
+      if (this.game.focus?.type === 'enemy' && this.game.focus.id === target.id)
+        return notice('射程里只有这一只')
+      if (this.send({ op: 'focus', target: { type: 'enemy', id: target.id } })) this.deselect()
+      return
+    }
+    if (name === 'boss') {
+      const boss = this.game.enemies.find((e) => isBoss(e.kind))
+      if (boss && this.send({ op: 'focus', target: { type: 'enemy', id: boss.id } })) this.deselect()
+      return
+    }
+    if (name === 'unfocus') {
+      if (!this.game.focus) return
+      if (this.send({ op: 'focus', target: null })) this.deselect()
+      return
+    }
+    if (name === 'speed') {
+      this.speed = this.speed === 1 ? 2 : 1
+      this.saveRun()
+    }
     if (name === 'launch') {
       if (this.send({ op: 'launch' })) this.deselect()
     }

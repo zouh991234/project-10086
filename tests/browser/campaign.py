@@ -216,7 +216,7 @@ class Campaign(Meadow):
                         raise AssertionError(f"第 {tick} 步已结算，仍有指令 {event}")
                     break
                 if picture:
-                    self.page.screenshot(path=f"{prefix}-{picture}.png", animations="disabled")
+                    self.page.screenshot(path=f"{prefix}-{picture}.png", animations="disabled", timeout=20000)
                     pictures.add(picture)
             if event:
                 try:
@@ -229,7 +229,26 @@ class Campaign(Meadow):
         expect(self.find(".criterion.pass")).to_have_count(plan.stars)
         if "first" not in pictures or (plan.waves > 1 and "last" not in pictures):
             raise AssertionError(f"{plan.name} 首波或尾波未截到战斗画面")
-        self.page.screenshot(path=f"{prefix}-result.png", animations="disabled")
+        self.page.screenshot(path=f"{prefix}-result.png", animations="disabled", timeout=20000)
+
+    def ending(self, plans: list[Plan], prefix: Path) -> None:
+        self.click(".outcome [data-act=ending]")
+        expect(self.find("#panel-title")).to_have_text("星灯归林")
+        # 战斗在结算后停止派发受控帧，不能再用 rAF 轮询异步图片。
+        self.page.wait_for_function(
+            "() => document.querySelector('img.postcard')?.naturalWidth > 0", polling=50
+        )
+        earned, total = sum(plan.stars for plan in plans), 3 * len(plans)
+        expect(self.find(".medal-count")).to_contain_text(f"{earned} / {total}")
+        if earned == total:
+            expect(self.find(".medal-count")).to_contain_text("满星守护")
+        self.page.screenshot(path=f"{prefix}-ending.png", animations="disabled", timeout=20000)
+        self.click(".keepsake [data-act=home]")
+        expect(self.find(".camp-stars")).to_contain_text(f"{earned}/{total}")
+        self.click(".home [data-act=ending]")
+        expect(self.find("#panel-title")).to_have_text("星灯归林")
+        self.click(".keepsake .close")
+        expect(self.find("#panel")).to_be_hidden()
 
 
 def run(browser: Browser, url: str, plans: list[Plan], *, touch: bool) -> None:
@@ -258,8 +277,11 @@ def run(browser: Browser, url: str, plans: list[Plan], *, touch: bool) -> None:
                 expect(game.find("#launch")).to_have_text("开始战斗")
             else:
                 expect(game.find(".outcome [data-act=next]")).to_have_count(0)
+                game.ending(plans, prefix)
             page.reload(wait_until="networkidle")
             game.open_stages(plans, index + 1)
+            if index + 1 == len(plans):
+                page.screenshot(path=f"{prefix}-stages.png", animations="disabled", timeout=20000)
             if errors:
                 raise AssertionError(errors)
             print(f"{label} {index + 1}/{len(plans)} {plan.name} {plan.stars} 星，重载后进度已核对")

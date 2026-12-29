@@ -16,6 +16,13 @@ FIRST = '[data-act="stage"][data-index="0"]'
 
 
 class StaticFiles(SimpleHTTPRequestHandler):
+    def copyfile(self, source, outputfile):
+        try:
+            super().copyfile(source, outputfile)
+        except (ConnectionAbortedError, ConnectionResetError, BrokenPipeError):
+            # 重载和关闭页面会取消尚未用到的预读。仍记录具体资源，缺图由页面断言检出。
+            print(f"浏览器中止传输 {self.path}", file=sys.stderr)
+
     def log_request(self, code: int | str = "-", size: int | str = "-") -> None:
         if isinstance(code, int) and code >= 400:
             super().log_request(code, size)
@@ -124,8 +131,18 @@ class Meadow:
         expect(self.find("#charge")).to_have_text("1")
         expect(self.find("#cash")).to_have_text("135")
         self.leave()
+        expect(self.find(".home [data-act=start]")).to_contain_text("继续第 1 波")
+        self.page.reload(wait_until="networkidle")
+        self.click(".home [data-act=start]")
+        expect(self.find("#charge")).to_have_text("1")
+        expect(self.find("#speed")).to_have_text("2×")
+        expect(self.find('[data-site="2"]')).to_have_attribute("aria-label", "3 号豆荚连射 1 级")
+        self.click("[data-act=pause]")
+        self.click("[data-act=retry]")
+        expect(self.find("#cash")).to_have_text("180")
+        self.leave()
         self.page.set_viewport_size({"width": 390, "height": 844})
-        print("390x844 转 844x390 触屏，资源失败重试、原生帧清障通过")
+        print("390x844 转 844x390 触屏，资源失败重试、原生帧清障、保存回营和续玩通过")
 
     def camp(self) -> None:
         expect(self.find(".home [data-act=start]")).to_have_text("开始守护")
@@ -201,6 +218,8 @@ class Meadow:
         expect(self.find(".sell-prompt")).to_contain_text("收回 67 金")
         self.click("[data-act=sell-now]")
         expect(self.find("#cash")).to_have_text("157")
+        self.click("[data-act=pause]")
+        self.click("[data-act=retry]")
         self.leave()
 
     def leave(self) -> None:

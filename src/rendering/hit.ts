@@ -1,0 +1,70 @@
+import { ENEMIES } from '../core/content'
+import { inRange } from '../core/combat'
+import { isBoss, type Combat, type Point } from '../core/types'
+import { enemyAnchor } from './actors'
+import type { Board, Preview } from './board'
+import type { Viewport } from './viewport'
+
+/** 各端共用最近命中和前景优先级。不可操作的木台只用于反馈，不能把点击转给旁边的空台。 */
+export function pickTarget(
+  game: Combat,
+  board: Board,
+  view: Viewport,
+  p: Point,
+  selection: Preview,
+  fraction: number,
+) {
+  let proximity = Infinity
+  let site = -1
+  let blocked = -1
+  let enemy = -1
+  const u = view.scale
+  for (const [i, b] of game.level.sites.entries()) {
+    const built = game.towers.find((t) => t.site === i)
+    const crystal = game.crystals.some((k) => k.site === i)
+    const spot = view.project(b)
+    const d = Math.hypot(p.x - spot.x, p.y - spot.y + (built ? 29 : crystal ? 20 : 0) * u)
+    if (d < Math.max(23, u * (built ? 76 : 65)) && d < proximity) {
+      const occupied =
+        (selection.kind && (built || crystal)) || (selection.lighting && (!built || built.kind === 'fan'))
+      blocked = occupied ? i : -1
+      site = occupied ? -1 : i
+      proximity = d
+    }
+  }
+  if (!selection.kind && !selection.lighting) {
+    let front = -1
+    for (const e of game.enemies) {
+      const spot = board.position(view, e, fraction)
+      const center = enemyAnchor(e, game.tick, spot, u)
+      const d = Math.hypot(center.x - p.x, center.y - p.y)
+      const selected = game.focus?.type === 'enemy' && game.focus.id === e.id
+      const size = ENEMIES[e.kind].size * u
+      const priority = selected ? 2 : isBoss(e.kind) ? 1 : 0
+      // 范围边缘按实际距离判断。手指落在重叠角色的中心区域时先选画面前景。
+      const rank = d <= size * 0.22 ? priority : 0
+      if (d >= Math.max(23, size * 0.55)) continue
+      if (enemy < 0 && d >= proximity) continue
+      if (rank > front || (rank === front && d < proximity)) {
+        enemy = e.id
+        proximity = d
+        front = rank
+      }
+    }
+  }
+  return { site, enemy, blocked }
+}
+
+/** 按钮和快捷键只在当前确实能打到的目标中循环，先给出容易被大群挡住的治疗者。 */
+export function nextTarget(game: Combat) {
+  const current = game.focus?.type === 'enemy' ? game.focus.id : -1
+  const candidates = game.enemies
+    .filter((e) => e.hp > 0 && game.towers.some((t) => inRange(t, e)))
+    .sort(
+      (a, b) =>
+        Number(b.kind === 'medic') - Number(a.kind === 'medic') || a.remaining - b.remaining || a.id - b.id,
+    )
+  if (!candidates.length) return
+  const index = candidates.findIndex((e) => e.id === current)
+  return candidates[(index + 1) % candidates.length]
+}
