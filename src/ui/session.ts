@@ -205,14 +205,20 @@ export class Session {
       if ((game.phase === 'break' && this.lastPhase !== 'break') || game.tick - this.savedTick >= 300)
         this.saveRun()
       this.lastPhase = game.phase
+      // 只有目标或其显示值变化时才更新整栏。集火持续期间，画面和准星仍逐帧绘制。
+      const focus = game.focus
+      const enemy = focus?.type === 'enemy' ? game.enemies.find((unit) => unit.id === focus.id) : undefined
+      const crystal = focus?.type === 'crystal' ? game.crystals.find((unit) => unit.site === focus.site) : undefined
       const signature = [
         game.wave,
         game.phase,
         game.gold,
         game.hearts,
         game.sparks,
-        game.focus?.type,
-        game.focus ? game.tick : 0,
+        focus?.type,
+        enemy?.id ?? crystal?.site,
+        enemy?.hp ?? crystal?.hp,
+        enemy?.shield,
         Math.ceil(game.breakLeft / 30),
         game.enemies.find((e) => isBoss(e.kind))?.enraged,
         this.selection.site !== null && (game.sparks > 0 || this.selection.hover === 'prism')
