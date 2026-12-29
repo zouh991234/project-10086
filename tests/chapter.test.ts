@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import chapters from '../data/chapters.json'
+import { ACHIEVEMENTS } from '../src/achievements'
 import { LEVELS } from '../src/core/content'
 import { validateChapters } from '../src/core/validate'
 import { createProfile } from '../src/storage/profile'
-import { stageSelect } from '../src/ui/journey'
+import { chapterTrials, stageSelect } from '../src/ui/journey'
 import { stageInfo } from '../src/ui/route'
 import { campaign } from '../tools/campaign-plans'
 import { simulate } from '../tools/strategies'
@@ -31,7 +32,58 @@ describe('第一章世界地图与章末条件', () => {
     stages[2].rank = 'boss'
     stages.pop()
     const errors = validateChapters(data, LEVELS).join(' ')
-    for (const text of ['解锁顺序', '百分比', '章末首领', '完整覆盖', '必须拦截']) expect(errors).toContain(text)
+    for (const text of ['解锁顺序', '百分比', '章末首领', '完整覆盖', '必须拦截'])
+      expect(errors).toContain(text)
+  })
+
+  it('一星通关就能从地图挑战，未通关的下一关仍可直接游玩', () => {
+    const profile = createProfile()
+    expect(stageSelect(profile)).not.toContain('data-act="chapter-trials"')
+    profile.stars.meadow = 1
+    const map = stageSelect(profile)
+    expect(map.match(/data-act="chapter-trials"/g)).toHaveLength(1)
+    expect(map).toContain('第 2 关 风车麦丘 可挑战')
+    const items = ACHIEVEMENTS.map((item) => ({ ...item, value: 0 }))
+    const book = chapterTrials(profile, items)
+    expect(book.match(/data-act="medal-play"/g)).toHaveLength(1)
+    expect(book).toContain('data-level="meadow" data-track="prism-meadow"')
+    expect(book).toContain('一萤守草甸')
+    expect(book).toContain('未达成')
+    expect(book).not.toContain('长坡箭雨')
+  })
+
+  it('按关次列出 11 枚专属奖章，已获得仍可追踪，通用、旅程与关卡不符的目标不出现', () => {
+    const profile = createProfile()
+    for (const level of LEVELS) profile.stars[level.id] = 3
+    const items = ACHIEVEMENTS.map((item) => ({ ...item, value: item.id === 'bridge-watch' ? 1 : 0 }))
+    const falls = items.find((item) => item.id === 'prism-falls')
+    if (!falls) throw new Error('缺少瀑下三响')
+    const book = chapterTrials(profile, [
+      ...items,
+      { ...falls, levelId: 'meadow' },
+      { ...falls, category: 'journey' },
+    ])
+    const links = [...book.matchAll(/data-level="([^"]+)" data-track="([^"]+)"/g)]
+    expect(links.map(([, level, id]) => [level, id])).toEqual([
+      ['meadow', 'prism-meadow'],
+      ['mill', 'quill-row'],
+      ['brook', 'bridge-watch'],
+      ['hive', 'wax-hive'],
+      ['falls', 'prism-falls'],
+      ['nocturne', 'volt-pair'],
+      ['grotto', 'prism-grotto'],
+      ['marsh', 'prism-marsh'],
+      ['ruins', 'prism-ruins'],
+      ['sanctum', 'ember-reserve'],
+      ['sanctum', 'prism-sanctum'],
+    ])
+    expect(book).toContain('第 3 关 · 莓溪双桥')
+    expect(book).toContain('三哨守双桥')
+    expect(book).toContain('困难')
+    expect(book).toContain('已获得')
+    expect(book).toContain(falls.description)
+    expect(book).toContain('极难')
+    expect(book).not.toContain('一枝成林')
   })
 
   it('即使满灯，漏过月冠蛾王也不能进结局。无灯打法可以改为投资爆栗炮', () => {

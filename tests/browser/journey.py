@@ -1,4 +1,4 @@
-"""检查首章路线、锁定状态、转屏和章末 Boss。运行前先构建 Web。"""
+"""检查首章路线、锁定状态、转屏、专属挑战和章末 Boss。运行前先构建 Web。"""
 
 import json
 import sys
@@ -8,7 +8,11 @@ from play import Meadow, ROOT, serve_build
 
 OUTPUT = ROOT / "test-results" / "journey"
 CHAPTER = json.loads((ROOT / "data" / "chapters.json").read_text(encoding="utf-8"))[0]
-SIZES = [(1366,768), (390,844), (844,390), (320,568), (568,320), (768,1024), (1024,768), (375,812), (1536,720), (480,520), (540,540), (412,412), (375,375)]
+SIZES = [
+    (1366,768), (390,844), (844,390), (320,568), (568,320), (768,1024), (1024,768), (375,812),
+    (1536,720), (480,520), (540,540), (412,412), (375,375), (320,540), (540,594), (320,480), (320,352), (320,320), (320,351), (360,360),
+]
+TRIALS = '[data-act=chapter-trials]'
 LAYOUT = """
 () => {
   const nodes = Array.from(document.querySelectorAll('.waypoint'))
@@ -43,9 +47,58 @@ LAYOUT = """
   for(const id of ['.journey-stars','.close']){
     if(overlap(head,document.querySelector(id).getBoundingClientRect())>2)errors.push([id,'遮挡标题'])
   }
+  const link = document.querySelector('.trials-link')
+  if (link) {
+    const r = link.getBoundingClientRect()
+    if (r.width < 44 || r.height < 44 || overlap(r,screen) < r.width*r.height-1)
+      errors.push(['关卡挑战','触点不足或越界'])
+    if (!link.contains(document.elementFromPoint(r.x+r.width/2, r.y+r.height/2)))
+      errors.push(['关卡挑战','中心被挡'])
+    for (const el of document.querySelectorAll('.waypoint, .waypoint strong, .station .stars, .trail-note, .close, #panel-title, .journey-stars')) {
+      if (overlap(r,el.getBoundingClientRect()) > 1)
+        errors.push(['关卡挑战','遮挡',el.className,el.closest('.waypoint')?.dataset.index])
+    }
+  }
   return errors
 }
 """
+
+def seed(page, count, score):
+    page.evaluate("""([levels, score]) => localStorage.setItem('project10086.profile',JSON.stringify({
+      version:2, stars:Object.fromEntries(levels.map(id=>[id,score])), taught:true,
+      settings:{music:false,sfx:false,musicVolume:.55,sfxVolume:.75}
+    }))""", [[s['id'] for s in CHAPTER['stages'][:count]], score])
+    page.reload(wait_until='networkidle')
+
+
+def check_trials(game, w, h):
+    page = game.page
+    game.click(TRIALS)
+    expect(game.find('#panel-title')).to_have_text('关卡挑战')
+    expect(game.find('.trial [data-act=medal-play]')).to_have_count(11)
+    expect(game.find('.trial img')).to_have_count(11)
+    page.wait_for_function("Array.from(document.querySelectorAll('.trial img')).every(img=>img.naturalWidth>0)")
+    page.screenshot(path=OUTPUT / f'trials-{w}x{h}.png', animations='disabled')
+    errors = page.evaluate("""() => {
+      const errors = []
+      const paper = document.querySelector('.chapter-trials .paper')
+      if (paper.scrollWidth > paper.clientWidth + 1) errors.push('小册横向溢出')
+      for (const button of document.querySelectorAll('.chapter-trials button')) {
+        if (button.dataset.track) button.scrollIntoView({block: 'center'})
+        const r = button.getBoundingClientRect()
+        if (r.width < 44 || r.height < 44 || r.left < 0 || r.top < 0 || r.right > innerWidth || r.bottom > innerHeight)
+          errors.push([button.dataset.track || button.ariaLabel, '触点不足或越界'])
+        if (!button.contains(document.elementFromPoint(r.x+r.width/2, r.y+r.height/2)))
+          errors.push([button.dataset.track || button.ariaLabel, '触点被挡'])
+      }
+      return errors
+    }""")
+    if (w,h) in [(320,568), (568,320), (1366,768)]:
+        page.screenshot(path=OUTPUT / f'trials-last-{w}x{h}.png', animations='disabled')
+    game.click('.trial-back' if w < h else '.chapter-trials .close')
+    expect(game.find(TRIALS)).to_be_focused()
+    return errors
+
 
 def run(browser, url: str, complete: bool):
     with browser.new_context(has_touch=True,viewport={'width':1366,'height':768}, is_mobile=True) as ctx:
@@ -53,11 +106,7 @@ def run(browser, url: str, complete: bool):
         game = Meadow(page, True)
         page.goto(url, wait_until='networkidle')
         if complete:
-            page.evaluate("""levels => localStorage.setItem('project10086.profile',JSON.stringify({
-              version:2, stars:Object.fromEntries(levels.map(id=>[id,3])), taught:true,
-              settings:{music:false,sfx:false,musicVolume:.55,sfxVolume:.75}
-            }))""", [s['id'] for s in CHAPTER['stages']])
-            page.reload(wait_until='networkidle')
+            seed(page, 10, 3)
         errors=[]
         label = 'complete' if complete else 'start'
         game.click('.home [data-act=levels]')
@@ -65,21 +114,54 @@ def run(browser, url: str, complete: bool):
         expect(game.find('.chapter-map')).to_have_count(1)
         expect(game.find('[data-act=stage]')).to_have_count(10)
         expect(game.find('.waypoint:disabled')).to_have_count(0 if complete else 9)
+        expect(game.find(TRIALS)).to_have_count(1 if complete else 0)
         expect(game.find('.waypoint[data-rank=boss]')).to_have_attribute('data-index','9')
         for w,h in SIZES:
             page.set_viewport_size({'width':w,'height':h})
-            portrait=h>=1.1*w
+            portrait=10*h >= 11*w
             page.wait_for_function("""tall=>{
               const el=document.querySelector('.journey-paint img')
               return el.complete && el.naturalWidth===(tall?941:1672)
             }""",arg=portrait, polling=50)
             page.screenshot(path=OUTPUT / f'{label}-{w}x{h}.png',animations='disabled',timeout=20000)
             findings=page.evaluate(LAYOUT)
+            if complete:
+                findings.extend(check_trials(game, w, h))
             if findings: errors.append(((w,h),findings))
         page.set_viewport_size({'width': 390, 'height': 844})
         game.click('[data-index="9"] strong' if complete else '[data-index="0"] strong')
         expect(game.find('#location')).to_have_text('星灯古树' if complete else '晴风草甸')
+        expect(game.find('#medal-watch')).to_be_hidden()
         return errors
+
+
+def track(browser, url, touch):
+    # 一星通关后直接追踪专属目标。下一关虽已可玩，在通关前没有挑战条目。
+    count, goal, name, level = ((3, 'bridge-watch', '三哨守双桥', '莓溪双桥') if touch else
+                                (5, 'prism-falls', '瀑下三响', '丹枫瀑布'))
+    size = (320, 568) if touch else (1366, 768)
+    with browser.new_context(has_touch=touch, is_mobile=touch, device_scale_factor=2 if touch else 1,
+                             viewport=dict(zip(('width','height'), size))) as ctx:
+        page = ctx.new_page()
+        game = Meadow(page, touch)
+        page.goto(url, wait_until='networkidle')
+        seed(page, count, 1)
+        game.click('.home [data-act=levels]')
+        expect(game.find(f'.waypoint[data-index="{count}"]')).to_be_enabled()
+        game.click(TRIALS)
+        expect(game.find('.trial')).to_have_count(count)
+        page.keyboard.press('Escape')
+        expect(game.find(TRIALS)).to_be_focused()
+        game.click(TRIALS)
+        game.click(f'[data-act=medal-play][data-track="{goal}"]')
+        expect(game.find('#location')).to_have_text(level)
+        expect(game.find('#medal-watch')).to_contain_text(name)
+        expect(game.find('#medal-watch')).to_have_attribute('data-state', 'tracking')
+        page.screenshot(path=OUTPUT / f'tracking-{goal}.png', animations='disabled')
+        game.click('[data-act=pause]')
+        expect(game.find('#watch-choice')).to_have_value(goal)
+        print(name, '已从地图直接追踪到目标关卡')
+
 
 if __name__ == '__main__':
     if sys.platform == 'win32' and not sys.stdout.isatty():
@@ -91,4 +173,6 @@ if __name__ == '__main__':
             errors=run(browser,base,complete)
             print('合成满星' if complete else '新玩家',errors or f'{len(SIZES)} 种比例均可见且可触控')
             found.extend(errors)
+        for touch in (False, True):
+            track(browser, base, touch)
         if found: raise SystemExit(1)

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { badge, gallery, type GalleryState, type MedalView } from '../src/collection/gallery'
 import { ACHIEVEMENTS } from '../src/achievements'
+import { badge, type GalleryState, gallery, type MedalView } from '../src/collection/gallery'
 import { LEVELS } from '../src/core/content'
 
 const first: MedalView = {

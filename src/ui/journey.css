@@ -108,10 +108,28 @@
   left: -0.66em;
   transform: rotate(-10deg);
 }
-.trail-note {
+.journey-corner {
+  position: absolute;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 3.6cqw;
   pointer-events: none;
   bottom: 4.4%;
   right: 3%;
+}
+.trials-link {
+  pointer-events: auto;
+  padding: 0.25em 0.88em 0.25em 0.42em;
+  font-size: clamp(15px, 1.65cqw, 24px);
+}
+.trials-link .pic {
+  width: 2em;
+  filter: drop-shadow(0 2px 1px #602c15);
+  transform: rotate(-8deg);
+}
+.trail-note {
+  position: relative;
   font-size: clamp(15px, 1.7cqw, 26px);
   padding: 0.46em 1em 0.46em 2.66em;
   color: white;
@@ -370,6 +388,12 @@
     top: 2.5%;
     left: 4.7%;
   }
+  .journey-corner {
+    bottom: 1.6%;
+  }
+  .trials-link {
+    font-size: clamp(15px, 4.4cqw, 23px);
+  }
   .trail-note {
     display: none;
   }
@@ -391,7 +415,8 @@
     width: 1.03em;
   }
 }
-@media (max-aspect-ratio: 10 / 11) and (max-width: 355px) {
+@media (max-aspect-ratio: 10 / 11) and (max-width: 355px),
+  (max-aspect-ratio: 10 / 11) and (max-height: 605px) {
   #panel .chapter-map h2 {
     font-size: 15px;
   }
@@ -399,8 +424,54 @@
     font-size: 12px;
   }
 }
-@media (min-aspect-ratio: 10 / 11) and (max-width: 900px),
-  (min-aspect-ratio: 10 / 11) and (max-height: 540px) {
+@media (max-aspect-ratio: 10 / 11) and (max-height: 580px) {
+  .journey-corner {
+    left: calc(18% - 33px);
+    right: auto;
+    bottom: 4%;
+  }
+  .trials-link {
+    width: clamp(44px, 21cqw, 56px);
+    aspect-ratio: 1;
+    padding: 0 0.2em;
+    border-radius: 16px;
+    white-space: normal;
+    text-wrap: balance;
+  }
+  .trials-link .pic {
+    display: none;
+  }
+}
+/* 短竖图两侧有留白，星数和关闭键可以跨过木框，避开古树。 */
+@media (max-aspect-ratio: 10 / 11) and (max-height: 540px) {
+  .journey-stars {
+    left: calc(50% - 141px);
+  }
+  #panel .chapter-map .close {
+    right: calc(50% - 148px);
+    width: 44px;
+    height: 44px;
+  }
+  .waypoint[data-rank="elite"] strong {
+    top: 24%;
+    left: 124%;
+  }
+  .waypoint[data-rank="boss"] .guardian {
+    left: -0.14em;
+  }
+}
+@media (max-aspect-ratio: 10 / 11) and (max-height: 455px) {
+  #panel .chapter-map h2 {
+    top: 1%;
+    padding: 0.2em 0.6em;
+  }
+  #panel .chapter-map h2 small,
+  .waypoint strong {
+    display: none;
+  }
+}
+@media (aspect-ratio > 10 / 11) and (max-width: 900px),
+  (aspect-ratio > 10 / 11) and (max-height: 540px) {
   .waypoint strong {
     font-size: clamp(10px, 1.5cqw, 13px);
   }
@@ -418,8 +489,8 @@
     left: 0;
   }
 }
-@media (min-aspect-ratio: 10 / 11) and (max-height: 411px),
-  (min-aspect-ratio: 10 / 11) and (max-width: 660px) {
+@media (aspect-ratio > 10 / 11) and (max-height: 411px),
+  (aspect-ratio > 10 / 11) and (max-width: 660px) {
   .journey-stages {
     --diameter: 35px;
   }
@@ -441,6 +512,10 @@
     width: 44px;
     height: 44px;
     min-height: 44px;
+  }
+  .journey-corner {
+    bottom: 4%;
+    right: calc(2.5% + 58px);
   }
   .trail-note {
     display: none;
@@ -503,11 +578,152 @@
     color: #7a3119;
   }
 }
-@media (min-aspect-ratio: 10 / 11) and (max-width: 520px) {
+@media (aspect-ratio > 10 / 11) and (max-width: 520px) {
   .waypoint[data-index="4"] { left: 46%; top: 67%; }
   .waypoint[data-index="5"] { left: 55%; top: 51%; }
   .waypoint[data-index="6"] { left: 65%; top: 38%; }
   .waypoint[data-index="7"] { left: 75%; top: 51%; }
   .waypoint[data-index="8"] { left: 78%; top: 27%; }
   .waypoint[data-index="9"] { left: 91%; }
+}
+/* 小方屏留白在地图下方，给第五关的星级与名称留出空间。 */
+@media (aspect-ratio > 10 / 11) and (max-width: 440px) {
+  #panel:has(.trials-link) {
+    padding-bottom: 62px;
+  }
+  .journey-corner {
+    bottom: -56px;
+    right: 3%;
+  }
+}
+
+/* 最窄方屏让章名与总星退到木框上缘，树冠段的实际点击中心仍相距至少 44px。 */
+@media (aspect-ratio > 10 / 11) and (max-width: 371px) {
+  #panel:has(.chapter-map) {
+    padding-top: 38px;
+  }
+  .chapter-map {
+    aspect-ratio: 1.56;
+  }
+  #panel .chapter-map h2 {
+    top: -36px;
+    left: 57%;
+    font-size: 15px;
+  }
+  .journey-stars { top: -33px; }
+  .waypoint[data-index="1"] { left: 17.5%; top: 49%; }
+  .waypoint[data-index="2"] { left: 26%; top: 27.5%; }
+  .waypoint[data-index="3"] { left: 34%; top: 50%; }
+  .waypoint[data-index="4"] { left: 45%; top: 71%; }
+  .waypoint[data-index="5"] { left: 55%; top: 52.5%; }
+  .waypoint[data-index="6"] { left: 65%; top: 34%; }
+  .waypoint[data-index="7"] { left: 75.5%; top: 53%; }
+  .waypoint[data-index="8"] { left: 77.4%; top: 18.5%; }
+  .waypoint[data-index="9"] { left: 92%; top: 24%; }
+}
+
+/* 关卡小册与奖章详情共用插画章托，长条件跟随纸页滚动。 */
+.parchment.chapter-trials {
+  width: min(800px, 94vw);
+}
+.chapter-trials .paper {
+  padding: clamp(27px, 3vw, 36px) clamp(12px, 2vw, 24px) 8px;
+  scroll-padding-block: 32px 12px;
+}
+.chapter-trials .trial-back {
+  position: absolute;
+  top: -15px;
+  left: -7px;
+  z-index: 3;
+  width: 44px;
+  height: 44px;
+}
+.trial {
+  display: grid;
+  grid-template-columns: 22% minmax(0, 1fr) auto;
+  grid-template-areas:
+    "art heading action"
+    "art rule action";
+  align-items: center;
+  gap: 6px clamp(12px, 1.6vw, 22px);
+  padding: 16px 0;
+}
+.trial + .trial {
+  border-top: 2px dashed #b06c2966;
+}
+.trial .medal-portrait {
+  grid-area: art;
+  font-size: clamp(68px, 10vw, 104px);
+  padding: 5px 0 16px;
+  border-width: 2px;
+}
+.trial-heading {
+  grid-area: heading;
+  align-self: end;
+  color: #83461c;
+  font-size: max(14px, 0.88em);
+}
+.trial-heading h3 {
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+  flex-wrap: wrap;
+  margin: 4px 0 0;
+  font-size: clamp(18px, 2vw, 24px);
+  color: var(--ink);
+}
+.trial-heading small {
+  border-radius: 0.5em;
+  padding: 0.1em 0.45em;
+  background: #984817;
+  color: var(--cream);
+  font-size: max(14px, 0.65em);
+}
+.trial[data-tier="moon"] small {
+  background: #3e518c;
+}
+.trial[data-tier="prism"] small {
+  background: #803581;
+}
+.trial p {
+  grid-area: rule;
+  margin: 0;
+  align-self: start;
+}
+.trial-action {
+  grid-area: action;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: center;
+}
+.trial-action span {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: #79431d;
+  font-size: max(14px, 0.9em);
+}
+.trial[data-earned="true"] .trial-action span {
+  color: #146341;
+}
+.trial-action button {
+  font-size: clamp(16px, 1.5vw, 18px);
+}
+@media (max-width: 540px) {
+  .trial {
+    grid-template-columns: 33% minmax(0, 1fr);
+    grid-template-areas:
+      "art heading"
+      "rule rule"
+      "action action";
+    row-gap: 10px;
+  }
+  .trial-heading {
+    align-self: center;
+  }
+  .trial-action {
+    flex-direction: row;
+    justify-content: space-between;
+  }
 }

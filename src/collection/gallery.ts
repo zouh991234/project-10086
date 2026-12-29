@@ -37,14 +37,14 @@ const filters: Record<GalleryState['filter'], string> = {
   earned: '已获得',
 }
 
-const tiers = {
+export const tiers = {
   leaf: { name: '新叶', difficulty: '入门' },
   amber: { name: '琥珀', difficulty: '进阶' },
   moon: { name: '月辉', difficulty: '困难' },
   prism: { name: '炫彩', difficulty: '极难' },
 }
 
-function escapeHtml(text: string) {
+export function escapeHtml(text: string) {
   return text
     .replaceAll('&', '&amp;')
     .replaceAll('<', '&lt;')
@@ -158,14 +158,23 @@ function detail(item: MedalView, state: GalleryState) {
   const eligible = LEVELS.filter((level) => tracksLevel(item.id, level))
   const choices = eligible.filter((level) => state.openLevels.includes(level.id))
   const targeted = choices.length > 0
-  const level = choices.find((l) => l.id === state.challengeLevel) ?? choices[0] ?? eligible[0] ?? LEVELS.find((l) => l.id === item.levelId)
+  const level =
+    choices.find((l) => l.id === state.challengeLevel) ??
+    choices[0] ??
+    eligible[0] ??
+    LEVELS.find((l) => l.id === item.levelId)
   const open = level && state.openLevels.includes(level.id)
-  const stage = choices.length > 1
-    ? `<label class="medal-stage">挑战关卡<select id="medal-stage" aria-label="挑战关卡">${choices.map((l) =>
-      `<option value="${l.id}"${l === level ? ' selected' : ''}>第 ${LEVELS.indexOf(l) + 1} 关 · ${escapeHtml(l.name)}</option>`).join('')}</select></label>`
-    : targeted && !item.levelId
-      ? `<div class="medal-stage-name">${pic('map')}第 ${LEVELS.indexOf(level) + 1} 关 · ${escapeHtml(level.name)}</div>`
-      : ''
+  const stage =
+    choices.length > 1
+      ? `<label class="medal-stage">挑战关卡<select id="medal-stage" aria-label="挑战关卡">${choices
+          .map(
+            (l) =>
+              `<option value="${l.id}"${l === level ? ' selected' : ''}>第 ${LEVELS.indexOf(l) + 1} 关 · ${escapeHtml(l.name)}</option>`,
+          )
+          .join('')}</select></label>`
+      : targeted && !item.levelId
+        ? `<div class="medal-stage-name">${pic('map')}第 ${LEVELS.indexOf(level) + 1} 关 · ${escapeHtml(level.name)}</div>`
+        : ''
   const equip = won
     ? `<button type="button" class="${wearing ? 'wood' : 'primary'}" data-act="medal-equip" data-medal="${escapeHtml(item.id)}" aria-pressed="${wearing}">${wearing ? '从名片卸下' : '佩戴到名片'}</button>`
     : ''
@@ -203,8 +212,9 @@ function detail(item: MedalView, state: GalleryState) {
 
 function newAwards(item: MedalView, batch?: readonly MedalView[]) {
   if (!batch || batch.length < 2 || !batch.some((m) => m.id === item.id)) return ''
-  const buttons = batch.map((m) =>
-    `<button data-act="prize-review" data-medal="${escapeHtml(m.id)}" aria-pressed="${m.id === item.id}" aria-label="本局获得 · ${escapeHtml(m.name)}">${badge(m)}</button>`,
+  const buttons = batch.map(
+    (m) =>
+      `<button data-act="prize-review" data-medal="${escapeHtml(m.id)}" aria-pressed="${m.id === item.id}" aria-label="本局获得 · ${escapeHtml(m.name)}">${badge(m)}</button>`,
   )
   return `<nav class="prize-batch" aria-label="本局新成就"><strong>本局获得</strong>${buttons.join('')}</nav>`
 }
@@ -212,7 +222,12 @@ function newAwards(item: MedalView, batch?: readonly MedalView[]) {
 export function gallery(items: readonly MedalView[], state: GalleryState): string {
   const selected = items.find((item) => item.id === state.selected)
   if (selected)
-    return frame('成就收藏室', newAwards(selected, state.recent) + detail(selected, state), 'close', 'medal-gallery')
+    return frame(
+      '成就收藏室',
+      newAwards(selected, state.recent) + detail(selected, state),
+      'close',
+      'medal-gallery',
+    )
   const count = items.filter(earned).length
   const tally = `<span class="medal-tally" role="img" aria-label="已获得 ${count} 枚，共 ${items.length} 枚">${count}/${items.length}</span>`
   return frame(`${pic('book')}成就收藏室${tally}`, rack(items, state), 'close', 'medal-gallery')
