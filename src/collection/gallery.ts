@@ -178,8 +178,12 @@ function detail(item: MedalView, state: GalleryState) {
   const equip = won
     ? `<button type="button" class="${wearing ? 'wood' : 'primary'}" data-act="medal-equip" data-medal="${escapeHtml(item.id)}" aria-pressed="${wearing}">${wearing ? '从名片卸下' : '佩戴到名片'}</button>`
     : ''
+  const goalLabel =
+    choices.length > 1
+      ? `<span class="track-at">追踪第 ${LEVELS.indexOf(level) + 1} 关</span>`
+      : '挑战并追踪'
   const play = open
-    ? `<button type="button" class="${won ? 'wood' : 'primary'}" data-act="medal-play" data-level="${escapeHtml(level.id)}" ${targeted ? `data-track="${escapeHtml(item.id)}"` : ''}>${icon('play')}${targeted ? '挑战并追踪' : `挑战${escapeHtml(level.name)}`}</button>`
+    ? `<button type="button" class="${won ? 'wood' : 'primary'}" data-act="medal-play" data-level="${escapeHtml(level.id)}" ${targeted ? `data-track="${escapeHtml(item.id)}"` : ''}>${icon('play')}${targeted ? goalLabel : `挑战${escapeHtml(level.name)}`}</button>`
     : ''
   let gate = ''
   if ((item.levelId || eligible.length) && !open) {

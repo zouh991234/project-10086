@@ -14,7 +14,7 @@ def keyboard_opening(game: Meadow) -> None:
     press = game.page.keyboard.press
     find = game.find
     press("Space")
-    expect(find("#panel-title")).to_have_text("休息一下")
+    expect(find("#panel-title")).to_have_text("第 1 关 · 晴风草甸")
     press("Escape")
     expect(find("#panel")).to_be_hidden()
 
@@ -50,7 +50,7 @@ def keyboard_opening(game: Meadow) -> None:
     expect(find("[data-kind=nut] .price")).to_have_text("差125")
     expect(find("[data-kind=nut]")).to_have_attribute("aria-pressed", "false")
     press("Escape")
-    expect(find("#panel-title")).to_have_text("休息一下")
+    expect(find("#panel-title")).to_have_text("第 1 关 · 晴风草甸")
     press("Escape")
     expect(find("#panel")).to_be_hidden()
     press("x")
@@ -131,7 +131,7 @@ def reuse_opening(game: Meadow) -> None:
 def cross_level(stale: Meadow, url: str) -> None:
     # 旧页还停在首关布阵。另一页从空档打完首关并保存第二关，旧页须在回营时重新判断解锁。
     stale.click("[data-act=pause]")
-    expect(stale.find("#panel-title")).to_have_text("休息一下")
+    expect(stale.find("#panel-title")).to_have_text("第 1 关 · 晴风草甸")
     with stale.page.context.new_page() as page:
         page.goto(url, wait_until="networkidle")
         active = Meadow(page, False)

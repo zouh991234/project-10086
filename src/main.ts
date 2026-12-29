@@ -614,6 +614,12 @@ panel.addEventListener('change', (event) => {
     if (level && picture) {
       shelf.challengeLevel = level.id
       picture.src = `./art/thumbs/${level.map}.webp`
+      const button = panel.querySelector<HTMLButtonElement>('.medal-actions [data-act=medal-play]')
+      const label = button?.querySelector('.track-at')
+      if (button && label) {
+        button.dataset.level = level.id
+        label.textContent = `追踪第 ${LEVELS.indexOf(level) + 1} 关`
+      }
     }
   }
 })

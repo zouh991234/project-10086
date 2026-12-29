@@ -183,7 +183,7 @@ export function audioPanel(
 ) {
   const sliders = audioRow(settings, 'music', '音乐') + audioRow(settings, 'sfx', '音效')
   return frame(
-    paused ? '休息一下' : '声音设置',
+    game ? `第 ${stageInfo(game.level.id).order} 关 · ${game.level.name}` : '声音设置',
     `${game ? watchControl(game, tracking) : ''}
     <div class="sliders">${sliders}</div>
     ${

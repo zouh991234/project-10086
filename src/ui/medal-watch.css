@@ -29,6 +29,10 @@
 #medal-watch[data-state="missed"] .pic {
   filter: grayscale(1);
 }
+#panel .parchment:has(.medal-control) h2 {
+  padding-inline: 0.9em;
+  font-size: clamp(17px, 4.85vw, min(32px, 4.6vh + 6px));
+}
 .medal-control {
   border-radius: 16px;
   background: #ffe2a2;

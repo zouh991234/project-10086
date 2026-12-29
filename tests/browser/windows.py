@@ -122,7 +122,7 @@ def smoke(p: Page, evidence: Path) -> None:
     p.locator('#launch').click()
     p.wait_for_timeout(1100)
     p.locator('[data-act=pause]').click()
-    expect(p.locator('#panel-title')).to_have_text('休息一下')
+    expect(p.locator('#panel-title')).to_have_text('第 1 关 · 晴风草甸')
     p.locator('.middle').click()
     p.keyboard.press('F11')
     expect(p.locator('html:fullscreen')).to_have_count(1)
@@ -207,7 +207,7 @@ def first_wave(p: Page, evidence: Path) -> dict:
     assert len(intervals) > 10, '没有取得足够的战斗帧'
     p.screenshot(path=evidence / 'first-wave.png')
     controls.click('[data-act=pause]')
-    expect(p.locator('#panel-title')).to_have_text('休息一下')
+    expect(p.locator('#panel-title')).to_have_text('第 1 关 · 晴风草甸')
     paused = p.evaluate('measureFrames(2000)')
     expect(p.locator('#panel')).to_be_visible()
     return {

@@ -148,7 +148,7 @@ class Campaign(Meadow):
             expect(self.find("#launch")).to_be_hidden()
         elif op == "pause":
             self.click("[data-act=pause]")
-            expect(self.find("#panel-title")).to_have_text("休息一下")
+            expect(self.find("#panel-title")).to_contain_text(self.find("#location").text_content())
         elif op == "resume":
             self.click("#panel .middle")
             expect(self.find("#panel")).to_be_hidden()
