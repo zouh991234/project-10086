@@ -2,12 +2,13 @@ import { ENEMIES } from '../core/content'
 import type { HeroSkill } from '../core/hero'
 import { type Combat, type Enemy, HZ, type Point } from '../core/types'
 import { enemyAnchor } from './actors'
+import { type AwmAim, awmAim, CHASE_TICKS, SIGHT_TICKS } from './hero-aim'
 import { oval, type Pen, star, TAU } from './paint'
 import type { Viewport } from './viewport'
 
 type Actor = { enemy: Enemy; pos: Point }
 type Shot = Exclude<HeroSkill, 'fish'>
-const chase = 0.4 * HZ
+const redTravel = 4.5
 const fan = [-0.58, 0.58, -0.2, 0.2]
 
 function ink(c: Pen, edge: string, width: number, color: string) {
@@ -56,7 +57,7 @@ function flight(c: Pen, from: Point, x: number, y: number, u: number, age: numbe
   const red = shot === 'awm'
   const chalk = shot === 'chalk'
   const group = shot === 'm14'
-  const travel = red ? 4.5 : group ? 5 : 6
+  const travel = red ? redTravel : group ? 5 : 6
   const elapsed = age - (group ? i * 0.45 : 0)
   const impact = elapsed - travel
   if (elapsed < 0 || impact >= 0) return impact
@@ -116,6 +117,49 @@ function burst(c: Pen, x: number, y: number, u: number, age: number, red: boolea
     ink(c, red ? '#d91f48' : '#e88813', 4, red ? '#ffecf3' : '#fff8ad')
   }
   star(c, -r * 0.7, -r * 0.57, 13 * (1 - t), '#ffffee')
+  c.restore()
+}
+
+// 两侧留出面部和血条。每次红弹落下点亮一颗宝石，低动态模式只改变亮起的数量。
+function rubySight(c: Pen, x: number, y: number, aim: AwmAim, u: number, age: number, reduced: boolean) {
+  const end = aim.enemy.hp ? SIGHT_TICKS : (aim.follow ? CHASE_TICKS : 0) + 10
+  if (age >= end) return
+  const first = age - (reduced ? 1 : redTravel)
+  const second = first - CHASE_TICKS
+  const tighten = reduced ? 0 : Math.max(0, -first / redTravel) * 15
+  const r = Math.max(45, ENEMIES[aim.enemy.kind].size * 0.54) + tighten
+  c.save()
+  c.translate(x, y)
+  c.scale(u, u)
+  if (!reduced) c.globalAlpha *= Math.min(1, (end - age) / 6)
+  for (const hit of [first, second]) {
+    // 死亡后立即撤掉锁定弧，避免把经过落点的下一只小兽圈进去。
+    if (aim.enemy.hp) {
+      c.beginPath()
+      c.arc(0, 0, r, -0.83, 0.83)
+      c.strokeStyle = '#751538'
+      c.lineWidth = 11
+      c.stroke()
+      c.strokeStyle = '#ff3556'
+      c.lineWidth = 7
+      c.stroke()
+      c.strokeStyle = '#ffe5c5'
+      c.lineWidth = 2.5
+      c.stroke()
+    }
+    c.beginPath()
+    c.moveTo(r - 12, 0)
+    c.lineTo(r + 3, -14)
+    c.lineTo(r + 15, 0)
+    c.lineTo(r + 3, 14)
+    c.closePath()
+    ink(c, '#751538', 6, hit >= 0 ? '#ff3150' : '#9a2547')
+    if (hit >= 0) {
+      const flash = reduced ? 0 : Math.max(0, 1 - hit / 6)
+      star(c, r + 2, 0, 11 + flash * 14, '#fff6c8')
+    }
+    c.scale(-1, 1)
+  }
   c.restore()
 }
 
@@ -224,13 +268,14 @@ export function drawHeroEffects(
   fraction: number,
   reduced: boolean,
   actors?: readonly Actor[],
+  aim: (AwmAim & { impact?: Point }) | undefined = awmAim(game),
 ): void {
   const last = game.hero?.last
   if (!last) return
   const { skill, targets } = last
   const ticks = game.tick - last.tick
   const lifetime =
-    skill === 'chalk' ? 4 * HZ : skill === 'fish' ? 2 * HZ : skill === 'awm' ? chase + 16 : 16
+    skill === 'chalk' ? 4 * HZ : skill === 'fish' ? 2 * HZ : skill === 'awm' ? SIGHT_TICKS : 16
   if (ticks < 0 || ticks > lifetime) return
   const age = ticks + (reduced ? 0 : fraction)
   const u = Math.max(0.34, v.scale)
@@ -240,8 +285,8 @@ export function drawHeroEffects(
   for (let i = targets.length - 1; i >= 0; i--) {
     const target = targets[i]
     const actor = actors?.find((a) => a.enemy.id === target.id)
-    const enemy = actors ? actor?.enemy : game.enemies.find((e) => e.id === target.id)
-    const pos = actor?.pos ?? v.project(enemy ?? target)
+    const enemy = aim?.enemy ?? (actors ? actor?.enemy : game.enemies.find((e) => e.id === target.id))
+    const pos = actor?.pos ?? aim?.impact ?? v.project(enemy ?? target)
     const size = enemy ? ENEMIES[enemy.kind].size : 82
     const r = Math.min(72, size * 0.54)
     if (skill === 'fish' || skill === 'chalk') {
@@ -261,9 +306,9 @@ export function drawHeroEffects(
 
     // 弹退后原地保留金蛋落点。追击只认原来的小兽，消失后不改射别的目标。
     const red = skill === 'awm'
-    if (red && ticks >= chase && !enemy) continue
-    if (reduced) {
-      if (ticks > (red ? chase + 12 : 12)) continue
+    if (red && !aim) continue
+    if (reduced && !red) {
+      if (ticks > 12) continue
       ctx.save()
       const scale = skill === 'm14' ? 0.7 * u : u
       const side = pos.x + (r + 20) * u > v.width ? -1 : 1
@@ -276,15 +321,20 @@ export function drawHeroEffects(
     const hit = skill === 'egg' && enemy ? v.project(target) : pos
     const x = hit.x
     const y =
-      skill === 'egg' || !enemy ? hit.y - 24 * v.scale : enemyAnchor(enemy, game.tick, pos, v.scale).y
+      skill === 'egg' || !enemy
+        ? hit.y - 24 * v.scale
+        : enemyAnchor(enemy, enemy.hp ? game.tick : enemy.hitAt, pos, v.scale).y
     const scale = skill === 'm14' ? u * 0.75 : u
-    const impact = flight(ctx, from, x, y, u, age, skill, i)
-    burst(ctx, x, y, scale, impact, red)
-    if (skill === 'egg' && enemy && ticks > 0) knockback(ctx, x, y, pos, u, age)
-    if (red && enemy && enemy.hp > 0) {
-      const follow = flight(ctx, from, x, y, u, age - chase, skill, i)
-      burst(ctx, x, y, u * 1.15, follow, true)
+    if (!reduced) {
+      const impact = flight(ctx, from, x, y, u, age, skill, i)
+      burst(ctx, x, y, scale, impact, red)
+      if (skill === 'egg' && enemy && ticks > 0) knockback(ctx, x, y, pos, u, age)
+      if (red && aim?.follow) {
+        const follow = flight(ctx, from, x, y, u, age - CHASE_TICKS, skill, i)
+        burst(ctx, x, y, u * 1.15, follow, true)
+      }
     }
+    if (red && aim) rubySight(ctx, x, y, aim, u, age, reduced)
   }
   ctx.restore()
 }

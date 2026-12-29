@@ -2,6 +2,7 @@ import { ENEMIES } from '../core/content'
 import type { HeroId } from '../core/hero'
 import { type Combat, type Crystal, type Enemy, LIGHT, type Point, type Tower } from '../core/types'
 import { drawSprite, frames, type Pictures, type SpriteId, towerArt } from './atlas'
+import { CHASE_TICKS } from './hero-aim'
 import { gauge, halo, oval, type Pen, reticle, shadow, star, TAU } from './paint'
 import type { Viewport } from './viewport'
 
@@ -161,6 +162,7 @@ export function drawEnemy(
   time: number,
   direction: number,
   position: Point,
+  scoped = false,
 ) {
   const { x, y } = position
   const u = v.scale
@@ -212,7 +214,7 @@ export function drawEnemy(
   if (kind === 'mole' && (game.tick - enemy.born) % 120 >= 99) {
     star(c, x, cy - width * 0.84, (12 + 5 * Math.sin(time / 60)) * u, '#ffff75')
   }
-  if (focus) reticle(c, x, centerY, width * 0.59, time)
+  if (focus && !scoped) reticle(c, x, centerY, width * 0.59, time)
 }
 
 export function drawHero(
@@ -223,6 +225,7 @@ export function drawHero(
   time: number,
   hurt: number,
   leader?: HeroId,
+  follow = false,
 ) {
   const path = game.level.paths[0]
   const origin = v.project(path[path.length - 1])
@@ -252,7 +255,8 @@ export function drawHero(
     if (special && !flinch) {
       const extent = (scoped ? 222 : 189) * u
       const height = (extent * special.height) / special.width
-      const recoil = time && scoped ? Math.max(0, 1 - (age % 12) / 5) * 9 : 0
+      const sinceShot = follow && age >= CHASE_TICKS ? age - CHASE_TICKS : age
+      const recoil = time && scoped ? Math.max(0, 1 - sinceShot / 5) * 9 : 0
       c.save()
       c.translate(x, y + (47 - leap) * u)
       c.scale(facing, 1)

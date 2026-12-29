@@ -16,6 +16,7 @@ import { drawCrystal, drawEnemy, drawHero, drawStump, drawTower } from './actors
 import { drawSprite, type Pictures } from './atlas'
 import { drawShots } from './effects'
 import { arrangeBars } from './health-bars'
+import { awmAim } from './hero-aim'
 import { drawHeroEffects } from './hero-effects'
 import { previewLinks } from './link-preview'
 import { drawMarshTrail } from './marsh-trail'
@@ -58,6 +59,7 @@ export class Board {
   private readonly entrance
   private layout?: Viewport
   private sites: Point[] = []
+  private scoped?: Enemy
 
   constructor(
     private readonly level: Level,
@@ -216,18 +218,29 @@ export class Board {
     for (const crystal of game.crystals)
       drawCrystal(c, this.art, v.project(crystal), u, crystal, game, time)
     for (const tower of game.towers) drawTower(c, this.art, v, tower, game.tick, time)
-    const origin = drawHero(c, this.art, v, game, time, hurt, this.leader)
+    const aim = awmAim(game, this.scoped)
+    this.scoped = aim?.enemy
+    const origin = drawHero(c, this.art, v, game, time, hurt, this.leader, aim?.follow)
     const actors = game.enemies.map((enemy) => ({
       enemy,
       pos: this.position(v, enemy, fraction),
       priority: game.focus?.type === 'enemy' && enemy.id === game.focus.id ? 2 : isBoss(enemy.kind) ? 1 : 0,
     }))
+    // 同一排挤在一起时让追击目标露出身形，保留点名与首领的前景优先级。
     actors.sort(
-      (a, b) => a.priority - b.priority || a.pos.y - b.pos.y || b.enemy.remaining - a.enemy.remaining,
+      (a, b) =>
+        a.priority - b.priority ||
+        Number(a.enemy === this.scoped) - Number(b.enemy === this.scoped) ||
+        a.pos.y - b.pos.y ||
+        b.enemy.remaining - a.enemy.remaining,
     )
-    for (const { enemy, pos } of actors) drawEnemy(c, this.art, v, enemy, game, time, pos.direction, pos)
+    for (const { enemy, pos } of actors)
+      drawEnemy(c, this.art, v, enemy, game, time, pos.direction, pos, this.scoped === enemy)
     drawShots(c, game, v)
-    if (game.hero?.last && origin) drawHeroEffects(c, game, v, origin, fraction, time === 0, actors)
+    if (game.hero?.last && origin) {
+      const shot = aim && { ...aim, impact: aim.enemy.hp ? undefined : this.position(v, aim.enemy) }
+      drawHeroEffects(c, game, v, origin, fraction, time === 0, actors, shot)
+    }
     if (this.layout !== v) {
       this.sites = this.level.sites.map((site) => v.project(site))
       this.layout = v

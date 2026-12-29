@@ -14,7 +14,7 @@ const knockback = 180
 const chalkTicks = 4 * HZ
 const chalkLimit = 100
 const fishTicks = 2 * HZ
-const chaseTicks = 0.4 * HZ
+export const CHASE_TICKS = 0.4 * HZ
 const chaseDamage = 60
 
 export const HERO_SKILLS = {
@@ -36,7 +36,7 @@ export const HERO_SKILLS = {
   },
   awm: {
     name: 'AWM 红弹追击',
-    description: `打出 ${damage.awm} 点伤害，${chaseTicks / HZ} 秒后再追击同一只小兽，打出 ${chaseDamage} 点伤害。`,
+    description: `打出 ${damage.awm} 点伤害，${CHASE_TICKS / HZ} 秒后再追击同一只小兽，打出 ${chaseDamage} 点伤害。`,
   },
 } as const
 
@@ -46,7 +46,7 @@ export type HeroState = {
   casts: number
   readyAt: number
   bonusLeft: number
-  last?: { skill: HeroSkill; tick: number; targets: (Point & { id: number })[] }
+  last?: { skill: HeroSkill; tick: number; targets: (Point & { id: number })[]; followed?: true }
 }
 
 export function createHeroState(): HeroState {
@@ -121,7 +121,7 @@ export function stepHero(
   if (!last) return
   const age = tick - last.tick
   if (state.bonusLeft && age > chalkTicks) state.bonusLeft = 0
-  const chase = last.skill === 'awm' && age === 1 + chaseTicks
+  const chase = last.skill === 'awm' && age === 1 + CHASE_TICKS
   if (age !== 1 && !chase) return
 
   for (const { id } of last.targets) {
@@ -138,6 +138,8 @@ export function stepHero(
     }
 
     if (last.skill === 'chalk') state.bonusLeft = chalkLimit
+    // 同一步的灼伤可能先拦下目标。画面只在红弹实际追击后保留第二发的落点。
+    if (chase) last.followed = true
     const power = chase ? chaseDamage : damage[last.skill]
     hit(enemy, Math.max(1, power - (ENEMIES[enemy.kind].armor ?? 0)))
     if (last.skill === 'egg' && enemy.hp > 0) {

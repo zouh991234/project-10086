@@ -1,6 +1,8 @@
+import { lightTargets } from '../core/abilities'
 import { within } from '../core/path'
-import type { BattleEvent, Combat, Point, TowerKind } from '../core/types'
+import type { BattleEvent, Combat, Point, Tower, TowerKind } from '../core/types'
 import { drawSprite, type Pictures } from './atlas'
+import { drawBoost, drawCrystalBreak, drawLightLinks } from './light-effects'
 import { flag, halo, oval, type Pen, star, TAU } from './paint'
 import type { Viewport } from './viewport'
 
@@ -109,6 +111,7 @@ type Burst = {
   e: BattleEvent
   start: number
   life: number
+  lit?: Tower[]
   reward?: { view: Viewport; sites: readonly Point[]; x: number; y: number; side: number }
 }
 
@@ -136,7 +139,13 @@ function flyCoin(c: Pen, x: number, y: number, size: number) {
   c.stroke()
 }
 
-function rewardLabel(point: Point, v: Viewport, { sites, bars }: RewardLayout, size: number) {
+function rewardLabel(
+  point: Point,
+  v: Viewport,
+  { sites, bars }: RewardLayout,
+  size: number,
+  cleared?: number,
+) {
   const u = v.scale
   const offset = (v.vertical ? 88 : 56) * u
   const margin = offset + size * 4
@@ -145,10 +154,15 @@ function rewardLabel(point: Point, v: Viewport, { sites, bars }: RewardLayout, s
   const above = Math.max(top, point.y - (v.vertical ? 110 : 136) * u)
   // 预留三位奖励与完整上浮距离。合并数字变长时也不左右跳。
   const below = point.y + 58 * u
-  for (const y of [above, below, above - size * 3.2, below + size * 3.2]) {
+  // 清晶后新木台下方优先收币，给上方的碎瓣和通关加星提示留空。
+  const rows = [above, below, above - size * 3.2, below + size * 3.2]
+  if (cleared !== undefined) rows.unshift(below + size)
+  const choices = cleared === undefined ? [preferred, -preferred] : [0, preferred, -preferred]
+  for (const y of rows) {
     if (y < top || y + size > v.offsetY + v.mapHeight) continue
-    for (const side of [preferred, -preferred]) {
-      const x = point.x + side * offset
+    for (const choice of choices) {
+      const side = choice || 1
+      const x = point.x + (choice ? choice * offset : -size)
       const cx = x + side * 1.48 * size
       if (cx - size * 2 < 0 || cx + size * 2 > v.width) continue
       const blocked = bars.some(
@@ -160,7 +174,8 @@ function rewardLabel(point: Point, v: Viewport, { sites, bars }: RewardLayout, s
       if (
         !blocked &&
         !sites.some(
-          (p) =>
+          (p, i) =>
+            i !== cleared &&
             Math.abs(p.x - cx) < size * 2 + 47 * u &&
             y + size * 0.6 > p.y - 92 * u &&
             y - size * 2.2 < p.y + 41 * u,
@@ -176,7 +191,7 @@ export class Effects {
   private bursts: Burst[] = []
   private hurtAt = -1000
 
-  receive(e: BattleEvent, now: number) {
+  receive(e: BattleEvent, now: number, game?: Combat) {
     if (e.type === 'leak') this.hurtAt = now
     if (!relevant.has(e.type)) return
     if (e.type === 'kill' && e.amount) {
@@ -199,7 +214,16 @@ export class Effects {
           : e.type === 'kill'
             ? 680
             : 850
-    this.bursts.push({ e, start: now, life })
+    const burst: Burst = { e, start: now, life }
+    if (game && e.site !== undefined) {
+      // 点灯结算后余光的候选塔已经变化。只复用直连名单，余光的起点和终点取实际事件。
+      if (e.type === 'light') {
+        burst.lit = lightTargets(game.towers, e.site, game.tick)
+          .filter(({ from }) => !from)
+          .map(({ tower }) => tower)
+      } else if (e.type === 'relay') burst.lit = game.towers.filter((tower) => tower.site === e.site)
+    }
+    this.bursts.push(burst)
   }
 
   hurt(now: number) {
@@ -214,11 +238,21 @@ export class Effects {
     reduce: boolean,
     cash: Point,
     layout: RewardLayout,
+    game?: Combat,
   ) {
     const u = v.scale
     this.bursts = this.bursts.filter((burst) => now - burst.start < burst.life)
+    if (game) {
+      for (const tower of game.towers) {
+        if (tower.litUntil > game.tick) drawBoost(c, layout.sites[tower.site], u, now, reduce)
+      }
+    }
     for (const burst of this.bursts) {
       const { e, start, life } = burst
+      if (game && burst.lit) {
+        drawLightLinks(c, v, game, e, burst.lit, layout.sites, now - start, reduce)
+        continue
+      }
       const k = Math.max(0, (now - start) / life)
       const point = v.project(e)
       const x = point.x,
@@ -229,17 +263,19 @@ export class Effects {
       const [face, , shine] = hit && e.tower ? colors[e.tower] : ['#ffd023', '#c85f19', '#fff5a4']
       c.save()
       c.globalAlpha = Math.min(1, 1.5 - 1.5 * k)
-      if (e.type === 'kill' && e.amount) {
+      if (game && e.type === 'clear') drawCrystalBreak(c, point, u, now - start, reduce)
+      if ((e.type === 'kill' || (game && e.type === 'clear')) && e.amount) {
         // 横屏让出血条，竖屏让出来怪的纵列。命中已经有火花，收币不再叠一层散星。
         const size = Math.max(13, 24 * u)
         // 只在出现时选位置。合并收入和小兽移动时保持方向，转屏后按新布局重新定位。
         if (burst.reward?.view !== v || burst.reward.sites !== layout.sites) {
-          burst.reward = { view: v, sites: layout.sites, ...rewardLabel(point, v, layout, size) }
+          const cleared = e.type === 'clear' ? e.site : undefined
+          burst.reward = { view: v, sites: layout.sites, ...rewardLabel(point, v, layout, size, cleared) }
         }
         const { x: sx, y: startY, side } = burst.reward
         const age = now - start
         const show = age < (reduce ? killGroupMs : killLabelMs)
-        const rise = reduce ? 0 : Math.min(1, age / killLabelMs) * 1.6 * size
+        const rise = reduce ? 0 : Math.min(1, age / killLabelMs) * (e.type === 'clear' ? 0.5 : 1.6) * size
         const sy = Math.max(v.offsetY + size, 110 * u, startY - rise)
         const t = Math.max(0, (age - killLabelMs) / (life - killLabelMs)) ** 2
         const cx = sx + (cash.x - sx) * t
