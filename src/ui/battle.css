@@ -1,0 +1,733 @@
+.hud {
+  --unit: min(1vw, 1.73vh);
+  --hud-font: clamp(18px, calc(2 * var(--unit)), 34px);
+  color: var(--cream);
+}
+#mini-wave {
+  display: none;
+}
+.resource-bar,
+.controls,
+.wave-plaque,
+.dock,
+.location {
+  position: absolute;
+}
+.resource-bar,
+.controls {
+  top: var(--top);
+  height: clamp(45px, calc(5.3 * var(--unit)), 84px);
+  display: flex;
+  align-items: center;
+  gap: max(12px, calc(1.3 * var(--unit)));
+}
+.resource-bar {
+  left: var(--left);
+  padding-left: 0.55em;
+  font-size: var(--hud-font);
+}
+.resource {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  position: relative;
+  min-width: 4.05em;
+  font-size: var(--hud-font);
+  color: #fff5d8;
+  padding: 0.09em 0.56em 0.09em 1.21em;
+  height: 1.6em;
+  border: max(2px, 0.105em) solid #ffd579;
+  border-radius: 999px;
+  background: linear-gradient(#572c15, #88481f);
+  text-shadow: 0 2px #54260c;
+  box-shadow:
+    0 0 0 2px #562910,
+    inset 0 0.18em 0.22em #421f15bb,
+    0 0.2em 0 #4e260cb3;
+}
+.resource.cash {
+  color: #ffdf60;
+  min-width: 4.82em;
+}
+.resource .pic {
+  position: absolute;
+  left: -0.81em;
+  width: 2.02em;
+  filter: drop-shadow(0 2px 0 #51200688);
+}
+.resource + .resource {
+  margin-left: 0.77em;
+}
+.wave-plaque {
+  left: 50%;
+  top: var(--top);
+  transform: translateX(-50%);
+  font-size: clamp(16px, calc(1.85 * var(--unit)), 32px);
+  padding: 0.2em 1.04em 0.54em 2.02em;
+  border-radius: 1em;
+  height: 2.57em;
+}
+.wave-plaque:not(:disabled):active {
+  transform: translate(-50%, 3px);
+}
+.wave-plaque .pic {
+  position: absolute;
+  width: 2.26em;
+  left: -0.47em;
+  top: -0.06em;
+  transform: rotate(-10deg);
+}
+.wave-track {
+  position: absolute;
+  left: 22%;
+  right: 10%;
+  bottom: 14%;
+  height: 0.33em;
+  background: #68330f;
+  border-radius: 22px;
+  box-shadow: 0 1px #ffd082;
+  overflow: hidden;
+}
+.wave-track i {
+  display: block;
+  height: 100%;
+  background: #ffe657;
+  border-radius: 20px;
+  transition: width 0.3s;
+}
+.controls {
+  right: var(--right);
+  gap: max(10px, 1vw);
+}
+.controls .medallion {
+  height: clamp(44px, calc(5 * var(--unit)), 80px);
+  width: clamp(44px, calc(5 * var(--unit)), 80px);
+  font-size: var(--hud-font);
+}
+#speed {
+  letter-spacing: -0.055em;
+}
+#threat,
+#target-card {
+  position: absolute;
+  top: calc(var(--top) + clamp(55px, 7.2vw, 94px));
+  padding: 0.4em 0.9em;
+  border-radius: 99px;
+  background: #532611dc;
+  font-size: clamp(12px, 1.25vw, 20px);
+}
+#threat {
+  right: var(--right);
+  background: #832012ed;
+}
+#target-card {
+  left: var(--left);
+}
+.location {
+  left: var(--left);
+  bottom: var(--bottom);
+  color: var(--cream);
+  font-size: clamp(14px, 1.5vw, 21px);
+  background: #4f2d17ba;
+  border-radius: 20px;
+  padding: 4px 12px;
+  text-shadow: 0 1px #291404;
+}
+.dock {
+  z-index: 1;
+  bottom: var(--bottom);
+  left: 0;
+  right: 0;
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  gap: calc(1.7 * var(--unit));
+  padding: 0 var(--right) 4px var(--left);
+}
+#shop-wrap {
+  position: relative;
+  font-size: clamp(14px, calc(1.4 * var(--unit)), 24px);
+}
+#tip {
+  color: #fff7ce;
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(100% + 0.78em);
+  width: max-content;
+  border-radius: 99px;
+  background: #44301aed;
+  padding: 0.35em 1.05em;
+  line-height: 1.28;
+  font-size: max(13px, 0.97em);
+  box-shadow: 0 2px 0 #371a0a54;
+}
+#shop .wood {
+  border-radius: 1.38em;
+  padding: 0.42em;
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+  min-height: 5.3em;
+}
+.build-card {
+  color: var(--ink);
+  text-shadow: none;
+  border-radius: 0.94em;
+  width: 9em;
+  height: 4.36em;
+  border: 2px solid #743713;
+  gap: 0.15em;
+  padding: 0 0.48em 0 0.22em;
+  background: linear-gradient(165deg, #ffffdd, #ffe6a2 70%, #ffc15a);
+  box-shadow:
+    inset 0 0.17em #fffce5,
+    inset 0 -0.22em #eea247,
+    0 0.12em #ffcf7d;
+}
+.build-card[aria-pressed="true"] {
+  background: linear-gradient(#e1ff85, #92d84a);
+  box-shadow:
+    0 0 0 0.16em #fff187,
+    inset 0 0.18em #f7ffdb,
+    inset 0 -0.16em #72ae28;
+  transform: translateY(-0.38em);
+}
+.build-card .turret {
+  width: 4.1em;
+  transform: translateY(-0.35em);
+  filter: drop-shadow(0 0.18em 0.02em #7d481444);
+}
+.build-desc {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.26em;
+}
+.build-desc b {
+  font-size: 0.95em;
+}
+.build-desc > span {
+  border-radius: 18px;
+  padding: 0.05em 0.55em 0.07em 0.22em;
+  display: flex;
+  background: #623012;
+  color: #ffdf69;
+  gap: 0.28em;
+  align-items: center;
+}
+.build-desc :where(span) .pic,
+.manage :where(small) .pic {
+  width: 1.18em;
+}
+:where(.build-card.short) .build-desc > span {
+  color: #ffd0b7;
+  background: #833821;
+}
+.build-card.short .turret {
+  filter: saturate(0.68);
+}
+.spark-action {
+  flex-direction: column;
+  gap: 0;
+  padding: 0.2em 0.55em 0.25em;
+  min-width: 4.55em;
+  font-size: clamp(15px, calc(1.42 * var(--unit)), 23px);
+  border-radius: 1.4em;
+  height: 5.32em;
+}
+.spark-action .pic {
+  width: 3.8em;
+  margin-top: -0.72em;
+}
+.spark-action b {
+  position: absolute;
+  top: -0.55em;
+  right: -0.4em;
+  display: grid;
+  place-items: center;
+  min-width: 1.72em;
+  height: 1.72em;
+  border-radius: 999px;
+  color: #fff;
+  background: #6d3720;
+  border: 2px solid #ffdf84;
+}
+.spark-action.bright b {
+  background: #27813e;
+}
+.spark-action:where(.bright) .pic {
+  filter: drop-shadow(0 0 5px #fff69c);
+}
+.spark-action.chosen {
+  outline: 4px solid #fff888;
+}
+.wave-actions {
+  height: clamp(74px, calc(7.5 * var(--unit)), 130px);
+  min-width: 8em;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 0.52em;
+  font-size: clamp(14px, calc(1.45 * var(--unit)), 25px);
+}
+#launch {
+  height: 2.55em;
+  padding: 0.32em 1em;
+  width: 100%;
+  font-size: 1.23em;
+}
+:where(#launch) .icon {
+  width: 1em;
+}
+.foe-hint {
+  color: #fff3ba;
+  background: #502b19ed;
+  border-radius: 999px;
+  padding: 0.2em 0.5em 0.2em 1.76em;
+  font-size: 0.94em;
+  min-height: 2.11em;
+}
+.foe-hint .pic {
+  position: absolute;
+  left: -0.7em;
+  width: 2.55em;
+}
+.foe-hint .icon {
+  width: 0.86em;
+}
+.foe-hint.solo {
+  margin-bottom: 0.4em;
+  min-height: 3em;
+  border: 2px solid #efaf59;
+}
+.foe-hint:where(.solo) .pic {
+  width: 3.4em;
+  left: -1.6em;
+}
+.foe-hint:not(.solo)::after {
+  content: "";
+  position: absolute;
+  inset: -6px 0;
+}
+#shop .manage.wood {
+  padding-right: 0.85em;
+}
+.tower-name,
+.tower-name > div,
+:where(.manage .mini) > span:not(.pic) {
+  display: flex;
+  align-items: center;
+}
+.tower-name > div,
+:where(.manage .mini) > span:not(.pic) {
+  flex-direction: column;
+  gap: 0.2em;
+}
+.tower-name .pic {
+  width: 4.1em;
+}
+.tower-name small {
+  font-size: 0.76em;
+}
+.tower-name {
+  margin-right: 0.25em;
+}
+.manage .mini {
+  height: 3.94em;
+  min-width: 4.3em;
+  border-radius: 0.9em;
+  gap: 0.18em;
+  padding: 0.35em 0.6em;
+  font-size: 0.93em;
+}
+.manage .mini.light {
+  background: linear-gradient(#e4ff9a, #8adf61);
+}
+.manage small {
+  display: flex;
+  align-items: center;
+  font-size: 0.85em;
+  gap: 0.25em;
+}
+.manage .dismiss {
+  width: 2.4em;
+  min-height: 44px;
+}
+#shop .sell-prompt.wood {
+  padding: 0.6em 1em;
+}
+.sell-prompt > span {
+  padding: 0.36em;
+}
+.sell-prompt button {
+  font-size: 0.9em;
+}
+@media (max-width: 1080px), (max-height: 660px) {
+  .location {
+    display: none;
+  }
+  .dock {
+    gap: 1.5vw;
+  }
+  #shop-wrap,
+  .wave-actions,
+  .spark-action {
+    font-size: clamp(12px, 1.56vw, 16px);
+  }
+  .build-card {
+    width: 8.85em;
+  }
+}
+@media (max-width: 850px), (max-height: 510px) {
+  :root {
+    --rim: 2px;
+  }
+  .resource-bar {
+    font-size: 16px;
+  }
+  .resource {
+    font-size: 16px;
+    min-width: 3.8em;
+  }
+  .resource .pic {
+    width: 1.88em;
+  }
+  .resource.cash {
+    min-width: 4.5em;
+  }
+  .wave-plaque {
+    font-size: 15px;
+    min-height: 38px;
+  }
+  .controls .medallion {
+    width: 44px;
+    height: 44px;
+  }
+  #shop-wrap,
+  .wave-actions,
+  .spark-action {
+    font-size: 12px;
+  }
+  .wave-actions {
+    height: auto;
+  }
+  .build-card {
+    width: 8em;
+    height: 4em;
+    padding: 0 0.2em;
+  }
+  #shop .wood {
+    min-height: 0;
+    padding: 0.3em;
+    gap: 0.24em;
+    border-radius: 1em;
+  }
+  .build-card .turret {
+    width: 3.5em;
+  }
+  .build-desc b {
+    font-size: 0.93em;
+  }
+  .spark-action {
+    min-width: 4.4em;
+    height: 4.96em;
+  }
+  .spark-action .pic {
+    width: 3.3em;
+  }
+  #tip {
+    bottom: calc(100% + 0.5em);
+  }
+  .wave-actions {
+    min-width: 88px;
+  }
+  #launch {
+    padding: 0 10px;
+    font-size: 14px;
+  }
+  .foe-hint {
+    min-height: 24px;
+    font-size: 12px;
+  }
+  .tower-name .pic {
+    width: 3.5em;
+  }
+  .manage .mini {
+    font-size: 12px;
+    padding: 0.3em;
+  }
+  .manage .dismiss {
+    width: 2em;
+  }
+}
+@media (max-height: 470px) and (orientation: landscape) {
+  .dock {
+    bottom: var(--bottom);
+  }
+  .controls,
+  .resource-bar {
+    top: 4px;
+  }
+  .wave-plaque {
+    top: 6px;
+  }
+  #mini-wave {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    font-size: 0.85em;
+  }
+  .wave-plaque :where(#mini-wave) .pic {
+    position: static;
+    width: 1.7em;
+  }
+  #tip {
+    font-size: 12px;
+    padding: 0.25em 0.8em;
+  }
+  .foe-hint:not(.solo) {
+    display: none;
+  }
+  .wave-actions {
+    gap: 0.4em;
+  }
+  #target-card,
+  #threat {
+    top: 56px;
+    font-size: 11px;
+  }
+}
+@media (max-width: 640px) and (orientation: landscape) {
+  .wave-plaque {
+    min-height: 40px;
+  }
+  .wave-actions {
+    min-width: 96px;
+  }
+  .foe-hint.solo {
+    min-height: 42px;
+  }
+  .tower-name {
+    display: none;
+  }
+  .build-card {
+    width: 6em;
+  }
+  .build-desc b {
+    display: none;
+  }
+  .build-card .turret {
+    width: 3em;
+  }
+  .build-desc > span {
+    font-size: 11px;
+    padding: 2px 4px;
+  }
+  .manage .mini {
+    min-width: 4em;
+  }
+}
+@media (max-aspect-ratio: 10 / 11) {
+  #mini-wave {
+    display: flex;
+    align-items: center;
+    font-size: 0.88em;
+    gap: 2px;
+  }
+  .wave-plaque :where(#mini-wave) .pic {
+    position: static;
+    width: 1.8em;
+  }
+  #game.playing #cover {
+    filter: blur(10px) brightness(0.52);
+  }
+  .resource-bar,
+  .controls {
+    top: var(--top);
+    height: 44px;
+  }
+  .resource {
+    font-size: clamp(15px, 4vw, 22px);
+  }
+  .resource-bar {
+    gap: 12px;
+  }
+  .wave-plaque {
+    top: auto;
+    left: var(--left);
+    transform: none;
+    bottom: calc(var(--bottom) + 83px);
+    font-size: 14px;
+    min-height: 41px;
+  }
+  .wave-plaque:not(:disabled):active {
+    transform: translateY(2px);
+  }
+  .dock {
+    padding: 0;
+    bottom: max(13px, var(--bottom));
+    left: var(--left);
+    right: var(--right);
+    display: block;
+  }
+  .wave-actions {
+    position: absolute;
+    bottom: 83px;
+    right: 0;
+    gap: 8px;
+    flex-direction: row;
+  }
+  .spark-action {
+    position: absolute;
+    right: calc(6px + 100px);
+    top: calc(-100dvh + var(--bottom) + 77px + var(--top));
+    height: 44px;
+    min-width: 44px;
+    padding: 2px;
+  }
+  .spark-action > span:where(:last-child) {
+    display: none;
+  }
+  .spark-action .pic {
+    width: 35px;
+    margin: 0;
+  }
+  .spark-action b {
+    top: -0.18em;
+    right: -0.46em;
+    min-width: 1.5em;
+    height: 1.5em;
+  }
+  #shop .wood {
+    width: 100%;
+    justify-content: space-evenly;
+    height: 76px;
+    font-size: calc(var(--scale, 1) * 12px);
+  }
+  .build-card {
+    flex: 1 1 0;
+    height: 64px;
+    width: auto;
+    gap: 3px;
+  }
+  .build-card .turret {
+    width: clamp(42px, 12vw, 59px);
+  }
+  .build-desc b {
+    font-size: 1em;
+  }
+  .build-desc > span {
+    font-size: 1.075em;
+  }
+  #tip {
+    bottom: 136px;
+    font-size: 13px;
+  }
+  .tower-name {
+    flex-direction: column;
+  }
+  .tower-name .pic {
+    width: 34px;
+  }
+  .tower-name small {
+    font-size: 10px;
+  }
+  .manage .mini {
+    height: 58px;
+    min-width: 49px;
+  }
+  .manage .dismiss {
+    width: 30px;
+  }
+  .sell-prompt > span {
+    flex: 1;
+  }
+  #launch {
+    min-height: 42px;
+  }
+  .foe-hint {
+    display: none;
+  }
+  .foe-hint.solo {
+    display: flex;
+    margin: 0;
+  }
+  #target-card,
+  #threat {
+    top: calc(var(--top) + 52px);
+    font-size: 12px;
+  }
+  #game.playing #announcements:not(:empty) {
+    top: auto;
+    bottom: calc(var(--bottom) + 134px);
+    transform: translateX(-50%);
+    font-size: 13px;
+    padding: 0.34em 0.92em;
+    animation: enter 0.18s ease-out;
+  }
+  #game:has(#announcements:not([hidden]):not(:empty)) #tip {
+    visibility: hidden;
+  }
+}
+@media (max-width: 480px) {
+  .resource {
+    padding-left: 0.96em;
+    min-width: 3.3em;
+  }
+  .resource.cash {
+    min-width: 4.08em;
+  }
+  .build-desc > span {
+    gap: 0.1em;
+    padding: 1px 5px 1px 2px;
+  }
+  .controls {
+    gap: 6px;
+  }
+  .spark-action {
+    right: 101px;
+  }
+  .sell-prompt .primary {
+    padding: 0.5em;
+  }
+  .sell-prompt > span {
+    font-size: 12px;
+  }
+}
+@media (max-width: 370px) {
+  .resource {
+    font-size: 13px;
+  }
+  .resource-bar {
+    gap: 6px;
+    left: 6px;
+  }
+  .controls .medallion {
+    width: 40px;
+    height: 40px;
+    min-height: 40px;
+  }
+  .spark-action {
+    right: 93px;
+  }
+  .build-card .turret {
+    width: 37px;
+  }
+  .build-desc b {
+    font-size: 10.5px;
+  }
+  .tower-name .pic {
+    display: none;
+  }
+  .tower-name small {
+    display: none;
+  }
+  .manage .mini .icon {
+    display: none;
+  }
+  .sell-prompt > span {
+    white-space: normal;
+  }
+}

@@ -1,0 +1,155 @@
+import type { BattleEvent, Combat, Point, TowerKind } from '../core/types'
+import { drawSprite, type Pictures } from './atlas'
+import { flag, halo, oval, type Pen, star, TAU } from './paint'
+import type { Viewport } from './viewport'
+
+const colors: Record<TowerKind, [string, string, string]> = {
+  pod: ['#6bff4c', '#397124', '#eeff9e'],
+  nut: ['#ff7623', '#752813', '#ffe95d'],
+  bell: ['#4ce7ff', '#085088', '#e3ffff'],
+}
+const relevant = new Set(['build', 'upgrade', 'sell', 'kill', 'clear', 'light', 'impact', 'leak', 'rage'])
+
+export function drawShots(c: Pen, game: Combat, v: Viewport) {
+  const u = v.scale
+  for (const shot of game.shots) {
+    const start = v.project(shot.from)
+    const p = v.project(shot)
+    const target = shot.target
+    const end =
+      target.type === 'enemy'
+        ? game.enemies.find((e) => e.id === target.id)
+        : game.crystals.find((b) => b.site === target.site)
+    if (!end) continue
+    const remaining = Math.hypot(end.x - shot.x, end.y - shot.y)
+    const spent = Math.hypot(shot.x - shot.from.x, shot.y - shot.from.y)
+    const t = spent / Math.max(1, remaining + spent)
+    const large = shot.kind === 'nut'
+    const r = u * ((large ? 14 : 8) + shot.grade * 1.65)
+    const [face, edge, shine] = colors[shot.kind]
+    const dx = p.x - start.x,
+      dy = p.y - start.y
+    const y = p.y - u * (15 + 34 * (1 - t) + (large ? 72 * Math.sin(t * Math.PI) : 0))
+    const angle = Math.atan2(dy + u * (24 - (large ? Math.cos(t * Math.PI) * 155 : 0)), dx)
+    c.save()
+    c.translate(p.x, y)
+    c.rotate(angle)
+    c.fillStyle = shine
+    c.globalAlpha = 0.56
+    c.beginPath()
+    c.moveTo(0, -r)
+    c.quadraticCurveTo(-r * 3, 0, -r * 4.5, 0)
+    c.quadraticCurveTo(-r * 3, 0, 0, r)
+    c.fill()
+    c.globalAlpha = 1
+    if (shot.kind === 'bell') {
+      star(c, 0, 0, r * 1.55, '#76faff')
+      c.lineWidth = u * 2.5
+      c.strokeStyle = edge
+      c.stroke()
+      star(c, 0, 0, r, shine)
+    } else {
+      oval(c, 0, 0, r, r, edge)
+      oval(c, 0, -u, r * 0.8, r * 0.78, face)
+      oval(c, -r * 0.25, -r * 0.41, r * 0.36, r * 0.24, shine)
+      if (large) star(c, -r, r * 0.3, r * 0.65, '#fff39a')
+    }
+    c.restore()
+  }
+}
+
+type Burst = { e: BattleEvent; start: number; life: number }
+
+export class Effects {
+  private bursts: Burst[] = []
+  private hurtAt = -1000
+
+  receive(e: BattleEvent, now: number) {
+    if (e.type === 'leak') this.hurtAt = now
+    if (!relevant.has(e.type)) return
+    if (this.bursts.length >= 52) this.bursts.shift()
+    this.bursts.push({ e, start: now, life: e.type === 'impact' ? 290 : e.type === 'kill' ? 680 : 850 })
+  }
+
+  hurt(now: number) {
+    return Math.max(0, 1 - (now - this.hurtAt) / 550)
+  }
+
+  draw(c: Pen, v: Viewport, art: Pictures, now: number, reduce: boolean, cash: Point) {
+    const u = v.scale
+    this.bursts = this.bursts.filter((burst) => now - burst.start < burst.life)
+    for (const { e, start, life } of this.bursts) {
+      const k = Math.max(0, (now - start) / life)
+      const point = v.project(e)
+      const x = point.x,
+        y = point.y - u * 24
+      const hit = e.type === 'impact'
+      const coin = e.type === 'kill' || e.type === 'clear' || e.type === 'sell'
+      const size = e.type === 'clear' || e.type === 'upgrade' ? 96 : 65
+      const [face, , shine] = hit && e.tower ? colors[e.tower] : ['#ffd023', '#c85f19', '#fff5a4']
+      c.save()
+      c.globalAlpha = Math.min(1, 1.5 - 1.5 * k)
+      if (!reduce && hit && e.radius) {
+        const radius = u * e.radius * Math.sqrt(k)
+        c.strokeStyle = shine
+        c.lineWidth = 6 * u * (1 - k)
+        c.beginPath()
+        c.arc(x, y, radius, 0, TAU)
+        c.stroke()
+        if (e.tower === 'nut') {
+          for (let i = 0; i < 6; i++) {
+            const a = (i * TAU) / 6
+            const r = u * 26 * (1 - k)
+            oval(c, x + Math.cos(a) * radius * 0.65, y + Math.sin(a) * radius * 0.65, r, r, '#ff942897')
+          }
+        }
+      }
+      if (!reduce && k < 0.66) {
+        const n = hit && !e.radius ? 4 : 8
+        for (let i = 0; i < n; i++) {
+          const a = (TAU * i) / n + start * 0.085
+          const radius = size * u * (0.07 + k * 1.55) * (i % 2 === 0 ? 1.4 : 1)
+          const px = x + Math.cos(a) * radius
+          const py = y + Math.sin(a) * radius + 40 * u * k * k
+          star(c, px, py, (0.7 - k) * u * (n === 4 ? 14 : 23), i % 2 === 0 ? face : shine)
+        }
+      }
+      if (coin && e.amount) {
+        const t = reduce ? 0 : Math.max(0, (k - 0.23) / 0.77) ** 2
+        const cx = x + (cash.x - x) * t
+        const cy = y + (cash.y - y) * t - (reduce ? 0 : Math.sin(k * Math.PI) * 74 * u)
+        c.globalAlpha = 1
+        drawSprite(c, art, 'coin', cx, cy, Math.max(15, 32 * u) * (1 - t * 0.4))
+        if (k < 0.58 && (e.type !== 'kill' || this.bursts.length < 14)) {
+          flag(
+            c,
+            `+${e.amount}`,
+            { x: x + u * 32, y: y - u * (26 + 45 * k) },
+            Math.max(13, 25 * u),
+            '#fff590',
+          )
+        }
+      } else if (e.type === 'leak') {
+        flag(
+          c,
+          `−${e.amount}`,
+          { x: x - 42 * u, y: y - (68 + 60 * k) * u },
+          Math.max(19, 48 * u),
+          '#ff8b78',
+          '#632316',
+        )
+      } else if (e.type === 'light' || e.type === 'upgrade' || e.type === 'build') {
+        halo(c, x, y, 88 * u * (1 - k), '#fffc9988')
+        if (e.type !== 'build')
+          flag(
+            c,
+            e.type === 'light' ? '射速 ×2' : '升级！',
+            { x, y: y - u * (95 + k * 44) },
+            Math.max(13, u * 30),
+            '#fff38e',
+          )
+      }
+      c.restore()
+    }
+  }
+}

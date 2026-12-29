@@ -1,0 +1,334 @@
+import type { Sound } from '../audio/sound'
+import { Battle } from '../core/battle'
+import { FixedClock } from '../core/clock'
+import { TOWERS } from '../core/content'
+import type { Command, Level, Point, TowerKind } from '../core/types'
+import type { Pictures } from '../rendering/atlas'
+import { Board, paintTerrain, type Preview } from '../rendering/board'
+import { Effects } from '../rendering/effects'
+import { Viewport } from '../rendering/viewport'
+import type { Progress } from '../storage/profile'
+import { Hud, hud } from './hud'
+
+const blank = (): Preview => ({ site: null, kind: null, lighting: false })
+const reduced = window.matchMedia('(prefers-reduced-motion: reduce)')
+
+export function notice(text: string, bad = false, duration = 1800) {
+  const node = document.querySelector('#announcements') as HTMLElement
+  node.textContent = text
+  node.classList.toggle('bad', bad)
+  node.hidden = !text
+  window.clearTimeout(clearAfter)
+  if (text)
+    clearAfter = window.setTimeout(() => {
+      node.hidden = true
+    }, duration)
+}
+let clearAfter = 0
+
+function context(canvas: HTMLCanvasElement, v: Viewport) {
+  const dpr = Math.min(2, window.devicePixelRatio || 1, Math.sqrt(3200000 / (v.width * v.height)))
+  canvas.width = Math.round(v.width * dpr)
+  canvas.height = Math.round(v.height * dpr)
+  const ctx = canvas.getContext('2d')
+  if (!ctx) throw new Error('无法创建 2D 画布')
+  ctx.setTransform(canvas.width / v.width, 0, 0, canvas.height / v.height, 0, 0)
+  ctx.imageSmoothingQuality = 'high'
+  return ctx
+}
+
+export class Session {
+  readonly game: Battle
+  readonly board: Board
+  private readonly clock = new FixedClock()
+  private readonly effects = new Effects()
+  private readonly hud = new Hud(document.querySelector('#targets') as HTMLDivElement)
+  private readonly world = document.querySelector('#world') as HTMLCanvasElement
+  private readonly terrain = document.querySelector('#terrain') as HTMLCanvasElement
+  private ctx!: CanvasRenderingContext2D
+  private v!: Viewport
+  private last = 0
+  private animation = 0
+  private time = 0
+  private selection = blank()
+  private sell = false
+  private speed: 1 | 2 = 1
+  private cash = { x: 0, y: 0 }
+  private lastHud = ''
+  private ended = false
+
+  constructor(
+    level: Level,
+    private readonly art: Pictures,
+    private readonly sound: Sound,
+    private readonly progress: Progress,
+    private readonly finish: () => void,
+  ) {
+    this.game = new Battle(level)
+    this.board = new Board(level, art)
+    ;(document.getElementById('ui') as HTMLElement).innerHTML = hud(level.name)
+    this.resize()
+    this.animation = requestAnimationFrame(this.frame)
+    sound.music('battle')
+  }
+
+  resize() {
+    const controls = document.querySelector('.controls') as HTMLElement
+    const dock = document.querySelector('.dock') as HTMLElement
+    const v = new Viewport(this.world.clientWidth, this.world.clientHeight, {
+      top: controls.offsetTop + controls.offsetHeight + 10,
+      bottom: Math.min(this.world.clientHeight * 0.33, parseFloat(getComputedStyle(dock).bottom) + 166),
+    })
+    this.v = v
+    this.ctx = context(this.world, v)
+    if (v.vertical) {
+      const scale = Math.max(1, Math.min(1.55, v.width / 430))
+      document.getElementById('shop')?.style.setProperty('--scale', String(scale))
+    }
+    const terrain = context(this.terrain, v)
+    paintTerrain(terrain, v, this.art, this.game.level)
+    this.refresh()
+    const bounds = document.querySelector('.cash .pic')?.getBoundingClientRect()
+    if (bounds) this.cash = { x: bounds.left + bounds.width / 2, y: bounds.top + bounds.height / 2 }
+    this.draw()
+  }
+
+  dispose() {
+    cancelAnimationFrame(this.animation)
+    this.ended = true
+    this.world.width = this.terrain.width = 1
+    document.getElementById('targets')?.replaceChildren()
+    notice('')
+  }
+
+  private refresh() {
+    this.hud.update(this.game, this.selection, this.v, this.speed, this.progress.profile.taught, this.sell)
+  }
+
+  private draw() {
+    const c = this.ctx
+    c.clearRect(0, 0, this.v.width, this.v.height)
+    const hurt = this.effects.hurt(this.time)
+    this.board.draw(
+      c,
+      this.v,
+      this.game,
+      this.selection,
+      reduced.matches ? 0 : this.time,
+      reduced.matches ? 0 : hurt,
+      this.clock.fraction,
+    )
+    this.effects.draw(c, this.v, this.art, this.time, reduced.matches, this.cash)
+  }
+
+  private frame = (now: number) => {
+    if (this.ended) return
+    const delta = this.last ? Math.min(250, now - this.last) : 0
+    this.last = now
+    const game = this.game
+    if (!game.paused && !document.hidden) {
+      this.time += delta
+      this.clock.advance(delta, this.speed, () => game.step())
+      this.receive()
+      const signature = [
+        game.wave,
+        game.phase,
+        game.gold,
+        game.hearts,
+        game.sparks,
+        game.focus?.type,
+        game.focus ? game.tick : 0,
+        Math.ceil(game.breakLeft / 30),
+        game.enemies.find((e) => e.kind === 'crown')?.enraged,
+      ].join()
+      if (signature !== this.lastHud) {
+        this.refresh()
+        this.lastHud = signature
+      }
+      this.draw()
+      if (game.phase === 'won' || game.phase === 'lost') {
+        this.ended = true
+        this.sound.music('silent')
+        if (game.phase === 'won') this.progress.award(game.level.id, game.stars)
+        this.finish()
+        return
+      }
+    }
+    this.animation = requestAnimationFrame(this.frame)
+  }
+
+  private receive() {
+    for (const e of this.game.drain()) {
+      this.effects.receive(e, this.time)
+      this.sound.event(e)
+      if (e.type === 'boss') this.sound.music('boss')
+      if (e.type === 'clear') notice(`蜜晶开了！  +${e.amount} 金   +1 萤火`)
+      if (e.type === 'wave' && e.amount) {
+        const wave = this.game.level.waves[e.amount - 1]
+        notice(`第 ${e.amount} 波　${wave.title}`, false, 1400)
+      }
+      if (e.type === 'light' && !this.progress.profile.taught) {
+        this.progress.profile.taught = true
+        this.progress.save()
+      }
+    }
+  }
+
+  private send(cmd: Command) {
+    const response = this.game.command(cmd)
+    if (!response.ok) {
+      let message = response.reason
+      if (message === '金币不足') {
+        const tower = this.game.towers.find((t) => t.site === this.selection.site)
+        const price =
+          cmd.op === 'build'
+            ? TOWERS[cmd.kind].ranks[0].cost
+            : tower && TOWERS[tower.kind].ranks[tower.grade]?.cost
+        if (price) message = `还差 ${price - this.game.gold} 金`
+        document
+          .querySelector('.cash')
+          ?.animate(
+            reduced.matches
+              ? [{ opacity: 0.5 }, { opacity: 1 }]
+              : [
+                  { transform: 'translateX(-5px)' },
+                  { transform: 'translateX(5px)' },
+                  { transform: 'translateX(0)' },
+                ],
+            { duration: 110, iterations: 2 },
+          )
+      }
+      this.sound.cue('error')
+      notice(message, true)
+      return false
+    }
+    notice('')
+    this.receive()
+    return true
+  }
+
+  pause() {
+    if (this.ended || this.game.paused) return
+    this.send({ op: 'pause' })
+    this.sound.cue('pause')
+    this.sound.music('silent')
+  }
+
+  resume() {
+    if (this.ended || !this.game.paused) return
+    this.send({ op: 'resume' })
+    this.last = 0
+    this.clock.reset()
+    this.sound.music(this.game.enemies.some((e) => e.kind === 'crown') ? 'boss' : 'battle')
+    this.refresh()
+  }
+
+  deselect() {
+    this.selection = blank()
+    this.sell = false
+    this.refresh()
+  }
+
+  private build(site: number, kind: TowerKind) {
+    if (this.send({ op: 'build', site, kind })) this.deselect()
+  }
+
+  site(index: number) {
+    if (this.game.paused || this.ended) return
+    this.sell = false
+    const tower = this.game.towers.find((t) => t.site === index)
+    const crystal = this.game.crystals.find((b) => b.site === index)
+    if (this.selection.lighting && !tower) {
+      notice('请点一座已经建好的塔')
+      return
+    }
+    if (crystal) {
+      if (this.send({ op: 'focus', target: { type: 'crystal', site: index } })) {
+        this.sound.cue('focus')
+        this.deselect()
+      }
+    } else if (this.selection.kind && !tower) {
+      this.build(index, this.selection.kind)
+    } else {
+      this.selection = { ...blank(), site: this.selection.site === index ? null : index }
+      this.sound.cue('tap')
+    }
+    this.refresh()
+  }
+
+  hit(p: Point) {
+    const game = this.game
+    if (game.paused || this.ended) return
+    let proximity = Infinity
+    let site = -1
+    let enemy = -1
+    const u = this.v.scale
+    const target = this.v.unproject(p)
+    for (const [i, b] of game.level.sites.entries()) {
+      const built = game.towers.some((t) => t.site === i)
+      const crystal = game.crystals.some((k) => k.site === i)
+      const spot = this.v.project(b)
+      const d = Math.hypot(p.x - spot.x, p.y - spot.y + (built ? 29 : crystal ? 20 : 0) * u)
+      if (d < Math.max(23, u * (built ? 76 : 65)) && d < proximity) {
+        site = i
+        proximity = d
+      }
+    }
+    if (!this.selection.kind && !this.selection.lighting) {
+      for (const e of game.enemies) {
+        const spot = this.board.position(this.v, e, this.clock.fraction)
+        const d = Math.hypot(spot.x - p.x, spot.y - p.y - u * 24)
+        if (d < Math.max(23, (e.kind === 'crown' ? 80 : 52) * u) && d < proximity) {
+          enemy = e.id
+          proximity = d
+        }
+      }
+    }
+    if (enemy >= 0) {
+      if (this.send({ op: 'focus', target: { type: 'enemy', id: enemy } })) {
+        this.sound.cue('focus')
+        this.deselect()
+      }
+    } else if (site >= 0) this.site(site)
+    else {
+      const path = game.level.paths[0]
+      const goal = path[path.length - 1]
+      if (Math.hypot(goal.x - target.x, goal.y - target.y) < 96) notice('守住栗栗，别让星灯熄灭')
+      this.deselect()
+    }
+  }
+
+  action(name: string, kind?: TowerKind) {
+    if (this.game.paused || this.ended) return
+    const site = this.selection.site
+    this.sound.cue('tap')
+    if (name === 'speed') this.speed = this.speed === 1 ? 2 : 1
+    if (name === 'launch') {
+      if (this.send({ op: 'launch' })) this.deselect()
+    }
+    if (name === 'deselect') this.deselect()
+    if (name === 'spark') {
+      if (!this.game.sparks) notice('点金色蜜晶，打碎后获得萤火')
+      else if (!this.game.towers.length) notice('先在木台上建一座塔')
+      else {
+        this.sell = false
+        this.selection = { ...blank(), lighting: !this.selection.lighting }
+      }
+    }
+    if (name === 'tower' && kind) {
+      if (site !== null && !this.game.towers.some((t) => t.site === site)) this.build(site, kind)
+      else {
+        this.sell = false
+        this.selection = { ...blank(), kind: kind === this.selection.kind ? null : kind }
+      }
+    }
+    if (site !== null) {
+      if (name === 'upgrade') this.send({ op: 'upgrade', site })
+      if (name === 'sell') this.sell = true
+      if (name === 'cancel-sell') this.sell = false
+      if (name === 'sell-now' && this.sell && this.send({ op: 'sell', site })) this.deselect()
+      if (name === 'light' && this.send({ op: 'light', site })) this.deselect()
+    }
+    this.refresh()
+  }
+}

@@ -1,0 +1,162 @@
+import { ENEMIES } from '../core/content'
+import { type Combat, type Crystal, type Enemy, LIGHT, type Point, type Tower } from '../core/types'
+import { drawSprite, type Pictures, towerArt } from './atlas'
+import { gauge, halo, oval, type Pen, reticle, shadow, star, TAU } from './paint'
+import type { Viewport } from './viewport'
+
+export function drawStump(c: Pen, art: Pictures, p: Point, u: number, highlight: boolean, pulse: number) {
+  const { x, y } = p
+  const width = 126 * u
+  if (highlight) halo(c, x, y, width * 0.86, '#fffabc')
+  shadow(c, x, y + u * 26, width)
+  drawSprite(c, art, 'stump', x, y, width, 0.57)
+  const r = (24 + pulse * 2.5) * u
+  const cy = y - 2 * u
+  oval(c, x, cy + 2 * u, r + u * 2, r + u * 2, '#592f1c')
+  oval(c, x, cy, r, r, '#fff1a8')
+  oval(c, x, cy, r - u * 3, r - u * 3, highlight ? '#38944a' : '#945628')
+  c.lineCap = 'round'
+  c.lineWidth = r * 0.34
+  c.strokeStyle = '#fff8cd'
+  c.beginPath()
+  c.moveTo(x - r * 0.48, cy)
+  c.lineTo(x + r * 0.48, cy)
+  c.moveTo(x, cy - r * 0.48)
+  c.lineTo(x, cy + r * 0.48)
+  c.stroke()
+}
+
+export function drawCrystal(
+  c: Pen,
+  art: Pictures,
+  p: Point,
+  u: number,
+  crystal: Crystal,
+  game: Combat,
+  time: number,
+) {
+  const { x, y } = p
+  const selected = game.focus?.type === 'crystal' && game.focus.site === crystal.site
+  const bump = Math.max(0, 1 - (game.tick - crystal.hitAt) / 5)
+  const width = u * (119 - 12 * (1 - crystal.hp / crystal.maxHp))
+  shadow(c, x, y + u * 29, width)
+  drawSprite(c, art, 'crystal', x, y + 32 * u, width, 0.98, false, bump * 0.1)
+  const flash = Math.sin(time / 400 + crystal.site * 3.2)
+  if (flash > 0.3) star(c, x - 9 * u, y - 50 * u, (flash - 0.3) * 22 * u, '#fffbd2')
+  if (selected) reticle(c, x, y - 14 * u, 60 * u, time)
+  if (crystal.hp < crystal.maxHp || selected)
+    gauge(c, x, y - 94 * u, 91 * u, crystal.hp / crystal.maxHp, '#ffcc46')
+}
+
+export function drawTower(c: Pen, art: Pictures, v: Viewport, tower: Tower, tick: number, time: number) {
+  const { x, y } = v.project(tower)
+  const u = v.scale
+  const aim = tower.aim && v.project(tower.aim)
+  const flip = !!aim && aim.x < x
+  const kick = Math.max(0, 1 - (tick - tower.lastShot) / 5)
+  const w = u * (121 + tower.grade * 8)
+  const sway = Math.sin(time / 470 + tower.site) * 0.017
+  const tilt = aim ? Math.max(-0.1, Math.min(0.12, (aim.y - y) / (600 * u) + 0.045)) : sway
+  shadow(c, x, y + u * 27, w)
+  if (tower.litUntil > tick) {
+    halo(c, x, y - 30 * u, w * 0.97, '#fffc92')
+    oval(c, x, y, w * 0.59, w * 0.28, '#ffde4e')
+  }
+  drawSprite(
+    c,
+    art,
+    towerArt(tower.kind, tower.grade),
+    x + (flip ? 1 : -1) * kick * 7 * u,
+    y + (38 + kick * 4) * u,
+    w,
+    0.99,
+    flip,
+    (flip ? -1 : 1) * (tilt - 0.08 * kick),
+  )
+  for (let n = 0; n < tower.grade; n++) {
+    const px = x + (n - (tower.grade - 1) / 2) * 23 * u
+    star(c, px, y + 25 * u, 11.6 * u, '#ffe967', 5)
+    c.lineWidth = u * 3
+    c.strokeStyle = '#63371f'
+    c.stroke()
+  }
+  if (tower.litUntil > tick) {
+    const px = x + 45 * u,
+      py = y - 86 * u
+    oval(c, px, py, 22 * u, 22 * u, '#864720')
+    c.strokeStyle = '#fffca0'
+    c.lineWidth = 4 * u
+    c.beginPath()
+    c.arc(px, py, 20 * u, -Math.PI / 2, -Math.PI / 2 + (TAU * (tower.litUntil - tick)) / LIGHT.ticks)
+    c.stroke()
+    star(c, px, py, 14 * u, '#ffec54', 5)
+  }
+}
+
+export function drawEnemy(
+  c: Pen,
+  art: Pictures,
+  v: Viewport,
+  enemy: Enemy,
+  game: Combat,
+  time: number,
+  direction: number,
+  position: Point,
+) {
+  const { x, y } = position
+  const u = v.scale
+  const width = u * ENEMIES[enemy.kind].size
+  const step = enemy.kind === 'fox' ? 88 : enemy.kind === 'puff' ? 64 : 73
+  const stride = (enemy.distance / step + enemy.id * 0.27) % 1
+  const hop = Math.sin(stride * Math.PI) * (enemy.kind === 'puff' ? 15 : enemy.kind === 'fox' ? 8 : 3)
+  const recoil = Math.max(0, 1 - (game.tick - enemy.hitAt) / 5)
+  const cy = y + (12 - hop - recoil * 6) * u
+  const focus = game.focus?.type === 'enemy' && game.focus.id === enemy.id
+  shadow(c, x, y + 11 * u, width * 0.93)
+  if (enemy.slow > 0) {
+    oval(c, x, y + 10 * u, width * 0.57, width * 0.16, '#83eeffcf')
+    star(c, x - width * 0.38, y, 11 * u, '#ebfcff')
+    star(c, x + width * 0.42, y + u * 8, 8 * u, '#b7f5ff')
+  }
+  if (enemy.enraged) halo(c, x, cy - width * 0.44, width * 0.8, '#ff5a0fbd')
+  const frame = Math.floor(stride * 4) as 0 | 1 | 2 | 3
+  const sprite = art.stride ? (`${enemy.kind}${frame}` as const) : enemy.kind
+  drawSprite(
+    c,
+    art,
+    sprite,
+    x,
+    cy,
+    width,
+    0.91,
+    direction < 0,
+    Math.cos(stride * TAU) * 0.033 - recoil * 0.12,
+  )
+  if (focus) reticle(c, x, cy - 0.36 * width, width * 0.59, time)
+}
+
+export function drawHero(c: Pen, art: Pictures, v: Viewport, game: Combat, time: number, hurt: number) {
+  const path = game.level.paths[0]
+  const { x, y } = v.project(path[path.length - 1])
+  const u = v.scale
+  const alarm = game.enemies.some((e) => e.remaining < 350)
+  const bounce = Math.sin(time / (alarm ? 140 : 340))
+  const w = 183 * u
+  shadow(c, x, y + 39 * u, w)
+  halo(c, x, y - 34 * u, w * 0.85, alarm ? '#ff9153aa' : '#fff78b99')
+  const pose = game.phase === 'won' ? 'happy' : alarm || hurt || game.phase === 'lost' ? 'worried' : 'hero'
+  drawSprite(
+    c,
+    art,
+    pose,
+    x + Math.sin(time / 27) * hurt * u * 5,
+    y + u * (45 - bounce * 4),
+    w,
+    0.97,
+    false,
+    bounce * (alarm ? 0.07 : 0.024),
+  )
+  halo(c, x - 42 * u, y - (5 + bounce * 4) * u, w * 0.26, '#ffffac82')
+  star(c, x - 51 * u, y - (21 + bounce * 4) * u, u * (8 + 5 * bounce), '#fffed1')
+  if (alarm || hurt > 0) gauge(c, x, y - 156 * u, w * 0.68, game.hearts / game.level.hearts, '#ff7860')
+}
