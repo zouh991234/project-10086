@@ -2,15 +2,27 @@ import type { Sound } from '../audio/sound'
 import { type CollectionAction, FRAMES, hasFrame } from '../camp/collection'
 import { HERO_NAMES } from '../camp/heroes'
 import { isHeroId } from '../core/hero'
+import { writeCamp } from '../platform/camp-write'
 import type { PlayerHub } from '../player/hub'
+import { portraitContents } from './identity'
 import { bulletin, chargeAmount, chargeConfirm, festival, type Pose } from './festival'
 import { type NobleTab, nobles } from './nobles'
 import { heroes } from './squad'
 
-// 所有确认都绑定渲染时的档案与版本。仅应用成功后才展示入队演出和收入。
+// 确认页之外的预览、换页不占锁。一次操作只进入一个写入队列。
+const writing = new Set([
+  'leader-equip',
+  'king-equip',
+  'charge-confirm',
+  'code-apply',
+  'card-open',
+  'card-claim',
+  'frame-pick',
+  'frame-confirm',
+])
 export class CampPanel {
   private pose: Pose = 'm14'
-  private owner?: PlayerHub['slot']
+  private saving = false
 
   constructor(
     private readonly players: PlayerHub,
@@ -21,9 +33,31 @@ export class CampPanel {
   ) {}
 
   handle(act: string, button: HTMLButtonElement) {
+    if (!writing.has(act)) return this.dispatch(act, button)
+    if (this.saving) return true
+    const owner = this.players.slot
+    this.saving = true
+    this.panel.setAttribute('aria-busy', 'true')
+    void writeCamp(() => {
+      if (owner !== this.players.slot || !button.isConnected) return
+      this.dispatch(act, button)
+    })
+      .catch(() => {
+        if (owner !== this.players.slot || !button.isConnected) return
+        const warning = '暂时无法保存小队记录，请稍后重试'
+        const status = this.panel.querySelector<HTMLElement>('[role=status]')
+        if (status) status.textContent = warning
+        else this.show(heroes(owner.camp.state, owner.camp.state.hero, warning), 'heroes')
+      })
+      .finally(() => {
+        this.saving = false
+        this.panel.removeAttribute('aria-busy')
+      })
+    return true
+  }
+
+  private dispatch(act: string, button: HTMLButtonElement) {
     const slot = this.players.slot
-    if (!this.panel.open) this.owner = slot
-    else if (this.owner !== slot) return false
     const camp = slot.camp
     const show = this.show
     const apply = (action: CollectionAction) => {
@@ -32,7 +66,7 @@ export class CampPanel {
       return result
     }
     const openNobles = (tab: NobleTab, message = '') => {
-      show(nobles(camp.state, tab, message || camp.warning), tab)
+      show(nobles(camp.state, tab, portraitContents(slot), message || camp.warning), tab)
       if (tab === 'noble-code')
         this.panel.querySelector<HTMLInputElement>('#noble-code')?.focus({ preventScroll: true })
       if (tab === 'nobles') {
@@ -60,18 +94,30 @@ export class CampPanel {
         if (!isHeroId(hero)) break
         const result = apply({ type: 'hero', hero })
         show(
-          heroes(
-            result.state,
-            hero,
-            result.ok ? `${HERO_NAMES[hero]}将守在终点 · 已出过招的旧局保留原英雄` : result.message,
-          ),
+          heroes(result.state, hero, result.ok ? `${HERO_NAMES[hero]}将守在终点` : result.message),
           'heroes',
         )
         break
       }
       case 'bulletin': {
-        if (!camp.state.noticeRead) apply({ type: 'readNotice' })
+        // 阅读不依赖存储权限。标记未能持久化时不清红点，也不打断正文。
         show(bulletin(camp.state), 'bulletin')
+        if (camp.state.noticeRead) break
+        const paper = this.panel.querySelector<HTMLElement>('.letter')
+        const unavailable = () => {
+          const status = paper?.querySelector<HTMLElement>('[role=status]')
+          if (status) status.textContent = '本次已读状态未保存'
+        }
+        this.panel.setAttribute('aria-busy', 'true')
+        void writeCamp(() => {
+          if (slot !== this.players.slot) return
+          const result = apply({ type: 'readNotice' })
+          if (!result.state.noticeRead) unavailable()
+        })
+          .catch(unavailable)
+          .finally(() => {
+            if (!this.saving) this.panel.removeAttribute('aria-busy')
+          })
         break
       }
       case 'festival':
@@ -149,7 +195,7 @@ export class CampPanel {
         const f = FRAMES.find((item) => item.id === data.frame)
         if (!f) break
         if (act === 'frame-pick' && !hasFrame(camp.state, f.id)) {
-          show(nobles(camp.state, 'noble-frames', '', f.id), 'frame-confirm')
+          show(nobles(camp.state, 'noble-frames', portraitContents(slot), '', f.id), 'frame-confirm')
           break
         }
         const result = apply({ type: act === 'frame-confirm' ? 'buy' : 'frame', frame: f.id })

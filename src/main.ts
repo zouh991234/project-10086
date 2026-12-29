@@ -18,6 +18,7 @@ import type { TowerKind } from './core/types'
 import { ArtLibrary, battleLayers } from './platform/images'
 import { gameTransport } from './player/client'
 import { lastPlayer, PlayerHub } from './player/hub'
+import { Victory } from './player/victory'
 import type { Checkpoints } from './storage/checkpoint'
 import { AccountPanel } from './ui/account-panel'
 import { CampPanel } from './ui/camp-panel'
@@ -31,6 +32,7 @@ import {
   homecoming,
   newBattlePrompt,
   nextLevel,
+  payoutText,
   settlement,
   titleScreen,
   unlocked,
@@ -72,7 +74,7 @@ const players = loadPlayers()
 let { progress, checkpoints } = players.slot
 const accounts = new AccountPanel(players, panel, show, paintCamp)
 const campPanel = new CampPanel(players, panel, sound, show, paintCamp)
-let reward: { message: string; dew: number } | undefined
+let victory: Victory | undefined
 let awards: MedalView[] = []
 let shelf: GalleryState = { filter: 'all', openLevels: [] }
 let shelfScroll = 0
@@ -88,7 +90,7 @@ function saveFeedback() {
   const paper = panel.querySelector('.paper')
   if (!paper) return
   const current = paper.querySelector('.save-warning')
-  const message = players.slot.warning || players.slot.syncWarning
+  const message = players.slot.warning || victory?.warning || players.slot.syncWarning
   if (!message) {
     current?.remove()
     return
@@ -97,7 +99,7 @@ function saveFeedback() {
   warning.className = 'save-warning'
   warning.setAttribute('role', 'alert')
   warning.textContent = message
-  if (modal === 'result' && session?.game.phase === 'won' && progress.canRetryWin) {
+  if (modal === 'result' && victory?.canRetry) {
     const retry = document.createElement('button')
     retry.dataset.act = 'retry-save'
     retry.className = 'wood'
@@ -184,8 +186,11 @@ function clearModal() {
   modal = ''
   // 更换英雄会重画营地，关闭弹窗时把焦点交给对应的新按钮。
   const previous = beforeDialog?.dataset.act
-  const back = beforeDialog?.isConnected ? beforeDialog :
-    previous ? ui.querySelector<HTMLElement>(`[data-act="${previous}"]`) : null
+  const back = beforeDialog?.isConnected
+    ? beforeDialog
+    : previous
+      ? ui.querySelector<HTMLElement>(`[data-act="${previous}"]`)
+      : null
   back?.focus({ preventScroll: true })
   beforeDialog = null
 }
@@ -223,7 +228,8 @@ function banner() {
 }
 
 function reset() {
-  if (session?.game.phase === 'won' && progress.canRetryWin) session.saveVictory()
+  if (victory?.canRetry) void victory.save(true)
+  victory = undefined
   awards = []
   clearModal()
   session?.dispose()
@@ -255,9 +261,25 @@ function paintCamp() {
   players.message = ''
 }
 
+async function saveVictory(result: Victory, retry = false) {
+  await result.save(retry)
+  if (result !== victory || !session) return
+  sound.configure(progress.profile.settings)
+  if (modal !== 'result') return
+  // 不替换战报和已聚焦的按钮，避免重播摘星动画或移动下一关的触点。
+  const stats = panel.querySelector('.outcome .results')
+  if (stats && !stats.querySelector('.squad-payout'))
+    stats.insertAdjacentHTML('beforeend', payoutText(result.reward))
+  saveFeedback()
+  if (retry) panel.querySelector<HTMLButtonElement>('[data-act=retry-save], .outcome .primary')?.focus()
+}
+
 function showResult(revisit = false) {
   if (!session) return
-  show(settlement(session.game, index, prizeStrip(awards), session.tracking, session.leader, reward), 'result')
+  show(
+    settlement(session.game, index, prizeStrip(awards), session.tracking, session.leader, victory?.reward),
+    'result',
+  )
   if (revisit) panel.querySelector('.outcome')?.classList.add('reviewed')
 }
 
@@ -311,7 +333,6 @@ async function play(i: number, restore?: ReturnType<Checkpoints['load']>, track?
   index = i
   const level = LEVELS[i]
   const owner = players.slot
-  reward = undefined
   owner.camp.refresh()
   try {
     const leader = restore?.game.hero.id ?? owner.camp.state.hero
@@ -336,9 +357,8 @@ async function play(i: number, restore?: ReturnType<Checkpoints['load']>, track?
         notice('')
         const slot = players.slot
         if (session.game.phase === 'won') {
-          const payout = slot.camp.apply({ type: 'win', hero: session.leader, levelId: level.id })
-          if (payout.ok) reward = { message: payout.message, dew: payout.dew }
-          else if (slot.camp.warning) reward = { message: slot.camp.warning, dew: 0 }
+          victory = new Victory(slot, session.game, session.leader)
+          void saveVictory(victory)
           awards = slot.album.award(progress.profile.stars, session.game)
           const watched = session.tracking
           const target = awards.findIndex(({ id }) => id === watched)
@@ -560,6 +580,7 @@ game.addEventListener('click', (event) => {
         control.dataset.track,
       )
     }
+    case 'leader-play':
     case 'start': {
       if (!saved) return void play(nextLevel(progress.profile))
       // 营地可能已经打开很久。另一页只换奖章时，旧版兼容的战斗断点原文甚至不会改变。
@@ -569,6 +590,13 @@ game.addEventListener('click', (event) => {
         paintCamp()
         if (!players.slot.warning) notice('续局已在其他页面更新，请重新选择')
         return
+      }
+      if (
+        act === 'leader-play' &&
+        current.game.hero.id &&
+        current.game.hero.id !== players.slot.camp.state.hero
+      ) {
+        return show(stageSelect(progress.profile), 'levels')
       }
       return void play(LEVELS.indexOf(current.game.level), current)
     }
@@ -608,10 +636,8 @@ game.addEventListener('click', (event) => {
       return
     }
     case 'retry-save':
-      if (modal !== 'result' || !progress.canRetryWin || !session) return
-      session.saveVictory()
-      saveFeedback()
-      panel.querySelector<HTMLButtonElement>('[data-act=retry-save], .outcome .primary')?.focus()
+      if (modal !== 'result' || !victory?.canRetry) return
+      void saveVictory(victory, true)
       return
     case 'retry':
       if (!progress.pendingWin && (session?.game.phase === 'active' || session?.game.phase === 'break'))
@@ -696,7 +722,13 @@ world.addEventListener('pointerup', (e) => {
   session?.hit({ x: e.clientX - rect.left, y: e.clientY - rect.top })
 })
 window.addEventListener('keydown', (e) => {
-  if (panel.open && e.key === 'Enter' && !e.isComposing && !e.repeat && e.target === panel.querySelector('#noble-code')) {
+  if (
+    panel.open &&
+    e.key === 'Enter' &&
+    !e.isComposing &&
+    !e.repeat &&
+    e.target === panel.querySelector('#noble-code')
+  ) {
     e.preventDefault()
     panel.querySelector<HTMLButtonElement>('[data-act=code-apply]')?.click()
   }
@@ -768,6 +800,7 @@ function checkAccount() {
   pointer = undefined
   session?.dispose()
   session = undefined
+  victory = undefined
   saved = undefined
   clearModal()
   if (!loading) void home()
@@ -775,6 +808,7 @@ function checkAccount() {
 
 window.addEventListener('storage', (event) => {
   if (event.key === lastPlayer || event.key === null) checkAccount()
+  if (!loading && !session && (event.key === players.slot.campKey || event.key === null)) paintCamp()
 })
 window.addEventListener('pageshow', checkAccount)
 document.addEventListener('visibilitychange', () => {

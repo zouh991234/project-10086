@@ -62,6 +62,10 @@ export class PlayerSlot {
     if (user) this.state = '尚未同步'
   }
 
+  get campKey() {
+    return this.user ? `project10086.player.${this.user.id}.camp` : CAMP_KEY
+  }
+
   get warning() {
     return (
       this.progress.warning ||

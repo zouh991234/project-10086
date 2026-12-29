@@ -22,6 +22,9 @@ START = datetime(2026, 12, 29, 15, 59, tzinfo=timezone.utc)
 
 class Camp(Meadow):
     def saved(self, **expected) -> dict:
+        # 锁内复读后才提交结果。未结束的跨页写入不能当成消费失败。
+        if expected:
+            expect(self.find("#panel")).not_to_have_attribute("aria-busy", "true")
         # 只读当前游客档。领取、兑换和换装都必须经过可见按钮。
         data = self.page.evaluate("JSON.parse(localStorage.getItem('project10086.camp'))") or {}
         for field, value in expected.items():
@@ -29,6 +32,7 @@ class Camp(Meadow):
         return data
 
     def home(self, level: int) -> None:
+        expect(self.find("#panel")).not_to_have_attribute("aria-busy", "true")
         if self.find("#panel").is_visible():
             self.click(CLOSE)
         expect(self.find("#panel")).to_be_hidden()
@@ -195,7 +199,29 @@ def mobile(context: BrowserContext) -> None:
     game.home(10)
 
 
-def run(browser: Browser, dist: Path, touch: bool) -> None:
+def restricted(context: BrowserContext) -> None:
+    # 只在本地测试站禁用写入协调接口。公告不能以已读标记可写作为展示前提。
+    context.add_init_script("""
+      Object.defineProperty(navigator, 'locks', {value: undefined})
+      Object.defineProperty(window, 'indexedDB', {
+        get() { throw new DOMException('不可用', 'SecurityError') }
+      })
+    """)
+    game = enter(context)
+    game.click(".home [data-act=bulletin]")
+    expect(game.find("#panel .letter")).to_contain_text("星冠降临")
+    expect(game.find(".read-only-letter")).to_have_text("本次已读状态未保存")
+    game.click("#panel [data-act=festival]")
+    game.click("#panel [data-act=first-gift]")
+    game.click(CONFIRM)
+    expect(game.find("#panel [role=status]")).to_contain_text("暂时无法保存")
+    expect(game.find("#panel [data-act=king-equip]")).to_have_count(0)
+    assert not game.saved()
+    game.home(0)
+    expect(game.find(".bulletin-button .unread")).to_be_visible()
+
+
+def run(browser: Browser, dist: Path, touch: bool, *, limited: bool = False) -> None:
     blocked: list[str] = []
     errors: list[str] = []
 
@@ -218,7 +244,9 @@ def run(browser: Browser, dist: Path, touch: bool) -> None:
         context.route("**/*", serve)
         context.on("weberror", lambda error: errors.append(str(error.error)))
         context.set_default_timeout(6000)
-        if touch:
+        if limited:
+            restricted(context)
+        elif touch:
             mobile(context)
         else:
             desktop(context)
@@ -236,6 +264,8 @@ def main() -> None:
         raise FileNotFoundError(dist / "index.html")
     with sync_playwright() as driver, driver.chromium.launch(headless=True) as browser:
         print(f"Chromium {browser.version} 无头模式，构建 {dist.name}，隔离游客档")
+        run(browser, dist, touch=False, limited=True)
+        print('存储受限仍可读公告，写入失败时不发奖、不清已读红点')
         run(browser, dist, touch=False)
         print("桌面鼠标 · 取消、双页过时确认、追加模拟、兑换、换框及重载通过")
         run(browser, dist, touch=True)

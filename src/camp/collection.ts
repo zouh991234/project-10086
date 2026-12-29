@@ -250,13 +250,19 @@ export function applyCollection(c: Collection, action: CollectionAction, nowMs: 
       if (!hasHero(c, hero) || !levelIds.has(levelId)) return fail('英雄或关卡无效')
       // 结算使用本局带队英雄，即使此时另一页面已更换出战人选。
       const firstGuard = !c.wins[hero].includes(levelId)
-      const daily = c.lastWin === day ? 0 : dailyDew(level)
+      // 跨日重试时按获胜时刻记账。其他页面已结算更新一天的首胜时不倒写。
+      const wonOn = campDay(nowMs)
+      const daily = c.lastWin !== null && c.lastWin >= wonOn ? 0 : dailyDew(level)
       if (!firstGuard && !daily) return fail('今日首胜和本关亲守奖励已领取')
       const wins = firstGuard ? { ...c.wins, [hero]: [...c.wins[hero], levelId] } : c.wins
       const labels = []
       if (daily) labels.push(`今日首胜 +${daily}`)
       if (firstGuard) labels.push('首次亲守 +1')
-      return commit({ wins, lastWin: day }, `星露 · ${labels.join('，')}`, daily + Number(firstGuard))
+      return commit(
+        { wins, lastWin: daily ? wonOn : c.lastWin },
+        `星露 · ${labels.join('，')}`,
+        daily + Number(firstGuard),
+      )
     }
     case 'readNotice':
       if (c.noticeRead) return fail('本期公告已读')

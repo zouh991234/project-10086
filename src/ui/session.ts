@@ -68,6 +68,7 @@ export class Session {
   private speed: 1 | 2 = 1
   private cash = { x: 0, y: 0 }
   private lastHud = ''
+  private lastSkill = ''
   private ended = false
   private savedTick = 0
   private lastDraw = 0
@@ -91,7 +92,11 @@ export class Session {
     this.speed = resume?.speed ?? 1
     this.savedTick = this.game.tick
     this.board = new Board(level, art, leader)
-    ;(document.getElementById('ui') as HTMLElement).innerHTML = hud(level.name, level.theme === '月露菌林', leader)
+    ;(document.getElementById('ui') as HTMLElement).innerHTML = hud(
+      level.name,
+      level.theme === '月露菌林',
+      leader,
+    )
     if (level.id === 'sanctum') this.finale = new Finale()
     this.resize()
     // 动态地址栏或宿主面板可以在 window.resize 之后单独改变战场高度。
@@ -182,20 +187,33 @@ export class Session {
   private skillButton() {
     const { hero, phase, tick, enemies } = this.game
     const skill = nextHeroSkill(this.leader, hero.casts)
-    const role = HERO_SKILLS[skill]
-    const button = document.getElementById('hero-skill') as HTMLButtonElement
-    const counter = document.getElementById('skill-charge') as HTMLElement
     const rest = Math.max(0, Math.ceil((hero.readyAt - tick) / HZ))
     const locked = this.tracking?.startsWith('prism-')
     const ready = !locked && !rest && phase === 'active' && enemies.length > 0
-    const label = locked ? '禁用' : rest ? `${rest}s` : skill === 'awm' ? 'AWM' : skill === 'm14' ? 'M14' : '技能'
+    const badge = [skill, ready, rest, locked, this.game.hearts].join()
+    if (badge === this.lastSkill) return
+    this.lastSkill = badge
+    const role = HERO_SKILLS[skill]
+    const button = document.getElementById('hero-skill') as HTMLButtonElement
+    const counter = document.getElementById('skill-charge') as HTMLElement
+    const label = locked
+      ? '禁用'
+      : rest
+        ? `${rest}s`
+        : skill === 'awm'
+          ? 'AWM'
+          : skill === 'm14'
+            ? 'M14'
+            : '技能'
     if (counter.textContent !== label) counter.textContent = label
     button.dataset.skill = skill
     button.dataset.ready = String(ready)
     button.dataset.locked = String(!!locked)
     button.title = locked ? '追踪炫彩时禁用英雄技能' : `${role.name}（J） · ${role.description}`
-    button.setAttribute('aria-label',
-      `${HERO_NAMES[this.leader]} · ${role.name}，${locked ? '追踪炫彩，技能禁用' : ready ? '可以出招' : rest ? `冷却 ${rest} 秒` : '等待小兽出现'}，星灯生命 ${this.game.hearts}`)
+    button.setAttribute(
+      'aria-label',
+      `${HERO_NAMES[this.leader]} · ${role.name}，${locked ? '追踪炫彩，技能禁用' : ready ? '可以出招' : rest ? `冷却 ${rest} 秒` : '等待小兽出现'}，星灯生命 ${this.game.hearts}`,
+    )
   }
 
   private useSkill() {
@@ -214,7 +232,15 @@ export class Session {
 
   private refresh() {
     this.skillButton()
-    this.hud.update(this.game, this.selection, this.v, this.speed, this.progress.profile.taught, this.sell)
+    this.hud.update(
+      this.game,
+      this.selection,
+      this.v,
+      this.speed,
+      this.progress.profile.taught,
+      this.sell,
+      this.tracking,
+    )
     if (this.tracking) this.hud.watch(this.game, this.tracking)
     this.lastDraw = 0
   }
@@ -291,21 +317,12 @@ export class Session {
       if (game.phase === 'won' || game.phase === 'lost') {
         this.ended = true
         this.sound.music('silent')
-        if (game.phase === 'won') this.saveVictory()
-        else if (!this.progress.pendingWin) this.checkpoints.clear(this.game)
+        if (game.phase === 'lost' && !this.progress.pendingWin) this.checkpoints.clear(this.game)
         this.finish()
         return
       }
     }
     this.animation = requestAnimationFrame(this.frame)
-  }
-
-  saveVictory() {
-    if (this.game.phase !== 'won') return
-    this.progress.award(this.game.level.id, this.game.stars)
-    // 先写入通关星数。配额不足时，玩家还可以从最后一份战斗进度重试。
-    if (!this.progress.pendingWin) this.checkpoints.clear(this.game)
-    this.sound.configure(this.progress.profile.settings)
   }
 
   private saveRun() {
@@ -477,7 +494,8 @@ export class Session {
       const target = this.v.unproject(p)
       const path = game.level.paths[0]
       const goal = path[path.length - 1]
-      if (Math.hypot(goal.x - target.x, goal.y - target.y) < 96 && !this.hasSelection()) return this.useSkill()
+      if (Math.hypot(goal.x - target.x, goal.y - target.y) < 96 && !this.hasSelection())
+        return this.useSkill()
       this.deselect()
     }
   }

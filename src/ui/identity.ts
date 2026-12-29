@@ -23,11 +23,16 @@ function numbers(slot: PlayerSlot) {
   return { stars, total: LEVELS.length * 3, count: slot.album.size }
 }
 
+export function portraitContents(slot: PlayerSlot) {
+  const equipped = slot.album.items().find((i) => i.id === slot.album.equipped)
+  return equipped ? badge(equipped) : pic(slot.camp.state.hero, '', true)
+}
+
 export function campIdentity(slot: PlayerSlot, online: boolean) {
   const equipped = slot.album.items().find((i) => i.id === slot.album.equipped)
   const label = slot.user?.name ?? '游客'
   return `<button class="player-card wood" data-frame="${slot.camp.state.frame}" data-act="account" aria-label="游戏账号，${escapeText(label)}">
-    <span class="player-portrait">${equipped ? badge(equipped) : pic('hero')}</span>
+    <span class="player-portrait">${portraitContents(slot)}</span>
     <span class="player-name"><b>${escapeText(label)}</b><small>${equipped ? escapeText(equipped.name) : slot.user ? '我的账号' : online ? '登录 / 注册' : '我的名片'}</small></span>
   </button>`
 }
@@ -52,7 +57,7 @@ function heading(slot: PlayerSlot) {
   const stats = numbers(slot)
   const equipped = slot.album.items().find((m) => m.id === slot.album.equipped)
   return `<div class="identity" data-frame="${slot.camp.state.frame}">
-    <div class="player-portrait">${equipped ? badge(equipped) : pic('medalHero')}</div>
+    <div class="player-portrait">${portraitContents(slot)}</div>
     <div><h3 class="account-name">${escapeText(slot.user?.name ?? '游客')}</h3>
     <div class="player-stats"><span class="account-stars">${pic('star')}${stats.stars}/${stats.total}</span>
     <span class="account-earned">${pic('medalLeaf')}${stats.count}/${slot.album.items().length}</span></div>
@@ -70,11 +75,13 @@ function account(hub: PlayerHub) {
       ? `
     <p class="account-description">登录后，可在其他设备继续收集星星和奖章。</p>
     <div class="account-row">${action('login', '登录', true)}${action('register', '注册账号')}</div>`
-      : '<p class="account-description">本机离线版，进度和奖章保存在这台设备上。</p>'
+      : import.meta.env.MODE === 'guest'
+        ? '<p class="account-description">临时游客体验，刷新将清空本次进度、奖章和小队。</p>'
+        : '<p class="account-description">本机离线版，进度和奖章保存在这台设备上。</p>'
   return frame(
     '游戏账号',
     `${heading(slot)}<div class="account-body">${feedback(slot.user ? slot.state : '')}${actions}
-      <div class="account-links"><button type="button" class="account-link" data-act="privacy">隐私说明</button>
+      <div class="account-links"><button type="button" class="account-link" data-act="noble-code">兑换码</button><button type="button" class="account-link" data-act="privacy">隐私说明</button>
       ${slot.user ? '<button type="button" class="account-link" data-act="contact">隐私请求</button>' : ''}</div>
     </div>`,
     'close',
@@ -82,7 +89,14 @@ function account(hub: PlayerHub) {
   )
 }
 
-const privacyText = `<div class="privacy-text">
+const privacyText =
+  import.meta.env.MODE === 'guest'
+    ? `<div class="privacy-text">
+  <h3>临时试玩</h3>
+  <p>这个入口只在当前页面保留游戏进度、奖章和小队，刷新或关闭后清空。无法注册、登录或同步。</p>
+  <p>模拟首充、月卡和兑换码均为游戏体验，不收集支付信息，也不会扣款。</p>
+</div>`
+    : `<div class="privacy-text">
   <h3>芽灯小队项目组</h3>
   <p>联络入口为「游戏账号」中的「隐私请求」。选好问题类型即可提交，回到同一入口查阅回复或撤回。我们不会向你索取口令。</p>
   <h3>你可以一直当游客</h3>

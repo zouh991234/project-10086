@@ -4,6 +4,7 @@ import { ENEMIES, LEVELS, TOWERS } from '../core/content'
 import { openingOf } from '../core/opening'
 import { type Combat, type EnemyKind, HZ, type Level, type TowerKind } from '../core/types'
 import { towerArt } from '../rendering/atlas'
+import type { Payout } from '../player/victory'
 import type { Profile, Settings } from '../storage/profile'
 import { icon, pic, stars } from './icons'
 import { stageInfo } from './route'
@@ -20,7 +21,14 @@ export function nextLevel(profile: Profile) {
   return imperfect < 0 ? LEVELS.length - 1 : imperfect
 }
 
-export function titleScreen(profile: Profile, run?: Combat, identity = '', medals = '', doors = '', news = '') {
+export function titleScreen(
+  profile: Profile,
+  run?: Combat,
+  identity = '',
+  medals = '',
+  doors = '',
+  news = '',
+) {
   const stage = stageInfo(run?.level.id ?? LEVELS[nextLevel(profile)].id)
   const ribbon = `${stage.title} · 第 ${stage.order} 关`
   const returning = LEVELS.some((level) => profile.stars[level.id])
@@ -220,8 +228,19 @@ export function forecast(level: Level, first: number, vertical = false) {
   )
 }
 
+export function payoutText(reward?: Payout) {
+  return reward
+    ? `<div class="squad-payout" title="${reward.message}"><b>星露 +${reward.dew}</b><span>${reward.message}</span></div>`
+    : ''
+}
+
 export function settlement(
-  game: Combat, index: number, prizes = '', tracking?: string, leader?: HeroId, reward?: { message:string; dew:number },
+  game: Combat,
+  index: number,
+  prizes = '',
+  tracking?: string,
+  leader?: HeroId,
+  reward?: Payout,
 ) {
   const goal = tracking ? medalStatus(game, tracking) : undefined
   const win = game.phase === 'won'
@@ -234,14 +253,14 @@ export function settlement(
     [game.crystals.length === 0, '清光蜜晶'],
   ] as const
   const stage = stageInfo(game.level.id)
-  const failure = advice(game, missed)
+  const failure = advice(game, missed, tracking)
   return frame(
     win ? '守护成功' : '星灯熄灭了',
     `
     <div class="outcome ${win ? 'won' : 'lost'}">
       <div class="result-body">
       ${win ? stars(game.stars) : ''}
-      <div class="result-art">${leader ? pic(leader,'',true) : pic(win ? 'happy' : 'worried')}
+      <div class="result-art">${leader ? pic(leader, '', true) : pic(win ? 'happy' : 'worried')}
         <div>
         <button class="journey-link" data-act="levels" aria-label="查看${stage.title}地图，第 ${stage.order} 关，共 ${stage.chapter.stages.length} 关">${pic('map')}${stage.title} · ${stage.order} / ${stage.chapter.stages.length}${icon('arrow')}</button>
         <h3>${game.level.name}</h3>
@@ -260,7 +279,7 @@ export function settlement(
         </div>
       </div>
       <div class="results"><span>${pic('heart')} ${game.hearts}/${game.level.hearts}</span><span>${pic('crystal')} ${game.stats.cleared}/${total}</span><span>${pic('puff')} 拦下 ${game.stats.kills} 只</span>
-        ${reward ? `<div class="squad-payout" title="${reward.message}"><b>${reward.dew ? `星露 +${reward.dew}` : '未存档'}</b><span>${reward.message}</span></div>` : ''}
+        ${payoutText(reward)}
       </div>
       ${prizes}
       </div>
@@ -279,8 +298,14 @@ export function settlement(
   )
 }
 
-function advice(game: Combat, missed: EnemyKind | null) {
+function advice(game: Combat, missed: EnemyKind | null, tracking?: string) {
   const { level } = game
+  if (tracking === 'one-variety') {
+    if (!game.towers.length) return '选一种能攻击的塔，守住两段弯道。'
+    if (missed === 'turtle') return '只用一种塔也能过。提前升满弯道的塔，龟群靠近再点灯。'
+    return '把同一种塔放在能打到两段路的弯心，快漏怪时点灯。'
+  }
+  if (tracking === 'bridge-watch') return '不点灯，优先升级两路都打得到的塔。'
   const has = (kind: TowerKind) => level.available.includes(kind)
   switch (missed) {
     case 'fox':

@@ -76,14 +76,14 @@ function month(s: Collection, n: number) {
   </div>`
 }
 
-function frames(s: Collection) {
+function frames(s: Collection, portrait: string) {
   return `<div class="frame-grid">${FRAMES.map((f) => {
     const mine = hasFrame(s, f.id)
     const wearing = s.frame === f.id
     const disabled = wearing || (!mine && (!f.cost || f.cost > s.dew))
     const label = wearing ? '佩戴中' : mine ? '佩戴' : f.cost ? `${f.cost} 星露` : `V${f.level} 解锁`
     return `<button class="frame-card" data-act="frame-pick" data-frame="${f.id}" ${disabled ? 'disabled' : ''} aria-pressed="${wearing}">
-        <span class="player-portrait">${pic(s.hero, '', true)}</span>
+        <span class="player-portrait">${portrait}</span>
         <span>${f.name}<small>${label}</small></span>
       </button>`
   }).join('')}</div>`
@@ -100,11 +100,11 @@ function voucher(s: Collection) {
   </div>`
 }
 
-function buyFrame(s: Collection, id: FrameId) {
+function buyFrame(s: Collection, id: FrameId, portrait: string) {
   const f = FRAMES.find((item) => item.id === id)
-  if (!f) return frames(s)
+  if (!f) return frames(s, portrait)
   return `<div class="redeem buy" data-frame="${id}">
-    <span class="player-portrait">${pic(s.hero, '', true)}</span>
+    <span class="player-portrait">${portrait}</span>
     <h3>用 ${f.cost} 星露换取「${f.name}」？</h3>
     <p>兑换完成后会直接戴上，可随时更换。</p>
     <div><button class="squad-link" data-act="noble-frames">取消</button>
@@ -112,7 +112,7 @@ function buyFrame(s: Collection, id: FrameId) {
   </div>`
 }
 
-export function nobles(s: Collection, tab: NobleTab, message = '', frame?: FrameId) {
+export function nobles(s: Collection, tab: NobleTab, portrait: string, message = '', frame?: FrameId) {
   const n = nobleLevel(s)
   const content =
     tab === 'nobles'
@@ -122,12 +122,12 @@ export function nobles(s: Collection, tab: NobleTab, message = '', frame?: Frame
         : tab === 'noble-code'
           ? voucher(s)
           : frame
-            ? buyFrame(s, frame)
-            : frames(s)
+            ? buyFrame(s, frame, portrait)
+            : frames(s, portrait)
   return `<section class="squad-shell nobles">
     <header><h2 id="panel-title">${crown}贵族 V${n}</h2><span class="dew">星露 <b>${s.dew}</b></span>${closePanel}</header>
     <nav class="noble-tabs" aria-label="贵族权益">${tabs.map(([key, name]) => `<button data-act="${key}" aria-pressed="${tab === key}">${name}</button>`).join('')}</nav>
     <div class="noble-content">${content}</div>
-    <div class="squad-note" role="status">${message || '本机模拟体验 · 账号与游客分开记录，不会扣款'}</div>
+    <div class="squad-note" role="status">${message || (import.meta.env.MODE === 'guest' ? '临时试玩 · 不会扣款，刷新清空小队' : '本机模拟体验 · 账号与游客分开记录，不会扣款')}</div>
   </section>`
 }

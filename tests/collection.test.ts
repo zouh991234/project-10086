@@ -143,6 +143,19 @@ describe('亲守、首胜和名片', () => {
     expect(NOBLE_THRESHOLDS.map((_, level) => dailyDew(level))).toEqual([1, 1, 2, 2, 2, 3, 3, 3, 4, 4, 5])
   })
 
+  it('旧战报补存不占用新一天首胜，也不倒写另页已领取的日期', () => {
+    const current = apply(createCollection(), { type: 'openCard' }, midnight + day)
+    const back = apply(current, win, midnight)
+    expect(back.lastDay).toBe(campDay(midnight + day))
+    expect(back.lastWin).toBe(campDay(midnight))
+    const today = apply(back, win, midnight + day)
+    expect(today.dew).toBe(3)
+    const other = apply(today, { ...win, hero: 'xu' }, midnight)
+    expect(other.lastWin).toBe(today.lastWin)
+    expect(other.dew).toBe(4)
+    reject(other, win, midnight + day)
+  })
+
   it('免费英雄亲守也能换星露名片框，重复购买和未购买佩戴均不扣款', () => {
     let c = createCollection()
     reject(c, { type: 'frame', frame: 'dawn' })
