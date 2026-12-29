@@ -1,5 +1,6 @@
 import { ENEMIES } from '../core/content'
 import type { Enemy, Point } from '../core/types'
+import { enemyAnchor } from './actors'
 
 interface Actor {
   enemy: Enemy
@@ -12,8 +13,22 @@ interface Bar extends Point {
 }
 
 /** 来自战场的屏幕坐标。点名、首领、最接近终点依次选位，不更改小兽的命中位置。 */
-export function arrangeBars(actors: Actor[], sites: Point[], scale: number, top: number, bottom: number) {
+export function arrangeBars(
+  actors: Actor[],
+  sites: Point[],
+  scale: number,
+  top: number,
+  bottom: number,
+  tick: number,
+) {
   const bars: Bar[] = []
+  // 用同一帧的身体重心，跟随跳跃和击退。普通血条可以移到脚下或略去。
+  const foreground = actors
+    .filter((a) => a.priority)
+    .map(({ pos, enemy }) => ({
+      ...enemyAnchor(enemy, tick, pos, scale),
+      size: ENEMIES[enemy.kind].size * scale,
+    }))
   actors.sort((a, b) => b.priority - a.priority || a.enemy.remaining - b.enemy.remaining)
   for (const { enemy, pos, priority } of actors) {
     if (!priority && enemy.hp === enemy.maxHp && !enemy.shield) continue
@@ -24,14 +39,23 @@ export function arrangeBars(actors: Actor[], sites: Point[], scale: number, top:
     const above = Math.max(top, pos.y - size * 0.93 - 13 * scale)
     const below = pos.y + 18 * scale
     // 同一团只在最前方留普通血条。点名后立即换成对应目标的精确血量。
-    const crowded = bars.some(
-      (bar) =>
-        Math.abs(bar.x - x) < (width + bar.width) / 2 + Math.max(5, scale * 15) &&
-        Math.abs(bar.y - above) < Math.max(13, scale * 69),
-    )
+    const crowdedAt = (y: number) =>
+      bars.some(
+        (bar) =>
+          Math.abs(bar.x - x) < (width + bar.width) / 2 + Math.max(5, scale * 15) &&
+          Math.abs(bar.y - y) < Math.max(13, scale * 69),
+      )
+    const crowded = crowdedAt(above)
     if (!priority && crowded) continue
     const obscured = (y: number) =>
       y + height > bottom ||
+      (!priority &&
+        foreground.some(
+          (p) =>
+            Math.abs(p.x - x) < p.size * 0.42 + width / 2 &&
+            y < p.y + p.size * 0.29 &&
+            y + height > p.y - p.size * 0.36,
+        )) ||
       sites.some(
         (site) =>
           Math.abs(site.x - x) < 47 * scale + width / 2 &&
@@ -45,7 +69,7 @@ export function arrangeBars(actors: Actor[], sites: Point[], scale: number, top:
       )
     let y = above
     if (obscured(y)) {
-      if (!obscured(below)) y = below
+      if ((priority || !crowdedAt(below)) && !obscured(below)) y = below
       else if (!priority || crowded) continue
     }
     bars.push({ x, y, width, enemy })

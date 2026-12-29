@@ -247,6 +247,7 @@ export class Board {
       u,
       v.offsetY + 2,
       v.offsetY + v.mapHeight,
+      game.tick,
     )) {
       if (enemy.shield)
         gauge(c, x, y, width, enemy.shield / (ENEMIES[enemy.kind].shield ?? enemy.shield), '#77eeff')

@@ -38,11 +38,11 @@ PLANS = """
 import { LEVELS } from './src/core/content.ts'
 import { campaign } from './tools/campaign-plans.ts'
 import { simulate } from './tools/strategies.ts'
-const runs = LEVELS.filter(l => ['falls','sanctum'].includes(l.id)).map(l => {
+const runs = LEVELS.filter(l => ['meadow','falls','sanctum'].includes(l.id)).map(l => {
   const { record, waves, ticks } = simulate(l, campaign[l.id][0])
-  return { record, last: waves.at(-1).start, ticks }
+  return [l.id, { record, last: waves.at(-1).start, ticks }]
 })
-console.log(JSON.stringify(runs))
+console.log(JSON.stringify(Object.fromEntries(runs)))
 """
 
 # 从透明前景层读取绿色半透明填充。双桥第 1、3 号位沿行进方向相距 299 个设计像素。
@@ -240,6 +240,36 @@ class Quality(Campaign):
         expect(self.find(".save-warning")).to_have_count(0)
         assert self.page.evaluate(volume) == 0.5
 
+    def crowded_faces(self, plan: dict) -> None:
+        self.enter(0, "晴风草甸")
+        tap = self.page.touchscreen.tap if self.touch else self.page.mouse.click
+        # 鼻尖后是龟、紫绒球。露在外面的龟甲仍可单独点名。两次测试涵盖转向前后。
+        probes = [(5140, (251, 145), (245, 161)), (5178, (221, 170), (238, 206))]
+        if not self.touch:
+            probes = [(5140, (240, 265), (266, 265))]
+        cursor = 0
+        for tick, face, shell in probes:
+            while cursor < len(plan["record"]) and plan["record"][cursor]["tick"] <= tick:
+                entry = plan["record"][cursor]
+                self.until_tick(entry["tick"])
+                self.command(entry["command"])
+                cursor += 1
+            self.until_tick(tick)
+            self.shot(f"crowd-{tick}")
+            for point, name in ((face, "暮冠兽"), (shell, "岩甲龟")):
+                tap(*point)
+                expect(self.find("#target-card")).to_contain_text(name)
+                self.page.evaluate("renderStart()")
+                tap(*point)
+                expect(self.find("#target-card")).to_be_hidden()
+                self.page.evaluate("renderStart()")
+
+        for action in plan["record"][cursor:]:
+            self.until_tick(action["tick"])
+            self.command(action["command"])
+        self.until_tick(plan["ticks"])
+        expect(self.find(".outcome .earned")).to_have_count(3)
+
     def boss_and_result(self, plan: dict) -> None:
         self.enter(4, "丹枫瀑布")
         checked = False
@@ -295,7 +325,7 @@ class Quality(Campaign):
         assert self.page.evaluate(slot) is None
 
 
-def run(browser: Browser, dist: Path, plans: list[dict], touch: bool) -> None:
+def run(browser: Browser, dist: Path, plans: dict, touch: bool) -> None:
     # 仅从指定构建目录响应资源请求，不占用端口或连接运行中的服务器。
     def serve(route: Route) -> None:
         path = (dist / (urlsplit(route.request.url).path.lstrip("/") or "index.html")).resolve()
@@ -320,10 +350,11 @@ def run(browser: Browser, dist: Path, plans: list[dict], touch: bool) -> None:
         game.sell_focus()
         game.preview()
         game.settings()
-        game.boss_and_result(plans[0])
-        game.forecast(plans[1])
+        game.crowded_faces(plans["meadow"])
+        game.boss_and_result(plans["falls"])
+        game.forecast(plans["sanctum"])
         assert not errors, errors
-        print(f"{width}×{height} 售塔解除、射程、存档提示、首领点名、末波预告与旋转通过")
+        print(f"{width}×{height} 售塔解除、射程、存档提示、前景鼻尖和龟甲点名、末波预告与旋转通过")
     except Exception:
         try:
             game.shot("failure")

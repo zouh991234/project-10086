@@ -1,6 +1,6 @@
-import { ENEMIES } from '../core/content'
 import { inRange } from '../core/combat'
-import { isBoss, type Combat, type Point } from '../core/types'
+import { ENEMIES } from '../core/content'
+import { type Combat, isBoss, type Point } from '../core/types'
 import { enemyAnchor } from './actors'
 import type { Board, Preview } from './board'
 import type { Viewport } from './viewport'
@@ -41,8 +41,12 @@ export function pickTarget(
       const selected = game.focus?.type === 'enemy' && game.focus.id === e.id
       const size = ENEMIES[e.kind].size * u
       const priority = selected ? 2 : isBoss(e.kind) ? 1 : 0
-      // 范围边缘按实际距离判断。手指落在重叠角色的中心区域时先选画面前景。
-      const rank = d <= size * 0.22 ? priority : 0
+      // 暮冠兽的脸伸到重心之外。随贴图一起翻转，只提高重叠部分的优先级，露出的邻怪仍可选。
+      const muzzle =
+        e.kind === 'crown' &&
+        Math.hypot(center.x + (spot.direction < 0 ? -1 : 1) * size * 0.22 - p.x, center.y - p.y) <=
+          size * 0.18
+      const rank = d <= size * 0.22 || muzzle ? priority : 0
       if (d >= Math.max(23, size * 0.55)) continue
       if (enemy < 0 && d >= proximity) continue
       if (rank > front || (rank === front && d < proximity)) {
