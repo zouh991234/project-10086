@@ -189,69 +189,8 @@
   gap: 0.4em;
   min-height: 5.3em;
 }
-.build-card {
-  touch-action: none;
-  color: var(--ink);
-  text-shadow: none;
-  border-radius: 0.94em;
-  width: 9em;
-  height: 4.36em;
-  border: 2px solid #743713;
-  gap: 0.15em;
-  padding: 0 0.48em 0 0.22em;
-  background: linear-gradient(165deg, #ffffdd, #ffe6a2 70%, #ffc15a);
-  box-shadow:
-    inset 0 0.17em #fffce5,
-    inset 0 -0.22em #eea247,
-    0 0.12em #ffcf7d;
-}
-.build-card[aria-pressed="true"] {
-  background: linear-gradient(#e1ff85, #92d84a);
-  box-shadow:
-    0 0 0 0.16em #fff187,
-    inset 0 0.18em #f7ffdb,
-    inset 0 -0.16em #72ae28;
-  transform: translateY(-0.38em);
-}
-.build-card .turret {
-  width: 4.1em;
-  transform: translateY(-0.35em);
-  filter: drop-shadow(0 0.18em 0.02em #7d481444);
-}
-.build-desc {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.26em;
-}
-.build-desc b {
-  font-size: 0.95em;
-}
-.build-desc > span {
-  border-radius: 18px;
-  padding: 0.05em 0.55em 0.07em 0.22em;
-  display: flex;
-  background: #623012;
-  color: #ffdf69;
-  gap: 0.28em;
-  align-items: center;
-}
-.build-desc :where(span) .pic,
 .manage :where(small) .pic {
   width: 1.18em;
-}
-:where(.build-card.short) .build-desc > span {
-  color: #ffd0b7;
-  background: #833821;
-}
-:where(.build-card.short) .build-desc .pic {
-  display: none;
-}
-.price {
-  font-variant-numeric: tabular-nums;
-}
-.build-card.short .turret {
-  filter: saturate(0.68);
 }
 .spark-action {
   flex-direction: column;
@@ -456,9 +395,6 @@
   .spark-action {
     font-size: clamp(12px, 1.56vw, 16px);
   }
-  .build-card {
-    width: 8.85em;
-  }
 }
 @media (max-width: 850px), (max-height: 510px) {
   :root {
@@ -496,22 +432,11 @@
   #cycle {
     font-size: 12px;
   }
-  .build-card {
-    width: 8em;
-    height: 4em;
-    padding: 0 0.2em;
-  }
   #shop .wood {
     min-height: 0;
     padding: 0.3em;
     gap: 0.24em;
     border-radius: 1em;
-  }
-  .build-card .turret {
-    width: 3.5em;
-  }
-  .build-desc b {
-    font-size: 0.93em;
   }
   .spark-action {
     min-width: 4.4em;
@@ -592,26 +517,6 @@
   }
   .foe-hint.solo {
     min-height: 42px;
-  }
-  .build-card {
-    width: clamp(70px, 14.6vw, 92px);
-    gap: 0;
-  }
-  .build-desc b {
-    font-size: 0;
-  }
-  .build-desc b::after {
-    content: attr(data-short);
-    font-size: 11px;
-  }
-  .build-card .turret {
-    width: min(3em, 5.8vw);
-    transform: translateY(-0.16em);
-  }
-  .build-desc > span {
-    font-size: 11px;
-    padding: 2px 3px;
-    gap: 1px;
   }
   .manage .mini {
     min-width: 4em;
@@ -706,21 +611,6 @@
     justify-content: space-evenly;
     height: 76px;
     font-size: calc(var(--scale, 1) * 12px);
-  }
-  .build-card {
-    flex: 1 1 0;
-    height: 64px;
-    width: auto;
-    gap: 3px;
-  }
-  .build-card .turret {
-    width: clamp(42px, 12vw, 59px);
-  }
-  .build-desc b {
-    font-size: 1em;
-  }
-  .build-desc > span {
-    font-size: 1.075em;
   }
   #tip {
     bottom: 136px;
@@ -829,10 +719,6 @@
   .resource.cash {
     min-width: 4.08em;
   }
-  .build-desc > span {
-    gap: 0.1em;
-    padding: 1px 5px 1px 2px;
-  }
   .controls {
     gap: 6px;
   }
@@ -873,12 +759,6 @@
   }
   .spark-action {
     right: 93px;
-  }
-  .build-card .turret {
-    width: 37px;
-  }
-  .build-desc b {
-    font-size: 10.5px;
   }
   .tower-name .pic {
     display: none;
@@ -1040,13 +920,6 @@
     height: 55px;
     padding: 0.2em;
     border-radius: 0.9em;
-  }
-  #shop .build-card {
-    height: 45px;
-  }
-  #shop .build-card .turret {
-    width: clamp(32px, 10vw, 48px);
-    transform: translateY(-2px);
   }
   .hud .spark-action {
     top: calc(-100dvh + var(--bottom) + 55px + var(--top));

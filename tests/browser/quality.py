@@ -244,7 +244,7 @@ class Quality(Campaign):
         self.enter(0, "晴风草甸")
         tap = self.page.touchscreen.tap if self.touch else self.page.mouse.click
         # 鼻尖后是龟、紫绒球。露在外面的龟甲仍可单独点名。两次测试涵盖转向前后。
-        probes = [(5140, (251, 145), (245, 161)), (5178, (221, 170), (238, 206))]
+        probes = [(5140, (253, 155), (245, 179)), (5178, (221, 185), (238, 226))]
         if not self.touch:
             probes = [(5140, (240, 265), (266, 265))]
         cursor = 0
@@ -278,7 +278,7 @@ class Quality(Campaign):
                 self.until_tick(5340)
                 expect(self.find("#threat")).to_contain_text("暮冠兽")
                 # 与 aim.test.ts 相同的交叠帧，点击画面上暮冠兽的胸口，重复点取消。
-                point = (161, 517) if self.touch else (1076, 412)
+                point = (161, 559) if self.touch else (1076, 412)
                 tap = self.page.touchscreen.tap if self.touch else self.page.mouse.click
                 tap(*point)
                 expect(self.find("#target-card")).to_contain_text("暮冠兽")

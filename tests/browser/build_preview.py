@@ -84,8 +84,16 @@ def check(game: Meadow, kind: str, short: bool, label: str) -> None:
     game.site(4)
     tip = find("#tip")
     expect(tip).to_contain_text("选一种塔")
+    expect(find("#build-picker")).to_be_visible()
+    expect(find("#build-picker .build-card")).to_have_count(3)
     state("before")
-    card = find(f"[data-act=tower][data-kind={kind}]")
+    selector = f"[data-act=tower][data-kind={kind}]"
+    card = find(selector)
+    expect(card.locator(".price")).to_have_text(str(price))
+    if short:
+        expect(card).to_have_attribute("aria-disabled", "true")
+    else:
+        expect(card).to_be_enabled()
     if game.touch:
         cdp = page.context.new_cdp_session(page)
         box = card.bounding_box()
@@ -99,7 +107,8 @@ def check(game: Meadow, kind: str, short: bool, label: str) -> None:
     expect(tip).to_be_visible()
     expect(tip).to_be_in_viewport(ratio=1)
     expect(tip).to_contain_text(benefit)
-    expect(tip).to_contain_text("还差 5 金" if short else f"{price} 金")
+    expect(tip).to_contain_text(f"{price} 金")
+    expect(tip).not_to_contain_text("差")
     # 竖屏的金线有一段在蜜晶后面，等移动的星光离开剩余线段再取证。
     pixels = page.wait_for_function(LINK_PIXELS, arg=kind, polling=60, timeout=2000).json_value()
     state("preview")
@@ -121,9 +130,12 @@ def check(game: Meadow, kind: str, short: bool, label: str) -> None:
         expect(tip).to_contain_text("选一种塔")
         state("leave")
 
-    game.click(f"[data-act=tower][data-kind={kind}]")
     if short:
-        expect(find("#announcements")).to_have_text("还差 5 金")
+        game.try_unaffordable(selector, price)
+        expect(card.locator(".price")).to_have_text(str(price))
+    else:
+        game.click(selector)
+        expect(find("#build-picker")).to_be_hidden()
     state("tap", bought=not short)
     print(f"{prefix} 连线采样 {pixels}，预览 {gold} 金，短点后 {find('#cash').inner_text()} 金")
 

@@ -58,6 +58,7 @@ def first_moves(browser, url):
         page.evaluate("renderStart()")
         expect(find("#tip")).to_contain_text("无伤、清光 4 颗蜜晶各加一星")
         expect(find("#crystal-count")).to_have_text("0/4")
+        expect(find(".build-card:visible")).to_have_count(0)
         header_sizes = SIZES + [(551, 320), (552, 320), (600, 320), (740, 320)]
         for width, height in header_sizes:
             page.set_viewport_size(dict(width=width, height=height))
@@ -83,14 +84,23 @@ def first_moves(browser, url):
                     })
                 }""")
                 assert not obscured, (width, height, "开场提示遮住塔位或蜜晶")
+        # 选错空台可以直接换位，点击木台本身不预购。
+        game.site(4)
+        expect(find("#build-picker")).to_be_visible()
         game.site(2)
+        expect(find("#build-picker .build-card")).to_have_count(3)
+        expect(find("#cash")).to_have_text("180")
+        check_controls(page, ".hud button")
+        page.screenshot(path=OUT / "first-picker.png", animations="disabled")
         game.click("[data-kind=pod]")
+        expect(find("#build-picker")).to_be_hidden()
+        expect(find('[data-site="4"]')).to_have_attribute("aria-label", "5 号空塔位")
         expect(find("#tip")).to_contain_text("场上")
         expect(find('[data-site="2"]')).to_have_attribute("data-upgrade-hint", "")
         page.evaluate("renderStart()")
         page.screenshot(path=OUT / "first-upgrade.png", animations="disabled")
-        # 真实首次试玩时，玩家把塔身和底栏同名卡片混淆。
-        game.click("[data-kind=pod]")
+        # 建成后点场上的塔进入升级，不再并列显示同名建造卡。
+        expect(find(".build-card:visible")).to_have_count(0)
         game.site(2)
         expect(find("#cash")).to_have_text("90")
         expect(find(".teach-upgrade [data-act=upgrade]")).to_be_visible()
@@ -133,7 +143,7 @@ def first_moves(browser, url):
 
 
 def quick_income(browser, url):
-    # 模拟双倍速连续击杀，余额越过建造门槛时不能还显示旧差额。
+    # 双倍速连续击杀只改变可购买状态，金币足够后仍要主动点按。
     with browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True) as context:
         context.add_init_script(FRAMES)
         page = context.new_page()
@@ -164,27 +174,36 @@ def quick_income(browser, url):
         game.click(".spark-prompt [data-act=deselect]")
         expect(find("#charge")).to_have_text("1")
         expect(find("#wings")).to_have_attribute("aria-pressed", "false")
-        expect(find(".build-card")).to_have_count(3)
+        expect(find("#build-picker")).to_be_hidden()
         game.site(2)
         game.click("[data-act=upgrade]")
-        game.click("[data-act=upgrade]")
+        game.try_unaffordable("[data-act=upgrade]", 125)
+        expect(find("#cash")).to_have_text("55")
         notice = find("#announcements")
-        expect(notice).to_have_text("还差 70 金")
         page.evaluate("playUntil([69,0,0,0])")
-        expect(notice).to_have_text("还差 63 金")
-        game.site(0)
+        expect(find("#cash")).to_have_text("62")
+        expect(find("[data-act=upgrade]")).to_be_disabled()
+        expect(find("[data-act=upgrade] small")).to_have_text("125")
         expect(notice).to_be_hidden()
-        game.click("[data-kind=pod]")
-        expect(notice).to_have_text("还差 28 金")
+        game.site(0)
+        card = find("#build-picker [data-kind=pod]")
+        expect(card).to_have_attribute("aria-disabled", "true")
+        game.try_unaffordable("[data-kind=pod]", 90)
         page.evaluate("playUntil([139,0,0,0])")
-        expect(notice).to_have_text("还差 7 金")
+        expect(find("#cash")).to_have_text("83")
+        expect(card).to_be_disabled()
+        expect(card.locator(".price")).to_have_text("90")
+        expect(notice).to_be_hidden()
         page.evaluate("playUntil([149,0,0,0])")
         expect(find("#cash")).to_have_text("90")
+        expect(card).to_be_enabled()
+        expect(card.locator(".price")).to_have_text("90")
         expect(notice).to_be_hidden()
         expect(find('[data-site="0"]')).to_have_attribute("aria-label", "1 号空塔位")
         game.click("[data-kind=pod]")
         expect(find("#cash")).to_have_text("0")
-        print("萤火选塔、取消、双倍速更新升级与建塔差额、足额再次点按通过")
+        expect(find("#build-picker")).to_be_hidden()
+        print("萤火选塔和取消、升级与建塔保留原价、足额恢复后再次点按通过")
 
 
 def last_touch(browser, url, held=False):
@@ -221,7 +240,7 @@ def last_touch(browser, url, held=False):
                 window.gestures = [];
                 for (const type of ['pointerdown', 'pointerup', 'click']) {
                   document.addEventListener(type, e => {
-                    if (e.isTrusted) gestures.push([type,e.timeStamp,e.target.closest('button')?.dataset.act]);
+                    if (e.isTrusted) gestures.push([type,e.timeStamp,e.target.closest('button')?.dataset.act ?? e.target.id]);
                   }, true);
                 }
             }""")
@@ -236,7 +255,7 @@ def last_touch(browser, url, held=False):
                 cdp.detach()
             events = page.evaluate("gestures")
             print("跨结算长按", events, flush=True)
-            assert events[0][2] == "tower" and events[1][0] == "pointerup"
+            assert events[0][2] == "world" and events[1][0] == "pointerup", events
             assert events[1][1] - events[0][1] > 420
             assert page.evaluate("document.elementFromPoint(267,258)?.closest('button')?.dataset.act") == "retry"
             expect(find("#panel-title")).to_have_text("守护成功")
@@ -248,11 +267,11 @@ def last_touch(browser, url, held=False):
             assert not errors, errors
             print("跨结算长按保留战报，松手后主动再试成功")
             return
-        # 只观测浏览器送来的实际手势。最后一次建塔卡输入和下一次触摸相隔不到 420 ms。
+        # 只观测浏览器送来的实际手势。最后一次战场输入和下一次触摸相隔不到 420 ms。
         page.evaluate("""() => {
           window.presses = [];
           document.addEventListener("pointerdown", e => {
-            if (e.isTrusted) presses.push([e.timeStamp,e.target.closest("button")?.dataset.act]);
+            if (e.isTrusted) presses.push([e.timeStamp,e.target.closest("button")?.dataset.act ?? e.target.id]);
           }, true);
         }""")
         page.touchscreen.tap(426, 329)
@@ -260,7 +279,7 @@ def last_touch(browser, url, held=False):
         page.wait_for_timeout(120)
         page.touchscreen.tap(426, 329)
         first, second = page.evaluate("presses")
-        assert first[1] == "tower" and second[1] in ("retry", "prizes"), (first, second)
+        assert first[1] == "world" and second[1] in ("retry", "prizes"), (first, second)
         elapsed = second[0] - first[0]
         assert 0 < elapsed < 420, f"未落在连点窗口，间隔 {elapsed:.1f} ms"
         expect(find("#panel-title")).to_have_text("守护成功")

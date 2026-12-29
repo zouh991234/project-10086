@@ -118,7 +118,7 @@ export function guide(section: string) {
       <article class="catalog">${pic('spark')}<div><h3>用萤火点亮一片塔</h3><p>一颗蜜晶给一枚萤火。选塔后看金线，点灯让它和最多两座近邻以双倍射速攻击 6 秒。</p></div></article>
       <article class="catalog">${pic('hero')}<div><h3>守住栗栗的星灯</h3><p>通过所有波次得一星，星灯无伤、清光蜜晶各加一星。通关就能往前走。</p></div></article>`
     body += `<article class="catalog">${pic('crown')}<div><h3>瞄准拥挤的路口</h3><p>点精英或首领的提示牌集火。准星按钮优先找出露珠医，再点可切换目标。点血量旁的叉取消。按住塔卡可先看射程。</p></div></article>
-      <article class="catalog keyboard-help">${pic('pennant')}<div><h3>键盘操作</h3><p>方向键找塔位，回车选中，数字 1 至 3 选塔。U 升级，L 点灯，B 集火精英或首领，Q 切换目标，C 取消集火。V 看预告，X 调倍速，Esc 取消或暂停。</p></div></article>`
+      <article class="catalog keyboard-help">${pic('pennant')}<div><h3>键盘操作</h3><p>方向键找塔位，回车选中，数字 1 至 3 选塔，Shift + 回车开波。U 升级，L 点灯，B 集火精英或首领，Q 切换目标，C 取消集火。V 看预告，X 调倍速，Esc 取消或暂停。</p></div></article>`
   }
   return frame('森林图鉴', header + body, 'close', 'guide wide')
 }

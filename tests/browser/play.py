@@ -88,6 +88,32 @@ class Meadow:
         else:
             control.click()
 
+    def try_unaffordable(self, selector: str, price: int) -> None:
+        # Playwright 会等待禁用按钮恢复。直接点按钮中心，核对实际命中、原价和余额。
+        control = self.find(selector)
+        expect(control).to_be_disabled()
+        expect(control).to_contain_text(str(price))
+        assert "差" not in (control.get_attribute("aria-label") or "")
+        cash = self.find("#cash").inner_text()
+        x, y = control.evaluate("""button => {
+            const r = button.getBoundingClientRect();
+            const x = r.x + r.width / 2, y = r.y + r.height / 2;
+            if (!getComputedStyle(button).filter.includes('grayscale(')) throw Error('余额不足时按钮未置灰');
+            if (!button.contains(document.elementFromPoint(x, y))) throw Error('灰色按钮中心被遮挡');
+            return [x, y];
+        }""")
+        if self.touch:
+            self.page.touchscreen.tap(x, y)
+        else:
+            self.page.mouse.click(x, y)
+        # 立即检查，不能等错误提示自行消失后再判定。
+        notice = self.find("#announcements")
+        assert not notice.is_visible(), notice.inner_text()
+        expect(self.find("#cash")).to_have_text(cash)
+        expect(control).to_be_disabled()
+        expect(control).not_to_contain_text("差")
+        expect(self.find("#tip")).not_to_contain_text("差")
+
     def site(self, index: int) -> None:
         # 塔位按钮用于键盘和无障碍定位。指针必须经过实际画布的命中判断。
         box = self.find(f'[data-site="{index}"]').bounding_box()
@@ -115,12 +141,14 @@ class Meadow:
         for index in range(7):
             self.site(index)
             expect(self.find("#tip")).to_contain_text("选一种塔")
+            expect(self.find("#build-picker .build-card")).to_have_count(3)
             self.site(index)
+            expect(self.find("#build-picker")).to_be_hidden()
             expect(self.find("#tip")).to_contain_text("建塔")
         self.page.set_viewport_size({"width": 390, "height": 844})
         self.page.wait_for_function('document.querySelector("#world").width === 390 * devicePixelRatio')
-        self.click("[data-kind=pod]")
         self.site(2)
+        self.click("[data-kind=pod]")
         expect(self.find("#cash")).to_have_text("90")
         self.page.set_viewport_size({"width": 844, "height": 390})
         self.page.wait_for_function('document.querySelector("#world").width === 844 * devicePixelRatio')
@@ -185,6 +213,8 @@ class Meadow:
     def shop(self) -> None:
         self.click("[data-act=start]")
         self.ready()
+        expect(self.find("#build-picker")).to_be_hidden()
+        expect(self.find(".build-card:visible")).to_have_count(0)
         self.click(".wave-plaque")
         expect(self.find(".forecasts article")).to_have_count(10)
         expect(self.find(".forecasts article").first).to_contain_text("紫绒球 × 6")
@@ -200,9 +230,8 @@ class Meadow:
         self.site(2)
         self.click("[data-act=upgrade]")
         expect(self.find("#cash")).to_have_text("10")
-        self.click("[data-act=upgrade]")
-        expect(self.find("#announcements")).to_have_text("还差 115 金")
-        expect(self.find("#cash")).to_have_text("10")
+        self.try_unaffordable("[data-act=upgrade]", 125)
+        expect(self.find(".tower-name")).to_contain_text("2 级")
         self.click("[data-act=sell]")
         expect(self.find(".sell-prompt")).to_contain_text("收回 170 金")
         self.click("[data-act=cancel-sell]")
@@ -210,9 +239,20 @@ class Meadow:
         self.click("[data-act=sell]")
         self.click("[data-act=sell-now]")
         expect(self.find("#cash")).to_have_text("180")
-        self.click("[data-kind=pod]")
         self.site(2)
+        self.click("[data-kind=pod]")
+        self.site(0)
+        expect(self.find("#build-picker [data-kind=pod]")).to_be_enabled()
+        self.try_unaffordable("[data-kind=nut]", 135)
+        expect(self.find('[data-site="0"]')).to_have_attribute("aria-label", "1 号空塔位")
+        self.site(8)
+        expect(self.find("#target-card")).to_contain_text("128/128")
+        expect(self.find("#build-picker")).to_be_hidden()
+        self.site(8)
+        self.site(0)
+        expect(self.find("#build-picker")).to_be_visible()
         self.click("#launch")
+        expect(self.find("#build-picker")).to_be_hidden()
         self.site(2)
         self.click("[data-act=sell]")
         expect(self.find(".sell-prompt")).to_contain_text("收回 67 金")
@@ -245,22 +285,20 @@ class Meadow:
                 self.click(f"[data-kind={build}]")
                 build = None
             else:
+                grade = int(self.find(".tower-name small").text_content().split()[0])
                 self.click("[data-act=upgrade]")
-                if self.find("[data-act=upgrade]").is_disabled():
-                    expect(self.find(".tower-name")).to_contain_text("3 级")
+                expect(self.find(".tower-name")).to_contain_text(f"{grade + 1} 级")
+                if grade == 2:
+                    expect(self.find("[data-act=upgrade]")).to_have_js_property("disabled", True)
                 self.click("[data-act=deselect]")
             expect(self.find("#cash")).to_have_text(str(cash - cost))
 
     def perfect(self) -> None:
         self.select(0)
         self.purchase(2, 90, build="pod")
-        self.click("[data-kind=pod]")
         self.site(3)
+        self.click("[data-kind=pod]")
         expect(self.find("#cash")).to_have_text("0")
-        self.site(0)
-        self.click("[data-kind=nut]")
-        expect(self.find("#announcements")).to_have_text("还差 135 金")
-        expect(self.find('[data-site="0"]')).to_have_attribute("aria-label", "1 号空塔位")
         self.site(8)
         target = self.find("#target-card")
         expect(target).to_contain_text("128/128")

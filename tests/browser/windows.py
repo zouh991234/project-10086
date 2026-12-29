@@ -163,14 +163,13 @@ METER = """
     }, ms);
   });
   window.clickTimes = [];
-  window.addEventListener('click', e => {
-    const button = e.target.closest('[data-kind=pod]');
-    if (!button || !e.isTrusted || document.querySelector('#launch')?.hidden !== true) return;
-    const expected = button.getAttribute('aria-pressed') === 'true' ? 'false' : 'true';
+  window.addEventListener('pointerup', e => {
+    if (e.target.id !== 'world' || !e.isTrusted || document.querySelector('#launch')?.hidden !== true) return;
+    const picker = document.querySelector('#build-picker');
+    const wasHidden = picker.hidden;
     const when = e.timeStamp;
     raf(() => {
-      const current = document.querySelector('[data-kind=pod]');
-      if (current?.getAttribute('aria-pressed') === expected) {
+      if (picker.hidden !== wasHidden) {
         window.clickTimes.push(performance.now() - when);
         document.documentElement.dataset.measuredClicks = String(window.clickTimes.length);
       }
@@ -248,7 +247,7 @@ def restart_samples(p: Page, restarts: int) -> dict:
         if n == 0:
             # 在独立的一波测交互，避免点击和自动化轮询混入上面的帧间隔。
             for i in range(10):
-                controls.click('[data-kind=pod]')
+                controls.site(0)
                 expect(p.locator('html')).to_have_attribute('data-measured-clicks', str(i + 1))
         controls.click('[data-act=pause]')
     cdp.detach()

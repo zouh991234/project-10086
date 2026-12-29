@@ -1,5 +1,6 @@
 import './ui/base.css'
 import './ui/battle.css'
+import './ui/build-picker.css'
 import './ui/panels.css'
 import './collection/gallery.css'
 import './ui/identity.css'
@@ -40,14 +41,30 @@ const panel = document.querySelector('#panel') as HTMLDialogElement
 const world = document.querySelector('#world') as HTMLCanvasElement
 const sound = new Sound()
 const art = new ArtLibrary()
-const players = new PlayerHub(
-  {
-    getItem: (key) => localStorage.getItem(key),
-    setItem: (key, value) => localStorage.setItem(key, value),
-    removeItem: (key) => localStorage.removeItem(key),
-  },
-  gameTransport(),
-)
+// 嵌入式试玩页明确使用临时游客。独立网页仍然读写本地档，存储故障照常提示。
+function loadPlayers() {
+  if (import.meta.env.MODE === 'guest') {
+    const data = new Map<string, string>()
+    return new PlayerHub({
+      getItem: (key) => data.get(key) ?? null,
+      setItem: (key, value) => {
+        data.set(key, value)
+      },
+      removeItem: (key) => {
+        data.delete(key)
+      },
+    })
+  }
+  return new PlayerHub(
+    {
+      getItem: (key) => localStorage.getItem(key),
+      setItem: (key, value) => localStorage.setItem(key, value),
+      removeItem: (key) => localStorage.removeItem(key),
+    },
+    gameTransport(),
+  )
+}
+const players = loadPlayers()
 let { progress, checkpoints } = players.slot
 const accounts = new AccountPanel(players, panel, show, paintCamp)
 let awards: MedalView[] = []
@@ -357,9 +374,15 @@ let pressCard:
 let previewOnly = false
 ui.addEventListener('pointerdown', (event) => {
   previewOnly = false
-  if (event.pointerType === 'mouse' || !event.isPrimary || !session) return
-  const button = (event.target as Element).closest<HTMLButtonElement>('button[data-act="tower"]')
-  if (button)
+  if (!event.isPrimary || !session) return
+  const button = (event.target as Element).closest<HTMLButtonElement>('[data-cost]')
+  if (!button) return
+  // 按下时买不起，即使松手前刚好入账也要等下一次主动点选。
+  if (button.getAttribute('aria-disabled') === 'true' || button.disabled) {
+    previewOnly = true
+    return
+  }
+  if (event.pointerType !== 'mouse' && button.dataset.act === 'tower')
     pressCard = {
       id: event.pointerId,
       button,
@@ -448,7 +471,10 @@ game.addEventListener('click', (event) => {
     return
   const control = (event.target as Element).closest<HTMLButtonElement>('button[data-act]')
   if (!control || loading || (panel.open && !panel.contains(control))) return
-  if (previewOnly && control.dataset.act === 'tower' && event.detail > 0) {
+  if (
+    control.getAttribute('aria-disabled') === 'true' ||
+    (previewOnly && control.hasAttribute('data-cost') && event.detail > 0)
+  ) {
     previewOnly = false
     // 部分触摸浏览器在抬手与合成点击之间又会聚焦卡片。
     session?.previewTower()
@@ -650,14 +676,44 @@ world.addEventListener('pointerup', (e) => {
   session?.hit({ x: e.clientX - rect.left, y: e.clientY - rect.top })
 })
 window.addEventListener('keydown', (e) => {
-  if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || panel.open) return
+  if (e.ctrlKey || e.metaKey || e.altKey || panel.open) return
+  const button = e.target instanceof HTMLButtonElement ? e.target : null
+  // 空格的原生点击在抬键时才产生。按下时不可买，途中进账也不能算这次确认。
+  if (
+    (e.code === 'Space' || e.key === 'Enter') &&
+    button?.hasAttribute('data-cost') &&
+    (e.repeat || button.getAttribute('aria-disabled') === 'true')
+  ) {
+    e.preventDefault()
+    return
+  }
+  if (e.repeat) return
   sound.unlock()
   if (!session) return
+  if (e.shiftKey && e.key === 'Enter') {
+    e.preventDefault()
+    if (session.game.phase !== 'active') session.action('launch')
+    return
+  }
   if (e.key === 'Escape') {
     // 同一按键的浏览器默认动作会立即取消刚打开的原生 dialog。
     e.preventDefault()
-    if (session.hasSelection()) session.deselect()
-    else pause()
+    if (session.hasSelection()) {
+      const site = button?.closest<HTMLElement>('#build-picker')?.dataset.anchor
+      session.deselect()
+      if (site !== undefined)
+        document.querySelector<HTMLButtonElement>(`[data-site="${site}"]`)?.focus({ preventScroll: true })
+    } else pause()
+    return
+  }
+  if (
+    e.key === 'Tab' &&
+    !e.shiftKey &&
+    button?.getAttribute('aria-expanded') === 'true' &&
+    button.dataset.act === 'site'
+  ) {
+    e.preventDefault()
+    document.querySelector<HTMLButtonElement>('#build-picker .build-card')?.focus({ preventScroll: true })
     return
   }
   if (e.key.startsWith('Arrow')) {

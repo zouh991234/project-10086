@@ -20,7 +20,6 @@ const reduced = window.matchMedia('(prefers-reduced-motion: reduce)')
 
 export function notice(text: string, bad = false, duration = 1800) {
   const node = document.querySelector('#announcements') as HTMLElement
-  pendingPrice = 0
   node.textContent = text
   node.classList.toggle('bad', bad)
   node.hidden = !text
@@ -28,11 +27,9 @@ export function notice(text: string, bad = false, duration = 1800) {
   if (text)
     clearAfter = window.setTimeout(() => {
       node.hidden = true
-      pendingPrice = 0
     }, duration)
 }
 let clearAfter = 0
-let pendingPrice = 0
 
 function context(canvas: HTMLCanvasElement, v: Viewport) {
   const dpr = Math.min(2, window.devicePixelRatio || 1, Math.sqrt(3200000 / (v.width * v.height)))
@@ -145,11 +142,18 @@ export class Session {
         landscapeBottom = Math.max(0, height - landscapeTop - room)
       }
     }
+    // 竖屏只常驻波次和开战键。管理面板临时展开时也要避开最下排塔位，整局投影保持一致。
+    const bottomEdge = parseFloat(getComputedStyle(dock).bottom)
+    const small = width <= 550 && height <= 620
+    const actions = bottomEdge + (small ? 82 : 96)
+    const panels = bottomEdge + (small ? 146 : 184)
+    const lastSite = Math.max(...this.game.level.sites.map((site) => site.x / WORLD.width))
+    const clearance = height - top - (height - top - panels) / lastSite
     const v = new Viewport(width, height, {
       top,
       landscapeTop,
       landscapeBottom,
-      bottom: Math.min(height * 0.33, parseFloat(getComputedStyle(dock).bottom) + 166),
+      bottom: Math.min(height * 0.33, Math.max(actions, clearance)),
     })
     this.v = v
     this.ctx = context(this.world, v)
@@ -173,16 +177,6 @@ export class Session {
   }
 
   private refresh() {
-    // 连杀时余额会在提示消失前多次变化。只更新差额，不重新计时或覆盖新消息。
-    if (pendingPrice) {
-      const missing = pendingPrice - this.game.gold
-      if (missing <= 0) notice('')
-      else {
-        const node = document.getElementById('announcements') as HTMLElement
-        const text = `还差 ${missing} 金`
-        if (node.textContent !== text) node.textContent = text
-      }
-    }
     this.hud.update(this.game, this.selection, this.v, this.speed, this.progress.profile.taught, this.sell)
     if (this.tracking) this.hud.watch(this.game, this.tracking)
     this.lastDraw = 0
@@ -221,7 +215,8 @@ export class Session {
       // 只有目标或其显示值变化时才更新整栏。集火持续期间，画面和准星仍逐帧绘制。
       const focus = game.focus
       const enemy = focus?.type === 'enemy' ? game.enemies.find((unit) => unit.id === focus.id) : undefined
-      const crystal = focus?.type === 'crystal' ? game.crystals.find((unit) => unit.site === focus.site) : undefined
+      const crystal =
+        focus?.type === 'crystal' ? game.crystals.find((unit) => unit.site === focus.site) : undefined
       const signature = [
         game.wave,
         game.phase,
@@ -309,31 +304,8 @@ export class Session {
   private send(cmd: Command) {
     const response = this.game.command(cmd)
     if (!response.ok) {
-      let message = response.reason
-      let price: number | undefined
-      if (message === '金币不足') {
-        const tower = this.game.towers.find((t) => t.site === this.selection.site)
-        price =
-          cmd.op === 'build'
-            ? TOWERS[cmd.kind].ranks[0].cost
-            : tower && TOWERS[tower.kind].ranks[tower.grade]?.cost
-        if (price) message = `还差 ${price - this.game.gold} 金`
-        document
-          .querySelector('.cash')
-          ?.animate(
-            reduced.matches
-              ? [{ opacity: 0.5 }, { opacity: 1 }]
-              : [
-                  { transform: 'translateX(-5px)' },
-                  { transform: 'translateX(5px)' },
-                  { transform: 'translateX(0)' },
-                ],
-            { duration: 110, iterations: 2 },
-          )
-      }
       this.sound.cue('error')
-      notice(message, true)
-      pendingPrice = price ?? 0
+      notice(response.reason, true)
       return false
     }
     notice('')
@@ -361,7 +333,6 @@ export class Session {
   }
 
   deselect() {
-    if (pendingPrice) notice('')
     this.selection = blank()
     this.sell = false
     this.refresh()
@@ -401,6 +372,7 @@ export class Session {
   }
 
   private build(site: number, kind: TowerKind) {
+    if (this.game.gold < TOWERS[kind].ranks[0].cost) return
     if (this.send({ op: 'build', site, kind })) this.deselect()
   }
 
@@ -414,7 +386,6 @@ export class Session {
 
   site(index: number) {
     if (this.game.paused || this.ended) return
-    if (pendingPrice) notice('')
     this.sell = false
     const tower = this.game.towers.find((t) => t.site === index)
     const crystal = this.game.crystals.find((b) => b.site === index)
@@ -438,6 +409,7 @@ export class Session {
     } else if (this.selection.kind && !tower) {
       this.build(index, this.selection.kind)
     } else {
+      if (!tower && !document.querySelector('#announcements.bad')) notice('')
       this.selection = { ...blank(), site: this.selection.site === index ? null : index }
       this.sound.cue('tap')
     }
@@ -474,8 +446,17 @@ export class Session {
   action(name: string, kind?: TowerKind) {
     if (this.game.paused || this.ended) return
     const site = this.selection.site
-    if ((name === 'upgrade' || name === 'light') && !this.game.towers.some((t) => t.site === site)) return
-    if (pendingPrice) notice('')
+    if (name === 'tower' && kind && this.game.gold < TOWERS[kind].ranks[0].cost) {
+      // 改选了买不起的塔，不能让上一次预选在下个木台扣款。
+      if (this.selection.kind) this.deselect()
+      return
+    }
+    if (name === 'upgrade' || name === 'light') {
+      const tower = this.game.towers.find((t) => t.site === site)
+      if (!tower) return
+      const next = TOWERS[tower.kind].ranks[tower.grade]
+      if (name === 'upgrade' && (!next || this.game.gold < next.cost)) return
+    }
     this.sound.cue('tap')
     if (name === 'locate') {
       const left = this.game.crystals.length

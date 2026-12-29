@@ -18,7 +18,7 @@ import { arrangeBars } from './health-bars'
 import { previewLinks } from './link-preview'
 import { drawMarshTrail } from './marsh-trail'
 import { drawMillEntrance, millEntrance } from './mill-entrance'
-import { flag, gauge, type Pen, star, TAU } from './paint'
+import { gauge, type Pen, star, TAU } from './paint'
 import type { Viewport } from './viewport'
 
 export interface Preview {
@@ -200,24 +200,13 @@ export class Board {
         chosen || hint,
         chosen || hint ? 1.2 + Math.sin(time * 0.006) : 0,
         night,
+        site === index,
       )
       if (site === index && selection.hover) {
         const anchor = v.project(spot)
         c.save()
-        const shortage = TOWERS[selection.hover].ranks[0].cost - game.gold
-        c.globalAlpha = shortage > 0 ? 0.44 : 0.77
+        c.globalAlpha = TOWERS[selection.hover].ranks[0].cost > game.gold ? 0.38 : 0.77
         drawSprite(c, this.art, selection.hover, anchor.x, anchor.y + 34 * u, 120 * u, 0.98)
-        if (shortage > 0) {
-          c.globalAlpha = 1
-          flag(
-            c,
-            `还差 ${shortage} 金`,
-            { x: anchor.x, y: anchor.y - 13 * u },
-            Math.max(12, 24 * u),
-            '#fff3b2',
-            '#8f3215',
-          )
-        }
         c.restore()
       }
     }

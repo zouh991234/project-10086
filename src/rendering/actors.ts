@@ -12,6 +12,7 @@ export function drawStump(
   highlight: boolean,
   pulse: number,
   night = false,
+  choosing = false,
 ) {
   const { x, y } = p
   const width = 126 * u
@@ -24,6 +25,12 @@ export function drawStump(
   oval(c, x, cy, r, r, '#fff1a8')
   oval(c, x, cy, r - u * 3, r - u * 3, highlight ? '#38944a' : night ? '#424d93' : '#945628')
   c.lineCap = 'round'
+  if (choosing) {
+    c.save()
+    c.translate(x, cy)
+    c.rotate(Math.PI / 4)
+    c.translate(-x, -cy)
+  }
   c.lineWidth = r * 0.34
   c.strokeStyle = '#fff8cd'
   c.beginPath()
@@ -32,6 +39,7 @@ export function drawStump(
   c.moveTo(x, cy - r * 0.48)
   c.lineTo(x, cy + r * 0.48)
   c.stroke()
+  if (choosing) c.restore()
 }
 
 export function drawCrystal(

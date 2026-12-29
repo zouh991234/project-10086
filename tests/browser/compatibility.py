@@ -65,10 +65,12 @@ BOUNDS = """
     if (forecast.getBoundingClientRect().left < plaque.right - 1)
       throw Error('预告按钮与波次牌重叠');
   }
-  for (const e of root.querySelectorAll('button, input, #panel-title, #life, #cash, #charge, .build-desc > span')) {
+  for (const e of root.querySelectorAll('button, input, #panel-title, #life, #cash, #charge, .build-card .price')) {
     const r = e.getBoundingClientRect();
     if (!r.width || !r.height) continue;
     const label = e.id || e.dataset.act || e.innerText;
+    if (e.matches('.build-card') && Math.min(r.width, r.height) < 43.9)
+      throw Error('建造触点不足 44px ' + e.dataset.kind);
     if (r.left < -1 || r.top < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1)
       throw Error(label + ' 超出窗口 ' + JSON.stringify(r));
     if (!e.matches('button:enabled, input')) continue;
@@ -145,16 +147,26 @@ class Compatibility(Campaign):
         for site in range(7):
             self.site(site)
             expect(self.find("#tip")).to_contain_text("选一种塔")
+            expect(self.find("#build-picker")).to_be_visible()
+            expect(self.find("#build-picker .build-card")).to_have_count(3)
+            self.page.evaluate(BOUNDS)
             self.site(site)
+            expect(self.find("#build-picker")).to_be_hidden()
             expect(self.find("#tip")).to_contain_text("建塔")
+        self.site(2)
+        self.resize(320, 568)
+        expect(self.find("#build-picker")).to_be_visible()
+        self.shot("picker-rotated")
+        self.site(2)
+        expect(self.find("#build-picker")).to_be_hidden()
         self.viewport(*PORTRAIT)
         # 宿主调整容器时窗口大小未必变化。缩短战场后直接用画布建塔，恢复高度再查触点。
         self.page.evaluate("document.querySelector('#game').style.height='760px'")
         self.page.wait_for_function("""() => ['#terrain', '#world'].every(id =>
             document.querySelector(id).height === 760 * devicePixelRatio)""", polling=50)
         self.check_sites()
-        self.click("[data-kind=pod]")
         self.site(2)
+        self.click("[data-kind=pod]")
         expect(self.find("#cash")).to_have_text("90")
         self.page.evaluate("document.querySelector('#game').style.removeProperty('height')")
         self.page.wait_for_function("""() => ['#terrain', '#world'].every(id =>
@@ -178,8 +190,8 @@ class Compatibility(Campaign):
         stale.bring_to_front()
         other = Compatibility(stale, True, self.directory)
         other.click(".home [data-act=start]")
-        other.click("[data-kind=nut]")
         other.site(0)
+        other.click("[data-kind=nut]")
         expect(other.find("#cash")).to_have_text("45")
         other.click("#launch")
         other.click("[data-act=pause]")

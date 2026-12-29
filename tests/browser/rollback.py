@@ -79,8 +79,8 @@ def play_mill(page: Page, *, resume: bool) -> dict[str, str]:
     expect(game.find("#location")).to_have_text("风车麦丘")
     if not resume:
         expect(game.find("#cash")).to_have_text("210")
-        game.click("[data-kind=quill]")
         game.site(2)
+        game.click("[data-kind=quill]")
         game.click("[data-act=speed]")
         game.click("#launch")
     expect(game.find('[data-site="2"]')).to_have_attribute("aria-label", "3 号棘羽矢 1 级")
@@ -133,8 +133,8 @@ def replay_legacy(page: Page, saved: dict[str, str]) -> dict[str, str]:
     # 退回旧版后实际开局并回营，即使旧版重写档案也不能动新版的续玩栏。
     page.evaluate(FRAMES)
     game.select(3)
-    game.click("[data-kind=pod]")
     game.site(2)
+    game.click("[data-kind=pod]")
     expect(game.find("#cash")).to_have_text("90")
     game.click("#launch")
     game.advance(4)
