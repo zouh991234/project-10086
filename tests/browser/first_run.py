@@ -172,11 +172,12 @@ def quick_income(browser, url):
         print("萤火选塔、取消、双倍速更新升级与建塔差额、足额再次点按通过")
 
 
-def last_touch(browser, url):
+def last_touch(browser, url, held=False):
     study = json.loads((ROOT / "test-results/campaign.json").read_text(encoding="utf8"))
     plan = study["plans"][0]
     finish = study["runs"][0]["attempts"][0]["ticks"]
-    with browser.new_context(viewport={"width": 852, "height": 393}, has_touch=True,
+    size = (568, 320) if held else (852, 393)
+    with browser.new_context(viewport={"width": size[0], "height": size[1]}, has_touch=True,
                              is_mobile=True, device_scale_factor=1) as context:
         context.add_init_script(FRAMES)
         page = context.new_page()
@@ -195,6 +196,39 @@ def last_touch(browser, url):
         assert page.evaluate("n => playUntil([n,0,0,0])", finish - 1) == [finish - 1, ""]
         expect(find("#crystal-count")).to_have_text("4/4")
         expect(find("#crystal-goal.complete")).to_be_visible()
+        if held:
+            # 抬手前已弹出战报。Chromium 会把合成 click 投给同坐标的「再试」。
+            page.evaluate("""() => {
+                window.gestures = [];
+                for (const type of ['pointerdown', 'pointerup', 'click']) {
+                  document.addEventListener(type, e => {
+                    if (e.isTrusted) gestures.push([type,e.timeStamp,e.target.closest('button')?.dataset.act]);
+                  }, true);
+                }
+            }""")
+            cdp = context.new_cdp_session(page)
+            try:
+                cdp.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [{"x": 267, "y": 258}]})
+                page.wait_for_timeout(460)
+                assert page.evaluate("n => playUntil([n,0,0,0])", finish) == [finish, "result"]
+                page.wait_for_timeout(250)
+                cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+            finally:
+                cdp.detach()
+            events = page.evaluate("gestures")
+            print("跨结算长按", events, flush=True)
+            assert events[0][2] == "tower" and events[1][0] == "pointerup"
+            assert events[1][1] - events[0][1] > 420
+            assert page.evaluate("document.elementFromPoint(267,258)?.closest('button')?.dataset.act") == "retry"
+            expect(find("#panel-title")).to_have_text("守护成功")
+            page.wait_for_timeout(440)
+            page.touchscreen.tap(267, 258)
+            expect(find("#panel")).to_be_hidden()
+            expect(find("#cash")).to_have_text("180")
+            expect(find("#launch")).to_be_visible()
+            assert not errors, errors
+            print("跨结算长按保留战报，松手后主动再试成功")
+            return
         # 只观测浏览器送来的实际手势。最后一次建塔卡输入和下一次触摸相隔不到 420 ms。
         page.evaluate("""() => {
           window.presses = [];
@@ -236,3 +270,4 @@ if __name__ == "__main__":
         first_moves(chromium, address)
         quick_income(chromium, address)
         last_touch(chromium, address)
+        last_touch(chromium, address, held=True)

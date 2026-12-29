@@ -152,6 +152,7 @@ function openForecast() {
 
 function clearModal() {
   fieldPress = undefined
+  tapOnField = false
   pressCard = undefined
   previewOnly = false
   accounts.dispose()
@@ -390,9 +391,13 @@ ui.addEventListener(
 )
 window.addEventListener('pointercancel', (event) => {
   if (pressCard?.id === event.pointerId) pressCard = undefined
+  if (fieldPress?.id === event.pointerId) fieldPress = undefined
 })
 // 即使按住期间操作栏切换，抬手仍按原手势处理，不能把旧触摸交给新按钮。
 window.addEventListener('pointerup', (event) => {
+  if (fieldPress?.id === event.pointerId) {
+    fieldPress = { at: event.timeStamp, x: event.clientX, y: event.clientY }
+  }
   const press = pressCard
   if (!press || press.id !== event.pointerId) return
   pressCard = undefined
@@ -420,14 +425,19 @@ for (const name of ['pointerover', 'pointerdown', 'focusin', 'pointerout', 'poin
   })
 }
 
-// 结算会盖在建塔栏上。只拦截延续到新面板同一位置的连点，键盘和主动换目标不等待。
-let fieldPress: { at: number; x: number; y: number } | undefined
+// 从战场松手开始计算连点窗口，长按跨过结算也不能点到新面板。
+let fieldPress: { id?: number; at: number; x: number; y: number } | undefined
+let tapOnField = false
 game.addEventListener('pointerdown', (event) => {
-  if (!session || panel.open || !event.isPrimary || event.button !== 0) return
-  fieldPress = { at: event.timeStamp, x: event.clientX, y: event.clientY }
+  if (!event.isPrimary || event.button !== 0) return
+  tapOnField = event.target === world
+  if (!session || panel.open) return
+  fieldPress = { id: event.pointerId, at: event.timeStamp, x: event.clientX, y: event.clientY }
 })
 
 game.addEventListener('click', (event) => {
+  // 点画布已在 pointerup 结算。触屏的合成 click 可能被投到刚显示的取消集火按钮。
+  if (tapOnField && event.detail > 0) return
   if (
     modal === 'result' &&
     event.detail > 0 &&
