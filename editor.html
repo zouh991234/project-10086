@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#163e33" />
+    <link rel="icon" href="./sprig.svg" type="image/svg+xml" />
+    <title>关卡工坊 · 芽灯小队</title>
+  </head>
+  <body>
+    <header>
+      <h1><img src="./sprig.svg" alt="" width="36" height="36" />关卡工坊</h1>
+      <strong id="title"></strong>
+      <span id="dirty" hidden>未导出</span>
+      <nav aria-label="关卡文件">
+        <select id="open" aria-label="打开关卡">
+          <option value="" disabled selected>打开关卡</option>
+        </select>
+        <button id="import">导入 JSON</button>
+        <button id="export">导出 JSON</button>
+        <button class="primary" id="trial">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3L21 12 6 21Z" fill="currentColor"/></svg>
+          试跑
+        </button>
+      </nav>
+      <button id="exit" class="primary" hidden>返回编辑</button>
+    </header>
+
+    <main>
+      <section class="workspace" aria-label="关卡画布">
+        <div id="tools" class="bar" role="group" aria-label="地图工具">
+          <button data-tool="select" aria-pressed="true">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3L21 10 13 13 10 21Z"/></svg>选择
+          </button>
+          <button data-tool="node">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="18" r="3"/><circle cx="19" cy="6" r="3"/><path d="M8 18H12V6H16"/></svg>插入节点
+          </button>
+          <button data-tool="entry">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V3Q9 1 13 4T21 4V14Q17 16 13 13T5 13"/></svg>新入口
+          </button>
+          <button data-tool="site">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12H16M12 8V16"/></svg>塔位
+          </button>
+          <button data-tool="crystal">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9L8 3H16L21 9 12 21ZM3 9H21M8 9L12 3 16 9 12 21Z"/></svg>蜜晶
+          </button>
+          <div class="history">
+            <button id="undo" title="撤销 (Ctrl+Z)" aria-label="撤销">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4L3 9 8 14M4 9H15a6 6 0 0 1 0 12H11"/></svg>
+            </button>
+            <button id="redo" title="重做 (Ctrl+Shift+Z)" aria-label="重做">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 4L21 9 16 14M20 9H9a6 6 0 0 0 0 12H13"/></svg>
+            </button>
+          </div>
+        </div>
+        <div id="playback" class="bar" hidden></div>
+        <div id="stage">
+          <canvas id="map" width="1672" height="941" tabindex="0" aria-label="关卡地图，可在右侧选择节点或塔位后修改坐标"></canvas>
+          <div id="loading" role="status">正在载入底图与图集…</div>
+        </div>
+        <div id="layers" class="bar">
+          <label><input type="checkbox" id="paths" checked />路线</label>
+          <label><input type="checkbox" id="sites" checked />塔位</label>
+          <label><input type="checkbox" id="crystals" checked />蜜晶</label>
+          <span id="hint"></span>
+          <output id="coords" aria-live="off"></output>
+        </div>
+        <div id="waves">
+          <div class="heading"><h2>波次编排</h2><span id="totals"></span><div id="legend"></div></div>
+          <div id="chart" role="group" aria-label="按敌人数量查看各波，选择后编辑编队"></div>
+        </div>
+      </section>
+      <aside>
+        <div id="tabs" role="group" aria-label="属性分类">
+          <button data-tab="map">地图</button>
+          <button data-tab="waves">波次</button>
+          <button data-tab="rules">关卡</button>
+        </div>
+        <section id="properties" aria-label="编辑属性"></section>
+        <section id="status" role="status"></section>
+      </aside>
+    </main>
+
+    <dialog id="reader" aria-labelledby="reader-title">
+      <h2 id="reader-title">导入关卡 JSON</h2>
+      <input type="file" id="file" accept=".json,application/json" hidden />
+      <button id="pick">选择关卡文件</button>
+      <label>或粘贴关卡内容<textarea id="json" rows="9" spellcheck="false"></textarea></label>
+      <div id="rejected" role="alert"></div>
+      <div class="row">
+        <button id="cancel">取消</button>
+        <button id="apply" class="primary">校验并打开</button>
+      </div>
+    </dialog>
+    <script type="module" src="/src/editor/main.ts"></script>
+  </body>
+</html>
