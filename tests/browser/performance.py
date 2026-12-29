@@ -98,7 +98,7 @@ def report(browser, url, width, height, touch, seconds, restarts):
             controls.click('[data-act=pause]')
             controls.click('[data-act=retry]')
             wait_and_release(page, '[data-site]')
-            if n in [0, 1, restarts//2, restarts]:
+            if n in [0, 1, restarts//2, restarts] or (n + 1) % 30 == 0:
                 samples.append({'restart':n+1,**memory()})
             if n!=restarts:
                 controls.site(2)

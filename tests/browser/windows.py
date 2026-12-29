@@ -223,14 +223,15 @@ def first_wave(p: Page, evidence: Path) -> dict:
     }
 
 
-def restart_samples(p: Page) -> dict:
+def restart_samples(p: Page, restarts: int) -> dict:
     controls = Meadow(p, False)
     cdp = p.context.new_cdp_session(p)
     samples = []
-    for n in range(11):
+    sample_at = {0, 1, 5, 10, restarts, *range(30, restarts, 30)}
+    for n in range(restarts + 1):
         controls.click('[data-act=retry]')
         expect(p.locator('#cash')).to_have_text('180')
-        if n in (0, 1, 5, 10):
+        if n in sample_at:
             p.wait_for_timeout(500)
             p.request_gc()
             p.wait_for_timeout(110)
@@ -238,7 +239,7 @@ def restart_samples(p: Page) -> dict:
             heap = cdp.send('Runtime.getHeapUsage')
             samples.append({'restart': n, 'usedJsHeapMiB': round(heap['usedSize'] / 1048576, 3),
                             **cdp.send('Memory.getDOMCounters')})
-        if n == 10:
+        if n == restarts:
             break
         controls.site(2)
         controls.click('[data-kind=pod]')
@@ -288,7 +289,7 @@ def resume_run(p: Page, tick: int, evidence: Path) -> dict:
     return {'savedTick': tick, 'afterResumeTick': advanced}
 
 
-def verify(folder: Path, evidence: Path, performance: bool = False) -> None:
+def verify(folder: Path, evidence: Path, performance: bool = False, restarts: int = 10) -> None:
     binary = folder / 'yadeng-xiaodui.exe'
     if not binary.is_file() or not (folder / 'WebView2Loader.dll').is_file():
         raise FileNotFoundError('请先在指定目录放入 EXE 与配套的 WebView2Loader.dll')
@@ -306,7 +307,7 @@ def verify(folder: Path, evidence: Path, performance: bool = False) -> None:
                 'renderer': gpu['auxAttributes'].get('glRenderer'),
                 'canvas2d': gpu['featureStatus'].get('2d_canvas'),
                 'compositing': gpu['featureStatus'].get('gpu_compositing'),
-                **first_wave(p, evidence), **restart_samples(p),
+                **first_wave(p, evidence), **restart_samples(p, restarts),
             }
             tick = save_run(p)
         with launch(pw, binary, profile, evidence) as (p, _, boot):
@@ -324,6 +325,9 @@ if __name__ == '__main__':
     parser.add_argument('folder', type=Path, nargs='?', default=ROOT / 'src-tauri' / 'target' / 'release')
     parser.add_argument('--performance', action='store_true', help='采集实际窗口性能并关闭、重启验证续玩')
     parser.add_argument('--evidence', type=Path, help='覆盖证据输出目录')
+    parser.add_argument('--restarts', type=int, default=10, help='性能测试预热后的额外重开次数，默认 10')
     args = parser.parse_args()
+    if args.restarts < 1:
+        parser.error('至少执行 1 次重开')
     output = args.evidence or ROOT / 'test-results' / ('windows-perf' if args.performance else 'desktop')
-    verify(args.folder.resolve(), output.resolve(), args.performance)
+    verify(args.folder.resolve(), output.resolve(), args.performance, args.restarts)
