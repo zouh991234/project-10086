@@ -9,7 +9,7 @@ import {
   type Unit,
 } from './combat'
 import { ENEMIES, TOWERS } from './content'
-import { distance, Path } from './path'
+import { Path, within } from './path'
 import {
   type ActionResult,
   type BattleEvent,
@@ -335,12 +335,12 @@ export class Battle implements Combat {
   }
 
   private impacts() {
-    const flying: Shot[] = []
+    let flying = 0
     for (const shot of this.shots) {
       const target = this.resolve(shot.target)
       if (!target) continue
       if (!advanceShot(shot, target)) {
-        flying.push(shot)
+        this.shots[flying++] = shot
         continue
       }
       // 用出膛时的塔种和等级结算，升级、售出或原位补塔都不影响余弹。
@@ -368,12 +368,12 @@ export class Battle implements Combat {
       if (radius <= 0) continue
       for (let i = 0; i < count; i++) {
         const enemy = this.enemies[i]
-        if (enemy !== target && enemy.hp > 0 && distance(enemy, target) <= radius) {
+        if (enemy !== target && enemy.hp > 0 && within(enemy, target, radius)) {
           this.hit(enemy, rank.damage, rank)
         }
       }
     }
-    this.shots = flying
+    if (flying < this.shots.length) this.shots.length = flying
   }
 
   private hit(unit: Unit, power: number, rank?: Rank) {
@@ -446,11 +446,12 @@ export class Battle implements Combat {
   }
 
   private moveEnemies() {
-    const survivors: Enemy[] = []
+    // 按出场顺序保留存活者。先发者的选敌优先级和同一步越线顺序都不能改变。
+    let survivors = 0
     for (const enemy of this.enemies) {
       if (enemy.hp <= 0) continue
       if (!this.hearts) {
-        survivors.push(enemy)
+        this.enemies[survivors++] = enemy
         continue
       }
       const spec = ENEMIES[enemy.kind]
@@ -460,12 +461,10 @@ export class Battle implements Combat {
       const speed = spec.speed * (rage ? RAGE_SPEED : dash ? 2.5 : 1) * (1 - enemy.slow)
       enemy.distance += speed / HZ
       enemy.remaining = path.length - enemy.distance
-      const { x, y } = path.at(enemy.distance)
-      enemy.x = x
-      enemy.y = y
+      path.place(enemy, enemy.distance)
       // 飞耳狐走满一秒时，逐步累加的路程可能比终点小约 1e-13 个像素。
       if (enemy.remaining > 1e-9) {
-        survivors.push(enemy)
+        this.enemies[survivors++] = enemy
         continue
       }
       const amount = Math.min(this.hearts, spec.leak)
@@ -473,9 +472,11 @@ export class Battle implements Combat {
       this.stats.leaks++
       this.stats.firstLeakWave ||= this.wave
       this.stats.lastLeak = enemy.kind
-      this.events.push({ type: 'leak', x, y, enemy: enemy.kind, amount })
+      this.events.push({ type: 'leak', x: enemy.x, y: enemy.y, enemy: enemy.kind, amount })
     }
-    this.enemies = survivors
+    if (survivors === this.enemies.length) return false
+    this.enemies.length = survivors
+    return true
   }
 
   private finish(result: 'won' | 'lost') {
@@ -496,11 +497,15 @@ export class Battle implements Combat {
     this.updateStatuses()
     // 先命中再移动。即使最后一只正好抵达终点，已被拦下就不扣灯火。
     this.fire()
+    const crystals = this.crystals.length
     this.impacts()
     enemySkills(this.enemies, this.tick, this.events)
-    this.moveEnemies()
-    if (this.focus && !this.resolve(this.focus)) this.focus = null
-    this.shots = this.shots.filter((shot) => this.resolve(shot.target))
+    const removed = this.moveEnemies()
+    // 只有击杀、越线或破晶才可能使仍在飞行的弹道失去目标。
+    if (removed || this.crystals.length !== crystals) {
+      if (this.focus && !this.resolve(this.focus)) this.focus = null
+      this.shots = this.shots.filter((shot) => this.resolve(shot.target))
+    }
 
     if (this.hearts === 0) {
       this.finish('lost')

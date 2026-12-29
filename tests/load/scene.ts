@@ -1,52 +1,12 @@
 import { Battle } from '../../src/core/battle'
 import { FixedClock } from '../../src/core/clock'
-import { LEVELS } from '../../src/core/content'
-import { type Command, HZ, type Level, type RecordEntry } from '../../src/core/types'
+import { HZ } from '../../src/core/types'
 import { validateLevel } from '../../src/core/validate'
-import { ArtLibrary } from '../../src/platform/images'
+import { ArtLibrary, battleArt } from '../../src/platform/images'
 import { Board, paintTerrain } from '../../src/rendering/board'
 import { Effects } from '../../src/rendering/effects'
 import { Viewport } from '../../src/rendering/viewport'
-import { meadowPlans, simulate } from '../../tools/strategies'
-
-const seed = 10086
-
-// 普通组重现原关卡。压力组只改内存中的关卡参数，出敌和弹道均由战斗规则产生。
-function scenario(stress: boolean): { level: Level; start: number; inputs: RecordEntry[] } {
-  const meadow = LEVELS.find((level) => level.id === 'meadow')
-  if (!meadow) throw new Error('未登记晴风草甸')
-  if (!stress) {
-    const plan = meadowPlans.find((entry) => entry.name === '混合防御')
-    if (!plan) throw new Error('缺少混合防御对照')
-    const run = simulate(meadow, plan, seed)
-    const ninth = run.waves.find((wave) => wave.wave === 9)
-    if (!ninth || ninth.ticks < 11 * HZ) throw new Error('第九波不足 11 秒，需复核采样窗口')
-    return { level: meadow, start: ninth.start + HZ, inputs: run.record }
-  }
-
-  const groups = (['turtle', 'puff', 'fox'] as const).map((kind, index) => ({
-    kind,
-    count: 100,
-    gap: 12,
-    at: index * 4,
-    path: 0,
-  }))
-  const level = {
-    ...meadow,
-    sites: meadow.sites.map(({ x, y }) => ({ x, y })),
-    gold: 5000,
-    hearts: 999,
-    hpScale: 6,
-    waves: [{ title: '连续出敌', groups }],
-  }
-  const towers = ['pod', 'bell', 'nut', 'pod', 'pod', 'pod', 'nut', 'pod', 'bell', 'pod', 'pod'] as const
-  const commands: Command[] = []
-  towers.forEach((kind, site) => {
-    commands.push({ op: 'build', kind, site }, { op: 'upgrade', site }, { op: 'upgrade', site })
-  })
-  commands.push({ op: 'launch' })
-  return { level, start: 22 * HZ, inputs: commands.map((command) => ({ tick: 0, command })) }
-}
+import { type Mode, scenario, seed } from './scenarios'
 
 function layer(v: Viewport, scale: number) {
   const canvas = document.createElement('canvas')
@@ -64,14 +24,13 @@ function layer(v: Viewport, scale: number) {
 
 const frame = () => new Promise<number>((resolve) => requestAnimationFrame(resolve))
 
-async function measure(mode: 'normal' | 'stress' | 'stress-low' | 'stress-half') {
-  const stress = mode !== 'normal'
+async function measure(mode: Mode) {
   const scale = mode === 'stress-half' ? 0.5 : 1
-  const { level, start, inputs } = scenario(stress)
+  const { level, start, inputs } = scenario(mode)
   const errors = validateLevel(level)
   if (errors.length) throw new Error(errors.join('\n'))
   const art = new ArtLibrary()
-  await art.load('actors', 'ranks', 'tokens', 'stride', level.map)
+  await art.load(...battleArt(level))
   const v = new Viewport(innerWidth, innerHeight)
   if (devicePixelRatio !== 1 || v.vertical) throw new Error('本基准固定使用横屏和 DPR 1')
   paintTerrain(layer(v, scale), v, art.pictures, level)
@@ -119,6 +78,7 @@ async function measure(mode: 'normal' | 'stress' | 'stress-low' | 'stress-half')
       effects.draw(ctx, v, art.pictures, time, false, cash)
       const done = performance.now()
       samples.push({
+        tick: game.tick,
         interval,
         steps: game.tick - tick,
         simulation: drawing - before,
@@ -131,13 +91,19 @@ async function measure(mode: 'normal' | 'stress' | 'stress-low' | 'stress-half')
     return samples
   }
 
-  // 预热一秒，重置余量。两次采样都从同一步开始，最后一帧只推进到目标步。
+  // 预热一秒，重置余量。每轮都从同一步开始，最后一帧只推进到目标步。
   await renderUntil(start)
   clock.reset()
   const before = { ...game.stats }
   const samples = await renderUntil(start + 10 * HZ)
   const fired = game.stats.shots - before.shots
-  if (!fired || (stress && (fired < 100 || samples.some((s) => s.enemies < 75 || s.enemies > 150)))) {
+  if (mode === 'nocturne' && (fired !== 95 || !samples.some((s) => s.enemies === 44))) {
+    throw new Error('蓝伞夜径采样未覆盖 44 敌峰值或发射次数已变化，请复核末波')
+  }
+  if (
+    !fired ||
+    (mode.startsWith('stress') && (fired < 100 || samples.some((s) => s.enemies < 75 || s.enemies > 150)))
+  ) {
     throw new Error('战场负载已偏离基准，请复核关卡数据及采样窗口')
   }
 

@@ -50,8 +50,9 @@ export function enemySkills(enemies: Enemy[], tick: number, events: BattleEvent[
       enemy.dashUntil = tick + 18
       events.push({ type: 'dash', enemy: kind, x, y })
     }
+    if (age % (2 * HZ) !== 0) continue
     const heal = ENEMIES[kind].heal
-    if (!heal || age % (2 * HZ) !== 0) continue
+    if (!heal) continue
     for (const ally of enemies) {
       if (ally === enemy || ally.hp <= 0 || ally.hp === ally.maxHp || distance(enemy, ally) > 155) continue
       const amount = Math.min(heal, ally.maxHp - ally.hp)

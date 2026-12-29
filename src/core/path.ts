@@ -4,6 +4,13 @@ export function distance(a: Point, b: Point): number {
   return Math.hypot(a.x - b.x, a.y - b.y)
 }
 
+/** 先排除横向或纵向已超出半径的目标，圆周上的判定保持原来的精度。 */
+export function within(a: Point, b: Point, radius: number): boolean {
+  const dx = a.x - b.x
+  const dy = a.y - b.y
+  return Math.abs(dx) <= radius && Math.abs(dy) <= radius && Math.hypot(dx, dy) <= radius
+}
+
 /** 路程按折线的实际长度累计。每个入口独立计量，拐弯时保留走过拐点的余量。 */
 export class Path {
   private readonly lengths = [0]
@@ -19,9 +26,18 @@ export class Path {
   }
 
   at(travelled: number): Point {
+    const point = { x: 0, y: 0 }
+    this.place(point, travelled)
+    return point
+  }
+
+  /** 移动时直接更新敌人坐标，避免每步为每名敌人另建临时点。 */
+  place(point: Point, travelled: number) {
     if (travelled <= 0 || travelled >= this.length) {
       const { x, y } = this.points[travelled <= 0 ? 0 : this.points.length - 1]
-      return { x, y }
+      point.x = x
+      point.y = y
+      return
     }
     let start = 0
     let end = this.points.length - 1
@@ -33,6 +49,7 @@ export class Path {
     const a = this.points[start]
     const b = this.points[end]
     const t = (travelled - this.lengths[start]) / (this.lengths[end] - this.lengths[start])
-    return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t }
+    point.x = a.x + (b.x - a.x) * t
+    point.y = a.y + (b.y - a.y) * t
   }
 }

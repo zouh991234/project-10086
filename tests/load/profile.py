@@ -1,4 +1,4 @@
-"""用独立的 Chromium 页面对照晴风草甸原版第九波和连续出敌场景。"""
+"""用独立的 Chromium 页面测量晴风草甸、连续出敌对照或蓝伞夜径末波。"""
 
 import argparse
 import hashlib
@@ -14,7 +14,6 @@ from tempfile import TemporaryDirectory
 from playwright.sync_api import Browser, sync_playwright
 
 ROOT = Path(__file__).resolve().parents[2]
-RESULTS = ROOT / "test-results" / "load"
 VIEWPORT = {"width": 1366, "height": 768}
 BUILD = """
 import { build, version } from 'esbuild'
@@ -87,6 +86,7 @@ def measure(browser: Browser, directory: Path, mode: str) -> dict:
         "fps": round(len(rows) / seconds, 2),
         "above33_3Pct": round(100 * sum(ms > 33.3 for ms in intervals) / len(rows), 2),
         "interval": timing(intervals),
+        "activeFrames": len(active),
         "simulationActiveFrames": timing(active),
         "simulationMsPerTick": round(sum(active) / (result["end"] - result["start"]), 4),
         "draw": timing([row["draw"] for row in rows]),
@@ -102,14 +102,17 @@ def measure(browser: Browser, directory: Path, mode: str) -> dict:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--runs", type=int, choices=range(1, 4), default=1, help="每个场景的采样次数")
-    parser.add_argument("--compare", action="store_true", help="分组测试降低动态插画平滑质量、画布宽高减半的效果")
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--compare", action="store_true", help="增加降低动态插画平滑质量、画布宽高减半两组对照")
+    group.add_argument("--nocturne", action="store_true", help="仅测蓝伞夜径第八波的同屏敌人数峰值窗口")
     args = parser.parse_args()
-    modes = ["normal", "stress"]
+    modes = ["nocturne"] if args.nocturne else ["normal", "stress"]
     if args.compare:
         modes.extend(["stress-low", "stress-half"])
-    RESULTS.mkdir(parents=True, exist_ok=True)
+    results = ROOT / "test-results" / ("load-nocturne" if args.nocturne else "load")
+    results.mkdir(parents=True, exist_ok=True)
     runs = []
-    with TemporaryDirectory(dir=RESULTS) as folder, sync_playwright() as pw:
+    with TemporaryDirectory(dir=results) as folder, sync_playwright() as pw:
         directory = Path(folder)
         environment = build(directory)
         browser = pw.chromium.launch(headless=True)
@@ -135,9 +138,9 @@ def main() -> None:
         output.write_text(data, encoding="utf-8")
         for mode in modes:
             snapshot = directory / f"{mode}.png"
-            snapshot.replace(RESULTS / snapshot.name)
-        output.replace(RESULTS / output.name)
-    print("test-results/load/profile.json")
+            snapshot.replace(results / snapshot.name)
+        output.replace(results / output.name)
+    print((results / "profile.json").relative_to(ROOT).as_posix())
 
 
 if __name__ == "__main__":

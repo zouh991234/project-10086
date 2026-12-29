@@ -1,5 +1,5 @@
 import { TOWERS } from './content'
-import { distance } from './path'
+import { distance, within } from './path'
 import { type Crystal, type Enemy, HZ, type Point, type Shot, type Target, type Tower } from './types'
 
 export type Unit = Enemy | Crystal
@@ -9,15 +9,17 @@ export function targetOf(unit: Unit): Target {
 }
 
 export function inRange(tower: Tower, target: Unit): boolean {
-  return tower.kind !== 'fan' && distance(tower, target) <= TOWERS[tower.kind].ranks[tower.grade - 1].range
+  return tower.kind !== 'fan' && within(tower, target, TOWERS[tower.kind].ranks[tower.grade - 1].range)
 }
 
 /** 蜜蜡炉优先灼烧未着火的高血量敌人，其他塔优先拦前排。 */
 export function selectTarget(tower: Tower, enemies: Enemy[], focus?: Unit): Unit | undefined {
-  if (focus && inRange(tower, focus)) return focus
+  if (tower.kind === 'fan') return
+  const { range } = TOWERS[tower.kind].ranks[tower.grade - 1]
+  if (focus && within(tower, focus, range)) return focus
   let first: Enemy | undefined
   for (const enemy of enemies) {
-    if (enemy.hp <= 0 || !inRange(tower, enemy)) continue
+    if (enemy.hp <= 0 || !within(tower, enemy, range)) continue
     // 敌人始终按出场顺序排列，等距时保留先到者。
     if (!first) first = enemy
     else if (tower.kind === 'wax' && Boolean(enemy.burn) !== Boolean(first.burn)) {
