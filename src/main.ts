@@ -211,6 +211,7 @@ function paintCamp() {
   )
   const issue = slot.warning || players.message || slot.syncWarning
   if (issue) notice(issue, true, 4500)
+  else if (saved?.restartedFinale) notice('蛾王抵达古树将落败，旧续局已回到第 10 波开头', false, 5800)
   players.message = ''
 }
 

@@ -10,7 +10,7 @@ const MAX_TICKS = 30 * 60 * HZ
 const MAX_COMMANDS = 4096
 const MAX_CHARS = 256 * 1024
 
-type Run = { game: Battle; speed: 1 | 2 }
+type Run = { game: Battle; speed: 1 | 2; restartedFinale?: boolean }
 type RunStorage = StoragePort & { removeItem(key: string): void }
 
 function inProgress(game: Battle) {
@@ -65,6 +65,19 @@ function advanceTo(game: Battle, tick: number) {
   return true
 }
 
+function replay(game: Battle, record: unknown[], tick: number) {
+  for (const entry of record) {
+    if (!object(entry) || Object.keys(entry).length !== 2) return false
+    if (!integer(entry.tick, tick) || entry.tick < game.tick || !isCommand(entry.command, game.level))
+      return false
+    if (!advanceTo(game, entry.tick) || !game.command(entry.command).ok) return false
+  }
+  if (!advanceTo(game, tick) || !inProgress(game)) return false
+  if (game.paused) game.command({ op: 'resume' })
+  game.drain()
+  return true
+}
+
 function restore(raw: string, allowed?: (level: Level) => boolean): Run | 'locked' | undefined {
   if (raw.length > MAX_CHARS) return
   let data: unknown
@@ -82,15 +95,17 @@ function restore(raw: string, allowed?: (level: Level) => boolean): Run | 'locke
   if (allowed && !allowed(level)) return 'locked'
 
   const game = new Battle(level, seed)
-  for (const entry of record) {
-    if (!object(entry) || Object.keys(entry).length !== 2) return
-    if (!integer(entry.tick, tick) || entry.tick < game.tick || !isCommand(entry.command, level)) return
-    if (!advanceTo(game, entry.tick) || !game.command(entry.command).ok) return
-  }
-  if (!advanceTo(game, tick) || !inProgress(game)) return
-  if (game.paused) game.command({ op: 'resume' })
-  game.drain()
-  return { game, speed }
+  if (replay(game, record, tick)) return { game, speed }
+  if (level.id !== 'sanctum' || game.phase !== 'lost' || game.stats.lastLeak !== 'moth') return
+
+  // 0.4 可能在蛾王越线后、其余小兽离场前保存。先验证包括尾段在内的全部旧指令。
+  // 只有当时确实还能继续的局才回到末波开头，读取本身不覆盖旧记录。
+  const legacy = new Battle(level, seed, '0.4.0')
+  if (!replay(legacy, record, tick)) return
+  const start = legacy.launchedAt
+  const current = new Battle(level, seed)
+  if (!replay(current, legacy.record.filter((entry) => entry.tick <= start), start)) return
+  return { game: current, speed, restartedFinale: true }
 }
 
 /** 每个页面只更新自己读到或写入的那一份战斗进度。 */

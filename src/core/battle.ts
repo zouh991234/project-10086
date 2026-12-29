@@ -76,6 +76,7 @@ export class Battle implements Combat {
   constructor(
     readonly level: Level,
     readonly seed = 10086,
+    private readonly rules: 'current' | '0.4.0' = 'current',
   ) {
     this.paths = level.paths.map((points) => new Path(points))
     this.gold = level.gold
@@ -219,6 +220,11 @@ export class Battle implements Combat {
         }
       }
     }
+  }
+
+  /** 本波开波指令或倒计时归零的步号，第一只敌人最早在下一步出现。 */
+  get launchedAt() {
+    return this.waveStart - 1
   }
 
   private launch() {
@@ -467,7 +473,9 @@ export class Battle implements Combat {
         this.enemies[survivors++] = enemy
         continue
       }
-      const amount = Math.min(this.hearts, spec.leak)
+      // 旧规则只用于确认上一版漏王后留下的断点当时仍有效。游玩和炫彩验证始终使用现行配置。
+      const damage = this.rules === '0.4.0' && enemy.kind === 'moth' ? 6 : spec.leak
+      const amount = Math.min(this.hearts, damage)
       this.hearts -= amount
       this.stats.leaks++
       this.stats.firstLeakWave ||= this.wave
