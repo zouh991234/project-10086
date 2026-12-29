@@ -197,6 +197,7 @@ export interface Combat {
   phase: Phase
   paused: boolean
   wave: number
+  readonly launchedAt: number
   breakLeft: number
   gold: number
   hearts: number

@@ -14,7 +14,8 @@ import {
 import { drawCrystal, drawEnemy, drawHero, drawStump, drawTower } from './actors'
 import { drawSprite, type Pictures } from './atlas'
 import { drawShots } from './effects'
-import { gauge, type Pen, star, TAU } from './paint'
+import { drawMillEntrance, millEntrance } from './mill-entrance'
+import { flag, gauge, type Pen, star, TAU } from './paint'
 import type { Viewport } from './viewport'
 
 export interface Preview {
@@ -49,11 +50,13 @@ function paintRange(c: Pen, v: Viewport, p: Point, range: number, future: boolea
 
 export class Board {
   private readonly paths: Path[]
+  private readonly entrance
   constructor(
     private readonly level: Level,
     private readonly art: Pictures,
   ) {
     this.paths = level.paths.map((points) => new Path(points))
+    this.entrance = millEntrance(level)
   }
 
   // 按路径切线把小兽错开到路的两侧。只影响外观和选取，不改变逻辑射程与行进距离。
@@ -113,6 +116,7 @@ export class Board {
       drawSprite(c, this.art, 'firefly', at.x + 25 * u, at.y - (67 + Math.sin(time / 340) * 8) * u, 78 * u)
     }
     if (game.phase === 'ready') this.trail(c, v, time)
+    if (this.entrance) drawMillEntrance(c, v, this.art, this.entrance, game, time)
     if (site !== null) {
       const tower = game.towers.find((item) => item.site === site)
       const current = tower?.kind ?? selection.hover ?? kind
@@ -180,8 +184,13 @@ export class Board {
       if (site === index && selection.hover) {
         const anchor = v.project(spot)
         c.save()
-        c.globalAlpha = 0.77
+        const shortage = TOWERS[selection.hover].ranks[0].cost - game.gold
+        c.globalAlpha = shortage > 0 ? 0.44 : 0.77
         drawSprite(c, this.art, selection.hover, anchor.x, anchor.y + 34 * u, 120 * u, 0.98)
+        if (shortage > 0) {
+          c.globalAlpha = 1
+          flag(c, `还差 ${shortage} 金`, { x: anchor.x, y: anchor.y - 13 * u }, Math.max(12, 24 * u), '#fff3b2', '#8f3215')
+        }
         c.restore()
       }
     }
