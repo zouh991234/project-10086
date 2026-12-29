@@ -2,18 +2,10 @@ import meadow from '../../../data/levels/01-meadow.json'
 import { Battle } from '../../core/battle'
 import { FixedClock } from '../../core/clock'
 import { ENEMIES, TOWERS } from '../../core/content'
-import {
-  type Command,
-  type EnemyKind,
-  HZ,
-  isBoss,
-  type Level,
-  LIGHT,
-  type Point,
-  type TowerKind,
-} from '../../core/types'
+import { type Command, type EnemyKind, HZ, isBoss, type Level, LIGHT, type Point } from '../../core/types'
 import type { Pictures } from '../../rendering/atlas'
-import { Board, paintTerrain, type Preview } from '../../rendering/board'
+import { Board, type Preview, paintTerrain } from '../../rendering/board'
+import { pickerLayout } from '../../rendering/build-positions'
 import { Effects } from '../../rendering/effects'
 import { pickTarget } from '../../rendering/hit'
 import { Progress } from '../../storage/profile'
@@ -39,6 +31,7 @@ const progress = new Progress({
 
 // 让构建只保留首关数据，避免把其他地图、路线和波次带进实验包。
 const level = meadow as Level
+const towerNames = level.available.map((kind) => TOWERS[kind].name).join(' · ')
 const forecasts = level.waves.map(({ groups }) => {
   const counts = new Map<EnemyKind, number>()
   for (const { kind, count } of groups) counts.set(kind, (counts.get(kind) ?? 0) + count)
@@ -60,6 +53,7 @@ let notice = ''
 let noticeUntil = 0
 let selling = false
 const selection: Preview = { site: null, kind: null, lighting: false }
+let buildSlots: ReturnType<typeof pickerLayout> | undefined
 
 async function load() {
   loadError = ''
@@ -79,9 +73,9 @@ function resetClock() {
   last = Date.now()
 }
 
-function select(site: number | null = null, kind: TowerKind | null = null) {
+function select(site: number | null = null) {
   selection.site = site
-  selection.kind = kind
+  buildSlots = undefined
   selling = false
   notice = ''
 }
@@ -100,10 +94,10 @@ function tell(text: string) {
   noticeUntil = Date.now() + 2200
 }
 
-function issue(command: Command, cost = 0) {
+function issue(command: Command) {
   const result = game.command(command)
   if (!result.ok) {
-    tell(cost > game.gold ? `还差 ${cost - game.gold} 金币` : result.reason)
+    tell(result.reason)
     return false
   }
   if (command.op === 'pause' || command.op === 'resume' || command.op === 'launch') resetClock()
@@ -111,24 +105,10 @@ function issue(command: Command, cost = 0) {
   return true
 }
 
-function build(site: number, kind: TowerKind) {
-  if (issue({ op: 'build', site, kind }, TOWERS[kind].ranks[0].cost)) select()
-}
-
-function choose(kind: TowerKind) {
-  if (selection.site !== null) return build(selection.site, kind)
-  select(null, selection.kind === kind ? null : kind)
-}
-
 function mapTap(point: Point) {
   if (!board) return
   const p = { x: point.x, y: point.y - layout.mapY }
-  const { site, enemy, blocked } = pickTarget(game, board, layout.view, p, selection, clock.fraction)
-  if (blocked >= 0) {
-    return tell(
-      game.crystals.some((item) => item.site === blocked) ? '先打碎这里的蜜晶' : '请在空木台上建塔',
-    )
-  }
+  const { site, enemy } = pickTarget(game, board, layout.view, p, selection, clock.fraction)
   if (enemy >= 0) {
     select()
     if (issue({ op: 'focus', target: { type: 'enemy', id: enemy } }) && !game.focus) tell('已取消集火')
@@ -139,8 +119,6 @@ function mapTap(point: Point) {
     if (issue({ op: 'focus', target: { type: 'crystal', site } })) {
       tell(game.focus ? '集火蜜晶 · 击碎可得萤火' : '已取消集火')
     }
-  } else if (selection.kind && !game.towers.some((item) => item.site === site)) {
-    build(site, selection.kind)
   } else {
     select(selection.site === site ? null : site)
   }
@@ -163,9 +141,9 @@ function battleHint() {
   return game.wave < forecasts.length ? `下波 ${forecasts[game.wave]}` : ''
 }
 
-function controls() {
+function controls(sites: Point[]) {
   const { center, span, deck, slot, margin } = panel
-  const { site, kind } = selection
+  const { site } = selection
   const tower = game.towers.find((item) => item.site === site)
   panel.resources(art, game.hearts, game.gold, game.sparks)
   panel.button('speed', center + span / 2 - 100, 0, 48, `${speed}×`, () => {
@@ -206,10 +184,8 @@ function controls() {
       'upgrade',
       next ? '升级' : '已满级',
       next ? `${next.cost} 金` : '三级',
-      () => {
-        issue({ op: 'upgrade', site: id }, next?.cost)
-      },
-      !!next && game.gold >= next.cost,
+      next && game.gold >= next.cost ? () => issue({ op: 'upgrade', site: id }) : null,
+      true,
     )
     panel.card(
       1,
@@ -224,17 +200,27 @@ function controls() {
     panel.card(2, 'sell', '出售', `+${refund}`, () => {
       selling = true
     })
-  } else {
-    for (const [i, type] of level.available.entries()) {
-      const spec = TOWERS[type]
-      panel.card(i, type, spec.name, String(spec.ranks[0].cost), () => choose(type), type === kind, {
-        art,
-        name: type,
-      })
+  } else if (site !== null) {
+    // 换木台和转屏时才重新排布。横屏的投影已扣除上下操作栏。
+    if (!buildSlots) {
+      const { view, mapY } = layout
+      const occupied = view.vertical
+        ? [
+            { left: margin, top: 0, width: span, height: 44 },
+            { left: margin, top: deck, width: span, height: 68 },
+          ]
+        : []
+      buildSlots = pickerLayout(view, sites, site, level.available.length, occupied).map((box) => ({
+        ...box,
+        top: box.top + mapY,
+      }))
     }
-    if (kind) hint = `${TOWERS[kind].name} · ${TOWERS[kind].role} · 点木桩建造`
-    else if (site !== null) hint = '选下方的塔建在这里'
-    else hint = battleHint()
+    panel.buildMenu(art, buildSlots, level.available, game.gold, (kind) => {
+      if (issue({ op: 'build', site, kind })) select()
+    })
+    hint = towerNames
+  } else {
+    hint = battleHint()
   }
   if (game.phase === 'active') {
     const x = margin + slot * 3
@@ -254,7 +240,7 @@ function controls() {
       true,
     )
   }
-  panel.hint(notice && Date.now() < noticeUntil ? notice : hint)
+  panel.hint(notice && Date.now() < noticeUntil ? notice : hint, !tower)
 }
 
 function overlay() {
@@ -302,13 +288,13 @@ const touch = listenForTaps(
     if (hidden) return null
     const point = local(p)
     const button = panel.hit(point)
-    if (button) return button.id
+    if (button) return button.tap ? button.id : null
     if (!board || blocked() || point.y < 44 || point.y >= panel.deck) return null
     return 'map'
   },
   (id, p) => {
     if (id === 'map') mapTap(local(p))
-    else panel.hit(local(p))?.tap()
+    else panel.hit(local(p))?.tap?.()
     draw()
   },
   () => {
@@ -335,7 +321,7 @@ function draw() {
     effects.draw(c, view, art, time, false, { x: panel.coinX, y: 22 - mapY }, layout)
     c.restore()
     if (blocked()) overlay()
-    else controls()
+    else controls(layout.sites)
   }
   c.restore()
   // 加载、暂停和结算画面只在触摸或窗口变化时重绘。未消费的帧回调最多保留一个。
@@ -364,6 +350,7 @@ function frame() {
 wx.onWindowResize(() => {
   touch.cancel()
   layout = measure(wx, canvas)
+  buildSlots = undefined
   draw()
 })
 wx.onHide(() => {

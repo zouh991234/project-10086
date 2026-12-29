@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict'
-import { readFileSync, readdirSync, statSync } from 'node:fs'
+import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { test } from 'node:test'
 import { runInNewContext } from 'node:vm'
 
 const pack = (file) => `dist-wechat/${file}`
 const script = readFileSync(pack('game.js'), 'utf8')
 const level = JSON.parse(readFileSync('data/levels/01-meadow.json', 'utf8'))
+const towerNames = '豆荚连射 · 爆栗炮 · 霜铃花'
 const files = ['art/actors.png', 'art/ranks.png', 'art/tokens.png', 'art/stride.png', 'art/meadow.jpg']
 
 test('小游戏成品只包含独立脚本、项目配置和首关资源，发行清单小于 4 MB', () => {
@@ -48,7 +49,14 @@ const nothing = () => {}
 const settle = () => new Promise((resolve) => setImmediate(resolve))
 
 // 仅从屏幕文字、图片和存储观察结果。通过实际地形绘制矩阵定位塔位，不读取游戏内部状态。
-async function boot({ failArt, storage = new Map(), failWrite = false, width = 390, height = 844 } = {}) {
+async function boot({
+  failArt,
+  storage = new Map(),
+  failWrite = false,
+  width = 390,
+  height = 844,
+  pixelRatio = 3,
+} = {}) {
   const hooks = {}
   const calls = []
   const labels = []
@@ -64,12 +72,13 @@ async function boot({ failArt, storage = new Map(), failWrite = false, width = 3
   const viewport = {
     windowWidth: width,
     windowHeight: height,
-    pixelRatio: 3,
+    pixelRatio,
     safeArea: { left: 0, right: width, top: 30, bottom: height - 26 },
   }
+  const dpr = Math.min(2, pixelRatio)
   const at = ([a, b, c, d, e, f], x, y) => ({
-    clientX: (a * x + c * y + e) / 2,
-    clientY: (b * x + d * y + f) / 2,
+    clientX: (a * x + c * y + e) / dpr,
+    clientY: (b * x + d * y + f) / dpr,
     identifier: 9,
   })
   const pen = {
@@ -86,10 +95,12 @@ async function boot({ failArt, storage = new Map(), failWrite = false, width = 3
     strokeText: nothing,
     createRadialGradient: () => ({ addColorStop: nothing }),
     save() {
-      stack.push(matrix)
+      stack.push({ matrix, mode: this.globalCompositeOperation })
     },
     restore() {
-      matrix = stack.pop()
+      const saved = stack.pop()
+      matrix = saved.matrix
+      this.globalCompositeOperation = saved.mode
     },
     translate(x, y) {
       const [a, b, c, d, e, f] = matrix
@@ -113,7 +124,7 @@ async function boot({ failArt, storage = new Map(), failWrite = false, width = 3
       }
     },
     fillText(text, x, y) {
-      labels.push({ text, ...at(matrix, x, y) })
+      labels.push({ text, color: this.fillStyle, ...at(matrix, x, y) })
       if (text.startsWith('下波 ')) forecasts.add(text)
     },
     drawImage(img, ...args) {
@@ -131,6 +142,7 @@ async function boot({ failArt, storage = new Map(), failWrite = false, width = 3
           source: img.path,
           sx: x,
           sy: y,
+          mode: this.globalCompositeOperation ?? 'source-over',
           ...at(matrix, args[4] + args[6] / 2, args[5] + args[7] / 2),
         })
       }
@@ -226,18 +238,25 @@ async function boot({ failArt, storage = new Map(), failWrite = false, width = 3
     hooks.TouchEnd({ touches: [], changedTouches: [finger] })
   }
   const site = (index) => at(terrain, level.sites[index].x, level.sites[index].y)
-  const stats = () =>
-    labels.filter((item) => item.clientY < 130 && /^\d+$/.test(item.text)).map((item) => Number(item.text))
+  // 首关一级塔位于 actors 图集第一行，菜单中的三枚图标最后绘制。
+  const offers = () => pictures.filter((item) => item.source === 'art/actors.png' && item.sy < 60).slice(-3)
+  const stats = () => {
+    const header = find('暂停').clientY
+    return labels
+      .filter((item) => Math.abs(item.clientY - header) < 8 && /^\d+$/.test(item.text))
+      .map((item) => Number(item.text))
+  }
   await settle()
   advance()
   assert.equal(calls[0], 'canvas')
   assert.deepEqual(calls.filter((name) => name.startsWith('art/')).sort(), [...files].sort())
-  assert.equal(canvas.width, width * 2)
-  assert.equal(canvas.height, height * 2)
+  assert.equal(canvas.width, width * dpr)
+  assert.equal(canvas.height, height * dpr)
   return {
     hooks,
     advance,
     site,
+    offers,
     stats,
     find,
     tap,
@@ -283,8 +302,12 @@ test('无 DOM 启动，图片报错可重试，触摸拖出、取消、多指和
   tap('升级')
   assert.deepEqual(stats(), [10, 10, 0])
   assert.ok(game.pictures.some((img) => img.source === 'art/ranks.png'))
+  assert.equal(find('升级').color, '#505050')
+  assert.equal(find('125 金').color, '#505050')
   tap('升级')
-  assert.ok(find('还差 115 金币'))
+  assert.deepEqual(stats(), [10, 10, 0])
+  assert.ok(find('豆荚连射 2级 · 伤害 25 → 36'))
+  assert.ok(!find(/还差|金币不足/))
   tap('出售')
   tap('取消')
   tap('出售')
@@ -292,22 +315,145 @@ test('无 DOM 启动，图片报错可重试，触摸拖出、取消、多指和
   assert.deepEqual(stats(), [10, 180, 0])
   Object.assign(game.viewport, { windowWidth: 844, windowHeight: 390 })
   hooks.WindowResize()
-  tap('135')
   tap(site(3))
+  tap('135')
   assert.deepEqual(stats(), [10, 45, 0])
 })
 
-test('首波预告、建造受阻、无萤火提示、触摸移动目标与取消集火', async () => {
+test('空木台旁列出三种塔和原价，换台、收起、转屏不扣费，按最终塔位建造', async () => {
+  for (const [width, height, pixelRatio] of [
+    [320, 568, 2],
+    [375, 812, 3],
+    [390, 844, 3],
+    [568, 290, 2],
+    [568, 300, 2],
+    [568, 320, 2],
+    [844, 390, 3],
+    [768, 768, 2],
+    [1366, 768, 1],
+  ]) {
+    const { site, offers, find, tap, stats, hooks, viewport } = await boot({ width, height, pixelRatio })
+    assert.ok(!find(towerNames))
+    for (const [index, spot] of level.sites.entries()) {
+      if (spot.crystal) continue
+      const p = site(index)
+      tap(p)
+      assert.ok(find(towerNames))
+      const icons = offers()
+      assert.deepEqual(
+        icons.map((icon) => Math.round(icon.sx * 1.5)),
+        [56, 443, 849],
+      )
+      const prices = ['90', '135', '110'].map(find)
+      for (const label of [...icons, ...prices]) {
+        assert.ok(label.clientX > 8 && label.clientX < width - 8)
+        assert.ok(label.clientY > find('暂停').clientY + 24 && label.clientY < find('开波').clientY - 22)
+      }
+      for (const [i, icon] of icons.entries()) {
+        assert.ok(Math.abs(prices[i].clientX - icon.clientX) < 16)
+        assert.ok(prices[i].clientY > icon.clientY)
+      }
+      assert.ok(Math.hypot(icons[1].clientX - p.clientX, icons[1].clientY - p.clientY) < 200)
+      for (const [other, target] of level.sites.entries()) {
+        if (other === index || target.crystal) continue
+        tap(site(other))
+        assert.ok(find(towerNames), `${width}×${height} 从木台 ${index} 换到 ${other} 时误购或关闭`)
+        tap(p)
+      }
+      tap(p)
+      assert.ok(!find(towerNames))
+    }
+    tap(site(0))
+    tap({ clientX: 12, clientY: find('开波').clientY - 28, identifier: 9 })
+    assert.ok(!find(towerNames))
+    tap(site(0))
+    tap(site(4))
+    assert.deepEqual(stats(), [10, 180, 0])
+    const finger = offers()[2]
+    hooks.TouchStart({ touches: [finger] })
+    Object.assign(viewport, { windowWidth: height, windowHeight: width })
+    hooks.WindowResize()
+    hooks.TouchEnd({ touches: [], changedTouches: [finger] })
+    assert.deepEqual(stats(), [10, 180, 0])
+    tap(offers()[2])
+    assert.ok(!find(towerNames))
+    assert.deepEqual(stats(), [10, 70, 0])
+    tap(site(4))
+    assert.ok(find(/^霜铃花 1级/))
+  }
+})
+
+test('塔章间的空白可以收起建造菜单，点图标和价签都能建塔', async () => {
+  const { site, offers, find, tap, stats } = await boot()
+  tap(site(2))
+  const [pod, nut] = offers()
+  tap({
+    clientX: (pod.clientX + nut.clientX) / 2,
+    clientY: (pod.clientY + nut.clientY) / 2,
+    identifier: 9,
+  })
+  assert.ok(!find(towerNames))
+  assert.deepEqual(stats(), [10, 180, 0])
+  tap(site(2))
+  tap(offers()[0])
+  assert.deepEqual(stats(), [10, 90, 0])
+  tap(site(3))
+  tap('90')
+  assert.deepEqual(stats(), [10, 0, 0])
+})
+
+test('余额不足时建塔和升级置灰，收入到账恢复，按住灰色卡片期间到账不会误买', async () => {
+  const { hooks, site, offers, find, tap, stats, advance } = await boot({ width: 320, height: 568 })
+  tap(site(2))
+  tap(offers()[0])
+  tap(site(8))
+  tap('开波')
+  tap(site(4))
+  assert.deepEqual(
+    offers().map((icon) => icon.mode),
+    ['source-over', 'luminosity', 'luminosity'],
+  )
+  assert.equal(find('90').color, '#FFF3CA')
+  assert.equal(find('135').color, '#dedede')
+  assert.equal(find('110').color, '#dedede')
+  tap('135')
+  tap(offers()[2])
+  assert.deepEqual(stats(), [10, 90, 0])
+  assert.ok(find(towerNames))
+  assert.ok(!find(/还差|金币不足/))
+  const finger = offers()[1]
+  hooks.TouchStart({ touches: [finger] })
+  for (let i = 0; i < 16 && !stats()[2]; i++) advance(250)
+  hooks.TouchEnd({ touches: [], changedTouches: [finger] })
+  assert.deepEqual(stats(), [10, 135, 1])
+  assert.equal(find('135').color, '#FFF3CA')
+  assert.equal(offers()[1].mode, 'source-over')
+  assert.equal(offers()[1].clientX, finger.clientX)
+  assert.equal(offers()[1].clientY, finger.clientY)
+  tap(offers()[1])
+  assert.deepEqual(stats(), [10, 0, 1])
+  tap(site(2))
+  assert.equal(find('升级').color, '#505050')
+  for (let i = 0; i < 240 && stats()[1] < 80; i++) advance(250)
+  assert.equal(find('升级').color, '#412718')
+  const before = stats()[1]
+  tap('升级')
+  assert.equal(stats()[1], before - 80)
+  assert.ok(find('豆荚连射 2级 · 伤害 25 → 36'))
+})
+
+test('首波预告、蜜晶不可建塔、无萤火提示、触摸移动目标与取消集火', async () => {
   for (const [width, height] of [
     [320, 568],
     [844, 390],
   ]) {
     const { find, site, tap, advance, stats, pictures } = await boot({ width, height })
     assert.ok(find('首波 紫绒球×6 · 点木桩，再选塔'))
-    tap('90')
     tap(site(8))
-    assert.ok(find('先打碎这里的蜜晶'))
+    assert.ok(!find(towerNames))
+    assert.ok(find('没有塔能打到这里'))
     tap(site(0))
+    tap('90')
     assert.deepEqual(stats(), [10, 90, 0])
     tap(site(0))
     assert.ok(find('需 1 萤火'))
@@ -354,8 +500,8 @@ test('暂停停止请求和绘制新帧，静态按钮仍能按下和取消，�
 
 test('按 30 步推进清障与点灯，隐藏和主动暂停后均须手动恢复', async () => {
   const { hooks, advance, site, stats, find, tap } = await boot({ width: 320, height: 568 })
-  tap('90')
   tap(site(2))
+  tap('90')
   tap(site(8))
   assert.ok(find('集火蜜晶 · 击碎可得萤火'))
   tap('开波')
@@ -408,8 +554,8 @@ function playToVictory({ tap, site, advance, find, pictures }) {
   }
   function build(tick, id, price) {
     until(tick)
-    tap(price)
     tap(site(id))
+    tap(price)
   }
   function upgrade(tick, id) {
     until(tick)

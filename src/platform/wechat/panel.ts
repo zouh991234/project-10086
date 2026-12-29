@@ -1,6 +1,8 @@
-import type { Point } from '../../core/types'
-import { drawSprite, type Pictures, type SpriteId } from '../../rendering/atlas'
-import { type Pen, star } from '../../rendering/paint'
+import { TOWERS } from '../../core/content'
+import type { Point, TowerKind } from '../../core/types'
+import { drawSprite, type Pictures } from '../../rendering/atlas'
+import type { pickerLayout } from '../../rendering/build-positions'
+import { oval, type Pen, star } from '../../rendering/paint'
 import type { Layout } from './host'
 
 const ink = '#412718'
@@ -13,7 +15,8 @@ interface Button {
   y: number
   width: number
   height: number
-  tap(): void
+  round?: boolean
+  tap: (() => void) | null
 }
 
 export function slab(c: Pen, x: number, y: number, w: number, h: number, color: string) {
@@ -39,7 +42,7 @@ export function label(
   c.fillText(text, x, y, maxWidth)
 }
 
-/** 所有矩形都使用安全区内的逻辑像素。按钮沿用绘制时的矩形响应触摸。 */
+/** 在安全区内用逻辑像素绘制和判定触摸，塔的圆形图标与下方价签都可以点。 */
 export class Panel {
   private readonly buttons: Button[] = []
   readonly center: number
@@ -63,7 +66,11 @@ export class Panel {
   }
 
   hit(p: Point) {
-    return this.buttons.find((b) => p.x >= b.x && p.x < b.x + b.width && p.y >= b.y && p.y < b.y + b.height)
+    return this.buttons.find((b) => {
+      if (p.x < b.x || p.x >= b.x + b.width || p.y < b.y || p.y >= b.y + b.height) return false
+      const r = b.width / 2
+      return !b.round || Math.hypot(p.x - b.x - r, p.y - b.y - r) <= r
+    })
   }
 
   button(
@@ -72,49 +79,73 @@ export class Panel {
     y: number,
     width: number,
     title: string,
-    tap: () => void,
+    tap: Button['tap'],
     detail = '',
     primary = false,
-    icon?: { art: Pictures; name: SpriteId },
   ) {
     const c = this.c
     const height = detail ? 60 : 44
     this.buttons.push({ id, x, y, width, height, tap })
-    const down = this.pressed === id ? 3 : 0
-    slab(c, x, y, width, height, ink)
-    slab(c, x + 2, y + down + 2, width - 4, height - 8, primary ? gold : cream)
+    const down = tap && this.pressed === id ? 3 : 0
+    const color = tap ? ink : '#505050'
+    slab(c, x, y, width, height, color)
+    slab(c, x + 2, y + down + 2, width - 4, height - 8, !tap ? '#D1D1D1' : primary ? gold : cream)
     const cx = x + width / 2
     const cy = y + height / 2 - 2 + down
-    if (icon) {
-      drawSprite(c, icon.art, icon.name, cx, cy - 9, 32)
-      drawSprite(c, icon.art, 'coin', cx - 16, cy + 16, 15)
-      label(c, detail, cx + 7, cy + 16, 15, ink)
-    } else {
-      label(c, title, cx, cy - (detail ? 8 : 0), 16, ink)
-      if (detail) label(c, detail, cx, cy + 12, 14, '#813f1c')
-    }
+    label(c, title, cx, cy - (detail ? 8 : 0), 16, color)
+    if (detail) label(c, detail, cx, cy + 12, 14, tap ? '#813f1c' : color)
   }
 
-  card(
-    index: number,
-    id: string,
-    title: string,
-    detail: string,
-    tap: () => void,
-    primary = false,
-    icon?: { art: Pictures; name: SpriteId },
+  card(index: number, id: string, title: string, detail: string, tap: Button['tap'], primary = false) {
+    this.button(id, this.margin + this.slot * index, this.deck, this.slot - 6, title, tap, detail, primary)
+  }
+
+  buildMenu(
+    art: Pictures,
+    slots: ReturnType<typeof pickerLayout>,
+    types: TowerKind[],
+    funds: number,
+    build: (type: TowerKind) => void,
   ) {
-    this.button(
-      id,
-      this.margin + this.slot * index,
-      this.deck,
-      this.slot - 6,
-      title,
-      tap,
-      detail,
-      primary,
-      icon,
-    )
+    const c = this.c
+    for (const [index, box] of slots.entries()) {
+      const type = types[index]
+      const cost = TOWERS[type].ranks[0].cost
+      const enabled = funds >= cost
+      const tap = enabled ? () => build(type) : null
+      const down = enabled && this.pressed === type ? 2 : 0
+      const { left, top, width, height } = box
+      const cx = left + width / 2
+      const cy = top + width * 0.48 + down
+      const r = width * 0.48
+      // 圆形图标外的空白留给地图，允许直接切换木台。
+      this.buttons.push({ id: type, x: left, y: top, width, height: width, round: true, tap })
+      oval(c, cx, cy + 2 - down, r, r, enabled ? '#743917' : '#373737')
+      oval(c, cx, cy, r, r, enabled ? '#55321b' : '#303030')
+      oval(c, cx, cy, r * 0.93, r * 0.93, enabled ? '#ffc65b' : '#a8a8a8')
+      oval(c, cx, cy, r * 0.84, r * 0.84, enabled ? '#fff3ca' : '#d5d5d5')
+      c.save()
+      if (!enabled) c.globalCompositeOperation = 'luminosity'
+      drawSprite(c, art, type, cx, cy - width * 0.085, width * 0.77)
+      c.restore()
+
+      const price = String(cost)
+      const font = Math.max(12, Math.round(width * 0.216))
+      const w = Math.min(width, Math.max(width * 0.76, font * (1.8 + price.length * 0.63)))
+      const h = Math.max(16, height * 0.29)
+      const x = cx - w / 2
+      const y = top + height - h
+      this.buttons.push({ id: type, x, y, width: w, height: h, tap })
+      slab(c, x, y + down, w, h, enabled ? '#4e2713' : '#282828')
+      slab(c, x + 1, y + down + 1, w - 2, h - 2, enabled ? gold : '#a6a6a6')
+      slab(c, x + 2, y + down + 2, w - 4, h - 4, enabled ? '#783c18' : '#303030')
+      const baseline = y + down + h / 2
+      c.save()
+      if (!enabled) c.globalCompositeOperation = 'luminosity'
+      drawSprite(c, art, 'coin', cx - font * (price.length * 0.3 + 0.1), baseline, font)
+      c.restore()
+      label(c, price, cx + font * 0.58, baseline, font, enabled ? cream : '#dedede')
+    }
   }
 
   resources(art: Pictures, hearts: number, goldAmount: number, sparks: number) {
@@ -130,8 +161,14 @@ export class Panel {
     }
   }
 
-  hint(text: string) {
+  hint(text: string, inDeck = false) {
     if (!text) return
+    if (inDeck) {
+      const w = this.slot * 3 - 6
+      slab(this.c, this.margin, this.deck, w, 60, ink)
+      label(this.c, text, this.margin + w / 2, this.deck + 30, 15, cream, w - 16)
+      return
+    }
     const w = Math.min(this.span, 28 + text.length * 15)
     slab(this.c, this.center - w / 2, this.deck - 36, w, 30, '#412718')
     label(this.c, text, this.center, this.deck - 20, 14, cream, w - 24)
