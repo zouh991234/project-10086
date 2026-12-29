@@ -55,7 +55,7 @@ export function hud(levelName: string, night = false, leader: HeroId = 'guo') {
     <div id="medal-watch" hidden>${pic('star')}<span id="medal-text"></span>
       <button id="retry-goal" data-act="retry-goal" aria-label="重试挑战" aria-describedby="medal-text" aria-haspopup="dialog" hidden><span>重试</span></button>
     </div>
-    <button class="wave-plaque wood" data-act="forecast" aria-label="查看来袭预告">
+    <button class="wave-plaque wood" data-act="forecast" aria-label="查看来袭预告" aria-describedby="wave">
       ${pic('pennant')}<span id="wave"></span><span id="mini-wave"></span><span class="wave-track"><i id="wave-progress"></i></span>
     </button>
     <div class="controls">

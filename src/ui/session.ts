@@ -369,7 +369,7 @@ export class Session {
       if (e.type === 'wave' && e.amount) {
         const wave = this.game.level.waves[e.amount - 1]
         const swarm = nextSwarm(this.game)
-        if (swarm) notice(swarm, false, 2700, 'swarm')
+        if (swarm) notice(`第 ${e.amount} 波　${swarm}`, false, 2700, 'swarm')
         else notice(`第 ${e.amount} 波　${waveCue(this.game.level, wave, this.v.vertical)}`, false, 1600)
       }
       if (e.type === 'light') {

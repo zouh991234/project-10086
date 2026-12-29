@@ -909,6 +909,13 @@
     font-size: 14px;
   }
 }
+@media (min-width: 551px) and (max-height: 390px) {
+  #game.playing:not(:has(#medal-watch:not([hidden]))) #announcements.swarm-note {
+    top: 62px;
+    font-size: 13px;
+    padding: 0.31em 0.84em;
+  }
+}
 /* 短横屏把教学话语移到波次牌下方，避免盖住下排蜜晶。 */
 @media (min-width: 551px) and (max-height: 390px) {
   .hud #tip {

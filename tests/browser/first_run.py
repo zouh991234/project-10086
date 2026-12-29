@@ -232,7 +232,13 @@ def last_touch(browser, url, held=False):
                 warning = find("#announcements.swarm-note")
                 expect(warning).to_be_visible()
                 expect(warning).to_have_css("opacity", "1")
-                expect(warning).to_contain_text("下波共 36 只 · 14 只岩甲龟")
+                expect(warning).to_have_text("第 8 波 下波共 36 只 · 14 只岩甲龟")
+                expect(find(".wave-plaque")).to_have_accessible_description("第 8 / 10 波")
+                assert warning.evaluate("""el => {
+                    const r = el.getBoundingClientRect()
+                    const plaque = document.querySelector('.wave-plaque').getBoundingClientRect()
+                    return r.top >= plaque.bottom && r.left >= 0 && r.right <= innerWidth
+                }""")
                 expect(find("#forecast")).to_have_attribute("aria-label", "下波共 36 只 · 14 只岩甲龟，查看预告")
                 page.screenshot(path=OUT / f"turtle-alert-{size[0]}.png", animations="disabled")
             game.command(entry["command"])
