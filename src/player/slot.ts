@@ -1,3 +1,4 @@
+import { CAMP_KEY, CampStore } from '../camp/store'
 import { Checkpoints } from '../storage/checkpoint'
 import { Progress, type StoragePort } from '../storage/profile'
 import { Album } from './album'
@@ -40,6 +41,7 @@ export class PlayerSlot {
   readonly progress: Progress
   readonly checkpoints: Checkpoints
   readonly album: Album
+  readonly camp: CampStore
   private readonly port: LocalPort
   private pending?: Promise<void>
   private changed = false
@@ -53,6 +55,7 @@ export class PlayerSlot {
     private readonly cloud?: CloudPort,
   ) {
     this.port = user ? personalStore(local, user.id) : local
+    this.camp = new CampStore(this.port)
     this.progress = new Progress(this.port)
     this.checkpoints = new Checkpoints(this.port)
     this.album = new Album(this.port, this.progress.profile.stars)
@@ -69,6 +72,7 @@ export class PlayerSlot {
   }
 
   refresh() {
+    this.camp.refresh()
     this.progress.refreshScores()
     this.album.refresh(this.progress.profile.stars)
   }
@@ -156,7 +160,9 @@ export class PlayerSlot {
 
   close(remove = false) {
     this.closed = true
+    this.camp.close()
     if (remove && this.user) {
+      this.port.removeItem(CAMP_KEY)
       for (const suffix of ['profile', 'run', 'medals', 'watch'])
         this.port.removeItem(`project10086.${suffix}`)
     }
