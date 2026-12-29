@@ -1,6 +1,6 @@
 import { fanBoost } from '../core/abilities'
 import { LEVELS } from '../core/content'
-import { type Combat, HZ, LIGHT, type TowerKind } from '../core/types'
+import { type Combat, HZ, type Level, LIGHT, type TowerKind } from '../core/types'
 import type { SpriteId } from '../rendering/atlas'
 
 export type Achievement = {
@@ -249,17 +249,29 @@ function keptTowers({ record }: Combat) {
   return start >= 0 && !record.some(({ command }, i) => i > start && command.op === 'sell')
 }
 
+function onCrystalSites({ towers, level }: Combat) {
+  return towers.filter(({ site }) => level.sites[site].crystal).length
+}
+
+function towerKinds({ towers }: Combat) {
+  return new Set(towers.map((tower) => tower.kind)).size
+}
+
+const earlyClearWave = 2
+const bridgeLimit = 3
+
 const challenges: Rule<Combat>[] = [
   {
     id: 'early-harvest',
     name: '趁露未干',
-    description: '最迟在第 2 波的休息时间清完蜜晶，三星通关。',
+    description: `最迟在第 ${earlyClearWave} 波的休息时间清完蜜晶，三星通关。`,
     category: 'challenge',
     tier: 'amber',
     target: 1,
     unit: '次',
     icon: 'moonCrystal',
-    measure: (game) => game.stars === 3 && game.stats.clearWave > 0 && game.stats.clearWave <= 2,
+    measure: (game) =>
+      game.stars === 3 && game.stats.clearWave > 0 && game.stats.clearWave <= earlyClearWave,
   },
   {
     id: 'second-spring',
@@ -270,8 +282,7 @@ const challenges: Rule<Combat>[] = [
     target: 2,
     unit: '处',
     icon: 'stump',
-    measure: (game) =>
-      game.stars === 3 ? game.towers.filter(({ site }) => game.level.sites[site].crystal).length : 0,
+    measure: (game) => (game.stars === 3 ? onCrystalSites(game) : 0),
   },
   {
     id: 'one-variety',
@@ -282,13 +293,12 @@ const challenges: Rule<Combat>[] = [
     target: 1,
     unit: '次',
     icon: 'book',
-    measure: (game) =>
-      game.stars === 3 && keptTowers(game) && new Set(game.towers.map((tower) => tower.kind)).size === 1,
+    measure: (game) => game.stars === 3 && keptTowers(game) && towerKinds(game) === 1,
   },
   {
     id: 'bridge-watch',
     name: '三哨守双桥',
-    description: '莓溪双桥最多建 3 座塔，开战后不卖塔、不点灯，三星通关。',
+    description: `莓溪双桥最多建 ${bridgeLimit} 座塔，开战后不卖塔、不点灯，三星通关。`,
     category: 'challenge',
     tier: 'moon',
     target: 1,
@@ -296,7 +306,7 @@ const challenges: Rule<Combat>[] = [
     levelId: 'brook',
     icon: 'snail',
     measure: (game) =>
-      game.stars === 3 && keptTowers(game) && game.towers.length <= 3 && !game.stats.lights,
+      game.stars === 3 && keptTowers(game) && game.towers.length <= bridgeLimit && !game.stats.lights,
   },
   {
     id: 'ember-reserve',
@@ -415,57 +425,157 @@ const prisms = [
   ),
 ]
 
+const battleRules = [...mastery, ...challenges, ...prisms]
+
+// 只筛选关卡的固定条件。局内失去资格后仍保留目标，供玩家查看原因。
+function trackingRule(id: string, level: Level) {
+  if (!LEVELS.includes(level)) return
+  const rule = battleRules.find((item) => item.id === id)
+  if (!rule || (rule.levelId && rule.levelId !== level.id)) return
+  const { available, sites } = level
+  switch (id) {
+    case 'honey-harvest':
+    case 'firefly-parade':
+    case 'second-spring':
+    case 'ember-reserve':
+      // 一颗蜜晶只能提供一枚萤火。
+      return sites.filter((site) => site.crystal).length >= rule.target ? rule : undefined
+    case 'pod-pair':
+      return available.includes('pod') ? rule : undefined
+    case 'frost-burst':
+      return available.includes('bell') && available.includes('nut') ? rule : undefined
+    case 'wind-neighbors':
+      return available.includes('fan') ? rule : undefined
+    case 'distant-glow':
+      // 直连最多三座，第四座需要逐光盏的余光，一级即可接力。
+      return available.includes('prism') && sites.length >= rule.target && sites.some((s) => s.crystal)
+        ? rule
+        : undefined
+    default:
+      return rule
+  }
+}
+
+export function tracksLevel(id: string, level: Level): boolean {
+  return !!trackingRule(id, level)
+}
+
 export type PrismStatus = Pick<Achievement, 'id' | 'name' | 'description'> & {
   summary: string
   state: 'tracking' | 'adjust' | 'missed' | 'achieved'
   reason?: string
 }
 
-/** 只读本局战况。布阵可原价重摆，开波后才会失去资格，达成仍由胜局原判据确认。 */
 export function prismStatus(game: Combat): PrismStatus | undefined {
+  return medalStatus(game, `prism-${game.level.id}`)
+}
+
+/** 只读本局战况。布阵可原价重摆，开波后才会失去资格，达成仍由胜局原判据确认。 */
+export function medalStatus(game: Combat, id: string): PrismStatus | undefined {
   const { level, phase, towers, stats, tick } = game
-  if (!LEVELS.includes(level)) return
-  const rule = prisms.find((item) => item.levelId === level.id)
+  const rule = trackingRule(id, level)
   if (!rule) return
-  const { id, name, description } = rule
+  const { name, description, category, target, unit } = rule
   const won = phase === 'won'
-  const achieved = won && rule.measure(game)
+  const progress = Number(rule.measure(game))
+  const achieved = won && progress >= target
+  const noSales = category === 'prism' || id === 'one-variety' || id === 'bridge-watch'
+  const threeStars = category === 'prism' || category === 'challenge'
   const count = towers.length
   const lights = stats.lights
   const oneLight = lights > 1 ? '只能点灯 1 次' : won && !lights ? '本局没有点灯' : undefined
+  const crystals = `蜜晶 ${stats.cleared}/${stats.cleared + game.crystals.length}`
 
   function report(summary: string, reason?: string): PrismStatus {
     const info = { id, name, description, summary }
     if (achieved) return { ...info, state: 'achieved' }
-    if (phase !== 'ready' && !keptTowers(game)) reason = '开战后卖过塔'
+    if (noSales && phase !== 'ready' && !keptTowers(game)) reason = '开战后卖过塔'
     else if (phase === 'lost') reason = '星灯已熄灭，未能通关'
-    else if (game.hearts < level.hearts) reason = '星灯已受损，无法获得三星'
-    else if (won && game.crystals.length) reason = '蜜晶未清完，无法获得三星'
+    else if (threeStars && game.hearts < level.hearts) reason = '星灯已受损，无法获得三星'
+    else if (threeStars && won && game.crystals.length) reason = '蜜晶未清完，无法获得三星'
+    else if (won && !reason) reason = '通关时未满足条件'
     if (reason) return { ...info, state: phase === 'ready' ? 'adjust' : 'missed', reason }
     return { ...info, state: 'tracking' }
   }
 
-  switch (level.id) {
-    case 'meadow': {
+  function counter(label: string, value = progress) {
+    const missed = won && value < target ? `${label}不足 ${target} ${unit}` : undefined
+    return report(`${label} ${value}/${target}`, missed)
+  }
+
+  switch (id) {
+    case 'honey-harvest':
+      return counter('打碎蜜晶')
+    case 'firefly-parade':
+      return counter('点灯')
+    case 'pod-pair':
+      return counter('满级豆荚连射')
+    case 'quill-row':
+      return counter('满级棘羽矢')
+    case 'volt-pair':
+      return counter('满级电萤枝')
+    case 'wind-neighbors':
+      return counter('单株加速')
+    case 'frost-burst': {
+      const bell = Number(fullRank(game, 'bell') > 0)
+      const nut = Number(fullRank(game, 'nut') > 0)
+      const summary = `满级霜铃 ${bell}/1 · 满级爆栗 ${nut}/1`
+      return report(summary, won && !achieved ? '两种塔都要升满级' : undefined)
+    }
+    case 'wax-hive': {
+      const wax = Number(fullRank(game, 'wax') > 0)
+      const summary = `满级蜜蜡炉 ${wax}/1 · ${crystals}`
+      if (won && game.crystals.length) return report(summary, '蜜晶未清完')
+      return report(summary, won && !wax ? '缺少满级蜜蜡炉' : undefined)
+    }
+    case 'distant-glow': {
+      const summary = `点灯 ${lights}/1 · 受光 ${progress}/${target}`
+      if (oneLight) return report(summary, oneLight)
+      return report(summary, lights && progress < target ? `只保留了 ${progress} 座受光塔` : undefined)
+    }
+    case 'second-spring':
+      return counter('原蜜晶位建塔', onCrystalSites(game))
+    case 'one-variety': {
+      const kinds = towerKinds(game)
+      const health = game.hearts === level.hearts ? '无伤' : '受损'
+      const summary = `塔种 ${kinds}/1 · ${health} · ${crystals}`
+      return report(summary, kinds > 1 ? '只能使用一种塔' : undefined)
+    }
+    case 'bridge-watch': {
+      const summary = `塔 ${count}/${bridgeLimit} · 点灯 ${lights} 次`
+      if (count > bridgeLimit) return report(summary, `塔数超过 ${bridgeLimit} 座`)
+      return report(summary, lights ? '本关要求全程不点灯' : undefined)
+    }
+    case 'ember-reserve': {
+      const remaining = game.crystals.length
+      const summary = `萤火 ${game.sparks}/${target} · 剩余蜜晶 ${remaining}`
+      const maximum = game.sparks + remaining
+      return report(summary, maximum < target ? `最多只能留 ${maximum} 枚萤火` : undefined)
+    }
+    case 'prism-meadow': {
       const spent = investment(game)
       const summary = `投入 ${spent}/${meadowBudget} 金 · 点灯 ${lights}/1`
       return report(summary, spent > meadowBudget ? `投入超过 ${meadowBudget} 金` : oneLight)
     }
-    case 'falls': {
+    case 'prism-falls': {
       const nuts = towers.filter((tower) => tower.kind === 'nut').length
       const summary = `爆栗炮 ${nuts}/${fallsLimit} · 点灯 ${lights} 次`
       if (nuts !== count) return report(summary, '只能建爆栗炮')
       if (count > fallsLimit) return report(summary, `爆栗炮超过 ${fallsLimit} 座`)
       return report(summary, lights ? '本关要求全程不点灯' : undefined)
     }
-    case 'grotto':
-    case 'marsh': {
-      const cave = level.id === 'grotto'
-      const deadline = cave ? grotto.clearWave : marsh.clearWave
+    case 'early-harvest':
+    case 'prism-grotto':
+    case 'prism-marsh': {
+      const cave = id === 'prism-grotto'
+      const deadline = id === 'early-harvest' ? earlyClearWave : cave ? grotto.clearWave : marsh.clearWave
       // 歇息时仍属刚结束的波次。已经全清的局只看最后一颗蜜晶被打碎的那一波。
       const late = (stats.clearWave || game.wave) > deadline
-      const crystals = `蜜晶 ${stats.cleared}/${stats.cleared + game.crystals.length}`
       const missed = late ? `第 ${deadline + 1} 波前未清完蜜晶` : undefined
+      if (id === 'early-harvest') {
+        const timing = stats.clearWave ? `第 ${stats.clearWave} 波全清` : `第 ${deadline + 1} 波前`
+        return report(`${crystals} · ${timing}`, missed)
+      }
       if (cave) {
         const coverage = windCoverage(game)
         const grade = Math.max(0, ...towers.map((tower) => tower.grade))
@@ -481,14 +591,14 @@ export function prismStatus(game: Combat): PrismStatus | undefined {
       if (missed || oneLight) return report(summary, missed ?? oneLight)
       return report(summary, lights && lit < marsh.lit ? `只照亮了 ${lit} 座塔` : undefined)
     }
-    case 'ruins': {
+    case 'prism-ruins': {
       const until = Math.max(0, ...towers.map((tower) => tower.litUntil))
       const timer = lights === 1 ? ` · 剩${Math.max(0, Math.ceil((until - tick) / HZ))}秒` : ''
       const summary = `塔 ${count}/${ruinsLimit} · 点灯 ${lights}/1${timer}`
       if (count > ruinsLimit) return report(summary, `塔数超过 ${ruinsLimit} 座`)
       return report(summary, lights === 1 && tick > until ? '点亮时间已结束' : oneLight)
     }
-    case 'sanctum': {
+    case 'prism-sanctum': {
       const commands = lightCommands(game)
       const [first, last] = commands
       const lit = `点灯 ${commands.length}/2`
@@ -510,7 +620,6 @@ export function prismStatus(game: Combat): PrismStatus | undefined {
   }
 }
 
-const battleRules = [...mastery, ...challenges, ...prisms]
 export const ACHIEVEMENTS: readonly Achievement[] = [...journey, ...battleRules].map(
   ({ measure: _measure, ...achievement }) => achievement,
 )
