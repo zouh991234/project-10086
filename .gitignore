@@ -35,3 +35,7 @@ project.private.config.json
 *.jks
 *.mobileprovision
 *.dat
+*.sqlite
+*.sqlite-*
+*.db
+*.db-*

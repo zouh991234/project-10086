@@ -3,9 +3,11 @@ import { mkdtempDisposableSync } from 'node:fs'
 import { Agent, request, Server } from 'node:http'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
+import { Readable } from 'node:stream'
 import { test } from 'node:test'
 import { passwordGuard } from './credentials.mjs'
 import { createAccountServer } from './index.mjs'
+import { privacyDesk } from './privacy.mjs'
 
 const site = 'http://127.0.0.1:5173'
 const player = { name: 'Light_01', password: ' 合成 口令样本🙂甲 ' }
@@ -74,6 +76,7 @@ async function fixture(t, { origin = site, disk = false, validateSave } = {}) {
   await start()
   return {
     call,
+    database,
     inspect,
     stop,
     start,
@@ -261,11 +264,12 @@ test('旧版账号库升级后保留身份和登录，注销中途失败会回�
   const { call, inspect, stop, start } = await fixture(t, { disk: true })
   const auth = await call('register', player)
   await stop()
-  inspect((db) => db.exec('DROP TABLE saves; PRAGMA user_version = 1'))
+  inspect((db) => db.exec('DROP TABLE privacy_requests; DROP TABLE saves; PRAGMA user_version = 1'))
   await start()
-  inspect((db) => assert.equal(db.prepare('PRAGMA user_version').get().user_version, 2))
+  inspect((db) => assert.equal(db.prepare('PRAGMA user_version').get().user_version, 3))
   assert.deepEqual((await call('session', undefined, auth)).data, auth.data)
   const { data: saved } = await call('save', { revision: 0, save: { stars: {} } }, auth)
+  const { data: pending } = await call('privacy', { kind: 'correct' }, auth)
   inspect((db) =>
     db.exec(`
     CREATE TRIGGER stop_delete AFTER DELETE ON accounts
@@ -277,6 +281,120 @@ test('旧版账号库升级后保留身份和登录，注销中途失败会回�
   assert.ok(!failure.data.message.includes('详情'))
   assert.deepEqual((await call('session', undefined, auth)).data, auth.data)
   assert.deepEqual((await call('save', undefined, auth)).data, saved)
+  assert.deepEqual((await call('privacy', undefined, auth)).data, pending)
+})
+
+test('旧标签不能退出另一页的新账号，无玩家编号的旧版仍可正常退出', async (t) => {
+  const { call } = await fixture(t)
+  const earlier = await call('register', player)
+  const active = await call('register', { ...player, name: 'NewAccount' }, earlier)
+  const stale = { cookie: active.cookie, id: earlier.id }
+  const denied = await call('logout', {}, stale, 403)
+  assert.equal(denied.data.error, 'player_mismatch')
+  assert.equal(denied.cookie, '')
+  await call('logout', undefined, stale, 404)
+  assert.deepEqual((await call('session', undefined, active)).data, active.data)
+  const out = await call('logout', {}, { cookie: active.cookie })
+  assert.ok(out.flags.includes('Max-Age=0'))
+  assert.deepEqual((await call('session', undefined, active)).data, { user: null })
+})
+
+test('隐私请求限定当前玩家与四种类别，玩家间互不可见，撤回后旧单不可答复', async (t) => {
+  const { call, database } = await fixture(t, { disk: true })
+  const auth = await call('register', player)
+  const other = await call('register', { ...player, name: 'Other_01' })
+  for (const body of [undefined, { kind: 'access' }, { kind: 'cancel' }]) {
+    await call('privacy', body, null, 401)
+    for (const id of [undefined, other.id]) {
+      const rejected = await call('privacy', body, { cookie: auth.cookie, id }, 403)
+      assert.equal(rejected.data.error, 'player_mismatch')
+    }
+  }
+  for (const body of [
+    {},
+    { kind: 'access', note: '备注' },
+    { kind: 'read' },
+    { kind: null },
+    { kind: ['access'] },
+  ]) {
+    await call('privacy', body, auth, 400)
+  }
+  const empty = { request: null }
+  assert.deepEqual((await call('privacy', undefined, auth)).data, empty)
+  for (const kind of ['access', 'correct', 'remove', 'other']) {
+    const first = (await call('privacy', { kind }, auth)).data
+    const { id, createdAt } = first.request
+    assert.match(id, /^[0-9a-f-]{36}$/)
+    assert.ok(Number.isSafeInteger(createdAt) && createdAt > 0 && createdAt <= Date.now())
+    assert.deepEqual(first, { request: { id, kind, createdAt, status: 'open' } })
+    assert.deepEqual((await call('privacy', { kind: 'other' }, auth)).data, first)
+    assert.deepEqual((await call('privacy', undefined, other)).data, empty)
+    await call('privacy', { kind: 'cancel' }, other)
+    assert.deepEqual((await call('privacy', undefined, auth)).data, first)
+    assert.deepEqual((await call('privacy', { kind: 'cancel' }, auth)).data, empty)
+    assert.deepEqual((await call('privacy', { kind: 'cancel' }, auth)).data, empty)
+    await assert.rejects(
+      privacyDesk(database, ['reply', id], Readable.from([Buffer.from('已处理。')])),
+      /不存在/,
+    )
+  }
+})
+
+test('v2 升级保留存档、会话，运维只看待答复匿名工单，答复可读且注销后清除', async (t) => {
+  const { call, database, inspect, stop, start } = await fixture(t, { disk: true })
+  const auth = await call('register', player)
+  const saved = (await call('save', { revision: 0, save: { stars: { meadow: 2 } } }, auth)).data
+  await stop()
+  inspect((db) => db.exec('DROP TABLE privacy_requests; PRAGMA user_version = 2'))
+  await assert.rejects(privacyDesk(database, ['list']), /迁移/)
+  inspect((db) => assert.equal(db.prepare('PRAGMA user_version').get().user_version, 2))
+  await start()
+  assert.deepEqual((await call('save', undefined, auth)).data, saved)
+  const { request } = (await call('privacy', { kind: 'access' }, auth)).data
+  const lines = []
+  const print = (line) => lines.push(line)
+  const list = () => privacyDesk(database, ['list'], undefined, print)
+  const reply = (text) =>
+    privacyDesk(database, ['reply', request.id], Readable.from([Buffer.from(text)]), print)
+  await list()
+  assert.deepEqual(lines, [`${request.id}\t${new Date(request.createdAt).toISOString()}\taccess`])
+  lines.length = 0
+  for (const bad of [
+    '',
+    '  ',
+    '多行\n内容',
+    '例'.repeat(181),
+    '灯'.repeat(500),
+    '请发往 @ 示例',
+    '<b>内容</b>',
+    '电话 12345678',
+  ]) {
+    await assert.rejects(reply(bad))
+  }
+  await assert.rejects(privacyDesk(database, ['reply', request.id, '内容']))
+  assert.deepEqual(lines, [])
+  const answer = '灯'.repeat(180)
+  await reply(`${answer}\n`)
+  assert.deepEqual(lines, ['回复已保存'])
+  lines.length = 0
+  await assert.rejects(reply('再次答复'))
+  await list()
+  assert.deepEqual(lines, [])
+  const answered = { request: { ...request, status: 'answered', answer } }
+  await stop()
+  await start()
+  assert.deepEqual((await call('privacy', undefined, auth)).data, answered)
+  const next = (await call('privacy', { kind: 'remove' }, auth)).data.request
+  assert.notEqual(next.id, request.id)
+  assert.equal(next.status, 'open')
+  assert.ok(!('answer' in next))
+  await assert.rejects(reply('旧编号不可再用。'))
+  await call('delete', { password: player.password }, auth)
+  inspect((db) => assert.equal(db.prepare('SELECT count(*) AS n FROM privacy_requests').get().n, 0))
+  await list()
+  assert.deepEqual(lines, [])
+  const fresh = await call('register', player)
+  assert.deepEqual((await call('privacy', undefined, fresh)).data, { request: null })
 })
 
 test('账号库只存独立盐、口令派生值和会话摘要，重启保留有效登录并回收过期会话', async (t) => {

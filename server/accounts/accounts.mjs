@@ -123,7 +123,9 @@ export function createAccounts(db) {
     })
   }
 
-  function logout(digest) {
+  function logout(digest, playerId) {
+    // 旧客户端省略玩家编号时仍可退出。已过期的会话也允许清空本机 Cookie。
+    if (playerId !== undefined && current(digest)) requireUser(digest, playerId)
     if (digest) revoke.run(digest)
   }
 

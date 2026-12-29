@@ -10,6 +10,7 @@ import {
   respond,
   respondError,
 } from './http.mjs'
+import { createPrivacy } from './privacy.mjs'
 import { createSaves, saveLimit } from './saves.mjs'
 
 const formLimit = 4096
@@ -23,9 +24,11 @@ export function createAccountServer({ database, origin, validateSave }) {
   const db = openDatabase(database)
   let accounts
   let saves
+  let privacy
   try {
     accounts = createAccounts(db)
     saves = createSaves(db, accounts, validateSave)
+    privacy = createPrivacy(db, accounts)
   } catch (error) {
     db.close()
     throw error
@@ -39,6 +42,13 @@ export function createAccountServer({ database, origin, validateSave }) {
     switch (`${req.method} ${req.url}`) {
       case 'GET /v1/session':
         return { user: accounts.current(digest) }
+      case 'GET /v1/privacy':
+        return privacy.read(digest, playerId)
+      case 'POST /v1/privacy': {
+        accounts.requireUser(digest, playerId)
+        const { kind } = await readBody(req, ['kind'], formLimit)
+        return privacy.submit(digest, playerId, kind)
+      }
       case 'GET /v1/save':
         return saves.read(digest, playerId)
       case 'PUT /v1/save': {
@@ -56,7 +66,7 @@ export function createAccountServer({ database, origin, validateSave }) {
       }
       case 'POST /v1/logout':
         await readBody(req, [], formLimit)
-        accounts.logout(digest)
+        accounts.logout(digest, playerId)
         cookie.set(res)
         return { ok: true }
       case 'POST /v1/password': {
