@@ -98,6 +98,7 @@ export function guide(section: string) {
         return `<article class="catalog"><div class="evolution">${([1, 2, 3] as const).map((grade) => pic(towerArt(kind, grade))).join('')}</div>
         <div><h3>${tower.name} <em>${tower.role}</em></h3>
         <p>${ability[kind]}</p>
+        <p class="tower-costs">${pic('coin')} 建造 ${tower.ranks[0].cost} · 升二级 ${tower.ranks[1].cost} · 升三级 ${tower.ranks[2].cost}</p>
         <p>${kind === 'fan' ? '范围' : `伤害 ${tower.ranks.map((r) => r.damage).join(' / ')} · 射程`} ${tower.ranks.map((r) => r.range).join(' / ')}</p>
         ${kind === 'fan' ? '' : `<p>间隔 ${tower.ranks.map((r) => +(r.interval / HZ).toFixed(2)).join(' / ')} 秒</p>`}</div></article>`
       })
@@ -191,6 +192,7 @@ export function settlement(game: Combat, index: number, prizes = '') {
     win ? '守护成功' : '星灯熄灭了',
     `
     <div class="outcome ${win ? 'won' : 'lost'}">
+      <div class="result-body">
       ${win ? stars(game.stars) : ''}
       <div class="result-art">${pic(win ? 'happy' : 'worried')}
         <div>
@@ -211,6 +213,7 @@ export function settlement(game: Combat, index: number, prizes = '') {
       </div>
       <div class="results"><span>${pic('heart')} ${game.hearts}/${game.level.hearts}</span><span>${pic('crystal')} ${game.stats.cleared}/${total}</span><span>${pic('puff')} 拦下 ${game.stats.kills} 只</span></div>
       ${prizes}
+      </div>
       <div class="menu-row"><button class="wood" data-act="home">${icon('home')}回营地</button>
       ${
         win

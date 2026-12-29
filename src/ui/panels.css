@@ -498,3 +498,233 @@
     margin: 0.14em;
   }
 }
+
+.catalog .tower-costs {
+  color: #79410f;
+  font-size: clamp(12px, 0.9em, 16px);
+  font-weight: 850;
+  font-variant-numeric: tabular-nums;
+  text-wrap: balance;
+}
+.tower-costs .pic {
+  width: 1.3em;
+  vertical-align: -0.23em;
+}
+
+/* 只有战报滚动，主操作始终留在木框内。 */
+.result .paper,
+.outcome {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.result .paper {
+  overflow: hidden;
+}
+.result-body {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #c3833e transparent;
+  padding: 0.58em 0.32em 0.4em;
+}
+.result-body .results {
+  margin-bottom: 0.52em;
+}
+.result-body .prize-strip {
+  margin-bottom: 0;
+}
+.outcome .menu-row {
+  flex: none;
+  margin: 0.58em 0 0.34em;
+}
+#panel .parchment.result .save-warning {
+  flex: none;
+}
+@media (max-width: 370px) {
+  .result .paper {
+    padding-inline: 8px;
+  }
+  .outcome .menu-row {
+    gap: 5px;
+  }
+  .outcome .menu-row button {
+    padding: 0.45em 0.42em;
+    font-size: 13px;
+  }
+}
+@media (max-height: 620px) and (min-width: 540px) {
+  .parchment.result {
+    width: min(680px, 90vw);
+    padding: clamp(6px, 1.2vw, 11px);
+  }
+  .result .paper {
+    padding: 23px 0.95em 0.88em;
+    max-height: min(calc(98dvh - 64px), 485px);
+  }
+  .result-body {
+    display: grid;
+    grid-template-columns: minmax(0, 32fr) minmax(0, 68fr);
+    grid-template-areas:
+      "stars info"
+      "hero info"
+      "hero stats"
+      "hero prizes";
+    column-gap: 1.05em;
+    row-gap: 0.44em;
+    align-items: center;
+    padding-block: 0.34em;
+  }
+  .result-body .stars {
+    grid-area: stars;
+    align-self: end;
+    font-size: clamp(22px, min(4.4vw, 8.8vh), 40px);
+    margin-top: 0.18em;
+  }
+  .result-body .result-art {
+    display: contents;
+  }
+  .result-art > .pic {
+    grid-area: hero;
+    width: min(93%, 31vh);
+    place-self: center;
+  }
+  .lost .result-art > .pic {
+    grid-row: 1 / -1;
+  }
+  .result-art > div {
+    grid-area: info;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    column-gap: 0.56em;
+  }
+  .won .result-art > div::after {
+    content: "";
+    order: 3;
+    flex-basis: 100%;
+  }
+  .result-art .journey-link {
+    order: 2;
+    min-height: 38px;
+    margin: 0 0 0 auto;
+    font-size: max(12px, 0.88em);
+  }
+  .result-art h3 {
+    order: 1;
+    font-size: 1.3em;
+  }
+  .result-art p {
+    order: 3;
+    width: 100%;
+    margin: 0.14em 0;
+    line-height: 1.38;
+  }
+  #panel .criterion {
+    order: 4;
+    flex: 1 0 auto;
+    width: auto;
+    gap: 0.13em;
+    font-size: clamp(12px, min(1.85vw, 3.8vh), 17px);
+    margin: 0.2em 0;
+  }
+  .result-body .results {
+    grid-area: stats;
+    padding: 0.38em;
+    margin: 0;
+  }
+  .result-body .prize-strip {
+    grid-area: prizes;
+    padding: 0.18em 0.75em;
+  }
+  .outcome .menu-row {
+    margin: 0.6em 0 0.37em;
+  }
+  .outcome .menu-row button {
+    min-width: 26%;
+    padding: 0.66em 0.7em;
+  }
+}
+@media (max-height: 359px) and (min-width: 540px) {
+  .result-body {
+    padding-top: 0;
+    row-gap: 4px;
+  }
+  .result .paper {
+    padding: 19px 11px 11px;
+    max-height: calc(98dvh - 57px);
+  }
+  .result-art > .pic {
+    width: min(82%, 29vh);
+  }
+  .result-body .results {
+    padding: 0.25em;
+  }
+  .outcome .menu-row {
+    margin: 0.25em 0;
+  }
+  .outcome .menu-row button {
+    padding-block: 0.38em;
+  }
+}
+@media (max-height: 560px) and (max-width: 539px) {
+  .parchment.result {
+    width: 92vw;
+    padding: 7px;
+  }
+  .result .paper {
+    max-height: calc(98dvh - 57px);
+    padding: 18px 9px 10px;
+  }
+  .won .result-body {
+    display: grid;
+    grid-template-columns: 35% minmax(0, 1fr);
+    grid-template-areas:
+      "stars info"
+      "hero info"
+      "stats stats"
+      "prizes prizes";
+    align-items: center;
+    gap: 5px 10px;
+    font-size: 12px;
+    padding-top: 0;
+  }
+  .won .stars {
+    grid-area: stars;
+    font-size: clamp(15px, 4.5vw, 21px);
+    align-self: end;
+  }
+  .won .result-art {
+    display: contents;
+  }
+  .won .result-art > .pic {
+    grid-area: hero;
+    width: min(82%, 21vh);
+    place-self: start center;
+  }
+  .won .result-art > div {
+    grid-area: info;
+  }
+  .won .journey-link {
+    min-height: 36px;
+  }
+  .won .result-art p {
+    margin: 0;
+    line-height: 1.3;
+  }
+  .won .results {
+    grid-area: stats;
+    margin-bottom: 0;
+    font-size: 12px;
+    padding: 0.25em;
+  }
+  .won .prize-strip {
+    grid-area: prizes;
+    min-height: 44px;
+    padding-block: 0;
+  }
+  .result .menu-row {
+    margin-block: 0.25em;
+  }
+}

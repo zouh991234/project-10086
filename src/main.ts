@@ -149,6 +149,7 @@ function openForecast() {
 }
 
 function clearModal() {
+  fieldPress = undefined
   accounts.dispose()
   if (panel.open) panel.close()
   panel.replaceChildren()
@@ -345,7 +346,21 @@ for (const name of ['pointerover', 'pointerdown', 'focusin', 'pointerout', 'poin
   })
 }
 
+// 结算会盖在建塔栏上。只拦截延续到新面板同一位置的连点，键盘和主动换目标不等待。
+let fieldPress: { at: number; x: number; y: number } | undefined
+game.addEventListener('pointerdown', (event) => {
+  if (!session || panel.open || !event.isPrimary || event.button !== 0) return
+  fieldPress = { at: event.timeStamp, x: event.clientX, y: event.clientY }
+})
+
 game.addEventListener('click', (event) => {
+  if (
+    modal === 'result' &&
+    event.detail > 0 &&
+    fieldPress &&
+    event.timeStamp - fieldPress.at < 420 &&
+    Math.hypot(event.clientX - fieldPress.x, event.clientY - fieldPress.y) <= 44
+  ) return
   const control = (event.target as Element).closest<HTMLButtonElement>('button[data-act]')
   if (!control || loading || (panel.open && !panel.contains(control))) return
   const { act, tab, kind, site } = control.dataset
