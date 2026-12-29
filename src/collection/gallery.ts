@@ -72,9 +72,28 @@ const flares = `<svg class="medal-flares" viewBox="0 0 100 100" aria-hidden="tru
   <path d="M80 6Q82 18 92 19Q82 21 80 33Q78 21 68 19Q78 18 80 6ZM17 52Q18 61 26 62Q18 63 17 72Q16 63 8 62Q16 61 17 52Z"/>
 </svg>`
 
+const enamel: Partial<Record<string, SpriteId>> = {
+  'first-light': 'medalLeaf',
+  'first-trio': 'medalHero',
+  'frost-burst': 'medalIce',
+  'two-crowns': 'medalMoth',
+  'prism-meadow': 'medalLamp',
+  'prism-falls': 'medalMaple',
+  'prism-grotto': 'medalIce',
+  'prism-marsh': 'medalLotus',
+  'prism-ruins': 'medalDial',
+  'prism-sanctum': 'medalTree',
+}
+
 /** 外层字号就是整枚奖章的边长，名片和结算可直接嵌入。 */
 export function badge(item: MedalView): string {
   const won = earned(item)
+  const custom = Object.hasOwn(enamel, item.id) && enamel[item.id]
+  if (custom)
+    return `<span class="medal-badge enamel" data-tier="${item.tier}" data-earned="${won}" role="img"
+    aria-label="${escapeHtml(item.name)}，${tiers[item.tier].name}奖章，${won ? '已获得' : '未达成'}">
+    ${pic(custom, 'enamel-art')}${won ? (item.tier === 'prism' ? flares : '') : `<span class="medal-lock">${icon('lock')}</span>`}
+  </span>`
   const symbol = Object.hasOwn(frames, item.icon)
     ? pic(item.icon as SpriteId, 'medal-symbol')
     : '<span class="medal-missing">?</span>'

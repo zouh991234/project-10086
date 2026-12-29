@@ -104,9 +104,48 @@
   font-size: 0.36em;
   color: var(--edge);
 }
+.medal-badge.enamel > .enamel-art {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  position: relative;
+  filter: drop-shadow(0 0.036em 0.012em #6935136b);
+}
+.medal-badge.enamel[data-tier="prism"][data-earned="true"]::before {
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(#ff74f9, #9ca6ff, #42edf6, #fff299, #ff9567, #ff74f9);
+  filter: blur(0.055em);
+}
+:where(.enamel) .medal-flares {
+  filter: drop-shadow(0 0 0.04em #fff6a2);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .medal-badge.enamel[data-tier="prism"][data-earned="true"]::before {
+    animation: halo-turn 6s linear infinite;
+  }
+  :where(.enamel) .medal-flares {
+    animation: twinkle-enamel 2.2s ease-in-out infinite alternate;
+  }
+  @keyframes halo-turn {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+  @keyframes twinkle-enamel {
+    from {
+      opacity: 0.38;
+      transform: scale(0.84);
+    }
+    to {
+      opacity: 1;
+      transform: scale(1.05);
+    }
+  }
+}
 .medal-badge[data-earned="false"] .pic > i {
-  filter: brightness(0);
-  opacity: 0.67;
+  filter: grayscale(1) sepia(0.58) brightness(0.62);
+  opacity: 0.82;
 }
 .medal-lock {
   position: absolute;

@@ -121,6 +121,15 @@ export const frames = {
   cheer1: ['lili', 324, 944, 307, 298],
   cheer2: ['lili', 638, 944, 303, 298],
   cheer3: ['lili', 953, 944, 299, 298],
+  medalLeaf: ['medals', 29, 27, 373, 366],
+  medalHero: ['medals', 419, 14, 402, 379],
+  medalMaple: ['medals', 826, 11, 414, 381],
+  medalIce: ['medals', 9, 405, 406, 386],
+  medalLamp: ['medals', 420, 404, 399, 387],
+  medalMoth: ['medals', 828, 402, 409, 389],
+  medalLotus: ['medals', 20, 799, 392, 413],
+  medalDial: ['medals', 417, 800, 402, 411],
+  medalTree: ['medals', 821, 796, 430, 420],
 } as const satisfies Record<string, Frame>
 export type SpriteId = keyof typeof frames
 export type Pictures = Record<string, HTMLImageElement>

@@ -554,5 +554,28 @@
       "visitors"
     ],
     "prompt": "Use case: stylized-concept. A new premium hand-painted widescreen 16:9 concluding illustration in this exact original illustrated cartoon game universe. This is the emotionally satisfying reward for completing ten tough rounds in the magical night forest. Use the same chubby flying squirrel with fresh green two leaves sprouting from her head and cream tail stripe and red scarf from the first illustration, same distinct look as character, in the moonlit magical forest with tree from the second. Squirrel sits slightly RIGHT of center in the foreground, THREE QUARTERS REAR PROFILE with the cute face and one large joyful eye clearly visible, gazing in delighted awe up to the right. She is offering a small five-pointed glowing gold star high in her front paws. Rising from the star, an immense magical tree unfurls with thousands of little golden stars like warm flowers lighting up giant lush teal branches contrasting against a rich royal indigo night sky. This massive tree grows from a little island on the right, warm lantern-like glow spreading throughout new green foliage. The star's rich yellow light embraces her face, the leaf tuft and a luminous stream rippling below. Gather a few of the original tiny cute creatures (reference 3 purple horned puff, spotted mushroom pair from reference 4 and red winged fox) at her feet gazing at the tree, all new friends. A serene little village, twinkling window dots, crescent moon and rosy mountains far away to the left, soft reflection on a sapphire lake. Leave the left 35 percent airy, dark calm low-contrast lake and night sky for text added separately, keep the magnificently bright focal character and tree in the central right area. Art direction: rich midnight blue, jade greens and glowing oranges. Enchanting, atmospheric and heartwarming. Strong clean graphic shape language, very polished painterly family-friendly storybook, rim lights and soft graphic outlines match references. Full bleed art ONLY. No UI, no text, no logo, no buttons or watermark, no cards, no empty frames, no visible path for game play. Wide horizontal composition."
+  },
+  {
+    "id": "medals",
+    "purpose": "树芽、栗栗、枫炮、冰铃、萤灯、月蝶、莲花、星晷和古树收藏徽章",
+    "source": "medals.png",
+    "original": [
+      1254,
+      1254
+    ],
+    "release": [
+      864,
+      864
+    ],
+    "alpha": true,
+    "quality": 91,
+    "compression": 6,
+    "version": "0.5.0",
+    "origin": "内置 image_gen 原创生成",
+    "status": "项目私有使用，发行前复核",
+    "references": [
+      "actors"
+    ],
+    "prompt": "为原创休闲塔防游戏《芽灯小队》创作一张高级成就的独立精灵图集。参考所附项目自有原画的清晰深栗色勾线、柔和的上左打光、体积感、暖色高光和可爱表情，只借用原画中左下角那只抱着星星、头顶一棵嫩芽、红围巾、卷尾的飞鼠栗栗的形象和精致手绘质感。所有图案重新设计。输出正方形的 3×3 严格九宫格，真正透明背景，九个独立高级荣誉徽章，中间不要分隔线，不要格子底板，不要文字、数字、字母、标识、水印，不要整张图背景。各占全图宽度约 27%，放在各自三等分格子的正中心，留充足的均匀透明间距。绝对不可碰边或互相搭接。每枚做成独特可佩戴的纯正面奖章，少有精致翼饰与珐琅包边，多面切割的彩钻、虹彩折射，金边清脆高光，像奇幻童话森林的珍稀珠宝。清爽、体积明确、明暗对比和亚像素轮廓清楚，50px仍容易辨认。不可在徽章以外漂浮星星，不要大面积发光氛围。九个徽章严格按如下九宫格顺序：第一排最左，金绿嫩芽与金色五角星襟章，长两片翡翠耳朵；中，红围巾栗栗的圆脸头像金色稻穗荣誉胸针，头上顶绿芽；右，橙色爆栗炮和红枫叶构成琥珀奖章。第二排最左，淡蓝冰铃花托起粉蓝彩钻，两侧白金冰晶叶；中，一盏带金羽翼的精灵提灯，灯内有璀璨彩虹星光，洋红和水蓝棱镜；右，一枚琉璃紫的蝴蝶月冠徽章，虹彩蝶翼和月亮。第三排最左，青蓝宝石镶在粉色水晶莲花上，后面珊瑚绿芦叶；中，一只神圣星辰金色日晷罗盘，中心北极星，靛蓝、青蓝、玫红虹彩宝石；右，最高荣誉，黄金生命古树拥抱一枚有立体七彩晶面的五角星，流金树冠和两侧虹彩羽饰。九枚均华丽，第二、第三排更炫彩，各有自己的剪影。透明像素必须干净。"
   }
 ]
