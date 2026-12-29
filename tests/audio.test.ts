@@ -368,3 +368,85 @@ test('炫彩展开和佩戴使用独立短音，连点防叠响且尊重静音',
   sound.cue('wear')
   expect(audio.notes).toHaveLength(equipped)
 })
+
+test('魔王郭海报短奏一次，首得可立即登场，落冠期间不重叠第二次提示', () => {
+  const { audio, sound } = setup()
+  sound.cue('king-poster')
+  sound.cue('king-crown')
+  sound.hero('m14')
+  sound.unlock()
+  expect(audio.notes).toHaveLength(0)
+  sound.cue('king-poster')
+  const poster = audio.notes.length
+  expect(Math.max(...audio.notes.map((n) => n.stop))).toBeCloseTo(1.04)
+  sound.cue('king-poster')
+  expect(audio.notes).toHaveLength(poster)
+
+  audio.currentTime = 0.12
+  sound.cue('king-crown')
+  const entrance = audio.notes.slice(poster)
+  expect(entrance.some((n) => n.start > 1 && n.pitch === hz(55))).toBe(true)
+  expect(Math.max(...entrance.map((n) => n.stop)) - audio.currentTime).toBeCloseTo(2.05)
+  audio.currentTime = 1.3
+  sound.cue('king-poster')
+  sound.cue('king-crown')
+  expect(audio.notes).toHaveLength(poster + entrance.length)
+  expect(audio.connected.size).toBe(1)
+  expect(vi.getTimerCount()).toBe(0)
+})
+
+test('五种英雄出手有不同起音，一次群袭只奏四次拨弦和尾音，追击回声随倍速提前', () => {
+  const { audio, sound } = setup()
+  sound.unlock()
+  const pitches = new Set<number>()
+  for (const skill of ['m14', 'awm', 'egg', 'chalk', 'fish'] as const) {
+    const before = audio.notes.length
+    sound.hero(skill)
+    const notes = audio.notes.slice(before)
+    pitches.add(notes[0].pitch)
+    expect(notes.every((n) => n.start < n.stop && n.stop <= audio.currentTime + 0.65)).toBe(true)
+    if (skill === 'm14') expect(notes).toHaveLength(5)
+    if (skill === 'awm') expect(notes.at(-1)?.start).toBeCloseTo(audio.currentTime + 0.4)
+    for (let i = 0; i < 100; i++) sound.hero(skill)
+    expect(audio.notes).toHaveLength(before + notes.length)
+    sound.event({ type: 'leak', x: 0, y: 0 })
+    expect(audio.notes.length).toBeGreaterThan(before + notes.length)
+    audio.currentTime++
+  }
+  expect(pitches.size).toBe(5)
+  sound.hero('awm', 2)
+  expect(audio.notes.at(-1)?.start).toBeCloseTo(audio.currentTime + 0.2)
+})
+
+test('登场和英雄跟随音效开关，切场景淡出，挂起后不补播预排的回声', () => {
+  const { audio, sound, settings } = setup()
+  sound.music('menu')
+  sound.unlock()
+  for (const disabled of [{ sfx: false }, { sfxVolume: 0 }]) {
+    sound.configure({ ...settings, ...disabled })
+    const count = audio.notes.length
+    sound.cue('king-crown')
+    sound.hero('m14')
+    expect(audio.notes).toHaveLength(count)
+    expect(vi.getTimerCount()).toBe(1)
+  }
+  sound.configure({ ...settings, music: false, sfxVolume: 0.2 })
+  const start = audio.notes.length
+  sound.cue('king-crown')
+  expect(audio.outputs.at(-1)?.value).toBe(0.2)
+  expect(audio.notes.length).toBeGreaterThan(start)
+  sound.music('battle')
+  expect(audio.notes.slice(start).every((n) => n.stop < 0.06)).toBe(true)
+  sound.hero('awm')
+  expect(audio.notes.at(-1)?.start).toBeCloseTo(0.4)
+  const count = audio.notes.length
+  sound.suspend()
+  expect(audio.notes.at(-1)?.stop).toBe(0)
+  sound.cue('king-poster')
+  sound.hero('egg')
+  sound.unlock()
+  expect(audio.notes).toHaveLength(count)
+  sound.hero('egg')
+  expect(audio.notes.length).toBeGreaterThan(count)
+  expect(audio.opens).toBe(1)
+})

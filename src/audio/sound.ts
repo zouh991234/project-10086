@@ -1,10 +1,12 @@
+import type { HeroSkill } from '../core/hero'
 import type { BattleEvent } from '../core/types'
 import { createProfile, type Settings } from '../storage/profile'
+import { playKing, playSkill } from './hero'
 import { playPulse, pulseDuration, type Track } from './score'
 import { Channel, hz, tone } from './synth'
 
 type Scene = Track | 'silent'
-type Cue = 'tap' | 'error' | 'focus' | 'gold' | 'pause' | 'prize' | 'wear'
+type Cue = 'tap' | 'error' | 'focus' | 'gold' | 'pause' | 'prize' | 'wear' | 'king-poster' | 'king-crown'
 
 function phrase(bus: Channel, notes: number[], spacing: number, level = 0.095, length = 0.26) {
   const start = bus.context.currentTime
@@ -68,8 +70,12 @@ export class Sound {
   music(scene: Scene): void {
     if (this.scene === scene) return
     this.stopMusic()
-    // 结算的最后一音比按键提示长。立即重开或回营地时，旧音效随旧局一起淡出。
-    if (scene !== 'silent' && (this.nextEffect.has('won') || this.nextEffect.has('lost')))
+    // 离开营地或重开战斗时，尚未奏完的登场和结算提示随原场景淡出。
+    const entrance = this.nextEffect.get('king-poster') ?? 0
+    if (
+      (this.scene === 'menu' && this.effectsBus && this.effectsBus.context.currentTime < entrance) ||
+      (scene !== 'silent' && (this.nextEffect.has('won') || this.nextEffect.has('lost')))
+    )
       this.stopEffects()
     this.scene = scene
     this.pulse = 0
@@ -134,6 +140,15 @@ export class Sound {
   }
 
   cue(name: Cue): void {
+    if (name === 'king-poster' || name === 'king-crown') {
+      const duration = name === 'king-crown' ? 2.05 : 1.04
+      const bus = this.effect(name, duration)
+      if (!bus) return
+      // 首得无需等海报奏完。登场期间再进活动页，不在落冠声上叠一遍竖琴。
+      if (name === 'king-crown') this.nextEffect.set('king-poster', bus.context.currentTime + duration)
+      playKing(bus, name)
+      return
+    }
     const bus = this.effect(name, name === 'prize' ? 1 : name === 'gold' || name === 'wear' ? 0.24 : 0.055)
     if (!bus) return
     const now = bus.context.currentTime
@@ -162,6 +177,11 @@ export class Sound {
         phrase(bus, [74, 67], 0.085, 0.07)
         break
     }
+  }
+
+  hero(skill: HeroSkill, speed = 1): void {
+    const bus = this.effect('hero', 0.65)
+    if (bus) playSkill(bus, skill, speed)
   }
 
   private projectile({ type, tower, radius, site }: BattleEvent) {
