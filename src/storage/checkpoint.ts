@@ -25,7 +25,7 @@ function object(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-function isCommand(value: unknown, level: Level): value is Command {
+export function isCommand(value: unknown, level: Level): value is Command {
   if (!object(value)) return false
   const fields = Object.keys(value).length
   const last = level.sites.length - 1
