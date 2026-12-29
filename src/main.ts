@@ -5,6 +5,7 @@ import './collection/gallery.css'
 import './ui/identity.css'
 import './ui/journey.css'
 import './ui/finale.css'
+import './ui/prism-watch.css'
 import { stageSelect } from './ui/journey'
 import { gallery, type GalleryState, type MedalView } from './collection/gallery'
 import { gameTransport } from './player/client'
@@ -218,7 +219,7 @@ function paintCamp() {
 
 function showResult(revisit = false) {
   if (!session) return
-  show(settlement(session.game, index, prizeStrip(awards)), 'result')
+  show(settlement(session.game, index, prizeStrip(awards), session.tracking), 'result')
   if (revisit) panel.querySelector('.outcome')?.classList.add('reviewed')
 }
 
@@ -234,10 +235,10 @@ function showGallery(selected?: string) {
   show(gallery(album.items(), shelf), 'medals')
 }
 
-function startSelected(i: number) {
+function startSelected(i: number, track = false) {
   if (!LEVELS[i] || !unlocked(i, progress.profile)) return
-  if (saved) return show(newBattlePrompt(saved.game, i), 'switch')
-  return void play(i)
+  if (saved) return show(newBattlePrompt(saved.game, i, track), 'switch')
+  return void play(i, undefined, track)
 }
 
 async function home() {
@@ -263,7 +264,7 @@ async function home() {
   }
 }
 
-async function play(i: number, restore?: ReturnType<Checkpoints['load']>) {
+async function play(i: number, restore?: ReturnType<Checkpoints['load']>, track = false) {
   if (loading || !LEVELS[i] || !unlocked(i, progress.profile)) return
   loading = true
   reset()
@@ -299,6 +300,7 @@ async function play(i: number, restore?: ReturnType<Checkpoints['load']>) {
       },
       restore,
     )
+    if (track && !session.tracking) session.trackPrism(true)
     void art.preload(pictures.motion)
     saved = undefined
     if (document.hidden) pause()
@@ -314,10 +316,14 @@ function canSaveRun() {
   return session?.game.phase !== 'ready' && !progress.pendingWin && !checkpoints.warning
 }
 
+function pausePanel() {
+  return audioPanel(progress.profile.settings, true, canSaveRun(), session?.game)
+}
+
 function pause() {
   if (!session || panel.open) return
   session.pause()
-  show(audioPanel(progress.profile.settings, true, canSaveRun()), 'pause')
+  show(pausePanel(), 'pause')
 }
 
 function changeTrack(id: 'music' | 'sfx') {
@@ -325,7 +331,7 @@ function changeTrack(id: 'music' | 'sfx') {
   settings[id] = !settings[id]
   progress.save()
   sound.configure(settings)
-  show(audioPanel(settings, modal === 'pause', canSaveRun()), modal)
+  show(modal === 'pause' ? pausePanel() : audioPanel(settings, false), modal)
   panel.querySelector<HTMLButtonElement>(`[data-act="toggle-${id}"]`)?.focus({ preventScroll: true })
 }
 
@@ -417,7 +423,10 @@ game.addEventListener('click', (event) => {
       return
     }
     case 'medal-play':
-      return startSelected(LEVELS.findIndex((l) => l.id === control.dataset.level))
+      return startSelected(
+        LEVELS.findIndex((l) => l.id === control.dataset.level),
+        control.dataset.track === 'prism',
+      )
     case 'start':
       return saved
         ? void play(LEVELS.indexOf(saved.game.level), saved)
@@ -429,7 +438,13 @@ game.addEventListener('click', (event) => {
     case 'stage':
       return startSelected(Number(control.dataset.index))
     case 'fresh':
-      return void play(Number(control.dataset.index))
+      return void play(Number(control.dataset.index), undefined, control.dataset.track === 'prism')
+    case 'track':
+      if (modal !== 'pause' || !session) return
+      session.trackPrism(!session.tracking)
+      show(pausePanel(), 'pause')
+      panel.querySelector<HTMLButtonElement>('[data-act=track]')?.focus({ preventScroll: true })
+      return
     case 'settings':
       return show(audioPanel(progress.profile.settings, false), 'settings')
     case 'toggle-music':

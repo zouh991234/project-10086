@@ -106,6 +106,7 @@ class Collector(Campaign):
         expect(detail.locator("progress")).to_have_attribute("value", str(int(earned)))
         expect(detail.locator(".medal-verified")).to_have_count(0)
         expect(self.find(PLAY)).to_have_attribute("data-level", level)
+        expect(self.find(PLAY)).to_have_attribute("data-track", "prism")
         self.page.wait_for_function("document.querySelector('.medal-portrait img')?.naturalWidth > 0", polling=50)
         if earned:
             expect(self.find(EQUIP)).to_have_attribute("aria-pressed", str(equipped).lower())
@@ -122,9 +123,15 @@ class Collector(Campaign):
         expect(self.find("#launch")).to_have_text("开始战斗")
         self.focus = None
         self.page.evaluate("renderStart()")
+        watch = self.find("#prism-watch")
+        expect(watch).to_be_visible()
+        expect(watch).to_have_attribute("data-state", "tracking")
+        if level == "meadow":
+            expect(watch).to_contain_text("投入 0/720 金 · 点灯 0/1")
         self.check_sites()
         # 暂停在两个演出节点拍照，不追加操作。完成后比对整份复演输入。
         scenes = [(6100, "approach"), (6350, "summoned")] if level == "sanctum" else []
+        lamps = [step["tick"] for step in run["record"] if step["command"]["op"] == "light"]
         for entry in run["record"]:
             while scenes and scenes[0][0] <= entry["tick"]:
                 target, phase = scenes.pop(0)
@@ -136,16 +143,25 @@ class Collector(Campaign):
                 self.shot(f"sanctum-{phase}")
             reached, state = self.page.evaluate("n => playUntil([n, 0, 0, 0])", entry["tick"])
             assert reached == entry["tick"] and not state, (level, entry, reached, state)
+            if level == "sanctum" and entry["command"]["op"] == "light" and reached == lamps[-1]:
+                expect(watch).to_contain_text("可点另一塔")
             try:
                 self.command(entry["command"])
             except Exception as error:
                 raise AssertionError(f"{level} 第 {reached} 步操作失败 {entry['command']}") from error
+            if entry["command"]["op"] == "light" and level == "sanctum":
+                expect(watch).to_contain_text("6 秒后点另一塔" if reached == lamps[0] else "点灯 2/2")
+            if level == "meadow" and entry["command"]["op"] == "light":
+                expect(watch).to_contain_text("点灯 1/1")
+                self.shot("meadow-tracking")
         assert not scenes
         reached, _ = self.page.evaluate("n => playUntil([n, 0, 0, 0])", run["tick"])
         assert reached == run["tick"]
         expect(self.find("#panel-title")).to_have_text("守护成功")
         expect(self.find(".criterion.pass")).to_have_count(3)
         expect(self.find(".prize-strip")).to_be_visible()
+        expect(self.find(".prism-recap")).to_have_attribute("data-state", "achieved")
+        expect(self.find(".prism-recap")).to_contain_text(NAMES[level])
         self.reachable("[data-act=prizes]")
         self.shot(f"{level}-result")
         self.click("[data-act=prizes]")

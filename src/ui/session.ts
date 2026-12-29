@@ -1,3 +1,4 @@
+import { prismStatus } from '../achievements'
 import type { Sound } from '../audio/sound'
 import { Battle } from '../core/battle'
 import { FixedClock } from '../core/clock'
@@ -70,6 +71,7 @@ export class Session {
   private lastDraw = 0
   private lastPhase = ''
   private keyboardSite: number | null = null
+  private readonly hasPrism: boolean
 
   constructor(
     level: Level,
@@ -81,6 +83,7 @@ export class Session {
     resume?: { game: Battle; speed: 1 | 2 },
   ) {
     this.game = resume?.game ?? new Battle(level)
+    this.hasPrism = !!prismStatus(this.game)
     this.speed = resume?.speed ?? 1
     this.savedTick = this.game.tick
     this.board = new Board(level, art)
@@ -94,15 +97,31 @@ export class Session {
     sound.music(this.game.enemies.some((e) => isBoss(e.kind)) ? 'boss' : 'battle')
   }
 
+  get tracking() {
+    return this.hasPrism && this.progress.profile.settings.prismLevel === this.game.level.id
+  }
+
+  trackPrism(enabled: boolean) {
+    if (!this.hasPrism) return
+    this.progress.profile.settings.prismLevel = enabled ? this.game.level.id : ''
+    this.progress.save()
+    this.resize()
+    if (this.progress.warning) notice(this.progress.warning, true, 4200)
+  }
+
   resize() {
     const controls = document.querySelector('.controls') as HTMLElement
     const dock = document.querySelector('.dock') as HTMLElement
-    const top = controls.offsetTop + controls.offsetHeight + 10
+    const ribbon = document.getElementById('prism-watch') as HTMLElement
+    const header = controls.offsetTop + controls.offsetHeight + 10
+    ribbon.hidden = !this.tracking
+    ribbon.style.top = `${header}px`
+    const top = this.tracking ? header + ribbon.offsetHeight + 5 : header
     const compact = this.world.clientWidth <= 550
     const v = new Viewport(this.world.clientWidth, this.world.clientHeight, {
       top,
       // 古树上路紧贴波次牌。整局沿用同一套构图，避免蛾王登场时塔位移到手指下方。
-      landscapeTop: compact ? top : this.finale ? Math.max(0, top - this.world.clientHeight * 0.05) : 0,
+      landscapeTop: compact ? top : this.finale || this.tracking ? Math.max(0, top - this.world.clientHeight * 0.05) : 0,
       landscapeBottom: compact ? Math.min(this.world.clientHeight * 0.36, 134) : 0,
       bottom: Math.min(this.world.clientHeight * 0.33, parseFloat(getComputedStyle(dock).bottom) + 166),
     })
@@ -129,6 +148,7 @@ export class Session {
 
   private refresh() {
     this.hud.update(this.game, this.selection, this.v, this.speed, this.progress.profile.taught, this.sell)
+    if (this.tracking) this.hud.watch(this.game)
     this.lastDraw = 0
   }
 
@@ -156,6 +176,7 @@ export class Session {
     const game = this.game
     if (!document.hidden) {
       this.time += delta
+      const before = game.tick
       this.clock.advance(delta, this.speed, () => game.step())
       this.receive()
       if ((game.phase === 'break' && this.lastPhase !== 'break') || game.tick - this.savedTick >= 300)
@@ -178,6 +199,14 @@ export class Session {
       if (signature !== this.lastHud) {
         this.refresh()
         this.lastHud = signature
+      } else if (
+        before !== game.tick &&
+        this.tracking &&
+        game.stats.lights &&
+        (game.level.id === 'sanctum' || game.level.id === 'ruins')
+      ) {
+        // 秒数按刚完成的战斗步计算，不为两枚计时奖章反复重画整个操作栏。
+        this.hud.watch(game)
       }
       // 布阵时没有敌人，路线和眨眼只需每秒约 30 帧。实际操作会立即要求重画。
       if (game.phase !== 'ready' || !this.lastDraw || now - this.lastDraw >= 32) {

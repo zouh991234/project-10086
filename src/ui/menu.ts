@@ -1,3 +1,4 @@
+import { prismStatus, type PrismStatus } from '../achievements'
 import { ENEMIES, LEVELS, TOWERS } from '../core/content'
 import { openingOf } from '../core/opening'
 import { HZ, type Combat, type EnemyKind, type Level, type TowerKind } from '../core/types'
@@ -131,21 +132,34 @@ function audioRow(s: Settings, id: 'music' | 'sfx', label: string) {
   </div>`
 }
 
-export function newBattlePrompt(run: Combat, next: number) {
+export function newBattlePrompt(run: Combat, next: number, track = false) {
   return frame(
     '还有一局在进行',
     `<p>已保留「${run.level.name}」第 ${run.wave} 波。「${LEVELS[next].name}」开波并保存成功后，才会替换这份进度。</p>
-    <div class="menu-row"><button class="wood" data-act="fresh" data-index="${next}">重新布阵</button>
+    <div class="menu-row"><button class="wood" data-act="fresh" data-index="${next}" ${track ? 'data-track="prism"' : ''}>${track ? '开始挑战' : '重新布阵'}</button>
     <button class="primary" data-act="start">继续旧局</button></div>`,
     'levels',
   )
 }
 
-export function audioPanel(settings: Settings, paused: boolean, saved = false) {
+function prismControl(goal: PrismStatus, watching: boolean) {
+  return `<section class="prism-control" data-state="${goal.state}">
+    <button type="button" data-act="track" aria-pressed="${watching}">
+      ${pic('star')}<b>${goal.name}</b><span>${watching ? '停止追踪' : '追踪炫彩'}</span>
+    </button>
+    ${watching ? `<strong>${goal.summary}</strong>
+      <p>${goal.description}</p>
+      ${goal.reason ? `<p class="rule-warning">${goal.state === 'adjust' ? '开波前可调整' : '本局未达标'} · ${goal.reason}</p>` : ''}` : ''}
+  </section>`
+}
+
+export function audioPanel(settings: Settings, paused: boolean, saved = false, game?: Combat) {
+  const goal = game && prismStatus(game)
   const sliders = audioRow(settings, 'music', '音乐') + audioRow(settings, 'sfx', '音效')
   return frame(
     paused ? '休息一下' : '声音设置',
-    `<div class="sliders">${sliders}</div>
+    `${game && goal ? prismControl(goal, settings.prismLevel === game.level.id) : ''}
+    <div class="sliders">${sliders}</div>
     ${
       paused
         ? `<div class="menu-row"><button class="wood" data-act="home">${icon('home')} ${saved ? '保存回营' : '回营地'}</button>
@@ -176,7 +190,8 @@ export function forecast(level: Level, first: number, vertical = false) {
   )
 }
 
-export function settlement(game: Combat, index: number, prizes = '') {
+export function settlement(game: Combat, index: number, prizes = '', tracking = false) {
+  const goal = tracking ? prismStatus(game) : undefined
   const win = game.phase === 'won'
   const reuse = !win && !!openingOf(game)
   const total = game.level.sites.filter((site) => site.crystal).length
@@ -199,6 +214,7 @@ export function settlement(game: Combat, index: number, prizes = '') {
         <button class="journey-link" data-act="levels" aria-label="查看${stage.title}地图，第 ${stage.order} 关，共 ${stage.chapter.stages.length} 关">${pic('map')}${stage.title} · ${stage.order} / ${stage.chapter.stages.length}${icon('arrow')}</button>
         <h3>${game.level.name}</h3>
         ${win && stage.point.after ? `<p class="ending">${stage.point.after}</p>` : ''}
+        ${goal ? `<p class="prism-recap" data-state="${goal.state}">${goal.state === 'achieved' ? `${goal.name} · 本局达标` : `炫彩未达标 · ${goal.reason ?? '未完成关卡'}`}</p>` : ''}
         ${
           win
             ? conditions

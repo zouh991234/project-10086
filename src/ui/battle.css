@@ -379,16 +379,16 @@
   padding-inline: 0.46em;
   background: linear-gradient(#e4ff9a, #8adf61);
 }
-.manage .light small {
-  color: #214617;
-  font-size: max(11px, 0.84em);
-  font-weight: 850;
-}
 .manage small {
   display: flex;
   align-items: center;
   font-size: 0.85em;
   gap: 0.25em;
+}
+.manage .light small {
+  color: #214617;
+  font-size: max(11px, 0.84em);
+  font-weight: 850;
 }
 .manage .dismiss {
   width: 2.4em;

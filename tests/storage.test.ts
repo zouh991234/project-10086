@@ -48,6 +48,26 @@ test('v1 迁移保留各关成绩与声音开关，首次保存写入 v2', () =>
   expect(new Progress(store).profile).toEqual(progress.profile)
 })
 
+test('炫彩追踪只选一关，旧档缺省关闭，跨页调音保留另一页的选择', () => {
+  const store = new MemoryStore(JSON.stringify(createProfile()))
+  const first = new Progress(store)
+  const stale = new Progress(store)
+  expect(first.profile.settings.prismLevel).toBeUndefined()
+  first.profile.settings.prismLevel = 'meadow'
+  first.save()
+  stale.profile.settings.sfx = false
+  stale.save()
+  expect(stale.profile.settings.prismLevel).toBe('meadow')
+  first.profile.settings.prismLevel = 'sanctum'
+  first.save()
+  expect(new Progress(store).profile.settings).toMatchObject({ prismLevel: 'sanctum', sfx: false })
+  first.profile.settings.prismLevel = ''
+  first.save()
+  expect(new Progress(store).profile.settings.prismLevel).toBe('')
+  const bad = JSON.stringify({ ...first.profile, settings: { ...first.profile.settings, prismLevel: 1 } })
+  expect(() => decodeProfile(bad)).toThrow('炫彩追踪关卡无效')
+})
+
 test('各关独立，重复二星不能凑三星，低星重玩与失败不降分', () => {
   const store = new MemoryStore()
   const progress = new Progress(store)
