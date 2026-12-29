@@ -1,4 +1,5 @@
 import { ACHIEVEMENTS, medalStatus, tracksLevel } from '../achievements'
+import type { HeroId } from '../core/hero'
 import { ENEMIES, LEVELS, TOWERS } from '../core/content'
 import { openingOf } from '../core/opening'
 import { type Combat, type EnemyKind, HZ, type Level, type TowerKind } from '../core/types'
@@ -19,14 +20,16 @@ export function nextLevel(profile: Profile) {
   return imperfect < 0 ? LEVELS.length - 1 : imperfect
 }
 
-export function titleScreen(profile: Profile, run?: Combat, identity = '', medals = '') {
+export function titleScreen(profile: Profile, run?: Combat, identity = '', medals = '', doors = '', news = '') {
   const stage = stageInfo(run?.level.id ?? LEVELS[nextLevel(profile)].id)
   const ribbon = `${stage.title} · 第 ${stage.order} 关`
   const returning = LEVELS.some((level) => profile.stars[level.id])
   const medal = LEVELS.reduce((total, level) => total + (profile.stars[level.id] ?? 0), 0)
   return `<div class="home enter">
     ${identity}
+    ${doors}
     <div class="home-options">
+      ${news}
       ${profile.stars[LEVELS.at(-1)?.id ?? ''] ? `<button class="medallion memory" data-act="ending" aria-label="纪念画 · 星灯归林">${pic('star')}</button>` : ''}
       <button class="medallion" data-act="settings" aria-label="声音设置">${pic('gear')}</button>
     </div>
@@ -118,7 +121,8 @@ export function guide(section: string) {
       <article class="catalog">${pic('spark')}<div><h3>用萤火点亮一片塔</h3><p>一颗蜜晶给一枚萤火。选塔后看金线，点灯让它和最多两座近邻以双倍射速攻击 6 秒。</p></div></article>
       <article class="catalog">${pic('hero')}<div><h3>守住栗栗的星灯</h3><p>通过所有波次得一星，星灯无伤、清光蜜晶各加一星。通关就能往前走。</p></div></article>`
     body += `<article class="catalog">${pic('crown')}<div><h3>瞄准拥挤的路口</h3><p>点精英或首领的提示牌集火。准星按钮优先找出露珠医，再点可切换目标。点血量旁的叉取消。按住塔卡可先看射程。</p></div></article>
-      <article class="catalog keyboard-help">${pic('pennant')}<div><h3>键盘操作</h3><p>方向键找塔位，回车选中，数字 1 至 3 选塔，Shift + 回车开波。U 升级，L 点灯，B 集火精英或首领，Q 切换目标，C 取消集火。V 看预告，X 调倍速，Esc 取消或暂停。</p></div></article>`
+      <article class="catalog">${pic('guo', '', true)}<div><h3>英雄守住终点</h3><p>进攻时点左上头像或终点英雄，优先攻击点名的小兽。技能每 24 秒能用一次。出招仍可拿三星，本局不计炫彩。</p></div></article>
+      <article class="catalog keyboard-help">${pic('pennant')}<div><h3>键盘操作</h3><p>方向键找塔位，回车选中，数字 1 至 3 选塔，Shift + 回车开波。J 英雄技能，U 升级，L 点灯，B 集火精英或首领，Q 切换目标，C 取消集火。V 看预告，X 调倍速，Esc 取消或暂停。</p></div></article>`
   }
   return frame('森林图鉴', header + body, 'close', 'guide wide')
 }
@@ -216,7 +220,9 @@ export function forecast(level: Level, first: number, vertical = false) {
   )
 }
 
-export function settlement(game: Combat, index: number, prizes = '', tracking?: string) {
+export function settlement(
+  game: Combat, index: number, prizes = '', tracking?: string, leader?: HeroId, reward?: { message:string; dew:number },
+) {
   const goal = tracking ? medalStatus(game, tracking) : undefined
   const win = game.phase === 'won'
   const reuse = !win && !!openingOf(game)
@@ -235,7 +241,7 @@ export function settlement(game: Combat, index: number, prizes = '', tracking?: 
     <div class="outcome ${win ? 'won' : 'lost'}">
       <div class="result-body">
       ${win ? stars(game.stars) : ''}
-      <div class="result-art">${pic(win ? 'happy' : 'worried')}
+      <div class="result-art">${leader ? pic(leader,'',true) : pic(win ? 'happy' : 'worried')}
         <div>
         <button class="journey-link" data-act="levels" aria-label="查看${stage.title}地图，第 ${stage.order} 关，共 ${stage.chapter.stages.length} 关">${pic('map')}${stage.title} · ${stage.order} / ${stage.chapter.stages.length}${icon('arrow')}</button>
         <h3>${game.level.name}</h3>
@@ -253,7 +259,9 @@ export function settlement(game: Combat, index: number, prizes = '', tracking?: 
         }
         </div>
       </div>
-      <div class="results"><span>${pic('heart')} ${game.hearts}/${game.level.hearts}</span><span>${pic('crystal')} ${game.stats.cleared}/${total}</span><span>${pic('puff')} 拦下 ${game.stats.kills} 只</span></div>
+      <div class="results"><span>${pic('heart')} ${game.hearts}/${game.level.hearts}</span><span>${pic('crystal')} ${game.stats.cleared}/${total}</span><span>${pic('puff')} 拦下 ${game.stats.kills} 只</span>
+        ${reward ? `<div class="squad-payout" title="${reward.message}"><b>${reward.dew ? `星露 +${reward.dew}` : '未存档'}</b><span>${reward.message}</span></div>` : ''}
+      </div>
       ${prizes}
       </div>
       <div class="menu-row"><button class="wood" data-act="home">${icon('home')}回营地</button>

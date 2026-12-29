@@ -1,0 +1,1157 @@
+/* 营地的三个入口共用一套图章，活动大图只在展开时请求。 */
+.squad-doors {
+  --d: clamp(54px, min(7.8vw, 11.3vh), 116px);
+  display: flex;
+  position: absolute;
+  z-index: 2;
+  right: max(4.2%, var(--right));
+  bottom: max(6.5%, var(--bottom));
+  align-items: center;
+  gap: calc(var(--d) * 0.32);
+  font-size: calc(var(--d) * 0.225);
+}
+.squad-doors button {
+  height: var(--d);
+  width: var(--d);
+  border-radius: 50%;
+  border: max(2px, 0.16em) solid #5f2c10;
+  box-shadow:
+    inset 0 0.11em #fffcb7,
+    inset 0 0 0 0.22em #ffcb57,
+    inset 0 0 0 0.32em #975021,
+    0 0.25em #54270f,
+    0 0.45em 0.48em #31131556;
+  color: #fff5cc;
+  text-shadow: 0 0.12em #541e08;
+  background: radial-gradient(circle at 50% 35%, #faffc6, #78b957 74%);
+}
+.squad-doors .door-noble {
+  background: radial-gradient(circle at 50% 28%, #ff9f4c, #d5402b 63%, #752131);
+}
+.door-leader > .pic {
+  width: 115%;
+  transform: translateY(-13%);
+  filter: drop-shadow(0 0.14em 0.06em #40151c77);
+}
+.royal-gem {
+  width: 2.4em;
+  flex: none;
+  filter: drop-shadow(0 0.14em 0.08em #42191650);
+}
+.door-noble .royal-gem {
+  width: 94%;
+  transform: translateY(-14%) rotate(-9deg);
+}
+.door-leader span:where(:last-child),
+.door-noble span {
+  position: absolute;
+  bottom: -0.48em;
+  font-weight: 1000;
+  letter-spacing: 0.05em;
+  padding: 0.16em 0.62em 0.23em;
+  border: 2px solid #5b2814;
+  box-shadow:
+    inset 0 0.09em #ffc57c,
+    0 0.1em #702e0f;
+  background: linear-gradient(#ca7625, #8c3818);
+  border-radius: 1.4em;
+}
+.squad-doors .door-festival {
+  justify-content: flex-end;
+  width: calc(2.82 * var(--d));
+  height: max(44px, calc(0.91 * var(--d)));
+  border-radius: 1.25em;
+  margin-left: 0.4em;
+  padding-right: 0.8em;
+  background:
+    radial-gradient(ellipse at 32% -10%, #ffa03bab, transparent 55%),
+    linear-gradient(158deg, #672343, #2b113d 60%, #8c2742);
+  box-shadow:
+    inset 0 0.1em #fffaad,
+    inset 0 0 0 0.16em #fabe52,
+    0 0.19em #5a201a,
+    0 0.37em 0.47em #34102657;
+  border-color: #51172f;
+  text-shadow: 0 0.1em #6c2211;
+}
+.door-festival .pic {
+  position: absolute;
+  left: -10%;
+  bottom: 0;
+  width: 51%;
+  filter: drop-shadow(0 0.06em 0.03em #ffdf52) drop-shadow(0 0 0.25em #fa6d31ac);
+}
+.door-festival b,
+.door-festival small {
+  display: block;
+}
+.door-festival b {
+  font-size: 1.39em;
+  color: #ffe370;
+  letter-spacing: 0.07em;
+  font-style: italic;
+}
+.door-festival small {
+  font-size: max(11px, 0.86em);
+  margin-top: 0.24em;
+}
+.bulletin-button svg {
+  width: 60%;
+  transform: translateY(-15%) rotate(-10deg);
+}
+.bulletin-button > span {
+  position: absolute;
+  bottom: -.05em;
+  border: 1px solid #643413;
+  border-radius: 1em;
+  padding: .11em .52em;
+  background:#813e18;
+  font-size:clamp(10px,.54em,16px);
+  color:#fff6cd;
+  box-shadow:inset 0 1px #cb8f46,0 1px #44220f;
+}
+.unread {
+  position: absolute;
+  z-index: 3;
+  top: -4%;
+  right: -1%;
+  width: max(13px, 26%);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 2px solid #fff197;
+  box-shadow: 0 1px 2px #511424;
+  background: radial-gradient(circle at 40% 24%, #fff8ba, #ff5f3b 26%, #d6162d 74%);
+}
+@media (max-aspect-ratio: 10 / 11) {
+  .squad-doors {
+    --d: clamp(44px, min(16vw, 7.6vh), 100px);
+    bottom: max(30.9%, calc(161px + var(--bottom)));
+    right: 50%;
+    transform: translateX(50%);
+    gap: calc(var(--d) * 0.36);
+    font-size: max(12px, calc(var(--d) * 0.23));
+  }
+}
+@media (min-aspect-ratio: 10 / 11) and (max-width: 840px) {
+  .squad-doors {
+    --d: clamp(44px, 7.2vw, 60px);
+    font-size: max(12px, 1.6vw);
+    gap: 1.75vw;
+    bottom: var(--bottom);
+    right: max(2.6%, var(--right));
+  }
+  .squad-doors .door-festival {
+    width: max(132px, 21vw);
+  }
+}
+@media (max-aspect-ratio: 10 / 11) and (max-height: 650px) {
+  .squad-doors {
+    --d: 46px;
+    bottom: max(33%, 169px);
+  }
+  .squad-doors .door-festival {
+    width: 136px;
+    height: 45px;
+  }
+}
+@media (max-height: 430px) and (max-width: 510px) {
+  .squad-doors {
+    --d: 44px;
+    gap: 11px;
+    bottom: 14px;
+    right: 50%;
+    transform: translateX(50%);
+  }
+  .squad-doors .door-festival {
+    height: 44px;
+    width: 140px;
+  }
+}
+@media (max-width: 390px), (max-height: 420px) {
+  .home-options {
+    gap: 5px;
+  }
+  .home-options .medallion {
+    width: 44px;
+    height: 44px;
+  }
+}
+
+/* 名片框围住现有玩家头像或奖章。 */
+[data-frame] .player-portrait {
+  position: relative;
+}
+[data-frame]:where(:not([data-frame="plain"])) .player-portrait {
+  background: radial-gradient(circle at 50% 32%, #fffcd9, var(--rim-face, #ffdd71));
+  border: 0.14em solid #633817;
+  outline: 0.15em solid var(--rim-hot);
+  box-shadow:
+    inset 0 0 0 0.13em var(--rim-dark),
+    0 0 0 0.23em var(--rim-dark),
+    0 0.15em 0.48em #40121a66;
+}
+[data-frame="leaf"] {
+  --rim-hot: #baf76c;
+  --rim-dark: #246641;
+  --rim-face: #84e38d;
+}
+[data-frame="honey"] {
+  --rim-hot: #ffe578;
+  --rim-dark: #9d460a;
+  --rim-face: #ff9a28;
+}
+[data-frame="moon"] {
+  --rim-hot: #9df8ff;
+  --rim-dark: #2465b5;
+  --rim-face: #70bfff;
+}
+[data-frame="crown"] {
+  --rim-hot: #ffd450;
+  --rim-dark: #ac283e;
+  --rim-face: #fb5365;
+}
+[data-frame="dawn"] {
+  --rim-hot: #ff9b9b;
+  --rim-dark: #932958;
+  --rim-face: #ffc696;
+}
+[data-frame="aurora"] {
+  --rim-hot: #65fff4;
+  --rim-dark: #4c33a0;
+  --rim-face: #9698ff;
+}
+[data-frame="galaxy"] {
+  --rim-hot: #ff9fff;
+  --rim-dark: #511573;
+  --rim-face: #9e5de0;
+}
+:is([data-frame="crown"], [data-frame="galaxy"], [data-frame="aurora"]) .player-portrait::after {
+  content: "";
+  position: absolute;
+  width: 50%;
+  aspect-ratio: 1.5;
+  top: -21%;
+  right: -12%;
+  transform: rotate(24deg);
+  background: linear-gradient(#fffbc3 10%, var(--rim-hot) 55%, #ff9828);
+  clip-path: polygon(0 6%, 34% 44%, 50% 0, 66% 44%, 100% 6%, 82% 88%, 53% 100%, 18% 88%);
+}
+
+/* 守灯英雄的头像兼作技能按钮，生命数字常驻。 */
+#hero-skill {
+  padding: 0 0.32em 0 1.12em;
+  gap: 0;
+  touch-action: manipulation;
+}
+#hero-skill::before {
+  content: "";
+  position: absolute;
+  left: -0.6em;
+  right: 0;
+  top: 50%;
+  height: max(100%, 44px);
+  transform: translateY(-50%);
+}
+#hero-skill .skill-portrait {
+  position: absolute;
+  left: -0.7em;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 2.12em;
+  aspect-ratio: 1;
+  background: linear-gradient(#fffbc1, #f1a135);
+  border-radius: 50%;
+  border: 2px solid #562613;
+  box-shadow:
+    0 2px 1px #692d1b9e,
+    inset 0 0 0 0.08em #fff48b;
+}
+#hero-skill .guard-face {
+  position: absolute;
+  inset: -20% auto auto -11%;
+  width: 122%;
+  transform: none;
+}
+#skill-charge {
+  display: block;
+  position: absolute;
+  top: 72%;
+  width: max-content;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #674529;
+  color: #fff5c8;
+  padding: 0.06em 0.38em 0.12em;
+  border: 1px solid #ffda65;
+  border-radius: 1em;
+  font-size: clamp(10px, 0.52em, 15px);
+  text-shadow: 0 1px #42250e;
+}
+#hero-skill[data-ready="true"] .skill-portrait {
+  box-shadow:
+    0 0 0 2px #fffacc,
+    0 0 0.5em 0.13em #ffdb32;
+}
+#hero-skill[data-ready="true"] #skill-charge {
+  background: #227143;
+  color: #fffddb;
+}
+#hero-skill[data-locked="true"] .guard-face {
+  filter: grayscale(0.78);
+}
+.lamp-count {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.04em;
+  padding-left: 0.26em;
+}
+:where(#hero-skill) .lamp-count .pic {
+  width: 0.96em;
+  position: static;
+}
+#hero-skill[data-hero="king"] .skill-portrait {
+  background: radial-gradient(#e1653c, #6d1b76);
+}
+@media (max-width: 600px), (max-height: 420px) {
+  #hero-skill .lamp-count .pic {
+    position: absolute;
+    bottom: -0.35em;
+    right: -0.23em;
+    left: auto;
+    width: 0.87em;
+  }
+  .hud .resource-bar #hero-skill {
+    padding-left: 1.19em;
+    min-width: 3.18em;
+  }
+  #hero-skill .skill-portrait {
+    left: -0.5em;
+  }
+}
+.home .player-card.wood {
+  min-height: 44px;
+}
+@media (min-aspect-ratio: 10 / 11) and (max-aspect-ratio: 1.38) and (max-width: 700px) {
+  .home .title-group {
+    top: 19%;
+    left: 3.5%;
+    width: 48%;
+    height: 78%;
+  }
+  .home .main-actions {
+    position: absolute;
+    left: 0;
+    top: 36%;
+    width: 100%;
+    gap: 3.4vh;
+    margin: 0;
+  }
+  .home .main-actions .start {
+    height: clamp(44px, 11vh, 60px);
+    min-height: 44px;
+    font-size: clamp(17px, 4.6vh, 24px);
+    width: 92%;
+    min-width: 0;
+    padding: 0.12em 0.36em;
+  }
+  .home .main-actions .start small {
+    font-size: clamp(10px, 2.5vw, 13px);
+  }
+  .home .main-actions .start[data-route]::before {
+    font-size: 10px;
+  }
+  .home .home-links {
+    width: 90vw;
+    margin-left: 45vw;
+    gap: 2.3vw;
+  }
+  .home .home-links .wood {
+    min-width: 0;
+    width: 28vw;
+    padding: 0 0.1em;
+    height: 44px;
+    font-size: clamp(13px, 3.1vw, 17px);
+  }
+  .home .home-links .pic {
+    width: 1.66em;
+  }
+  .home .squad-doors {
+    right: 50%;
+    bottom: 13px;
+    transform: translateX(50%);
+    gap: 4vw;
+  }
+  .home .squad-doors .door-festival {
+    width: 142px;
+  }
+}
+@media (max-height: 430px) and (max-width: 510px) {
+  .home .player-card.wood {
+    font-size: 12px;
+    top: 7px;
+    left: 7px;
+  }
+  .home .home-options {
+    top: 7px;
+    right: 7px;
+  }
+}
+.results:has(.squad-payout) {flex-wrap:wrap;align-items:center}
+.squad-payout b {display:none}
+.squad-payout {
+  flex-basis:100%;
+  text-align: center;
+  color: #246246;
+  font-size: 0.96em;
+  font-weight: 900;
+}
+
+@media (max-height: 640px), (max-width: 360px) {
+  .results:has(.squad-payout) {gap:.21em;font-size:clamp(11px,2.7vw,13px)}
+  .squad-payout {flex-basis:auto;white-space:nowrap}
+  .squad-payout b {display:inline}
+  .squad-payout span {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+}
+
+/* 英雄馆与贵族馆。触点固定，详情超高时只滚动内容。 */
+#panel:has(.squad-shell, #panel-title.sr-title) {
+  width: max-content;
+  max-width: 100vw;
+  max-height: 100dvh;
+  border: 0;
+  padding: 0;
+  overflow: visible;
+}
+#panel .close.squad-close {
+  z-index: 6;
+  position: absolute;
+  right: clamp(8px, 1.4vw, 19px);
+  top: clamp(8px, 1.4vw, 19px);
+  width: clamp(44px, 4.6vw, 56px);
+  height: auto;
+  aspect-ratio: 1;
+  transform: none;
+  color: #fff8d6;
+  border: 2px solid #ffcf77;
+  background: linear-gradient(155deg, #b65846, #74252d);
+  border-radius: 50%;
+  box-shadow:
+    inset 0 0 0 2px #653330,
+    0 3px #48221b;
+}
+:where(#panel) .squad-close .icon {
+  width: 55%;
+  height: 55%;
+}
+.squad-shell {
+  --wood-text: #562d14;
+  width: min(880px, 94vw);
+  height: min(620px, 91dvh);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  padding: clamp(11px, 2.2vmin, 24px);
+  gap: clamp(8px, 2vh, 20px);
+  overflow: hidden;
+  border: 3px solid #512b19;
+  border-radius: clamp(18px, 4vmin, 38px);
+  color: var(--wood-text);
+  background:
+    radial-gradient(ellipse at 30% 0, #fffef1, transparent 46%), linear-gradient(#fff1c7, #f6cf85);
+  box-shadow:
+    inset 0 0 0 4px #ecad54,
+    inset 0 0 0 6px #a9652d,
+    inset 0 0 0 8px #ffe78a,
+    0 7px 0 #53251b,
+    0 15px 55px #0f140e7d;
+  font-size: clamp(14px, min(2vw, 2.5vh), 19px);
+}
+.squad-shell header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 1em;
+  padding-left: 0.5em;
+  min-height: 44px;
+}
+#panel .squad-shell h2 {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+  padding: 0;
+  position: static;
+  color: #6c3612;
+  background: none;
+  box-shadow: none;
+  border: 0;
+  font-size: clamp(22px, min(4.8vw, 4.6vh), 36px);
+  text-shadow: 0 2px #fff8cf;
+  letter-spacing: 0.04em;
+  transform: none;
+  line-height: 1.1;
+}
+:where(#panel) .squad-shell :where(h2) .royal-gem {
+  width: 1.6em;
+  transform: rotate(-11deg);
+}
+.squad-primary {
+  min-height: 46px;
+  padding: 0.55em 1.38em;
+  border-radius: 2em;
+  font-size: 1.14em;
+  color: #633510;
+  background: linear-gradient(#fffa98, #ffd347 45%, #ffab20 55%, #ffcc38);
+  border: 2px solid #884207;
+  box-shadow:
+    inset 0 0 0 2px #ffec8c,
+    0 4px #974512,
+    0 6px #592715;
+  text-shadow: 0 1px #fff9c9;
+}
+.squad-primary:disabled {
+  box-shadow:
+    inset 0 0 0 2px #fff6c0,
+    0 3px #4f4220;
+  background: linear-gradient(#f8ecc0, #e1bd76);
+  color: #6e4c21;
+}
+.squad-link {
+  min-height: 44px;
+  color: #23674a;
+  font-size: 1em;
+  padding: 0 1em;
+}
+.squad-note {
+  line-height: 1.35;
+  min-height: 1.35em;
+  font-size: max(12px, 0.82em);
+  text-align: center;
+  color: #663c22;
+  flex: none;
+}
+.roster-body {
+  display: grid;
+  grid-template-columns: 44% 56%;
+  border-radius: 23px;
+  border: 2px solid #9c5e24;
+  box-shadow:
+    inset 0 2px 6px #75290511,
+    0 2px #fff2b5;
+  background: #fff4d2;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+.roster-art {
+  container-type: size;
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  min-height: 0;
+  overflow: hidden;
+  border-right: 2px solid #bf7d37;
+  background: radial-gradient(ellipse at 50% 40%, #fff0b2 5%, #abe7aa 28%, #40966b 69%, #236356);
+}
+.roster-art::before {
+  content: "";
+  position: absolute;
+  aspect-ratio: 1;
+  width: 95%;
+  border-radius: 50%;
+  border: 1px solid #fff197b5;
+  background: repeating-conic-gradient(from 10deg, #fffbbf23 0deg 10deg, transparent 10deg 28deg);
+  box-shadow:
+    0 0 0 6px #f2fc9f23,
+    0 0 0 10px #fffca745;
+  z-index: -1;
+}
+.roster[data-hero="xu"] .roster-art {
+  background: radial-gradient(#ffedcb, #dc7a94 57%, #843257);
+}
+.roster[data-hero="wei"] .roster-art {
+  background: radial-gradient(#eeffff, #71d5ce 57%, #26688b);
+}
+.roster[data-hero="king"] .roster-art {
+  background: #571f44 url("/art/coronation.webp") 81% center / cover;
+}
+.roster .standee {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: min(94cqw, 94cqh);
+  height: auto;
+  aspect-ratio: 1;
+  filter: drop-shadow(0 6px 1px #4819104a);
+}
+.roster-art strong {
+  display: none;
+}
+.dossier {
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 1.1em 1.6em;
+  align-content: center;
+  scrollbar-color: #c59450 transparent;
+  scrollbar-width: thin;
+}
+.dossier h3,
+.squad-shell h3 {
+  font-size: 1.45em;
+  line-height: 1.25;
+  margin: 0 0 0.26em;
+}
+.dossier h3 {
+  font-size: 1.9em;
+}
+.dossier q {
+  quotes: none;
+  display: block;
+  color: #8e512f;
+  font-size: 0.95em;
+  margin-bottom: 0.76em;
+}
+.hero-tag {
+  float: right;
+  border-radius: 1em;
+  background: #81501c;
+  color: #fffec6;
+  padding: 0.35em 0.78em;
+  font-size: 0.81em;
+}
+.roster[data-hero="king"] .hero-tag {
+  background: #68204c;
+  color: #ffdc68;
+}
+.dossier article b {
+  color: #236b4b;
+  font-size: 1.11em;
+}
+.dossier p,
+.squad-shell p {
+  line-height: 1.55;
+  margin: 0.22em 0 0.52em;
+}
+.dossier .guard-progress {
+  font-size: 0.85em;
+  color: #7e4b22;
+  margin-bottom: 0;
+}
+.dossier .skill-use {
+  font-size: 0.9em;
+}
+.roster-choices {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.52em;
+  padding: 0 0.54em;
+  flex: none;
+}
+.roster-choices .squad-primary {
+  margin-left: 0.8em;
+  font-size: 1.23em;
+  min-width: 6em;
+}
+.pick-leader {
+  min-height: 48px;
+  background: linear-gradient(#fffcdb, #f7d78a);
+  border-radius: 1.04em;
+  border: 2px solid #ac672a;
+  box-shadow:
+    inset 0 0 0 2px #fff0b7,
+    0 0.15em #773d18;
+  padding: 0 0.5em 0 0.12em;
+  font-size: 0.94em;
+}
+.pick-leader .pic {
+  width: clamp(40px, 5vw, 58px);
+}
+.pick-leader .icon {
+  position: absolute;
+  top: -0.45em;
+  left: -0.28em;
+  background: #187347;
+  color: #fff;
+  border-radius: 50%;
+  width: 1.32em;
+  height: 1.32em;
+  padding: 0.23em;
+  box-shadow: 0 0 0 1px #ffe697;
+}
+.pick-leader:where([data-hero="king"]) .icon {
+  background: #812845;
+}
+.pick-leader[aria-pressed="true"] {
+  background: linear-gradient(#398961, #216048);
+  border-color: #123f31;
+  color: #fffdd4;
+  box-shadow:
+    inset 0 0 0 0.12em #e6ff9b,
+    0 0.15em #153832,
+    0 0 0 3px #fff5b4;
+}
+.dew {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.42em;
+  padding: 0.26em 0.8em;
+  border-radius: 1.5em;
+  color: #fff4c5;
+  background: #235660;
+  border: 2px solid #8fae86;
+  font-size: 0.96em;
+}
+.dew:before {
+  content: "";
+  width: 0.86em;
+  height: 0.86em;
+  border-radius: 80% 0 80% 80%;
+  background: radial-gradient(circle at 29% 28%, white 11%, #b5fbf2 15%, #4ac7e9 50%, #9684ed);
+  box-shadow: 0 0 5px #a4fdfa;
+  transform: rotate(-45deg);
+}
+.noble-tabs {
+  display: flex;
+  gap: 0.65em;
+}
+.noble-tabs button {
+  flex: 1;
+  min-height: 44px;
+  font-size: 1.1em;
+  letter-spacing: 0.04em;
+  border: 2px solid #a96922;
+  border-radius: 0.9em 0.9em 0.5em 0.5em;
+  background: #edb669;
+  box-shadow:
+    inset 0 2px #ffe78b,
+    0 2px #79410f;
+}
+.noble-tabs button[aria-pressed="true"] {
+  color: #fffbcb;
+  background: #256548;
+  border-color: #143f30;
+  box-shadow:
+    inset 0 2px #88d88b,
+    0 2px #143f30;
+}
+.noble-content {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+  background: #fff5d5;
+  border: 2px solid #c08032;
+  border-radius: 1em;
+  font-size: 0.96em;
+  padding: 1.15em;
+  overscroll-behavior: contain;
+  scrollbar-color: #c48c46 transparent;
+}
+.rank-columns,
+.moon-columns {
+  height: 100%;
+  display: grid;
+  grid-template-columns: 46% 1fr;
+  grid-template-rows: minmax(0, 1fr);
+  gap: 1em;
+}
+.rank-current,
+.moon-guide {
+  align-content: center;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  padding: 0 0.36em;
+}
+.rank-track {
+  height: 0.95em;
+  border-radius: 2em;
+  background: #764319;
+  border: 2px solid #794115;
+  box-shadow: inset 0 0.18em 3px #3c231798;
+}
+.rank-track i {
+  height: 100%;
+  display: block;
+  background: linear-gradient(#fff67b, #ffb022);
+  border-radius: 2em;
+}
+.rank-current small {
+  font-size: 0.85em;
+  color: #854f28;
+  line-height: 1.4;
+}
+.sim-options {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.8em;
+  margin: 0.84em 0 1.15em;
+}
+.sim-options:has(:only-child) {
+  grid-template-columns: 1fr;
+}
+.sim-options button {
+  font-size: 1em;
+  padding: 0.43em 0.8em;
+}
+.rank-list {
+  position: relative;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  border-left: 1px solid #c4955366;
+  padding: 0 0.3em;
+}
+.rank-line {
+  display: grid;
+  grid-template-columns: 2.4em 4em 1fr 1.32em;
+  align-items: center;
+  min-height: 2.8em;
+  border-radius: 0.57em;
+  padding: 0.4em 0.65em;
+  font-size: 0.89em;
+  gap: 0.35em;
+}
+.rank-line:nth-child(even) {
+  background: #f8e6b7;
+}
+.rank-line .icon {
+  color: #9a7955;
+}
+.rank-line.here,
+.rank-line:where(.here) .icon {
+  background: #2a7353;
+  color: #fff6c5;
+}
+.moon-card {
+  align-self: stretch;
+  text-align: center;
+  align-content: center;
+  background: radial-gradient(ellipse at 50% -10%, #5c6398, #2e234b);
+  color: #fff5cd;
+  border-radius: 1em;
+  padding: 1em;
+  overflow: auto;
+}
+.moon-emblem .pic {
+  width: clamp(52px, 11vh, 98px);
+  filter: drop-shadow(0 0 17px #ffc43dbc);
+}
+.moon-card .squad-primary {
+  display: flex;
+  margin: 1.1em auto 0.3em;
+  font-size: 1em;
+}
+.moon-guide .squad-link {
+  padding: 0;
+}
+.frame-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  height: 100%;
+  gap: 1em;
+}
+.frame-card {
+  display: flex;
+  flex-direction: column;
+  border-radius: 1em;
+  min-height: 116px;
+  gap: 0.5em;
+  padding: 0.72em 0.5em;
+  background: #f5dfa1;
+  box-shadow: inset 0 0 0 2px #e5b167;
+}
+.frame-card small {
+  display: block;
+  margin-top: 0.1em;
+  color: #754926;
+}
+.frame-card[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 3px #2c855c;
+  background: #daebad;
+}
+.frame-card:disabled:not([aria-pressed="true"]) {
+  filter: grayscale(0.89);
+}
+.redeem {
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1em;
+  text-align: center;
+}
+.redeem .royal-gem,
+.redeem .player-portrait {
+  width: 5em;
+  height: 5em;
+}
+.redeem label {
+  font-size: 1.35em;
+}
+.redeem > div {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1em;
+  width: 100%;
+}
+.redeem input {
+  width: min(16em, 59%);
+  height: 2.8em;
+  min-height: 44px;
+  border-radius: 1em;
+  color: #432811;
+  padding: 0.55em 1em;
+  font-size: max(16px, 1.13em);
+  background: #fffcf1;
+  border: 2px solid #a16d34;
+  user-select: text;
+}
+.redeem p {
+  color: #632f12;
+  font-size: 0.96em;
+}
+
+@media (max-width: 760px) {
+  .roster-choices .squad-primary {
+    margin-left: 0.05em;
+    min-width: 4.4em;
+    padding: 0.47em 0.65em;
+    font-size: 1em;
+  }
+  .pick-leader {
+    padding: 0.16em 0.48em;
+    gap: 0.12em;
+  }
+  .pick-leader .pic {
+    width: 38px;
+  }
+  .noble-content {
+    padding: 0.78em;
+  }
+  .rank-line {
+    font-size: 13px;
+    grid-template-columns: 2.15em 3.5em 1fr 1.26em;
+  }
+}
+@media (max-width: 640px), (max-aspect-ratio: 10 / 11) {
+  .squad-shell {
+    gap: 9px;
+    height: min(91dvh, 786px);
+  }
+  #panel .squad-shell h2 {
+    font-size: clamp(20px, 5.4vw, 29px);
+  }
+  .squad-shell header {
+    min-height: 44px;
+    gap: 0.6em;
+    padding-left: 0.25em;
+  }
+  .roster-choices {
+    gap: 1.3vw;
+    padding: 0.08em;
+    justify-content: space-evenly;
+  }
+  .pick-leader {
+    font-size: clamp(11px, 2.95vw, 15px);
+    flex-direction: column;
+    border-radius: 0.78em;
+    flex: 1;
+    padding: 0.21em 0.05em 0.35em;
+  }
+  .pick-leader .pic {
+    width: clamp(34px, 10vw, 58px);
+  }
+  .squad-shell .squad-note {
+    font-size: 12px;
+  }
+  .dossier {
+    padding: 0.74em 1em;
+  }
+  .noble-tabs {
+    gap: 0.24em;
+  }
+  .noble-tabs button {
+    font-size: 1em;
+  }
+  .frame-grid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 0.66em;
+  }
+  .frame-card {
+    flex-direction: row;
+    font-size: 13px;
+    min-height: 84px;
+    gap: 0.65em;
+  }
+  .frame-card .player-portrait {
+    width: 3.1em;
+    height: 3.1em;
+  }
+  .redeem .squad-primary {
+    font-size: 1em;
+    padding: 0.6em 1.08em;
+  }
+}
+@media (max-aspect-ratio: 10 / 11) {
+  .roster-body {
+    display: grid;
+    grid-template-columns: 1fr;
+    grid-template-rows: 41% 59%;
+    border-radius: 0.85em;
+  }
+  .roster-art {
+    border-right: 0;
+    border-bottom: 2px solid #9f6526;
+  }
+  .roster-art::before {
+    width: auto;
+    height: 125%;
+  }
+  .dossier {
+    align-content: start;
+  }
+  .dossier h3 {
+    font-size: 1.52em;
+  }
+  .dossier p {
+    line-height: 1.44;
+  }
+  .rank-columns,
+  .moon-columns {
+    display: flex;
+    flex-direction: column;
+    height: auto;
+  }
+  .rank-list {
+    border: 0;
+    overflow: visible;
+    padding: 0;
+  }
+  .rank-current,
+  .moon-guide {
+    overflow: visible;
+    padding: 0;
+  }
+  .moon-card {
+    overflow: visible;
+  }
+  .sim-options {
+    gap: 0.85em 0.41em;
+    margin: 0.5em 0 0.72em;
+  }
+  .sim-options button {
+    padding: 0.37em 0.8em;
+    font-size: 0.95em;
+  }
+  .roster-choices .squad-primary {
+    min-width: 0;
+    padding: 0.42em 0.54em;
+  }
+}
+@media (max-height: 520px) and (min-aspect-ratio: 10 / 11) {
+  .squad-shell {
+    height: 96dvh;
+    gap: 5px;
+    width: min(780px, 96vw);
+    padding: 8px 12px 6px;
+  }
+  .squad-shell header {
+    min-height: 45px;
+  }
+  #panel .squad-shell .squad-close {
+    width: 44px;
+    top: 6px;
+  }
+  .roster-body {
+    grid-template-columns: 36% 64%;
+    border-radius: 14px;
+  }
+  .roster-choices .pick-leader {
+    flex-direction: row;
+    min-height: 44px;
+    padding: 0 0.6em 0 0.12em;
+    font-size: 12px;
+  }
+  .pick-leader .pic {
+    width: 36px;
+  }
+  .dossier {
+    padding: 0.47em 0.82em;
+    align-content: start;
+    font-size: 13px;
+  }
+  .dossier h3 {
+    font-size: 1.42em;
+  }
+  .dossier q,
+  .dossier p {
+    margin: 0.2em 0 0.38em;
+    line-height: 1.4;
+  }
+  .squad-shell .squad-note {
+    font-size: 11px;
+  }
+  .roster-choices {
+    padding: 0.18em 0.48em;
+  }
+  .roster-choices .squad-primary {
+    font-size: 14px;
+    min-height: 44px;
+  }
+  .noble-tabs {
+    width: 96%;
+    gap: 6px;
+  }
+  .noble-tabs button {
+    font-size: 14px;
+  }
+  .noble-content {
+    padding: 0.65em;
+    font-size: 13px;
+  }
+  .rank-columns,
+  .moon-columns {
+    height: auto;
+    grid-template-rows: auto;
+  }
+  .rank-list {
+    max-height: 64vh;
+  }
+  .frame-grid {
+    grid-template-columns: repeat(4, 1fr);
+    gap: 0.55em;
+  }
+  .frame-card {
+    flex-direction: row;
+    font-size: 12px;
+    min-height: 62px;
+    padding: 0.2em 0.25em;
+  }
+  .redeem {
+    gap: 0.65em;
+  }
+  .redeem .royal-gem {
+    display: none;
+  }
+}
+@media (max-width: 480px) and (max-height: 480px) {
+  .roster-choices .pick-leader {
+    flex-direction: column;
+    padding: 0;
+  }
+  .pick-leader .pic {
+    width: 29px;
+  }
+  .rank-columns,
+  .moon-columns {
+    display: block;
+  }
+  .frame-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}

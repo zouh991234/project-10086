@@ -3,7 +3,9 @@ import type { Sound } from '../audio/sound'
 import { Battle } from '../core/battle'
 import { FixedClock } from '../core/clock'
 import { TOWERS } from '../core/content'
-import { type Command, isBoss, type Level, type Point, type TowerKind, WORLD } from '../core/types'
+import { HERO_SKILLS, type HeroId, nextHeroSkill } from '../core/hero'
+import { HERO_NAMES } from '../camp/heroes'
+import { type Command, HZ, isBoss, type Level, type Point, type TowerKind, WORLD } from '../core/types'
 import type { Pictures } from '../rendering/atlas'
 import { Board, type Preview, paintTerrain } from '../rendering/board'
 import { Effects } from '../rendering/effects'
@@ -82,13 +84,14 @@ export class Session {
     private readonly finish: () => void,
     resume?: { game: Battle; speed: 1 | 2 },
     tracking?: string,
+    readonly leader: HeroId = 'guo',
   ) {
     this.game = resume?.game ?? new Battle(level)
     if (tracking && tracksLevel(tracking, level)) this.watched = tracking
     this.speed = resume?.speed ?? 1
     this.savedTick = this.game.tick
-    this.board = new Board(level, art)
-    ;(document.getElementById('ui') as HTMLElement).innerHTML = hud(level.name, level.theme === '月露菌林')
+    this.board = new Board(level, art, leader)
+    ;(document.getElementById('ui') as HTMLElement).innerHTML = hud(level.name, level.theme === '月露菌林', leader)
     if (level.id === 'sanctum') this.finale = new Finale()
     this.resize()
     // 动态地址栏或宿主面板可以在 window.resize 之后单独改变战场高度。
@@ -176,7 +179,41 @@ export class Session {
     notice('')
   }
 
+  private skillButton() {
+    const { hero, phase, tick, enemies } = this.game
+    const skill = nextHeroSkill(this.leader, hero.casts)
+    const role = HERO_SKILLS[skill]
+    const button = document.getElementById('hero-skill') as HTMLButtonElement
+    const counter = document.getElementById('skill-charge') as HTMLElement
+    const rest = Math.max(0, Math.ceil((hero.readyAt - tick) / HZ))
+    const locked = this.tracking?.startsWith('prism-')
+    const ready = !locked && !rest && phase === 'active' && enemies.length > 0
+    const label = locked ? '禁用' : rest ? `${rest}s` : skill === 'awm' ? 'AWM' : skill === 'm14' ? 'M14' : '技能'
+    if (counter.textContent !== label) counter.textContent = label
+    button.dataset.skill = skill
+    button.dataset.ready = String(ready)
+    button.dataset.locked = String(!!locked)
+    button.title = locked ? '追踪炫彩时禁用英雄技能' : `${role.name}（J） · ${role.description}`
+    button.setAttribute('aria-label',
+      `${HERO_NAMES[this.leader]} · ${role.name}，${locked ? '追踪炫彩，技能禁用' : ready ? '可以出招' : rest ? `冷却 ${rest} 秒` : '等待小兽出现'}，星灯生命 ${this.game.hearts}`)
+  }
+
+  private useSkill() {
+    const { game } = this
+    if (this.tracking?.startsWith('prism-')) return notice('追踪炫彩时禁用英雄技能')
+    const skill = nextHeroSkill(this.leader, game.hero.casts)
+    if (game.phase !== 'active' || !game.enemies.length)
+      return notice(`${HERO_NAMES[this.leader]} · ${HERO_SKILLS[skill].name}，等小兽出现再点`, false, 2400)
+    if (game.tick < game.hero.readyAt) return
+    if (this.send({ op: 'hero', hero: this.leader })) {
+      this.sound.hero(skill, this.speed)
+      this.deselect()
+      this.draw()
+    }
+  }
+
   private refresh() {
+    this.skillButton()
     this.hud.update(this.game, this.selection, this.v, this.speed, this.progress.profile.taught, this.sell)
     if (this.tracking) this.hud.watch(this.game, this.tracking)
     this.lastDraw = 0
@@ -223,6 +260,8 @@ export class Session {
         game.gold,
         game.hearts,
         game.sparks,
+        game.enemies.length > 0,
+        Math.max(0, Math.ceil((game.hero.readyAt - game.tick) / HZ)),
         focus?.type,
         enemy?.id ?? crystal?.site,
         enemy?.hp ?? crystal?.hp,
@@ -438,13 +477,14 @@ export class Session {
       const target = this.v.unproject(p)
       const path = game.level.paths[0]
       const goal = path[path.length - 1]
-      if (Math.hypot(goal.x - target.x, goal.y - target.y) < 96) notice('守住栗栗，别让星灯熄灭')
+      if (Math.hypot(goal.x - target.x, goal.y - target.y) < 96 && !this.hasSelection()) return this.useSkill()
       this.deselect()
     }
   }
 
   action(name: string, kind?: TowerKind) {
     if (this.game.paused || this.ended) return
+    if (name === 'hero') return this.useSkill()
     const site = this.selection.site
     if (name === 'tower' && kind && this.game.gold < TOWERS[kind].ranks[0].cost) {
       // 改选了买不起的塔，不能让上一次预选在下个木台扣款。

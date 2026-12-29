@@ -37,13 +37,13 @@ def first_moves(browser, url):
         errors, requested = [], []
         page.on("pageerror", lambda e: errors.append(str(e)))
         page.on("request", lambda request: requested.append(request.url.split("/")[-1]))
-        for art in ("lili", "stride"):
+        for art in ("guardians-cast", "stride"):
             page.route(f"**/art/{art}.webp", lambda route: route.abort(), times=1)
         game = Campaign(page, False)
         find = game.find
         page.goto(url, wait_until="networkidle")
         assert "medal-lamp.webp" in requested and "medals.webp" not in requested
-        assert not {"lili.webp", "stride.webp"}.intersection(requested)
+        assert not {"guardians-cast.webp", "stride.webp"}.intersection(requested)
         game.click(".home [data-act=guide]")
         game.click('[data-tab="towers"]')
         specs = json.loads((ROOT / "data/towers.json").read_text(encoding="utf8"))
@@ -128,16 +128,16 @@ def first_moves(browser, url):
             if width == 360:
                 page.screenshot(path=OUT / "light-button.png", animations="disabled")
         page.wait_for_load_state("networkidle")
-        assert {"lili.webp", "stride.webp"}.issubset(requested)
+        assert {"guardians-cast.webp", "stride.webp"}.issubset(requested)
         game.leave()
         page.reload(wait_until="networkidle")
         # 营地在点继续前已经空闲。必须在点按前订阅两张延迟加载的动作图，分别等待响应完成。
-        with page.expect_response("**/art/lili.webp") as lili, page.expect_response("**/art/stride.webp") as stride:
+        with page.expect_response("**/art/guardians-cast.webp") as casting, page.expect_response("**/art/stride.webp") as stride:
             game.click(START)
             expect(find("#crystal-count")).to_have_text("1/4")
-        for response in (lili.value, stride.value):
-            assert response.ok and response.finished() is None, response.url
-        assert all(requested.count(key + ".webp") >= 2 for key in ("lili", "stride"))
+        for response in (casting.value, stride.value):
+            assert response.ok and response.body()[:4] == b"RIFF", response.url
+        assert all(requested.count(key + ".webp") >= 2 for key in ("guardians-cast", "stride"))
         assert not errors, errors
         print(f"图鉴八塔分级费用、{len(header_sizes)} 种比例、误选与升级、动作图失败后重试、续局蜜晶计数通过")
 

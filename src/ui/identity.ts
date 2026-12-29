@@ -26,7 +26,7 @@ function numbers(slot: PlayerSlot) {
 export function campIdentity(slot: PlayerSlot, online: boolean) {
   const equipped = slot.album.items().find((i) => i.id === slot.album.equipped)
   const label = slot.user?.name ?? '游客'
-  return `<button class="player-card wood" data-act="account" aria-label="游戏账号，${escapeText(label)}">
+  return `<button class="player-card wood" data-frame="${slot.camp.state.frame}" data-act="account" aria-label="游戏账号，${escapeText(label)}">
     <span class="player-portrait">${equipped ? badge(equipped) : pic('hero')}</span>
     <span class="player-name"><b>${escapeText(label)}</b><small>${equipped ? escapeText(equipped.name) : slot.user ? '我的账号' : online ? '登录 / 注册' : '我的名片'}</small></span>
   </button>`
@@ -51,7 +51,7 @@ function action(id: string, name: string, primary = false) {
 function heading(slot: PlayerSlot) {
   const stats = numbers(slot)
   const equipped = slot.album.items().find((m) => m.id === slot.album.equipped)
-  return `<div class="identity">
+  return `<div class="identity" data-frame="${slot.camp.state.frame}">
     <div class="player-portrait">${equipped ? badge(equipped) : pic('medalHero')}</div>
     <div><h3 class="account-name">${escapeText(slot.user?.name ?? '游客')}</h3>
     <div class="player-stats"><span class="account-stars">${pic('star')}${stats.stars}/${stats.total}</span>
@@ -86,12 +86,12 @@ const privacyText = `<div class="privacy-text">
   <h3>芽灯小队项目组</h3>
   <p>联络入口为「游戏账号」中的「隐私请求」。选好问题类型即可提交，回到同一入口查阅回复或撤回。我们不会向你索取口令。</p>
   <h3>你可以一直当游客</h3>
-  <p>游戏在本机运行。游客的星级、奖章、对局和声音设置保存在本机。打开网页版需要下载游戏文件，项目不接入广告或第三方行为统计。</p>
+  <p>游戏在本机运行。游客的星级、奖章、对局和声音设置保存在本机。英雄、贵族、月卡、星露、名片框与活动记录按本机游客和账号分开保存，不上传服务器。所有充值均为模拟体验，不收集支付信息，也不会扣款。打开网页版需要下载游戏文件，项目不接入广告或第三方行为统计。</p>
   <h3>自愿注册与同步</h3>
   <p>请用游戏昵称和专用口令。为登录和同步，服务器保存随机玩家编号、账号名、加盐口令哈希、会话摘要、各关最高星数、成就进度与日期、佩戴的徽章。不收集真实姓名、电话或邮箱。</p>
   <p>新的炫彩奖章会提交本局种子、步号和操作记录复算。通过后只保留结果。局中续玩和声音设置留在设备上。只有你主动选择合并时，才会将本机游客的星级与奖章并入账号。</p>
   <h3>存多久，如何删除</h3>
-  <p>登录会话最长七天，退出即撤销。退出后，本机仍保留该账号的进度、奖章、续局和设置，再次登录同一账号可用。账号资料存至注销。隐私请求只存一个问题类别、编号、时间、状态和回复，撤回或注销后清除。操作「注销账号」并验证口令会删除服务器的账号、进度、会话、隐私请求和此设备的账号存档，无法恢复。其他设备的离线副本可在对应设备上清理。</p>
+  <p>登录会话最长七天，退出即撤销。退出后，本机仍保留该账号的进度、奖章、续局、小队和设置，再次登录同一账号可用。账号资料存至注销。隐私请求只存一个问题类别、编号、时间、状态和回复，撤回或注销后清除。操作「注销账号」并验证口令会删除服务器的账号、进度、会话、隐私请求和此设备的账号存档，无法恢复。其他设备的离线副本可在对应设备上清理。</p>
   <p>请勿在共用设备上保留登录。游客无需授权账号服务即可继续游玩。未成年人请与监护人一起阅读本说明，未经监护人同意请勿注册。</p>
 </div>`
 
@@ -158,7 +158,7 @@ export function accountPanel(hub: PlayerHub, page: AccountPage, ticket?: Privacy
   if (page === 'adopt')
     return frame(
       '合并游客进度',
-      `<div class="account-body"><p>将本机游客的星级和奖章合并到 <strong>${escapeText(hub.slot.user?.name ?? '')}</strong>，每项取最好成绩。游客原档和局中续玩保持不变，合并后无法拆分。</p>${feedback()}<div class="account-row">${action('account', '取消')}${action('adopt-now', '确认合并', true)}</div></div>`,
+      `<div class="account-body"><p>将本机游客的星级和奖章合并到 <strong>${escapeText(hub.slot.user?.name ?? '')}</strong>，每项取最好成绩。小队、贵族和活动权益不合并。游客原档和局中续玩保持不变，合并后无法拆分。</p>${feedback()}<div class="account-row">${action('account', '取消')}${action('adopt-now', '确认合并', true)}</div></div>`,
       'account',
       'account-sheet',
     )

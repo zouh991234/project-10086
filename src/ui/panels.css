@@ -12,8 +12,10 @@
   background: #14281191;
   backdrop-filter: blur(3px);
 }
-#panel[open] {
-  animation: panel-in 0.23s cubic-bezier(0.2, 0.75, 0.27, 1.17);
+@media (prefers-reduced-motion: no-preference) {
+  #panel[open] {
+    animation: panel-in 0.23s cubic-bezier(0.2, 0.75, 0.27, 1.17);
+  }
 }
 @keyframes panel-in {
   from {

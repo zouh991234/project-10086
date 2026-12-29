@@ -1,0 +1,122 @@
+import { CHARGE_AMOUNTS, type Collection, nobleLevel } from '../camp/collection'
+import { HERO_SKILLS } from '../core/hero'
+import { icon } from './icons'
+import { closePanel, crown } from './squad'
+
+export type Pose = 'm14' | 'awm'
+
+const embers = Array.from(
+  { length: 15 },
+  (_, i) =>
+    `<i style="--delay:-${(i * 0.43).toFixed(2)}s;left:${(i * 37 + 23) % 95}%;top:${((i * 29 + 7) % 89) + 4}%"></i>`,
+).join('')
+
+function royalScene(body: string, variant: string, title: string) {
+  return `<section class="royal ${variant}">
+    <div class="rose-light" aria-hidden="true">${embers}</div>
+    <div class="filigree" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+    <h2 class="sr-title" id="panel-title">${title}</h2>
+    ${body}${closePanel}
+  </section>`
+}
+
+function poseArt(pose: Pose) {
+  return `<div class="hero-flight"><img alt="${pose === 'm14' ? '魔王郭举起白金玫瑰炮，跃身发射金蛋' : '魔王郭披着绣金披风，单膝架镜瞄准红弹'}" src="./art/${pose === 'm14' ? 'king' : 'king-awm'}.webp" draggable="false"/></div>`
+}
+
+function swap(pose: Pose) {
+  return `<div class="skill-switch" role="group" aria-label="查看双式">
+    <div>${(['m14', 'awm'] as const)
+      .map(
+        (id) =>
+          `<button type="button" data-act="king-pose" data-pose="${id}" aria-pressed="${pose === id}">
+        <i aria-hidden="true"></i>${id === 'm14' ? 'M14 跳射' : 'AWM 架镜'}
+      </button>`,
+      )
+      .join('')}</div>
+    <p aria-live="polite">${pose === 'm14' ? '金蛋群袭 · 一次击中至多 4 只' : '红弹追击 · 0.4 秒后再中一发'}</p>
+  </div>`
+}
+
+function headline() {
+  return `<img class="king-title" src="./art/royal-title.webp" alt="魔王郭" draggable="false" />`
+}
+
+export function festival(s: Collection, pose: Pose, claimed = false, message = '') {
+  const { firstGift, hero } = s
+  const CTA = !firstGift
+    ? '<button class="royal-action" data-act="first-gift">模拟首充 <b>6</b> 元</button>'
+    : hero === 'king'
+      ? '<button class="royal-action" data-act="heroes" data-hero="king">查看我的英雄</button>'
+      : '<button class="royal-action" data-act="king-equip">立即出战</button>'
+  return royalScene(
+    `
+    <div class="royal-brow"><span>${claimed ? '星冠加冕' : '首期超级活动'}</span>${claimed ? '金色英雄入队' : '星冠降临'}</div>
+    <button class="event-letter" data-act="bulletin">活动公告${icon('arrow')}</button>
+    ${poseArt(pose)}
+    ${claimed ? `<div aria-hidden="true" class="crown-burst">${crown}</div>` : ''}
+    <div class="royal-copy">
+      <span class="gilded">${firstGift ? '金色英雄' : '首充即赠 · 金色英雄'}</span>
+      ${headline()}
+      <p class="royal-saying">${claimed ? '王冠落定，魔王郭加入小队！' : '“一半已是魔王？今夜，我要加冕！”'}</p>
+    </div>
+    <div class="royal-reward">
+      ${CTA}
+      <p role="status">${message || (firstGift ? `${hero === 'king' ? '正在出战' : '已招募'} · 贵族 V${nobleLevel(s)}` : '仅模拟体验 · 不会扣款')}</p>
+    </div>
+    ${swap(pose)}
+  `,
+    `poster pose-${pose} ${claimed ? 'coronated' : ''}`,
+    claimed ? '魔王郭加入小队' : '星冠降临 · 魔王郭',
+  )
+}
+
+export function bulletin(s: Collection) {
+  return royalScene(
+    `
+    <div class="royal-brow"><span>营地公告</span>第一期</div>
+    ${poseArt('awm')}
+    <div class="letter">
+      <div class="letter-seal">${crown}超级活动第一期</div>
+      <h3>星冠降临</h3>
+      <div class="letter-text" tabindex="0">
+        <p>徐教授的粉笔还没落下，歪歪的纸王冠就亮了。玫瑰从星灯里开出来，唐王郭把披风一甩。</p>
+        <blockquote>“这回，谁也别把魔字改成唐！”</blockquote>
+        <h4>模拟首充 6 元，金色魔王郭入队</h4>
+        <p>在活动页确认后直接获得，每份本机小队档案限一次。出战时由他守住终点，点击左上头像，轮流使出两式。</p>
+        <p><b>M14 跳射</b> ${HERO_SKILLS.m14.description}<br><b>AWM 架镜</b> ${HERO_SKILLS.awm.description}</p>
+        <p>不接入支付，不会扣款。${import.meta.env.MODE === 'guest' ? '临时体验，刷新将清空小队。' : '游客和账号分别保存在本机，清除本机数据会清空小队。'}贵族兑换与首礼分开计算。所有玩家都能使用双倍速。</p>
+      </div>
+      <button data-act="festival" class="royal-action">${s.firstGift ? '回看活动' : '查看首礼'}${icon('arrow')}</button>
+    </div>`,
+    'bulletin pose-awm',
+    '活动公告 · 星冠降临',
+  )
+}
+
+export function chargeConfirm(s: Collection, amount: number, message = '') {
+  const first = !s.firstGift
+  const next = nobleLevel({ ...s, points: s.points + amount })
+  const earn = next - nobleLevel(s)
+  const info = earn ? `升至 V${next}，星露 +${earn}` : `贵族 V${next} · 累计 ${s.points + amount} 元`
+  return royalScene(
+    `<div class="royal-prompt">
+    ${crown}
+    <h3>确认模拟${first ? '首充' : '充值'} ${amount} 元？</h3>
+    ${first ? '<p class="gift-name">获得金色英雄「魔王郭」</p>' : ''}
+    <p>${info}</p>
+    <p class="simulation">不会扣款，无需支付信息<br>${import.meta.env.MODE === 'guest' ? '临时体验，刷新将清空小队' : '仅保存在此设备的当前小队'}</p>
+    <div class="royal-answers">
+      <button data-act="charge-cancel" class="royal-back">取消</button>
+      <button data-act="charge-confirm" class="royal-action" data-amount="${amount}" data-revision="${s.revision}">确认模拟</button>
+    </div>
+    <small role="status">${message}</small>
+  </div>`,
+    'charge-prompt',
+    `确认模拟充值 ${amount} 元`,
+  )
+}
+
+export function chargeAmount(value?: string) {
+  return CHARGE_AMOUNTS.find((n) => String(n) === value)
+}

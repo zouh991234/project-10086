@@ -7,6 +7,8 @@ import './ui/identity.css'
 import './ui/journey.css'
 import './ui/finale.css'
 import './ui/medal-watch.css'
+import './ui/squad.css'
+import './ui/festival.css'
 import { tracksLevel } from './achievements'
 import { Sound } from './audio/sound'
 import { type GalleryState, gallery, type MedalView } from './collection/gallery'
@@ -18,6 +20,8 @@ import { gameTransport } from './player/client'
 import { lastPlayer, PlayerHub } from './player/hub'
 import type { Checkpoints } from './storage/checkpoint'
 import { AccountPanel } from './ui/account-panel'
+import { CampPanel } from './ui/camp-panel'
+import { bulletinButton, squadDoors } from './ui/squad'
 import { campIdentity, collectionButton, prizeStrip } from './ui/identity'
 import { chapterTrials, stageSelect } from './ui/journey'
 import {
@@ -67,6 +71,8 @@ function loadPlayers() {
 const players = loadPlayers()
 let { progress, checkpoints } = players.slot
 const accounts = new AccountPanel(players, panel, show, paintCamp)
+const campPanel = new CampPanel(players, panel, sound, show, paintCamp)
+let reward: { message: string; dew: number } | undefined
 let awards: MedalView[] = []
 let shelf: GalleryState = { filter: 'all', openLevels: [] }
 let shelfScroll = 0
@@ -176,7 +182,11 @@ function clearModal() {
   if (panel.open) panel.close()
   panel.replaceChildren()
   modal = ''
-  beforeDialog?.focus({ preventScroll: true })
+  // 更换英雄会重画营地，关闭弹窗时把焦点交给对应的新按钮。
+  const previous = beforeDialog?.dataset.act
+  const back = beforeDialog?.isConnected ? beforeDialog :
+    previous ? ui.querySelector<HTMLElement>(`[data-act="${previous}"]`) : null
+  back?.focus({ preventScroll: true })
   beforeDialog = null
 }
 
@@ -236,8 +246,10 @@ function paintCamp() {
     saved?.game,
     campIdentity(slot, !!players.accounts),
     collectionButton(slot),
+    squadDoors(slot.camp.state),
+    bulletinButton(slot.camp.state),
   )
-  const issue = slot.warning || players.message || slot.syncWarning
+  const issue = slot.warning || players.message || slot.syncWarning || slot.camp.warning
   if (issue) notice(issue, true, 4500)
   else if (saved?.restartedFinale) notice('蛾王抵达古树将落败，旧续局已回到第 10 波开头', false, 5800)
   players.message = ''
@@ -245,7 +257,7 @@ function paintCamp() {
 
 function showResult(revisit = false) {
   if (!session) return
-  show(settlement(session.game, index, prizeStrip(awards), session.tracking), 'result')
+  show(settlement(session.game, index, prizeStrip(awards), session.tracking, session.leader, reward), 'result')
   if (revisit) panel.querySelector('.outcome')?.classList.add('reviewed')
 }
 
@@ -299,8 +311,11 @@ async function play(i: number, restore?: ReturnType<Checkpoints['load']>, track?
   index = i
   const level = LEVELS[i]
   const owner = players.slot
+  reward = undefined
+  owner.camp.refresh()
   try {
-    const pictures = battleLayers(level)
+    const leader = restore?.game.hero.id ?? owner.camp.state.hero
+    const pictures = battleLayers(level, leader)
     art.keep(pictures.all)
     await art.load(...pictures.required)
     if (owner !== players.slot) {
@@ -321,6 +336,9 @@ async function play(i: number, restore?: ReturnType<Checkpoints['load']>, track?
         notice('')
         const slot = players.slot
         if (session.game.phase === 'won') {
+          const payout = slot.camp.apply({ type: 'win', hero: session.leader, levelId: level.id })
+          if (payout.ok) reward = { message: payout.message, dew: payout.dew }
+          else if (slot.camp.warning) reward = { message: slot.camp.warning, dew: 0 }
           awards = slot.album.award(progress.profile.stars, session.game)
           const watched = session.tracking
           const target = awards.findIndex(({ id }) => id === watched)
@@ -331,6 +349,7 @@ async function play(i: number, restore?: ReturnType<Checkpoints['load']>, track?
       },
       restore,
       track ?? restore?.tracking,
+      leader,
     )
     void art.preload(pictures.motion)
     saved = undefined
@@ -485,6 +504,7 @@ game.addEventListener('click', (event) => {
   sound.unlock()
   if (!session || panel.open) sound.cue('tap')
   if (!session && accounts.handle(act, kind)) return
+  if (!session && campPanel.handle(act, control)) return
   switch (act) {
     case 'medals':
       shelf.filter = 'all'
@@ -676,6 +696,10 @@ world.addEventListener('pointerup', (e) => {
   session?.hit({ x: e.clientX - rect.left, y: e.clientY - rect.top })
 })
 window.addEventListener('keydown', (e) => {
+  if (panel.open && e.key === 'Enter' && !e.isComposing && !e.repeat && e.target === panel.querySelector('#noble-code')) {
+    e.preventDefault()
+    panel.querySelector<HTMLButtonElement>('[data-act=code-apply]')?.click()
+  }
   if (e.ctrlKey || e.metaKey || e.altKey || panel.open) return
   const button = e.target instanceof HTMLButtonElement ? e.target : null
   // 空格的原生点击在抬键时才产生。按下时不可买，途中进账也不能算这次确认。
@@ -727,6 +751,7 @@ window.addEventListener('keydown', (e) => {
   }
   if (e.key === 'x' || e.key === 'X') session.action('speed')
   if (e.code === 'KeyU') session.action('upgrade')
+  if (e.code === 'KeyJ') session.action('hero')
   if (e.code === 'KeyQ') session.action('cycle')
   if (e.code === 'KeyL') session.action('light')
   if (e.code === 'KeyB') session.action('boss')

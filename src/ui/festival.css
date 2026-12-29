@@ -1,0 +1,834 @@
+/* 星冠降临。手绘天球跟随横竖构图，文案、按钮和光点都在独立层。 */
+#panel:has(.royal)::backdrop {
+  background: #1c071ec4;
+  backdrop-filter: blur(5px);
+}
+#panel .sr-title {
+  position: absolute;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.royal {
+  --gold: #ffe69d;
+  --shine: #ffce54;
+  --ruby: #561423;
+  isolation: isolate;
+  position: relative;
+  width: min(94vw, 145dvh, 1170px);
+  aspect-ratio: 1.69;
+  max-height: 92dvh;
+  color: #ffefc7;
+  font-size: clamp(14px, min(1.75vw, 2.6dvh), 22px);
+  background: #280d28 url("/art/coronation.webp") 50% 50% / cover;
+  box-shadow:
+    inset 0 0 0 0.09em #6d3920,
+    0 0.2em #73412b,
+    0 0.6em 2em #18091aa6;
+  border: clamp(2px, 0.23vw, 4px) solid #f4bf72;
+  border-radius: clamp(18px, 2.6vw, 36px);
+  overflow: hidden;
+}
+.royal::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(0deg, #24091dba 0%, transparent 32%), linear-gradient(100deg, #1e07155c, #280c2600 62%);
+  z-index: -1;
+}
+.royal .filigree {
+  position: absolute;
+  inset: 0.42em;
+  border: 1px solid #fbd29c82;
+  border-radius: 1.12em;
+  pointer-events: none;
+  z-index: 1;
+}
+.filigree i {
+  position: absolute;
+  width: 6.1em;
+  height: 5.5em;
+  background:
+    radial-gradient(ellipse at 100% 100%, transparent 59%, #e7b15a 59.8% 60.8%, transparent 61.6%) top left
+    / 3.5em 3.5em no-repeat,
+    radial-gradient(closest-side, #fffbd9, #ffcc6b 65%, transparent 78%) 0.6em 0.6em / 0.66em 0.66em
+    no-repeat,
+    linear-gradient(90deg, #ffce68, transparent) 2em 0.34em / 4em 1px no-repeat,
+    linear-gradient(#ffce68, transparent) 0.34em 2em / 1px 3.5em no-repeat;
+}
+.filigree i:where(:nth-child(1)) {
+  left: 0;
+  top: 0;
+}
+.filigree i:where(:nth-child(2)) {
+  right: 0;
+  top: 0;
+  transform: scaleX(-1);
+}
+.filigree i:where(:nth-child(3)) {
+  left: 0;
+  bottom: 0;
+  transform: scaleY(-1);
+}
+.filigree i:where(:nth-child(4)) {
+  right: 0;
+  bottom: 0;
+  transform: scale(-1);
+}
+#panel .royal .squad-close {
+  background: radial-gradient(circle at top, #713740, #320d21);
+  box-shadow:
+    inset 0 0 0 2px #341022,
+    0 2px 4px #1c0417a6;
+}
+.rose-light {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+}
+.rose-light i {
+  position: absolute;
+  height: 0.32em;
+  width: 0.32em;
+  background: #fff5b7;
+  box-shadow: 0 0 0.46em 0.13em #ffce42a6;
+  transform: rotate(45deg);
+  opacity: 0.65;
+}
+.rose-light i:where(:nth-child(3n)) {
+  height: 0.53em;
+  width: 0.53em;
+  background: linear-gradient(45deg, #fff9c9, #ffbc48);
+  clip-path: polygon(50% 0, 62% 37%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 37%);
+}
+.royal-brow {
+  position: absolute;
+  top: 6.1%;
+  left: 5.6%;
+  display: flex;
+  gap: 0.65em;
+  align-items: center;
+  color: #ffe5b8;
+  font-weight: 800;
+  letter-spacing: 0.13em;
+  font-size: 0.86em;
+  text-shadow: 0 2px 4px #150510;
+}
+.royal-brow > span {
+  padding: 0.28em 0.9em 0.32em;
+  border-radius: 0.36em;
+  color: #ffe8aa;
+  border: 1px solid #f3b964;
+  background: linear-gradient(120deg, #983241, #611129);
+  box-shadow: inset 0 0 0.3em #dd705089;
+  letter-spacing: 0.11em;
+}
+.royal .event-letter {
+  position: absolute;
+  right: 9%;
+  top: 4.7%;
+  color: #fff1b5;
+  border: 1px solid #f4c581a8;
+  border-radius: 2em;
+  font-size: 0.75em;
+  min-height: 44px;
+  letter-spacing: 0.04em;
+  padding: 0.38em 1em;
+  background: #260924a6;
+  z-index: 4;
+}
+.hero-flight {
+  position: absolute;
+  z-index: 0;
+  left: 44%;
+  top: 2%;
+  bottom: 11%;
+  width: 55%;
+  display: grid;
+  align-items: center;
+  justify-items: center;
+  grid-template: 100% / 100%;
+  pointer-events: none;
+}
+.hero-flight img {
+  display: block;
+  height: 100%;
+  width: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 0.36em 0.22em #1e05299c) drop-shadow(0 0 0.65em #ffc04c58);
+}
+.royal.pose-awm .hero-flight {
+  left: 44%;
+  width: 55%;
+  top: 10%;
+  bottom: 14%;
+}
+.royal-copy {
+  position: absolute;
+  width: 42%;
+  top: 22%;
+  left: 4.25%;
+  text-align: center;
+}
+.king-title {
+  display: block;
+  width: 94%;
+  height: auto;
+  margin: 1.8% auto 0;
+  filter: drop-shadow(0 0.26em 0.3em #1f061d);
+}
+.gilded {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  letter-spacing: 0.19em;
+  font-size: 1.12em;
+  color: var(--gold);
+  text-shadow: 0 2px 3px #19051a;
+  font-weight: 900;
+}
+.gilded::before,
+.gilded::after {
+  content: "";
+  flex: 1;
+  max-width: 3.1em;
+  height: 0.11em;
+  margin: 0 0.66em;
+  background: linear-gradient(90deg, transparent, #ffc760);
+  box-shadow: 5px 0 5px #ed855070;
+}
+.gilded::after {
+  transform: scaleX(-1);
+}
+.royal-saying {
+  margin: 0.58em auto 0;
+  font-size: 0.92em;
+  line-height: 1.5;
+  letter-spacing: 0.055em;
+  color: #fff4e1;
+  text-shadow: 0 2px 0.5em #2e081f;
+}
+.royal-reward {
+  position: absolute;
+  bottom: 7.8%;
+  left: 4.6%;
+  width: 41.3%;
+  text-align: center;
+  z-index: 3;
+}
+.royal-action {
+  gap: 0.26em;
+  font-size: 1.32em;
+  letter-spacing: 0.04em;
+  min-height: clamp(48px, 9.7vh, 82px);
+  min-width: 66%;
+  padding: 0.28em 0.9em 0.33em;
+  border-radius: 1em;
+  border: 2px solid #fff59e;
+  color: #6a220e;
+  background:
+    radial-gradient(ellipse at 50% 95%, #ffdb4d, transparent 68%),
+    linear-gradient(#fff8a3 0%, #ffd657 44%, #ffa120 54%, #ffbc33 90%);
+  box-shadow:
+    inset 0 0 0 2px #c27622,
+    inset 0 0.19em #fffbd7,
+    inset 0 -0.16em #e67b25,
+    0 0 0 2px #652712,
+    0 0.19em #c45414,
+    0 0.25em #733513,
+    0 0.34em 0.86em #2b0c1370;
+  text-shadow: 0 0.06em #fff3a1;
+  font-weight: 1000;
+  transition:
+    transform 0.16s ease,
+    filter 0.16s ease;
+}
+.royal-action b {
+  font-size: 1.43em;
+  line-height: 1;
+  color: #832415;
+  letter-spacing: -0.01em;
+}
+.royal-reward p {
+  font-size: max(12px, 0.8em);
+  color: #fff5dc;
+  text-shadow: 0 2px 4px #240418;
+  margin: 1.14em 0 0;
+}
+.skill-switch {
+  position: absolute;
+  bottom: 5.6%;
+  right: 4%;
+  width: 45%;
+  text-align: center;
+  z-index: 3;
+}
+.skill-switch > div {
+  display: inline-flex;
+  padding: 0.25em;
+  border: 1px solid #bf854f;
+  background: #1f0729ed;
+  border-radius: 3em;
+  box-shadow: 0 0.15em 0.4em #250d29;
+}
+.skill-switch button {
+  font-size: max(13px, 0.86em);
+  padding: 0.68em 1.26em;
+  border-radius: 3em;
+  color: #ffe9b4;
+  min-height: 44px;
+}
+.skill-switch button[aria-pressed="true"] {
+  background: linear-gradient(#ffefae, #f4b34e);
+  color: #521d17;
+  box-shadow: inset 0 1px 0 #fffedb;
+}
+.skill-switch button i {
+  display: block;
+  width: 0.78em;
+  height: 1em;
+  border-radius: 58% 58% 48% 48%;
+  background: radial-gradient(ellipse at 34% 28%, #fffff2, #ffe542 32%, #e7800d 75%);
+  box-shadow: 0 0 0 1px #913907;
+}
+.skill-switch [data-pose="awm"] i {
+  border-radius: 50%;
+  height: 0.78em;
+  background: radial-gradient(circle at 36% 30%, #ffffe4, #ff4545 36%, #920527);
+}
+.skill-switch p {
+  margin: 0.56em 0 0;
+  font-size: max(12px, 0.74em);
+  letter-spacing: 0.05em;
+  color: #fff4dc;
+  text-shadow: 0 2px 3px #150318;
+}
+.crown-burst {
+  position: absolute;
+  top: 8%;
+  left: 5.5%;
+  width: 8%;
+  transform: rotate(-12deg);
+  opacity: 0;
+  pointer-events: none;
+}
+.crown-burst .royal-gem {
+  width: 100%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .rose-light i {
+    animation: royal-firefly 4.5s var(--delay) ease-in-out infinite;
+  }
+  .poster .hero-flight {
+    animation: royal-entrance 0.47s cubic-bezier(0.14, 0.72, 0.23, 1.06) both;
+  }
+  .poster .hero-flight img {
+    animation: royal-breath 4.6s ease-in-out infinite;
+  }
+  .coronated .hero-flight {
+    animation: royal-unlock 1.15s cubic-bezier(0.1, 0.79, 0.28, 1.09) both;
+  }
+  .coronated .crown-burst {
+    animation: royal-crown 1.25s ease both;
+  }
+  .coronated .king-title {
+    animation: royal-sign 0.75s 0.25s both;
+  }
+  .coronated .rose-light i {
+    animation: royal-firefly 2.4s var(--delay) ease-in-out infinite;
+  }
+  @keyframes royal-firefly {
+    0%,
+    100% {
+      opacity: 0.06;
+      translate: 0 12px;
+    }
+    48% {
+      opacity: 1;
+      translate: 3px -8px;
+    }
+    74% {
+      opacity: 0.5;
+      translate: -3px -16px;
+    }
+  }
+  @keyframes royal-entrance {
+    from {
+      opacity: 0.25;
+      transform: translate(5%, -4%) scale(0.92);
+    }
+  }
+  @keyframes royal-breath {
+    50% {
+      transform: translateY(-1%);
+    }
+  }
+  @keyframes royal-unlock {
+    0% {
+      transform: scale(0.72);
+      filter: brightness(3);
+      opacity: 0.18;
+    }
+    46% {
+      transform: scale(1.03);
+      filter: brightness(1.4);
+    }
+    100% {
+      filter: brightness(1);
+    }
+  }
+  @keyframes royal-crown {
+    0% {
+      opacity: 0;
+      transform: translateY(-140%) scale(1.4);
+    }
+    40% {
+      opacity: 1;
+    }
+    76% {
+      opacity: 1;
+      transform: translateY(60%) rotate(-12deg);
+    }
+    100% {
+      opacity: 0;
+      transform: translateY(90%) scale(0.38);
+    }
+  }
+  @keyframes royal-sign {
+    from {
+      opacity: 0.5;
+      filter: brightness(2);
+      transform: translateY(5%) scale(0.92);
+    }
+  }
+}
+
+.royal.bulletin {
+  background-position: 69% 50%;
+}
+.royal.bulletin .hero-flight {
+  left: 51%;
+  width: 48%;
+  bottom: 6%;
+}
+.letter {
+  z-index: 1;
+  position: absolute;
+  top: 16%;
+  left: 4.2%;
+  width: 47%;
+  bottom: 5%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 0.52em;
+  padding: 1.14em;
+  background: linear-gradient(147deg, #330c2aeb, #160921d9);
+  border: 1px solid #eab36891;
+  border-radius: 1.1em;
+}
+.letter-seal {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  color: #ffc75f;
+  letter-spacing: 0.15em;
+  font-size: 0.85em;
+}
+.letter h3,
+.royal-prompt h3 {
+  font-size: 1.96em;
+  margin: 0;
+  line-height: 1.25;
+  letter-spacing: 0.09em;
+  color: #ffdd87;
+  text-shadow: 0 2px #572615;
+}
+.letter-text {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #d09c65 #250c28;
+  text-align: left;
+  font-size: max(14px, 0.82em);
+  padding: 0 0.65em;
+  line-height: 1.74;
+  font-weight: 500;
+}
+.letter-text h4 {
+  margin: 0.6em 0;
+  color: #ffd77d;
+  font-size: 1.12em;
+}
+.letter-text b {
+  color: #ffd984;
+}
+.letter-text p {
+  margin: 0.48em 0;
+}
+.letter-text blockquote {
+  margin: 0.66em 0;
+  font-size: 1.1em;
+  color: #ffda83;
+  text-align: center;
+  font-weight: 900;
+}
+.letter .royal-action {
+  font-size: 1.04em;
+  min-width: 60%;
+  min-height: 45px;
+  margin-bottom: 0.24em;
+}
+.royal.charge-prompt {
+  width: min(490px, 92vw);
+  height: auto;
+  aspect-ratio: auto;
+  text-align: center;
+  max-height: 95dvh;
+  background-position: 39% 50%;
+}
+.charge-prompt::before {
+  background: #2b0729cc;
+}
+.royal-prompt {
+  position: relative;
+  z-index: 3;
+  max-height: 92dvh;
+  overflow: auto;
+  padding: 1.65em 1.5em 1.3em;
+  font-size: clamp(14px, 1.45vw, 19px);
+  scrollbar-width: thin;
+}
+.royal-prompt .royal-gem {
+  width: 4.5em;
+}
+.royal-prompt h3 {
+  font-size: 1.43em;
+  letter-spacing: 0.03em;
+  margin: 0.5em 0;
+}
+.royal-prompt p {
+  margin: 0.35em 0;
+  font-size: 1em;
+  line-height: 1.5;
+}
+.royal-prompt .gift-name {
+  font-size: 1.15em;
+  color: #ffd77d;
+}
+.royal-prompt .simulation {
+  margin: 1.1em auto;
+  color: #f7e9e5;
+  font-size: 0.89em;
+}
+.royal-answers {
+  display: flex;
+  gap: 1em;
+  justify-content: center;
+  align-items: center;
+  margin: 0.92em 0 0.72em;
+}
+.royal-answers button {
+  min-height: 46px;
+  min-width: 38%;
+  font-size: 1.06em;
+}
+.royal-back {
+  border: 2px solid #c38c67;
+  border-radius: 1.06em;
+  background: #40182f;
+}
+.royal-prompt small {
+  color: #ffeda0;
+}
+@media (min-aspect-ratio: 10 / 11) and (max-height: 530px),
+  (min-aspect-ratio: 10 / 11) and (max-width: 760px) {
+  .royal {
+    width: min(96vw, 159dvh);
+    font-size: clamp(12px, 3.2dvh, 16px);
+    max-height: 96dvh;
+  }
+  .royal-brow {
+    font-size: max(11px, 0.8em);
+    top: 7%;
+    left: 4.5%;
+    letter-spacing: 0.04em;
+  }
+  .royal .event-letter {
+    right: auto;
+    left: 39%;
+    top: 3%;
+    font-size: 12px;
+    min-height: 44px;
+  }
+  .royal .event-letter .icon {
+    display: none;
+  }
+  .royal-copy {
+    top: 21.5%;
+  }
+  .gilded {
+    font-size: 1.05em;
+  }
+  .king-title {
+    width: 87%;
+    margin: 0 auto;
+  }
+  .royal-saying {
+    font-size: 0.9em;
+    margin: 0.12em 0;
+  }
+  .royal-action {
+    font-size: 1.08em;
+    min-height: 44px;
+    padding: 0.24em 0.9em;
+  }
+  .royal-reward {
+    bottom: 6.2%;
+  }
+  .royal-reward p {
+    margin-top: 0.82em;
+    font-size: 11px;
+  }
+  .skill-switch {
+    bottom: 6%;
+    width: 48%;
+    right: 3%;
+  }
+  .skill-switch button {
+    padding: 0.56em 0.73em;
+    font-size: 12px;
+  }
+  .skill-switch p {
+    font-size: 11px;
+    margin-top: 0.23em;
+    letter-spacing: 0;
+  }
+  .letter {
+    top: 18%;
+    width: 53%;
+    padding: 0.7em;
+    gap: 0.3em;
+  }
+  .letter h3 {
+    font-size: 1.38em;
+  }
+  .letter-seal,
+  .royal-prompt .royal-gem {
+    display: none;
+  }
+  .letter-text {
+    font-size: 13px;
+    line-height: 1.5;
+  }
+  .royal-prompt {
+    padding: 1em 1.2em;
+  }
+  .royal-prompt h3 {
+    margin: 0.5em 0 1em;
+  }
+}
+@media (max-aspect-ratio: 10 / 11) {
+  .royal:not(.charge-prompt) {
+    width: min(94vw, 69dvh, 670px);
+    height: min(91dvh, 990px);
+    aspect-ratio: auto;
+    font-size: clamp(13px, min(3.7vw, 2.04vh), 21px);
+    background-position: 73% 45%;
+  }
+  .royal:not(.charge-prompt)::before {
+    background: linear-gradient(0deg, #21061cec 3%, #2e0d2b73 38%, transparent 51%, #22051ab8 96%);
+  }
+  .royal-brow {
+    top: 4%;
+    left: 6%;
+    letter-spacing: 0.045em;
+    font-size: 0.86em;
+  }
+  .royal-brow > span {
+    letter-spacing: 0.04em;
+    padding: 0.3em 0.52em;
+  }
+  .royal .event-letter {
+    top: calc(4% - 10px);
+    right: max(17%, 58px);
+    min-height: 44px;
+    padding: 0.2em 0.57em;
+    font-size: max(11px, 0.8em);
+  }
+  .royal-copy {
+    top: 10.4%;
+    left: 8%;
+    width: 84%;
+  }
+  .king-title {
+    width: min(84%, 34dvh);
+    margin: 0 auto;
+  }
+  .royal-saying {
+    display: none;
+  }
+  .gilded {
+    font-size: 1.03em;
+  }
+  .hero-flight {
+    top: 29%;
+    bottom: 27.8%;
+    width: 98%;
+    left: 1%;
+  }
+  .royal.pose-awm .hero-flight {
+    top: 28%;
+    bottom: 27%;
+    width: 98%;
+    left: 1%;
+  }
+  .royal-reward {
+    bottom: 4.6%;
+    left: 4%;
+    width: 92%;
+  }
+  .royal-action {
+    min-height: clamp(48px, 7dvh, 70px);
+  }
+  .skill-switch {
+    bottom: 20.3%;
+    width: 100%;
+    right: 0;
+  }
+  .skill-switch button {
+    padding: 0.55em 1.4em;
+    font-size: 1em;
+  }
+  .skill-switch p {
+    font-size: max(12px, 0.83em);
+  }
+  .royal.bulletin .hero-flight {
+    top: 7%;
+    width: 95%;
+    left: 2%;
+    bottom: 58%;
+  }
+  .letter {
+    left: 4%;
+    top: 37%;
+    bottom: 3%;
+    width: 92%;
+    padding: 1em 0.61em 0.83em;
+    gap: 0.42em;
+  }
+  .letter-seal {
+    display: none;
+  }
+  .letter-text {
+    font-size: 14px;
+    line-height: 1.55;
+  }
+  .royal-prompt .royal-action {
+    min-height: 46px;
+  }
+}
+@media (max-aspect-ratio: 10 / 11) and (max-height: 680px) {
+  .royal-brow {
+    top: 5%;
+    left: 5%;
+  }
+  .royal .event-letter {
+    top: 3%;
+    right: 60px;
+  }
+  .royal-copy {
+    top: 12.8%;
+  }
+  .king-title {
+    width: min(75%, 33dvh);
+  }
+  .royal .hero-flight,
+  .royal.pose-awm .hero-flight {
+    top: 33%;
+    bottom: 33%;
+  }
+  .skill-switch {
+    bottom: 21.4%;
+  }
+  .skill-switch p {
+    margin: 0.22em 0 0;
+  }
+  .royal-reward {
+    bottom: 4.5%;
+  }
+  .royal-reward p {
+    margin-top: 0.98em;
+  }
+  .royal.bulletin .hero-flight {
+    top: 8%;
+    bottom: 56%;
+  }
+}
+@media (max-width: 480px) and (max-height: 480px) {
+  .royal:not(.charge-prompt) {
+    width: 96vw;
+    height: 94dvh;
+  }
+  .royal .event-letter {
+    display: none;
+  }
+  .royal-saying {
+    display: none;
+  }
+  .royal-brow {
+    left: 5.5%;
+  }
+  .gilded {
+    font-size: 11px;
+    letter-spacing: 0;
+  }
+  .royal-copy {
+    left: 4%;
+    width: 46%;
+    top: 24%;
+  }
+  .royal .hero-flight,
+  .royal.pose-awm .hero-flight {
+    top: 14%;
+    bottom: 25%;
+    left: 47%;
+    width: 53%;
+  }
+  .royal-reward {
+    left: 2%;
+    width: 45%;
+    bottom: 7%;
+  }
+  .royal-reward button {
+    font-size: 12px;
+  }
+  .skill-switch > div {
+    padding: 0.12em;
+  }
+  .skill-switch button {
+    padding: 0.36em 0.45em;
+    font-size: 11px;
+  }
+  .skill-switch button i,
+  .skill-switch p {
+    display: none;
+  }
+  .royal.bulletin .hero-flight {
+    display: none;
+  }
+  .letter {
+    width: 91%;
+    top: 21%;
+  }
+}

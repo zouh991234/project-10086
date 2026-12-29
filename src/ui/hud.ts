@@ -1,5 +1,6 @@
 import { medalStatus } from '../achievements'
 import { lightTargets } from '../core/abilities'
+import type { HeroId } from '../core/hero'
 import { ENEMIES, TOWERS } from '../core/content'
 import { type Combat, HZ, isBoss, LIGHT } from '../core/types'
 import { towerArt } from '../rendering/atlas'
@@ -36,10 +37,13 @@ const element = (name: Field) => document.getElementById(name) as HTMLElement
 const upgradeArrow =
   '<svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 27"><path d="M5 2L18 7L31 2Q36 2 33 8L21 23Q18 27 15 23L3 8Q0 2 5 2" fill="#ffcd30" stroke="#794211" stroke-width="2.2"/><path d="M6 6L18 11L30 6" stroke="#fffaab" stroke-linecap="round" stroke-width="3" fill="none"/></svg>'
 
-export function hud(levelName: string, night = false) {
+export function hud(levelName: string, night = false, leader: HeroId = 'guo') {
   return `<div class="hud enter">
     <div class="resource-bar">
-      <div class="resource life" aria-label="星灯生命">${pic('heart')}<strong id="life"></strong></div>
+      <button class="resource life" id="hero-skill" data-act="hero" data-hero="${leader}" aria-keyshortcuts="J">
+        <span class="skill-portrait">${pic(leader, 'guard-face', true)}<b id="skill-charge"></b></span>
+        <span class="lamp-count">${pic('heart')}<strong id="life"></strong></span>
+      </button>
       <div class="resource cash" aria-label="金币">${pic('coin')}<strong id="cash"></strong></div>
       <button id="crystal-goal" class="resource" data-act="locate" title="清光蜜晶，通关多一星">
         ${pic(night ? 'moonCrystal' : 'crystal')}<strong id="crystal-count"></strong>${pic('star', 'bonus-star')}

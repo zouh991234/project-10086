@@ -1,11 +1,11 @@
 import { frames, type SpriteId } from '../rendering/atlas'
 
 /** 和战场共用同一张透明图集。按原始裁片比例放入正方形按钮。 */
-export function pic(id: SpriteId, extra = '') {
+export function pic(id: SpriteId, extra = '', thumbnail = false) {
   const [sheet, x, y, w, h] = frames[id]
   const edge = Math.max(w, h)
   const size = 1254
-  const style = `width:${(100 * w) / edge}%;height:${(100 * h) / edge}%;background-image:url("./art/${sheet}.webp");background-size:${(100 * size) / w}% ${(100 * size) / h}%;background-position:${(100 * x) / (size - w)}% ${(100 * y) / (size - h)}%`
+  const style = `width:${(100 * w) / edge}%;height:${(100 * h) / edge}%;background-image:url("./art/${thumbnail ? 'thumbs/' : ''}${sheet}.webp");background-size:${(100 * size) / w}% ${(100 * size) / h}%;background-position:${(100 * x) / (size - w)}% ${(100 * y) / (size - h)}%`
   return `<span class="pic ${extra}" aria-hidden="true"><i style='${style}'></i></span>`
 }
 

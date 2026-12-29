@@ -1,0 +1,75 @@
+import { cardStatus, type Collection, hasHero, nobleLevel } from '../camp/collection'
+import { HERO_NAMES, HEROES } from '../camp/heroes'
+import { LEVELS } from '../core/content'
+import { HERO_IDS, HERO_SKILLS, type HeroId } from '../core/hero'
+import { icon, pic } from './icons'
+
+export const crown = `<svg class="royal-gem" viewBox="0 0 88 75" aria-hidden="true">
+  <g stroke="#632812" stroke-width="4" stroke-linejoin="round">
+    <path d="M7 20 28 35 44 8 60 35 81 20 70 61Q44 73 18 61Z" fill="#ffb02a"/>
+    <path d="M18 55Q44 62 70 55L68 66Q44 73 20 66Z" fill="#f58912"/>
+    <g fill="#ffe775"><circle cx="8" cy="19" r="6"/><circle cx="44" cy="9" r="6"/><circle cx="80" cy="19" r="6"/></g>
+  </g>
+  <path fill="#ffea71" d="M8 21 28 35 44 11 60 35 79 21 73 44 57 52 32 52 14 44Z"/>
+  <path d="M18 50Q44 59 70 50" stroke="#fff9a8" stroke-width="4" fill="none"/>
+  <path d="M43 22 50 33 61 36 53 45 53 55 43 51 32 55 33 45 25 36 37 33Z" stroke="#8b3517" stroke-width="3.2" fill="#d73343" stroke-linejoin="round"/>
+  <path d="M43 26 43 41 31 38 39 35Z" fill="#ffe5da"/>
+  <path d="M43 41 51 46 52 52 43 48Z" fill="#ff8279"/>
+</svg>`
+
+export function squadDoors(s: Collection) {
+  const card = cardStatus(s, Date.now())
+  return `<nav class="squad-doors" aria-label="小队与活动">
+    <button class="door-leader" data-act="heroes" data-hero="${s.hero}" aria-label="英雄，当前出战${HERO_NAMES[s.hero]}">
+      ${pic(s.hero, '', true)}<span>英雄</span>
+    </button>
+    <button class="door-noble" data-act="nobles" aria-label="贵族 V${nobleLevel(s)}">
+      ${crown}<span>贵族</span>${card.available ? '<i class="unread"></i>' : ''}
+    </button>
+    <button class="door-festival" data-act="festival" aria-label="首期超级活动，魔王郭，${s.firstGift ? '已加入小队' : '模拟首充 6 元，不扣款'}">
+      ${pic('king', '', true)}<span><b>魔王郭</b><small>${s.firstGift ? '星冠降临' : '模拟首充 6 元'}</small></span>
+    </button>
+  </nav>`
+}
+
+export function bulletinButton(s: Collection) {
+  return `<button class="medallion bulletin-button" data-act="bulletin" aria-label="活动公告${s.noticeRead ? '' : '，未读'}">
+    <svg viewBox="0 0 40 36" aria-hidden="true"><g stroke="#6e341a" stroke-width="2.6" stroke-linejoin="round">
+      <rect x="3" y="6" width="34" height="25" rx="4" fill="#fff1bc"/>
+      <path fill="#ffce72" d="m4 29 16-12 16 12Z"/><path fill="#fffadf" d="M3 9Q5 5 8 6H32Q35 6 37 9L20 22Z"/>
+      <circle cx="20" cy="21" r="6.3" fill="#eb5735"/></g><path fill="#ffdc58" d="M20 16 21.6 19 25 19.6 22.3 22 23 25.5 20 23.8 17 25.5 17.7 22 15 19.6 18.4 19Z"/></svg>
+    <span>公告</span>${s.noticeRead ? '' : '<i class="unread"></i>'}
+  </button>`
+}
+
+export const closePanel = `<button type="button" class="close squad-close" data-act="close" aria-label="关闭">${icon('close')}</button>`
+
+export function heroes(s: Collection, chosen: HeroId, result = '') {
+  const selected = s.hero === chosen
+  const locked = !hasHero(s, chosen)
+  const detail = HEROES[chosen]
+  return `<section class="squad-shell roster" data-hero="${chosen}">
+    <header><h2 id="panel-title">守灯英雄</h2>${closePanel}</header>
+    <div class="roster-body">
+      <div class="roster-art">${pic(chosen, 'standee')}<strong>${HERO_NAMES[chosen]}</strong></div>
+      <div class="dossier" tabindex="0">
+        <div class="hero-tag">${detail.title}</div>
+        <h3>${HERO_NAMES[chosen]}</h3><q>${detail.line}</q>
+        ${detail.skills.map((id) => `<article><b>${HERO_SKILLS[id].name}</b><p>${HERO_SKILLS[id].description}</p></article>`).join('')}
+        <p class="skill-use">战斗时点左上头像或按 J 出招，冷却 24 秒。${chosen === 'king' ? '两式交替。' : ''}出招后本局不计炫彩。</p>
+        <p class="guard-progress">${locked ? '星冠降临 · 模拟首充 6 元招募' : `守过 ${s.wins[chosen].length} / ${LEVELS.length} 关 · 新关首次守住得 1 星露`}</p>
+      </div>
+    </div>
+    <footer class="roster-choices">
+      ${HERO_IDS.map(
+        (
+          id,
+        ) => `<button class="pick-leader" data-act="leader-pick" data-hero="${id}" aria-pressed="${id === chosen}" aria-label="${HERO_NAMES[id]}${id === s.hero ? '，出战中' : !hasHero(s, id) ? '，未招募' : ''}">
+        ${pic(id, '', true)}${id === s.hero ? icon('check') : !hasHero(s, id) ? icon('lock') : ''}
+        <span>${HERO_NAMES[id]}</span></button>`,
+      ).join('')}
+      <button class="squad-primary" data-act="${locked ? 'festival' : 'leader-equip'}" ${selected ? 'disabled' : ''}>${locked ? '看首礼' : selected ? '出战中' : '出战'}</button>
+    </footer>
+    <div class="squad-note" role="status">${result || '小队按玩家分开记录 · 仅限当前设备'}</div>
+  </section>`
+}
