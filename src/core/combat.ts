@@ -1,6 +1,6 @@
 import { TOWERS } from './content'
 import { distance } from './path'
-import { type Crystal, type Enemy, HZ, type Shot, type Target, type Tower } from './types'
+import { type Crystal, type Enemy, HZ, type Point, type Shot, type Target, type Tower } from './types'
 
 export type Unit = Enemy | Crystal
 
@@ -9,17 +9,67 @@ export function targetOf(unit: Unit): Target {
 }
 
 export function inRange(tower: Tower, target: Unit): boolean {
-  return distance(tower, target) <= TOWERS[tower.kind].ranks[tower.grade - 1].range
+  return tower.kind !== 'fan' && distance(tower, target) <= TOWERS[tower.kind].ranks[tower.grade - 1].range
 }
 
-/** 有指定目标也只让打得到的塔转火。敌人始终按出场顺序排列，等距时保留先到者。 */
+/** 蜜蜡炉优先灼烧未着火的高血量敌人，其他塔优先拦前排。 */
 export function selectTarget(tower: Tower, enemies: Enemy[], focus?: Unit): Unit | undefined {
   if (focus && inRange(tower, focus)) return focus
   let first: Enemy | undefined
   for (const enemy of enemies) {
-    if ((!first || enemy.remaining < first.remaining) && inRange(tower, enemy)) first = enemy
+    if (enemy.hp <= 0 || !inRange(tower, enemy)) continue
+    // 敌人始终按出场顺序排列，等距时保留先到者。
+    if (!first) first = enemy
+    else if (tower.kind === 'wax' && Boolean(enemy.burn) !== Boolean(first.burn)) {
+      if (!enemy.burn) first = enemy
+    } else if (tower.kind === 'wax' && enemy.hp !== first.hp) {
+      if (enemy.hp > first.hp) first = enemy
+    } else if (enemy.remaining < first.remaining) first = enemy
   }
   return first
+}
+
+/** 从命中处依次跳到最近的活敌人，每名敌人至多受击一次。 */
+export function chainTargets(target: Enemy, enemies: Enemy[], count: number, range: number) {
+  const hits = [target]
+  while (hits.length < count) {
+    const last = hits[hits.length - 1]
+    let nearest: Enemy | undefined
+    let shortest = Infinity
+    for (const enemy of enemies) {
+      if (enemy.hp <= 0 || hits.includes(enemy)) continue
+      const gap = distance(last, enemy)
+      if (gap <= range && gap < shortest) {
+        nearest = enemy
+        shortest = gap
+      }
+    }
+    if (!nearest) break
+    hits.push(nearest)
+  }
+  return hits
+}
+
+/** 在发射点到目标的射线上穿透，保证命中锁定目标，其他名额按沿途顺序分配。 */
+export function pierceTargets(from: Point, target: Enemy, enemies: Enemy[], count: number, range: number) {
+  const length = distance(from, target)
+  if (!length) return [target]
+  const dx = (target.x - from.x) / length
+  const dy = (target.y - from.y) / length
+  const line = [{ enemy: target, along: length }]
+  for (const enemy of enemies) {
+    if (enemy === target || enemy.hp <= 0) continue
+    const x = enemy.x - from.x
+    const y = enemy.y - from.y
+    const along = x * dx + y * dy
+    if (along >= 0 && along <= length + range && Math.abs(x * dy - y * dx) <= 28) {
+      line.push({ enemy, along })
+    }
+  }
+  line.sort((a, b) => a.along - b.along || a.enemy.id - b.enemy.id)
+  const hits = line.slice(0, count).map((hit) => hit.enemy)
+  if (!hits.includes(target)) hits[count - 1] = target
+  return hits
 }
 
 /** 返回本步能否命中。余弹只认发射时的目标，移动中不重新选敌。 */

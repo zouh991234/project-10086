@@ -1,9 +1,26 @@
 import { ENEMIES, TOWERS } from './content'
 import { distance } from './path'
-import { type EnemyKind, type Level, type Point, type TowerKind, type TowerSpec, WORLD } from './types'
+import {
+  ENEMY_IDS as enemyIds,
+  type Level,
+  type Point,
+  TOWER_IDS as towerIds,
+  type TowerKind,
+  type TowerSpec,
+  WORLD,
+} from './types'
 
-const towerIds = ['pod', 'nut', 'bell'] satisfies TowerKind[]
-const enemyIds = ['puff', 'fox', 'turtle', 'crown'] satisfies EnemyKind[]
+const abilities = new Map([
+  ['quill', 'pierce'],
+  ['volt', 'chain'],
+  ['wax', 'burn'],
+  ['prism', 'relay'],
+])
+const traits = new Map([
+  ['snail', 'armor'],
+  ['medic', 'heal'],
+  ['crab', 'shield'],
+])
 const identifier = /^[a-zA-Z0-9][a-zA-Z0-9_-]*$/
 
 function object(value: unknown): value is Record<string, unknown> {
@@ -57,7 +74,7 @@ class Checks {
 
   roster(value: unknown, type: 'towers' | 'enemies') {
     if (!this.requireObject(value, type)) return
-    const ids: string[] = type === 'towers' ? towerIds : enemyIds
+    const ids: readonly string[] = type === 'towers' ? towerIds : enemyIds
     for (const id of Object.keys(value)) {
       if (!ids.includes(id)) this.errors.push(`${type}.${id} 类型未登记`)
     }
@@ -75,6 +92,8 @@ class Checks {
         this.count(spec.hp, `${key}.hp`)
         this.count(spec.gold, `${key}.gold`, 0)
         this.count(spec.leak, `${key}.leak`)
+        const trait = traits.get(id)
+        if (trait) this.count(spec[trait], `${key}.${trait}`)
         if (!positive(spec.size)) this.errors.push(`${key}.size 需要正数`)
         continue
       }
@@ -84,7 +103,14 @@ class Checks {
       ranks.forEach((rank, i) => {
         const at = `${key}.ranks[${i}]`
         if (!this.requireObject(rank, at)) return
-        for (const field of ['cost', 'damage', 'interval']) this.count(rank[field], `${at}.${field}`)
+        for (const field of ['cost', 'interval']) this.count(rank[field], `${at}.${field}`)
+        if (id === 'fan') {
+          if (rank.damage !== 0) this.errors.push(`${at}.damage 辅助塔不能直接攻击`)
+          if (!positive(rank.boost) || rank.boost > 1)
+            this.errors.push(`${at}.boost 需要正的加速比例，上限为 1`)
+        } else this.count(rank.damage, `${at}.damage`)
+        const ability = abilities.get(id)
+        if (ability) this.count(rank[ability], `${at}.${ability}`)
         if (!positive(rank.range)) this.errors.push(`${at}.range 需要正数`)
         if (rank.radius !== 0 && !positive(rank.radius)) this.errors.push(`${at}.radius 需要非负数`)
         if (rank.slow !== 0 && (!positive(rank.slow) || rank.slow >= 1)) {
@@ -125,6 +151,9 @@ class Checks {
     if (!positive(value.hpScale)) this.errors.push(`${key}.hpScale 需要正数`)
 
     const available = this.list(value.available, `${key}.available`)
+    if (available.length > 3) this.errors.push(`${key}.available 战斗面板最多放三种塔`)
+    if (available.length === 1 && available[0] === 'fan')
+      this.errors.push(`${key}.available 至少配置一种能攻击的塔`)
     available.forEach((id, i) => {
       if (!towerIds.some((kind) => kind === id)) this.errors.push(`${key}.available[${i}] 未知塔种`)
       else if (available.indexOf(id) !== i) this.errors.push(`${key}.available[${i}] 重复解锁 ${id}`)
@@ -184,7 +213,7 @@ class Checks {
 
   layout(level: Level, key: string, towers: Record<TowerKind, TowerSpec>) {
     const { sites, paths } = level
-    const ranks = level.available.map((kind) => towers[kind].ranks)
+    const ranks = level.available.filter((kind) => kind !== 'fan').map((kind) => towers[kind].ranks)
     const maxRange = Math.max(...ranks.flatMap((grades) => grades.map((rank) => rank.range)))
     let initialRange = 0
     for (const grades of ranks) {

@@ -3,8 +3,27 @@ export const WORLD = { width: 1672, height: 941 } as const
 export const LIGHT = { reach: 410, ticks: 6 * HZ, limit: 3 } as const
 
 export type Point = { x: number; y: number }
-export type TowerKind = 'pod' | 'nut' | 'bell'
-export type EnemyKind = 'puff' | 'fox' | 'turtle' | 'crown'
+export const TOWER_IDS = ['pod', 'nut', 'bell', 'quill', 'volt', 'wax', 'fan', 'prism'] as const
+export const ENEMY_IDS = [
+  'puff',
+  'fox',
+  'turtle',
+  'crown',
+  'snail',
+  'seed',
+  'spore',
+  'bud',
+  'medic',
+  'crab',
+  'mole',
+  'moth',
+] as const
+export type TowerKind = (typeof TOWER_IDS)[number]
+export type EnemyKind = (typeof ENEMY_IDS)[number]
+
+export function isBoss(kind: EnemyKind) {
+  return kind === 'crown' || kind === 'moth'
+}
 export type Grade = 1 | 2 | 3
 export type Phase = 'ready' | 'active' | 'break' | 'won' | 'lost'
 export interface Rank {
@@ -14,6 +33,11 @@ export interface Rank {
   interval: number
   radius: number
   slow: number
+  pierce?: number
+  chain?: number
+  burn?: number
+  boost?: number
+  relay?: number
 }
 export interface TowerSpec {
   name: string
@@ -29,6 +53,9 @@ export interface EnemySpec {
   gold: number
   leak: number
   size: number
+  armor?: number
+  shield?: number
+  heal?: number
 }
 export interface Group {
   kind: EnemyKind
@@ -82,6 +109,11 @@ export interface Enemy extends Point {
   slow: number
   slowUntil: number
   enraged: boolean
+  shield?: number
+  burn?: number
+  burnNext?: number
+  burnUntil?: number
+  dashUntil?: number
   hitAt: number
   born: number
 }
@@ -122,8 +154,16 @@ export type EffectKind =
   | 'won'
   | 'lost'
   | 'boss'
+  | 'arc'
+  | 'heal'
+  | 'split'
+  | 'shield'
+  | 'dash'
+  | 'burn'
+  | 'relay'
 export interface BattleEvent extends Point {
   type: EffectKind
+  from?: Point
   tower?: TowerKind
   enemy?: EnemyKind
   amount?: number

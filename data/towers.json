@@ -91,5 +91,175 @@
         "slow": 0.48
       }
     ]
+  },
+  "quill": {
+    "name": "棘羽矢",
+    "role": "直线穿透",
+    "speed": 1120,
+    "ranks": [
+      {
+        "cost": 120,
+        "damage": 30,
+        "range": 280,
+        "interval": 29,
+        "radius": 0,
+        "slow": 0,
+        "pierce": 3
+      },
+      {
+        "cost": 105,
+        "damage": 47,
+        "range": 300,
+        "interval": 26,
+        "radius": 0,
+        "slow": 0,
+        "pierce": 4
+      },
+      {
+        "cost": 155,
+        "damage": 70,
+        "range": 320,
+        "interval": 23,
+        "radius": 0,
+        "slow": 0,
+        "pierce": 5
+      }
+    ]
+  },
+  "volt": {
+    "name": "电萤枝",
+    "role": "连锁跳电",
+    "speed": 1390,
+    "ranks": [
+      {
+        "cost": 150,
+        "damage": 32,
+        "range": 214,
+        "interval": 26,
+        "radius": 0,
+        "slow": 0,
+        "chain": 3
+      },
+      {
+        "cost": 120,
+        "damage": 50,
+        "range": 228,
+        "interval": 24,
+        "radius": 0,
+        "slow": 0,
+        "chain": 4
+      },
+      {
+        "cost": 185,
+        "damage": 75,
+        "range": 242,
+        "interval": 22,
+        "radius": 0,
+        "slow": 0,
+        "chain": 5
+      }
+    ]
+  },
+  "wax": {
+    "name": "蜜蜡炉",
+    "role": "持续灼烧",
+    "speed": 660,
+    "ranks": [
+      {
+        "cost": 125,
+        "damage": 12,
+        "range": 230,
+        "interval": 24,
+        "radius": 0,
+        "slow": 0,
+        "burn": 15
+      },
+      {
+        "cost": 105,
+        "damage": 18,
+        "range": 246,
+        "interval": 23,
+        "radius": 0,
+        "slow": 0,
+        "burn": 26
+      },
+      {
+        "cost": 165,
+        "damage": 28,
+        "range": 260,
+        "interval": 21,
+        "radius": 0,
+        "slow": 0,
+        "burn": 40
+      }
+    ]
+  },
+  "fan": {
+    "name": "风车苔",
+    "role": "邻塔加速",
+    "speed": 1,
+    "ranks": [
+      {
+        "cost": 140,
+        "damage": 0,
+        "range": 210,
+        "interval": 30,
+        "radius": 0,
+        "slow": 0,
+        "boost": 0.12
+      },
+      {
+        "cost": 115,
+        "damage": 0,
+        "range": 235,
+        "interval": 30,
+        "radius": 0,
+        "slow": 0,
+        "boost": 0.18
+      },
+      {
+        "cost": 170,
+        "damage": 0,
+        "range": 260,
+        "interval": 30,
+        "radius": 0,
+        "slow": 0,
+        "boost": 0.25
+      }
+    ]
+  },
+  "prism": {
+    "name": "逐光盏",
+    "role": "余光接力",
+    "speed": 1620,
+    "ranks": [
+      {
+        "cost": 155,
+        "damage": 21,
+        "range": 224,
+        "interval": 23,
+        "radius": 0,
+        "slow": 0,
+        "relay": 60
+      },
+      {
+        "cost": 135,
+        "damage": 32,
+        "range": 242,
+        "interval": 21,
+        "radius": 0,
+        "slow": 0,
+        "relay": 90
+      },
+      {
+        "cost": 175,
+        "damage": 49,
+        "range": 260,
+        "interval": 19,
+        "radius": 0,
+        "slow": 0,
+        "relay": 120
+      }
+    ]
   }
 }

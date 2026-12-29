@@ -1,4 +1,13 @@
-import { advanceShot, inRange, selectTarget, targetOf, type Unit } from './combat'
+import { enemySkills, fanBoost, lightTargets } from './abilities'
+import {
+  advanceShot,
+  chainTargets,
+  inRange,
+  pierceTargets,
+  selectTarget,
+  targetOf,
+  type Unit,
+} from './combat'
 import { ENEMIES, TOWERS } from './content'
 import { distance, Path } from './path'
 import {
@@ -9,11 +18,11 @@ import {
   type Command,
   type Crystal,
   type Enemy,
+  type EnemyKind,
   type Grade,
   type Group,
   HZ,
   type Level,
-  LIGHT,
   type Phase,
   type Rank,
   type RecordEntry,
@@ -84,13 +93,7 @@ export class Battle implements Combat {
   }
 
   links(site: number): number[] {
-    const origin = this.towers.find((tower) => tower.site === site)
-    if (!origin) return []
-    const nearby = this.towers
-      .filter((tower) => tower !== origin && distance(tower, origin) <= LIGHT.reach)
-      .sort((a, b) => distance(a, origin) - distance(b, origin) || a.site - b.site)
-      .slice(0, LIGHT.limit - 1)
-    return [site, ...nearby.map((tower) => tower.site)]
+    return lightTargets(this.towers, site, this.tick).map(({ tower }) => tower.site)
   }
 
   refund(site: number): number {
@@ -188,15 +191,27 @@ export class Battle implements Combat {
           this.towers.splice(this.towers.indexOf(tower), 1)
           this.events.push({ type: 'sell', x, y, site, tower: kind, amount })
         } else {
+          if (kind === 'fan') return '风车苔常驻加速，请点亮攻击塔'
           if (!this.sparks) return '打碎蜜晶可获得萤火'
-          const sites = this.links(site)
-          const targets = this.towers.filter((ally) => sites.includes(ally.site))
-          const until = this.tick + LIGHT.ticks
-          if (targets.every((ally) => ally.litUntil >= until)) return '这些塔已经点亮了'
+          const targets = lightTargets(this.towers, site, this.tick)
+          if (targets.every(({ tower, until }) => tower.litUntil >= until)) return '这些塔已经点亮了'
           this.sparks--
           this.stats.lights++
-          for (const ally of targets) ally.litUntil = until
-          this.events.push({ type: 'light', x, y, site, tower: kind, amount: sites.length })
+          this.events.push({ type: 'light', x, y, site, tower: kind, amount: targets.length })
+          for (const { tower: ally, until, from } of targets) {
+            ally.litUntil = Math.max(ally.litUntil, until)
+            if (from) {
+              this.events.push({
+                type: 'relay',
+                from: { x: from.x, y: from.y },
+                x: ally.x,
+                y: ally.y,
+                site: ally.site,
+                tower: from.kind,
+                amount: until - this.tick,
+              })
+            }
+          }
         }
       }
     }
@@ -237,26 +252,38 @@ export class Battle implements Combat {
     const elapsed = this.tick - this.waveStart
     while (this.nextSpawn < this.schedule.length && this.schedule[this.nextSpawn].at <= elapsed) {
       const { path, kind } = this.schedule[this.nextSpawn++]
-      const { x, y } = this.level.paths[path][0]
-      const hp = Math.max(1, Math.round(ENEMIES[kind].hp * this.level.hpScale))
-      this.enemies.push({
-        id: this.nextId++,
-        kind,
-        x,
-        y,
-        path,
-        distance: 0,
-        remaining: this.paths[path].length,
-        hp,
-        maxHp: hp,
-        slow: 0,
-        slowUntil: 0,
-        enraged: false,
-        hitAt: -HZ,
-        born: this.tick,
-      })
-      if (kind === 'crown') this.events.push({ type: 'boss', x, y, enemy: kind })
+      this.spawn(kind, path, 0)
     }
+  }
+
+  private spawn(kind: EnemyKind, path: number, travelled: number) {
+    const { x, y } = this.paths[path].at(travelled)
+    const { hp: baseHp, shield } = ENEMIES[kind]
+    const hp = Math.max(1, Math.round(baseHp * this.level.hpScale))
+    this.enemies.push({
+      id: this.nextId++,
+      kind,
+      x,
+      y,
+      path,
+      distance: travelled,
+      remaining: this.paths[path].length - travelled,
+      hp,
+      maxHp: hp,
+      slow: 0,
+      slowUntil: 0,
+      enraged: false,
+      shield,
+      hitAt: -HZ,
+      born: this.tick,
+    })
+    if (kind === 'crown' || kind === 'moth') this.events.push({ type: 'boss', x, y, enemy: kind })
+  }
+
+  private spawnBuds(parent: Enemy, count: number) {
+    const { x, y, kind, path, distance } = parent
+    this.events.push({ type: 'split', x, y, enemy: kind, amount: count })
+    for (let i = 0; i < count; i++) this.spawn('bud', path, distance)
   }
 
   private resolve(target: Target | null): Unit | undefined {
@@ -268,8 +295,14 @@ export class Battle implements Combat {
 
   private fire() {
     const focus = this.resolve(this.focus)
+    const fans = this.towers.filter((tower) => tower.kind === 'fan')
     for (const tower of this.towers) {
-      if (tower.cooldown > 0) tower.cooldown -= this.tick <= tower.litUntil ? 2 : 1
+      if (tower.kind === 'fan') continue
+      if (tower.cooldown > 0) {
+        const speed = (this.tick <= tower.litUntil ? 2 : 1) * (1 + fanBoost(tower, fans))
+        // 风车的加速精确到百分之一，防止浮点余量让整步到期的攻击延后一帧。
+        tower.cooldown = Math.round((tower.cooldown - speed) * 100) / 100
+      }
       if (tower.cooldown > 0) continue
       const target = selectTarget(tower, this.enemies, focus)
       if (!target) {
@@ -311,23 +344,51 @@ export class Battle implements Combat {
       const { x, y } = target
       const radius = 'id' in target ? rank.radius : 0
       this.events.push({ type: 'impact', x, y, radius, site: shot.site, tower: shot.kind })
-      this.hit(target, rank)
-      if (radius > 0) {
-        for (const enemy of this.enemies) {
-          if (enemy !== target && enemy.hp > 0 && distance(enemy, target) <= radius) this.hit(enemy, rank)
+      if ('id' in target && (rank.pierce || rank.chain)) {
+        const hits = rank.pierce
+          ? pierceTargets(shot.from, target, this.enemies, rank.pierce, rank.range)
+          : chainTargets(target, this.enemies, rank.chain ?? 1, rank.range)
+        let from = shot.from
+        for (const [index, enemy] of hits.entries()) {
+          const { x, y } = enemy
+          const power = rank.chain ? Math.round(rank.damage * 0.75 ** index) : rank.damage
+          this.events.push({ type: 'arc', x, y, from, site: shot.site, tower: shot.kind, amount: power })
+          this.hit(enemy, power, rank)
+          from = { x, y }
+        }
+        continue
+      }
+      // 锁定爆炸瞬间的敌群，这一发打出的幼菇不能再承受同一次爆炸。
+      const count = this.enemies.length
+      this.hit(target, rank.damage, rank)
+      if (radius <= 0) continue
+      for (let i = 0; i < count; i++) {
+        const enemy = this.enemies[i]
+        if (enemy !== target && enemy.hp > 0 && distance(enemy, target) <= radius) {
+          this.hit(enemy, rank.damage, rank)
         }
       }
     }
     this.shots = flying
   }
 
-  private hit(unit: Unit, rank: Rank) {
-    const damage = Math.min(unit.hp, rank.damage)
+  private hit(unit: Unit, power: number, rank?: Rank) {
+    const { x, y } = unit
+    if ('id' in unit) {
+      // 直接命中受护甲削减，灼伤忽略护甲。护盾消耗不计入实际扣血。
+      if (rank) power = Math.max(1, power - (ENEMIES[unit.kind].armor ?? 0))
+      if (unit.shield) {
+        const blocked = Math.min(unit.shield, power)
+        unit.shield -= blocked
+        power -= blocked
+        this.events.push({ type: 'shield', x, y, enemy: unit.kind, amount: blocked })
+      }
+    }
+    const damage = Math.min(unit.hp, power)
     unit.hp -= damage
     unit.hitAt = this.tick
     this.stats.hits++
     this.stats.damage += damage
-    const { x, y } = unit
     if (unit.hp === 0) {
       const amount = 'id' in unit ? ENEMIES[unit.kind].gold : unit.gold
       this.gold += amount
@@ -335,6 +396,7 @@ export class Battle implements Combat {
       if ('id' in unit) {
         this.stats.kills++
         this.events.push({ type: 'kill', x, y, enemy: unit.kind, amount })
+        if (unit.kind === 'spore') this.spawnBuds(unit, 2)
       } else {
         this.sparks++
         this.stats.cleared++
@@ -345,13 +407,37 @@ export class Battle implements Combat {
       return
     }
     if (!('id' in unit)) return
-    if (rank.slow > 0 && rank.slow >= unit.slow) {
+    if (rank?.slow && rank.slow >= unit.slow) {
       unit.slow = rank.slow
       unit.slowUntil = this.tick + SLOW_TICKS
     }
-    if (unit.kind === 'crown' && !unit.enraged && unit.hp * 2 <= unit.maxHp) {
+    if (rank?.burn) {
+      unit.burn = Math.max(unit.burn ?? 0, rank.burn)
+      unit.burnNext ??= this.tick + HZ
+      unit.burnUntil = this.tick + 3 * HZ
+    }
+    if ((unit.kind === 'crown' || unit.kind === 'moth') && !unit.enraged && unit.hp * 2 <= unit.maxHp) {
       unit.enraged = true
       this.events.push({ type: 'rage', x, y, enemy: unit.kind })
+      if (unit.kind === 'moth') this.spawnBuds(unit, 4)
+    }
+  }
+
+  private updateStatuses() {
+    for (const enemy of this.enemies) {
+      if (enemy.slowUntil <= this.tick) enemy.slow = 0
+      if (!enemy.burn) continue
+      if (enemy.burnNext === this.tick) {
+        const { x, y, kind, burn } = enemy
+        this.events.push({ type: 'burn', x, y, tower: 'wax', enemy: kind, amount: burn })
+        this.hit(enemy, burn)
+        enemy.burnNext += HZ
+      }
+      if (enemy.burnUntil === this.tick) {
+        enemy.burn = undefined
+        enemy.burnNext = undefined
+        enemy.burnUntil = undefined
+      }
     }
   }
 
@@ -365,7 +451,9 @@ export class Battle implements Combat {
       }
       const spec = ENEMIES[enemy.kind]
       const path = this.paths[enemy.path]
-      const speed = spec.speed * (enemy.enraged ? RAGE_SPEED : 1) * (1 - enemy.slow)
+      const rage = enemy.kind === 'crown' && enemy.enraged
+      const dash = (enemy.dashUntil ?? 0) > this.tick
+      const speed = spec.speed * (rage ? RAGE_SPEED : dash ? 2.5 : 1) * (1 - enemy.slow)
       enemy.distance += speed / HZ
       enemy.remaining = path.length - enemy.distance
       const { x, y } = path.at(enemy.distance)
@@ -401,12 +489,11 @@ export class Battle implements Combat {
     if (this.paused || (this.phase !== 'active' && this.phase !== 'break')) return
     this.tick++
     if (this.phase === 'active') this.spawnEnemies()
-    for (const enemy of this.enemies) {
-      if (enemy.slowUntil <= this.tick) enemy.slow = 0
-    }
+    this.updateStatuses()
     // 先命中再移动。即使最后一只正好抵达终点，已被拦下就不扣灯火。
     this.fire()
     this.impacts()
+    enemySkills(this.enemies, this.tick, this.events)
     this.moveEnemies()
     if (this.focus && !this.resolve(this.focus)) this.focus = null
     this.shots = this.shots.filter((shot) => this.resolve(shot.target))

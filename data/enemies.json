@@ -34,5 +34,80 @@
     "gold": 80,
     "leak": 5,
     "size": 154
+  },
+  "snail": {
+    "name": "铆钉螺",
+    "trait": "硬壳挡轻击",
+    "hp": 160,
+    "speed": 90,
+    "gold": 14,
+    "leak": 2,
+    "size": 103,
+    "armor": 7
+  },
+  "seed": {
+    "name": "灰籽团",
+    "trait": "挤成一团",
+    "hp": 35,
+    "speed": 190,
+    "gold": 4,
+    "leak": 1,
+    "size": 68
+  },
+  "spore": {
+    "name": "双生菇",
+    "trait": "倒下分两只",
+    "hp": 120,
+    "speed": 120,
+    "gold": 11,
+    "leak": 1,
+    "size": 98
+  },
+  "bud": {
+    "name": "绒芽菇",
+    "trait": "分裂的小菇",
+    "hp": 42,
+    "speed": 155,
+    "gold": 2,
+    "leak": 1,
+    "size": 65
+  },
+  "medic": {
+    "name": "露珠医",
+    "trait": "治疗身边伙伴",
+    "hp": 135,
+    "speed": 108,
+    "gold": 18,
+    "leak": 1,
+    "size": 93,
+    "heal": 26
+  },
+  "crab": {
+    "name": "玻璃螯",
+    "trait": "护盾先吸伤",
+    "hp": 130,
+    "speed": 125,
+    "gold": 16,
+    "leak": 2,
+    "size": 105,
+    "shield": 80
+  },
+  "mole": {
+    "name": "掘根鼹",
+    "trait": "蓄力后突进",
+    "hp": 140,
+    "speed": 130,
+    "gold": 15,
+    "leak": 2,
+    "size": 99
+  },
+  "moth": {
+    "name": "月冠蛾王",
+    "trait": "半血召来幼菇",
+    "hp": 2700,
+    "speed": 84,
+    "gold": 100,
+    "leak": 6,
+    "size": 165
   }
 }
