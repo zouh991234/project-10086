@@ -1,13 +1,19 @@
 import './ui/base.css'
 import './ui/battle.css'
 import './ui/panels.css'
+import './collection/gallery.css'
+import './ui/identity.css'
+import { gallery, type GalleryState, type MedalView } from './collection/gallery'
+import { gameTransport } from './player/client'
+import { PlayerHub } from './player/hub'
+import { AccountPanel } from './ui/account-panel'
+import { campIdentity, collectionButton, prizeStrip } from './ui/identity'
 import { Sound } from './audio/sound'
 import { LEVELS } from './core/content'
 import { openingOf } from './core/opening'
 import type { TowerKind } from './core/types'
 import { ArtLibrary, battleArt } from './platform/images'
-import { Progress } from './storage/profile'
-import { Checkpoints } from './storage/checkpoint'
+import type { Checkpoints } from './storage/checkpoint'
 import {
   audioPanel,
   forecast,
@@ -30,16 +36,19 @@ const panel = document.querySelector('#panel') as HTMLDialogElement
 const world = document.querySelector('#world') as HTMLCanvasElement
 const sound = new Sound()
 const art = new ArtLibrary()
-const progress = new Progress({
-  getItem: (key) => localStorage.getItem(key),
-  setItem: (key, value) => localStorage.setItem(key, value),
-})
-sound.configure(progress.profile.settings)
-const checkpoints = new Checkpoints({
-  getItem: (key) => localStorage.getItem(key),
-  setItem: (key, value) => localStorage.setItem(key, value),
-  removeItem: (key) => localStorage.removeItem(key),
-})
+const players = new PlayerHub(
+  {
+    getItem: (key) => localStorage.getItem(key),
+    setItem: (key, value) => localStorage.setItem(key, value),
+    removeItem: (key) => localStorage.removeItem(key),
+  },
+  gameTransport(),
+)
+let { progress, checkpoints } = players.slot
+const accounts = new AccountPanel(players, panel, show, paintCamp)
+let awards: MedalView[] = []
+let shelf: GalleryState = { filter: 'all', openLevels: [] }
+let shelfScroll = 0
 let saved: ReturnType<Checkpoints['load']>
 let session: Session | undefined
 let index = 0
@@ -52,7 +61,7 @@ function saveFeedback() {
   const paper = panel.querySelector('.paper')
   if (!paper) return
   const current = paper.querySelector('.save-warning')
-  const message = progress.warning || checkpoints.warning
+  const message = players.slot.warning
   if (!message) {
     current?.remove()
     return
@@ -120,6 +129,7 @@ function openForecast() {
 }
 
 function clearModal() {
+  accounts.dispose()
   if (panel.open) panel.close()
   panel.replaceChildren()
   modal = ''
@@ -128,6 +138,11 @@ function clearModal() {
 }
 
 function close() {
+  if (accounts.busy) return
+  if (modal === 'medals' && session?.game.phase === 'won') {
+    showResult()
+    return
+  }
   if (modal === 'result' || (modal === 'ending' && session)) {
     void home()
     return
@@ -151,6 +166,7 @@ function banner() {
 
 function reset() {
   if (session?.game.phase === 'won' && progress.canRetryWin) session.saveVictory()
+  awards = []
   clearModal()
   session?.dispose()
   session = undefined
@@ -160,6 +176,40 @@ function reset() {
   notice('')
 }
 
+function paintCamp() {
+  const slot = players.slot
+  progress = slot.progress
+  checkpoints = slot.checkpoints
+  slot.refresh()
+  saved = checkpoints.load((level) => unlocked(LEVELS.indexOf(level), progress.profile))
+  sound.configure(progress.profile.settings)
+  ui.innerHTML = titleScreen(progress.profile, saved?.game, campIdentity(slot,!!players.accounts), collectionButton(slot))
+  if (slot.warning || players.message) notice(slot.warning || players.message, true, 4500)
+  players.message = ''
+}
+
+function showResult() {
+  if (!session) return
+  show(settlement(session.game, index, prizeStrip(awards)), 'result')
+}
+
+function showGallery(selected?: string) {
+  const album = players.slot.album
+  shelf = {
+    ...shelf,
+    selected,
+    equipped: album.equipped ?? undefined,
+    openLevels: LEVELS.filter((_, i) => unlocked(i, progress.profile)).map((l) => l.id),
+  }
+  show(gallery(album.items(), shelf), 'medals')
+}
+
+function startSelected(i: number) {
+  if (!LEVELS[i] || !unlocked(i, progress.profile)) return
+  if (saved) return show(newBattlePrompt(saved.game, i), 'switch')
+  return void play(i)
+}
+
 async function home() {
   if (loading) return
   loading = true
@@ -167,13 +217,10 @@ async function home() {
   try {
     const bg = banner()
     await art.load(bg, 'title', 'tokens')
-    progress.refreshScores()
-    saved = checkpoints.load((level) => unlocked(LEVELS.indexOf(level), progress.profile))
     cover.style.backgroundImage = `url("./art/${bg}.webp")`
     game.className = 'camp'
-    ui.innerHTML = titleScreen(progress.profile, saved?.game)
+    paintCamp()
     sound.music('menu')
-    if (progress.warning || checkpoints.warning) notice(progress.warning || checkpoints.warning, true, 4500)
     const ahead = battleArt(saved?.game.level ?? LEVELS[nextLevel(progress.profile)])
     art.keep([bg, 'title', ...ahead])
     void art.load(...ahead).catch((e: Error) => console.warn(e.message))
@@ -206,7 +253,12 @@ async function play(i: number, restore?: ReturnType<Checkpoints['load']>) {
       () => {
         if (!session) return
         notice('')
-        show(settlement(session.game, index), 'result')
+        const slot = players.slot
+        if (session.game.phase === 'won') {
+          awards = slot.album.award(progress.profile.stars, session.game)
+          if (slot.user) void slot.sync().catch(() => saveFeedback())
+        }
+        showResult()
       },
       restore,
     )
@@ -263,7 +315,50 @@ game.addEventListener('click', (event) => {
   if (!act) return
   sound.unlock()
   if (!session || panel.open) sound.cue('tap')
+  if (!session && accounts.handle(act, kind)) return
   switch (act) {
+    case 'medals':
+      shelf.filter = 'all'
+      shelfScroll = 0
+      return showGallery()
+    case 'prizes':
+      shelf.filter = 'earned'
+      shelfScroll = 0
+      return showGallery(control.dataset.medal)
+    case 'medal-filter': {
+      shelf.filter = control.dataset.filter as GalleryState['filter']
+      shelfScroll = 0
+      showGallery()
+      panel.querySelector<HTMLElement>('.medal-filters [aria-pressed=true]')?.focus({ preventScroll: true })
+      return
+    }
+    case 'medal-detail':
+      shelfScroll = panel.querySelector('.paper')?.scrollTop ?? 0
+      showGallery(control.dataset.medal)
+      panel.querySelector<HTMLElement>('.medal-back')?.focus({ preventScroll: true })
+      return
+    case 'medal-back': {
+      const id = shelf.selected
+      showGallery()
+      const paper = panel.querySelector('.paper')
+      if (paper) paper.scrollTop = shelfScroll
+      const button = panel.querySelector<HTMLElement>(`.medal-slot[data-medal="${id}"]`)
+      button?.focus({ preventScroll: true })
+      button?.scrollIntoView({ block: 'nearest' })
+      return
+    }
+    case 'medal-equip': {
+      const slot = players.slot
+      if (!slot.album.wear(control.dataset.medal ?? '')) return
+      if (!session) paintCamp()
+      showGallery(shelf.selected)
+      panel.querySelector<HTMLElement>('[data-act=medal-equip]')?.focus()
+      if (slot.user) void slot.sync().catch(() => saveFeedback())
+      if (slot.album.warning) saveFeedback()
+      return
+    }
+    case 'medal-play':
+      return startSelected(LEVELS.findIndex((l) => l.id === control.dataset.level))
     case 'start':
       return saved
         ? void play(LEVELS.indexOf(saved.game.level), saved)
@@ -273,8 +368,7 @@ game.addEventListener('click', (event) => {
     case 'guide':
       return show(guide(tab ?? 'how'), 'guide')
     case 'stage':
-      if (saved) return show(newBattlePrompt(saved.game, Number(control.dataset.index)), 'switch')
-      return void play(Number(control.dataset.index))
+      return startSelected(Number(control.dataset.index))
     case 'fresh':
       return void play(Number(control.dataset.index))
     case 'settings':
@@ -419,4 +513,4 @@ window.addEventListener('resize', () => {
   } else if (!loading) cover.style.backgroundImage = `url("./art/${banner()}.webp")`
 })
 
-void home()
+void players.restore().then(home)

@@ -1,0 +1,139 @@
+import { Checkpoints } from '../storage/checkpoint'
+import { Progress, type StoragePort } from '../storage/profile'
+import { Album } from './album'
+import { AccountError, type CloudPort } from './client'
+import type { PlayerId, PlayerSave } from './schema'
+
+export type LocalPort = StoragePort & { removeItem(key: string): void }
+
+// 游客保留旧键。账号数据用不可变的随机标识分开，显示名相同的重建账号不会读到注销前的进度。
+export function personalStore(local: LocalPort, id: string): LocalPort {
+  const prefix = `project10086.player.${id}.`
+  const scoped = (key: string) => prefix + key.slice('project10086.'.length)
+  return {
+    getItem: (key) => local.getItem(scoped(key)),
+    setItem: (key, value) => local.setItem(scoped(key), value),
+    removeItem: (key) => local.removeItem(scoped(key)),
+  }
+}
+
+function higherStars(progress: Progress, stars: PlayerSave['stars']) {
+  let changed = false
+  for (const [id, n] of Object.entries(stars)) {
+    if (n > (progress.profile.stars[id] ?? 0)) {
+      progress.profile.stars[id] = n
+      changed = true
+    }
+  }
+  if (changed) progress.save()
+}
+
+function pending(local: PlayerSave, remote: PlayerSave | null) {
+  return (
+    Object.entries(local.stars).some(([id, n]) => n > (remote?.stars[id] ?? 0)) ||
+    Object.entries(local.medals).some(([id, m]) => m.value > (remote?.medals[id]?.value ?? 0)) ||
+    local.equipped !== (remote?.equipped ?? null)
+  )
+}
+
+export class PlayerSlot {
+  readonly progress: Progress
+  readonly checkpoints: Checkpoints
+  readonly album: Album
+  private readonly port: LocalPort
+  private pending?: Promise<void>
+  private changed = false
+  private closed = false
+  state = ''
+
+  constructor(
+    local: LocalPort,
+    readonly user?: PlayerId,
+    private readonly cloud?: CloudPort,
+  ) {
+    this.port = user ? personalStore(local, user.id) : local
+    this.progress = new Progress(this.port)
+    this.checkpoints = new Checkpoints(this.port)
+    this.album = new Album(this.port, this.progress.profile.stars)
+    if (user) this.state = '尚未同步'
+  }
+
+  get warning() {
+    return this.progress.warning || this.album.warning || this.checkpoints.warning
+  }
+
+  refresh() {
+    this.progress.refreshScores()
+    this.album.refresh(this.progress.profile.stars)
+  }
+
+  adopt(guest: PlayerSlot) {
+    if (!this.user || guest.user || guest.progress.warning || guest.album.warning)
+      throw new Error('无法安全合并游客进度')
+    guest.refresh()
+    if (guest.warning) throw new Error('游客记录无法完整读取，请先检查本机存档')
+    higherStars(this.progress, guest.progress.profile.stars)
+    this.album.importGuest(guest.album)
+    this.album.refresh(this.progress.profile.stars)
+  }
+
+  // 对局中断点与音量属于单个设备，跨设备只传通关星数、奖章、佩戴及待验证的炫彩记录。
+  private apply(snapshot: PlayerSave | null, pin?: string | null) {
+    if (!snapshot || this.closed) return
+    higherStars(this.progress, snapshot.stars)
+    this.album.receive(snapshot, pin)
+    this.album.refresh(this.progress.profile.stars)
+  }
+
+  sync(): Promise<void> {
+    if (!this.user || !this.cloud || this.closed) return Promise.resolve()
+    if (this.pending) {
+      this.changed = true
+      return this.pending
+    }
+    this.state = '同步中…'
+    this.pending = this.exchange(this.cloud, this.user.id)
+      .catch((error: unknown) => {
+        this.state = error instanceof AccountError ? error.message : '同步中断，请稍后重试'
+        throw error
+      })
+      .finally(() => {
+        this.pending = undefined
+      })
+    return this.pending
+  }
+
+  private async exchange(cloud: CloudPort, id: string) {
+    let retried = false
+    let remote = await cloud.read(id)
+    while (!this.closed) {
+      this.changed = false
+      this.refresh()
+      this.apply(remote.save)
+      const save = this.album.snapshot(this.progress.profile.stars)
+      const proof = this.album.proof
+      if (!proof && !pending(save, remote.save)) break
+      try {
+        const reply = await cloud.write(id, remote.revision, save, proof)
+        if (this.closed) return
+        if (proof && !reply.save?.medals[proof.id]?.verified)
+          throw new AccountError('unverified', '炫彩记录尚未验证')
+        this.apply(reply.save, save.equipped)
+        remote = reply
+        if (!this.changed && !this.album.proof) break
+      } catch (error) {
+        if (!(error instanceof AccountError) || error.code !== 'revision_conflict' || retried) throw error
+        retried = true
+        remote = await cloud.read(id)
+      }
+    }
+    if (!this.closed) this.state = this.warning ? '云端已更新，请检查本机存储' : '已同步'
+  }
+
+  close(remove = false) {
+    this.closed = true
+    if (remove && this.user) {
+      for (const suffix of ['profile', 'run', 'medals']) this.port.removeItem(`project10086.${suffix}`)
+    }
+  }
+}

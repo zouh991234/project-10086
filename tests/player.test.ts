@@ -1,0 +1,401 @@
+import { beforeAll, describe, expect, it, vi } from 'vitest'
+import { Battle } from '../src/core/battle'
+import { LEVELS } from '../src/core/content'
+import { AccountError, Accounts, type CloudPort, type Transport } from '../src/player/client'
+import { PlayerHub } from '../src/player/hub'
+import type { CloudVersion, PlayerSave, Proof } from '../src/player/schema'
+import { type LocalPort, PlayerSlot } from '../src/player/slot'
+import { prismTrials } from '../tools/achievement-trials'
+import { validateSave } from '../tools/validate-save'
+
+const first = { id: 'slot-a', name: 'player_one' }
+const second = { id: 'slot-b', name: 'player_two' }
+const firstWin = Date.UTC(2025, 0, 15)
+let trials: ReturnType<typeof prismTrials>
+
+beforeAll(() => {
+  trials = prismTrials(10086)
+})
+
+class Device extends Map<string, string> implements LocalPort {
+  getItem(key: string) {
+    return this.get(key) ?? null
+  }
+  setItem(key: string, value: string) {
+    this.set(key, value)
+  }
+  removeItem(key: string) {
+    this.delete(key)
+  }
+}
+
+// 隔离网络与数据库。保留实际存档合并和炫彩复算，传输两端不共用对象。
+class Cloud implements CloudPort {
+  readonly accounts = new Map<string, CloudVersion>()
+  readonly transfers: Array<{ revision: number; proof?: string; fields: string[] }> = []
+
+  async read(id: string) {
+    return structuredClone(this.accounts.get(id) ?? { revision: 0, save: null })
+  }
+
+  async write(id: string, revision: number, save: PlayerSave, proof?: Proof) {
+    const current = this.accounts.get(id) ?? { revision: 0, save: null }
+    this.transfers.push({ revision, proof: proof?.id, fields: Object.keys(save).sort() })
+    if (revision !== current.revision) throw new AccountError('revision_conflict', '版本冲突')
+    const next = {
+      revision: revision + 1,
+      save: validateSave(proof ? { ...save, proof } : save, current.save),
+    }
+    this.accounts.set(id, next)
+    return structuredClone(next)
+  }
+}
+
+function win(slot: PlayerSlot, game: Battle, when = firstWin) {
+  slot.progress.award(game.level.id, game.stars)
+  return slot.album.award(slot.progress.profile.stars, game, when)
+}
+
+function leaveCheckpoint(slot: PlayerSlot) {
+  const game = new Battle(LEVELS[0])
+  expect(game.command({ op: 'build', kind: 'pod', site: 2 }).ok).toBe(true)
+  expect(game.command({ op: 'launch' }).ok).toBe(true)
+  game.step()
+  slot.checkpoints.save(game, 2)
+  expect(slot.checkpoints.load()?.game.tick).toBe(1)
+}
+
+// 确认网络请求已到达指定阶段后，再让另一台设备或玩家操作，最后放行回包。
+function gate() {
+  let resume!: () => void
+  const waiting = new Promise<void>((resolve) => {
+    resume = resolve
+  })
+  return { waiting, resume }
+}
+
+describe('奖章、游客与账号的存档边界', () => {
+  it('旧档按最高星补发旅程，既不猜获得日期，也不推断玩家用过哪些战术', () => {
+    const local = new Device()
+    const raw = JSON.stringify({ version: 1, music: false, sfx: true, stars: { meadow: 3, mill: 2 } })
+    local.set('project10086.profile', raw)
+    const slot = new PlayerSlot(local)
+    const { medals } = slot.album.snapshot(slot.progress.profile.stars)
+    expect(medals['first-light']).toEqual({ value: 1 })
+    expect(medals['first-trio']).toEqual({ value: 3 })
+    expect(medals['forest-sky']).toEqual({ value: 5 })
+    expect(slot.album.items().filter((m) => m.category !== 'journey' && m.value > 0)).toEqual([])
+    expect(slot.album.wear('prism-meadow')).toBe(false)
+    expect(local.get('project10086.profile')).toBe(raw)
+    expect(local.size).toBe(1)
+  })
+
+  it('首次达成优先展示炫彩，低分重打不重复授予或改写日期，重载后可佩戴', () => {
+    const local = new Device()
+    const slot = new PlayerSlot(local)
+    const { pass, miss } = trials[0]
+    const awarded = win(slot, pass)
+    expect(awarded[0].id).toBe('prism-meadow')
+    expect(awarded.every((m) => m.earnedAt === firstWin)).toBe(true)
+    expect(win(slot, pass, firstWin + 1)).toEqual([])
+    expect(win(slot, miss, firstWin + 2).some((m) => m.id === 'prism-meadow')).toBe(false)
+    const reopened = new PlayerSlot(local)
+    expect(reopened.progress.profile.stars.meadow).toBe(3)
+    expect(reopened.album.wear('prism-meadow')).toBe(true)
+    expect(reopened.album.items().find((m) => m.id === 'prism-meadow')).toMatchObject({
+      earnedAt: firstWin,
+      value: 1,
+    })
+    expect(new PlayerSlot(local).album.equipped).toBe('prism-meadow')
+  })
+
+  it('只有显式合并才带走游客的最好成绩与佩戴，声音、教学和续玩仍归原设备', async () => {
+    const local = new Device()
+    const cloud = new Cloud()
+    const guest = new PlayerSlot(local)
+    guest.progress.profile.settings.sfx = false
+    guest.progress.profile.taught = true
+    win(guest, trials[0].pass)
+    guest.album.wear('prism-meadow')
+    leaveCheckpoint(guest)
+    const guestData = new Map(local)
+    const a = new PlayerSlot(local, first, cloud)
+    const b = new PlayerSlot(local, second, cloud)
+    await a.sync()
+    await b.sync()
+    expect(cloud.transfers).toEqual([])
+    a.progress.award('mill', 2)
+    a.adopt(guest)
+    await a.sync()
+    a.adopt(guest)
+    await a.sync()
+    expect(cloud.transfers).toEqual([
+      { revision: 0, proof: 'prism-meadow', fields: ['equipped', 'medals', 'stars', 'version'] },
+    ])
+    const other = new PlayerSlot(new Device(), first, cloud)
+    await other.sync()
+    expect(other.progress.profile).toMatchObject({
+      stars: { meadow: 3, mill: 2 },
+      taught: false,
+      settings: { sfx: true },
+    })
+    expect(other.album.equipped).toBe('prism-meadow')
+    expect(other.album.proof).toBeUndefined()
+    expect(other.checkpoints.load()).toBeUndefined()
+    for (const [key, value] of guestData) expect(local.get(key)).toBe(value)
+    expect(guest.checkpoints.load()?.speed).toBe(2)
+    expect(b.progress.profile.stars).toEqual({})
+    expect(b.album.size).toBe(0)
+    expect(b.checkpoints.load()).toBeUndefined()
+    expect(() => b.adopt(a)).toThrow()
+    expect(cloud.accounts.has(second.id)).toBe(false)
+  })
+
+  it('坏奖章记录不被新进度覆盖，也不会先合并游客星级再报错', () => {
+    const local = new Device()
+    const guest = new PlayerSlot(local)
+    guest.progress.award('meadow', 3)
+    const raw = JSON.stringify({ version: 99, medals: {} })
+    local.set('project10086.medals', raw)
+    const player = new PlayerSlot(local, first)
+    expect(() => player.adopt(guest)).toThrow()
+    expect(player.progress.profile.stars).toEqual({})
+    win(guest, trials[0].pass)
+    expect(guest.album.warning).toContain('保留')
+    expect(local.get('project10086.medals')).toBe(raw)
+  })
+})
+
+describe('云端同步时机与并发', () => {
+  it('两台设备同时写入，409 后重读并合并各关最高星，保留本机新佩戴', async () => {
+    const cloud = new Cloud()
+    const a = new PlayerSlot(new Device(), first, cloud)
+    const b = new PlayerSlot(new Device(), first, cloud)
+    a.progress.award('meadow', 3)
+    a.refresh()
+    expect(a.album.wear('first-trio')).toBe(true)
+    b.progress.award('meadow', 1)
+    b.progress.award('mill', 2)
+    b.refresh()
+    expect(b.album.wear('first-light')).toBe(true)
+    await Promise.all([a.sync(), b.sync()])
+    expect(cloud.transfers.map((r) => r.revision)).toEqual([0, 0, 1])
+    expect((await cloud.read(first.id)).save).toMatchObject({
+      stars: { meadow: 3, mill: 2 },
+      equipped: 'first-light',
+      medals: { 'forest-sky': { value: 5 } },
+    })
+    await a.sync()
+    expect(a.album.equipped).toBe('first-light')
+    expect(a.progress.profile.stars.mill).toBe(2)
+    expect(cloud.transfers).toHaveLength(3)
+  })
+
+  it('两台设备先佩戴同一奖章，另一台随后换章，未再操作的旧设备不会把它换回来', async () => {
+    const cloud = new Cloud()
+    const a = new PlayerSlot(new Device(), first, cloud)
+    const b = new PlayerSlot(new Device(), first, cloud)
+    for (const slot of [a, b]) {
+      slot.progress.award('meadow', 3)
+      slot.refresh()
+      expect(slot.album.wear('first-light')).toBe(true)
+      await slot.sync()
+    }
+    expect(a.album.wear('first-trio')).toBe(true)
+    await a.sync()
+    await b.sync()
+    expect(b.album.equipped).toBe('first-trio')
+    expect((await cloud.read(first.id)).save?.equipped).toBe('first-trio')
+    expect(cloud.transfers).toHaveLength(2)
+  })
+
+  it('首份验证回包延迟时赢得另一枚炫彩并换章，两份操作只各传一次', async () => {
+    const cloud = new Cloud()
+    const local = new Device()
+    const player = new PlayerSlot(local, first, cloud)
+    const written = gate()
+    const deliver = gate()
+    const write = cloud.write.bind(cloud)
+    vi.spyOn(cloud, 'write').mockImplementationOnce(async (...args) => {
+      const reply = await write(...args)
+      written.resume()
+      await deliver.waiting
+      return reply
+    })
+    win(player, trials[0].pass)
+    player.album.wear('prism-meadow')
+    const pending = player.sync()
+    await written.waiting
+    win(player, trials[1].pass)
+    expect(player.album.wear('prism-falls')).toBe(true)
+    const update = player.sync()
+    deliver.resume()
+    await Promise.all([pending, update])
+    const reopened = new PlayerSlot(local, first, cloud)
+    await reopened.sync()
+    expect(reopened.album.proof).toBeUndefined()
+    expect(reopened.album.equipped).toBe('prism-falls')
+    expect(cloud.transfers.map((t) => t.proof)).toEqual(['prism-meadow', 'prism-falls'])
+    const saved = (await cloud.read(first.id)).save
+    expect(saved?.equipped).toBe('prism-falls')
+    expect(saved?.medals['prism-meadow'].verified).toBe(true)
+    expect(saved?.medals['prism-falls'].verified).toBe(true)
+    expect(saved).not.toHaveProperty('proof')
+  })
+
+  it.each([false, true])('断线重试先读版本，断线前已提交=%s', async (committed) => {
+    const cloud = new Cloud()
+    const local = new Device()
+    const player = new PlayerSlot(local, first, cloud)
+    const write = cloud.write.bind(cloud)
+    vi.spyOn(cloud, 'write').mockImplementationOnce(async (...args) => {
+      if (committed) await write(...args)
+      throw new AccountError('offline', '连接中断')
+    })
+    win(player, trials[0].pass)
+    await expect(player.sync()).rejects.toMatchObject({ code: 'offline' })
+    expect(player.state).toContain('中断')
+    const reopened = new PlayerSlot(local, first, cloud)
+    expect(reopened.album.proof?.id).toBe('prism-meadow')
+    await reopened.sync()
+    expect(reopened.album.proof).toBeUndefined()
+    expect(reopened.album.items().find((item) => item.id === 'prism-meadow')?.verified).toBe(true)
+    expect(cloud.transfers.map((r) => r.proof)).toEqual(['prism-meadow'])
+    expect((await cloud.read(first.id)).revision).toBe(1)
+  })
+
+  it('云端拒绝旧版本两次就停止，保留本地操作证据等待重试', async () => {
+    const cloud = new Cloud()
+    const write = vi.spyOn(cloud, 'write').mockRejectedValue(new AccountError('revision_conflict', '冲突'))
+    const player = new PlayerSlot(new Device(), first, cloud)
+    win(player, trials[0].pass)
+    await expect(player.sync()).rejects.toMatchObject({ code: 'revision_conflict' })
+    expect(write).toHaveBeenCalledTimes(2)
+    expect(player.album.proof?.id).toBe('prism-meadow')
+  })
+
+  it('不兼容的云端记录不能触发自动覆盖', async () => {
+    const calls: string[] = []
+    const api = new Accounts(async (action) => {
+      calls.push(action)
+      return { status: 200, data: { revision: 3, save: { version: 99 } } }
+    })
+    const player = new PlayerSlot(new Device(), first, api)
+    player.progress.award('meadow', 3)
+    await expect(player.sync()).rejects.toMatchObject({ code: 'incompatible' })
+    expect(calls).toEqual(['readSave'])
+    expect(player.progress.profile.stars.meadow).toBe(3)
+  })
+
+  it('清除旧账号后送达的写入回包不能重新落盘或改动新账号的续玩', async () => {
+    const local = new Device()
+    const cloud = new Cloud()
+    const written = gate()
+    const deliver = gate()
+    const write = cloud.write.bind(cloud)
+    vi.spyOn(cloud, 'write').mockImplementationOnce(async (...args) => {
+      const reply = await write(...args)
+      written.resume()
+      await deliver.waiting
+      return reply
+    })
+    const a = new PlayerSlot(local, first, cloud)
+    win(a, trials[0].pass)
+    const pending = a.sync()
+    await written.waiting
+    a.close(true)
+    const b = new PlayerSlot(local, second, cloud)
+    leaveCheckpoint(b)
+    const before = new Map(local)
+    deliver.resume()
+    await pending
+    expect(new Map(local)).toEqual(before)
+    expect(new PlayerSlot(local, first).album.size).toBe(0)
+    expect(new PlayerSlot(local, second).checkpoints.load()?.speed).toBe(2)
+  })
+})
+
+describe('跨页换号和本机身份', () => {
+  it('恢复账号时另一页已换号，过时的会话回包不能覆盖新的登录标记', async () => {
+    const local = new Device()
+    let current = first
+    const read = gate()
+    const deliver = gate()
+    const transport: Transport = async (action, _, id) => {
+      if (action === 'session') {
+        const user = current
+        read.resume()
+        await deliver.waiting
+        return { status: 200, data: { user } }
+      }
+      if (action === 'login') return { status: 200, data: { user: current } }
+      if (action === 'readSave' && id === current.id)
+        return { status: 200, data: { revision: 0, save: null } }
+      return { status: 403, data: { error: 'player_mismatch', message: '账号发生变化' } }
+    }
+    await new PlayerHub(local, transport).signIn('login', first.name, '')
+    const restored = new PlayerHub(local, transport).restore()
+    await read.waiting
+    current = second
+    await new PlayerHub(local, transport).signIn('login', second.name, '')
+    deliver.resume()
+    await restored
+    const reopened = new PlayerHub(local, transport)
+    await reopened.restore()
+    expect(reopened.slot.user).toEqual(second)
+  })
+
+  it('旧页收到账号变更提示后，不移除另一页刚写入的登录标记', async () => {
+    const local = new Device()
+    let current = first
+    const transport: Transport = async (action, _, id) => {
+      if (action === 'session' || action === 'login') return { status: 200, data: { user: current } }
+      if (current.id !== id)
+        return { status: 403, data: { error: 'player_mismatch', message: '账号发生变化' } }
+      if (action === 'readSave') return { status: 200, data: { revision: 0, save: null } }
+      throw new Error('不应写入另一名玩家的进度')
+    }
+    // 身份由内存端口直接返回，空字符串不对应任何口令。
+    const stale = new PlayerHub(local, transport)
+    await stale.signIn('login', first.name, '')
+    stale.slot.progress.award('meadow', 2)
+    current = second
+    const owner = new PlayerHub(local, transport)
+    await owner.signIn('login', second.name, '')
+    expect(await stale.refresh()).toContain('重新登录')
+    expect(stale.slot.user).toBeUndefined()
+    const reopened = new PlayerHub(local, transport)
+    await reopened.restore()
+    expect(reopened.slot.user).toEqual(second)
+    expect(reopened.slot.progress.profile.stars).toEqual({})
+    expect(new PlayerSlot(local, first).progress.profile.stars.meadow).toBe(2)
+  })
+
+  it('注销清除本机该账号三类数据，同名重建不会复用旧进度，游客保持原样', async () => {
+    const local = new Device()
+    let current = first
+    const transport: Transport = async (action, _, id) => {
+      if (action === 'register' || action === 'session') return { status: 200, data: { user: current } }
+      if (id !== current.id) throw new Error('操作身份不符')
+      if (action === 'delete') return { status: 200, data: { ok: true } }
+      if (action === 'readSave') return { status: 200, data: { revision: 0, save: null } }
+      throw new Error('意外的账号操作')
+    }
+    const hub = new PlayerHub(local, transport)
+    hub.slot.progress.award('meadow', 1)
+    const guestData = new Map(local)
+    await hub.signIn('register', first.name, '')
+    win(hub.slot, trials[0].pass)
+    leaveCheckpoint(hub.slot)
+    expect(hub.slot.album.size).toBeGreaterThan(0)
+    await hub.change('delete', '')
+    expect(hub.slot.user).toBeUndefined()
+    expect(new Map(local)).toEqual(guestData)
+    current = { ...first, id: 'new-slot' }
+    await hub.signIn('register', first.name, '')
+    expect(hub.slot.user?.name).toBe(first.name)
+    expect(hub.slot.progress.profile.stars).toEqual({})
+    expect(hub.slot.album.size).toBe(0)
+    expect(hub.slot.checkpoints.load()).toBeUndefined()
+  })
+})

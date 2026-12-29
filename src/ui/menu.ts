@@ -17,10 +17,11 @@ export function nextLevel(profile: Profile) {
   return imperfect < 0 ? LEVELS.length - 1 : imperfect
 }
 
-export function titleScreen(profile: Profile, run?: Combat) {
+export function titleScreen(profile: Profile, run?: Combat, identity = '', medals = '') {
   const returning = LEVELS.some((level) => profile.stars[level.id])
   const medal = LEVELS.reduce((total, level) => total + (profile.stars[level.id] ?? 0), 0)
   return `<div class="home enter">
+    ${identity}
     <div class="home-options">
       ${profile.stars[LEVELS.at(-1)?.id ?? ''] ? `<button class="medallion memory" data-act="ending" aria-label="纪念画 · 星灯归林">${pic('star')}</button>` : ''}
       <button class="medallion" data-act="settings" aria-label="声音设置">${pic('gear')}</button>
@@ -32,6 +33,7 @@ export function titleScreen(profile: Profile, run?: Combat) {
         <div class="home-links">
           <button data-act="levels" class="wood">${pic('map')}<span>选关</span>${returning ? `<b class="camp-stars">${pic('star')}${medal}/${3 * LEVELS.length}</b>` : ''}</button>
           <button data-act="guide" class="wood">${pic('book')}<span>图鉴</span></button>
+          ${medals}
         </div>
       </nav>
     </div>
@@ -196,7 +198,7 @@ export function forecast(level: Level, first: number, vertical = false) {
   )
 }
 
-export function settlement(game: Combat, index: number) {
+export function settlement(game: Combat, index: number, prizes = '') {
   const win = game.phase === 'won'
   const reuse = !win && !!openingOf(game)
   const total = game.level.sites.filter((site) => site.crystal).length
@@ -228,6 +230,7 @@ export function settlement(game: Combat, index: number) {
         </div>
       </div>
       <div class="results"><span>${pic('heart')} ${game.hearts}/${game.level.hearts}</span><span>${pic('crystal')} ${game.stats.cleared}/${total}</span><span>${pic('puff')} 拦下 ${game.stats.kills} 只</span></div>
+      ${prizes}
       <div class="menu-row"><button class="wood" data-act="home">${icon('home')}回营地</button>
       ${
         win
