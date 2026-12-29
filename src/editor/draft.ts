@@ -120,6 +120,17 @@ export function selected(level: Level, cursor: Cursor): Point {
   return cursor.site === null ? level.paths[cursor.path][cursor.node] : level.sites[cursor.site]
 }
 
+function sharedGoal(level: Level, cursor: Cursor) {
+  return level.paths.length > 1 && cursor.site === null && cursor.node === level.paths[cursor.path].length - 1
+}
+
+/** 所有路线守护同一盏星灯。预览、拖动、方向键和坐标输入都更新同一组终点。 */
+export function movePoint(level: Level, cursor: Cursor, change: Partial<Point>) {
+  if (sharedGoal(level, cursor)) {
+    for (const path of level.paths) Object.assign(path[path.length - 1], change)
+  } else Object.assign(selected(level, cursor), change)
+}
+
 export function place(tool: Exclude<Tool, 'select'>, point: Point): Edit {
   return (level, cursor) => {
     cursor.tab = 'map'
@@ -141,7 +152,8 @@ export function place(tool: Exclude<Tool, 'select'>, point: Point): Edit {
 }
 
 export function canRemove(level: Level, cursor: Cursor) {
-  return cursor.site === null ? level.paths[cursor.path].length > 2 : level.sites.length > 1
+  if (cursor.site !== null) return level.sites.length > 1
+  return level.paths[cursor.path].length > 2 && !sharedGoal(level, cursor)
 }
 
 export const removePoint: Edit = (level, cursor) => {

@@ -41,11 +41,15 @@ async (canvas, name) => {
 """
 
 
-def export_level(page: Page) -> dict:
+def export_level(page: Page, *, acknowledge: bool = True) -> dict:
     with page.expect_download() as download:
         page.locator("#export").click()
     data = json.loads(download.value.path().read_text(encoding="utf-8"))
     assert download.value.suggested_filename == data["id"] + ".json"
+    expect(page.locator("#status")).to_contain_text("已发起下载")
+    if acknowledge and page.locator("#dirty").is_visible():
+        page.get_by_role("button", name="已确认保存").click()
+        expect(page.locator("#dirty")).to_be_hidden()
     return data
 
 
@@ -163,6 +167,52 @@ def edit(page: Page, index: int) -> None:
     assert export_level(page) == level
 
 
+def draft_guard(page: Page) -> None:
+    open_level(page, 0)
+    page.locator("[data-tab=rules]").click()
+    gold = page.locator('[data-key="gold"]')
+    gold.fill("555")
+    changed = {**LEVELS[0], "gold": 555}
+    warning = page.get_by_role("dialog", name="替换当前草稿？")
+    page.locator("#open").select_option("1")
+    expect(warning).to_contain_text("还没有导出")
+    warning.get_by_role("button", name="取消").click()
+    expect(gold).to_have_value("555")
+    page.locator("#import").click()
+    source = json.dumps(LEVELS[-1])
+    page.locator("#json").fill(source)
+    page.locator("#apply").click()
+    expect(warning).to_be_visible()
+    page.keyboard.press("Escape")
+    expect(warning).to_be_hidden()
+    expect(page.locator("#json")).to_have_value(source)
+    page.locator("#cancel").click()
+    expect(gold).to_have_value("555")
+
+    # 收到下载请求后尚未人工确认，仍保留切关和离开页面时的提醒。
+    assert export_level(page, acknowledge=False) == changed
+    expect(page.locator("#dirty")).to_have_text("待确认下载")
+    leave = "() => !dispatchEvent(new Event('beforeunload', {cancelable: true}))"
+    assert page.evaluate(leave)
+    page.locator("#open").select_option("1")
+    expect(warning).to_contain_text("确认文件")
+    warning.get_by_role("button", name="继续打开").click()
+    expect(page.locator("#title")).to_have_text(LEVELS[1]["name"])
+    page.locator("#undo").click()
+    expect(gold).to_have_value("555")
+    assert export_level(page) == changed
+    assert not page.evaluate(leave)
+
+    open_level(page, len(LEVELS) - 1)
+    page.get_by_label("选择路线").select_option("1")
+    page.get_by_label("选择节点", exact=True).select_option(label="共用终点")
+    expect(page.get_by_role("button", name="删除节点")).to_be_disabled()
+    goal = LEVELS[-1]["paths"][0][-1]
+    page.get_by_label("X 坐标").fill(str(goal["x"] - 3))
+    exported = export_level(page)
+    assert all(route[-1] == {**goal, "x": goal["x"] - 3} for route in exported["paths"])
+
+
 def custom_trial(page: Page) -> None:
     open_level(page, 0)
     page.locator("[data-tab=rules]").click()
@@ -189,7 +239,15 @@ def custom_trial(page: Page) -> None:
     # 晴风草甸第 3 处空位可用一级豆荚清掉第 9 处蜜晶。清障和点灯后卖塔，任由敌人越线。
     pad, crystal = changed["sites"][2], changed["sites"][8]
     page.locator(".tower").last.click()
+    press_site(page, crystal)
+    expect(page.locator("#status")).to_contain_text("先打碎这里的蜜晶")
+    expect(page.locator(".tower").last).to_have_attribute("aria-pressed", "true")
     press_site(page, pad)
+    page.locator(".tower").last.click()
+    press_site(page, pad)
+    expect(page.locator("#status")).to_contain_text("这里已有防御塔")
+    expect(page.locator(".tower").last).to_have_attribute("aria-pressed", "true")
+    page.locator(".tower").last.click()
     press_site(page, crystal)
     page.evaluate("advanceFrames([20])")
     sparks = page.locator(".stats b").nth(2)
@@ -240,6 +298,7 @@ def run(browser: Browser, url: str, width: int, height: int) -> None:
             page.get_by_label("底图").select_option("0")
             page.locator("#map").evaluate(TERRAIN, LEVELS[0]["map"])
             assert export_level(page) == {**LEVELS[-1], "map": LEVELS[0]["map"]}
+            draft_guard(page)
             custom_trial(page)
         assert not errors, errors
         assert page.evaluate("localStorage.length + sessionStorage.length") == 0

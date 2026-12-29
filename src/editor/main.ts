@@ -3,8 +3,8 @@ import { LEVELS } from '../core/content'
 import { type Point, WORLD } from '../core/types'
 import { ArtLibrary } from '../platform/images'
 import { frames } from '../rendering/atlas'
-import { button, byId, element, waveChart } from './controls'
-import { canRemove, Draft, locate, maps, place, removePoint, selected, type Tab, type Tool } from './draft'
+import { button, byId, element, row, waveChart } from './controls'
+import { canRemove, Draft, locate, maps, movePoint, place, removePoint, selected, type Tab, type Tool } from './draft'
 import { Inspector } from './inspector'
 import { type Hit, MapView } from './map'
 import { Trial } from './trial'
@@ -19,6 +19,8 @@ const tools = document.querySelectorAll<HTMLButtonElement>('[data-tool]')
 const tabs = document.querySelectorAll<HTMLButtonElement>('[data-tab]')
 const properties = byId('properties')
 const reader = byId<HTMLDialogElement>('reader')
+const replace = element('dialog')
+const dirty = byId('dirty')
 const source = byId<HTMLTextAreaElement>('json')
 const file = byId<HTMLInputElement>('file')
 const open = byId<HTMLSelectElement>('open')
@@ -32,6 +34,7 @@ const hints: Record<Tool, string> = {
 }
 
 let saved = JSON.stringify(draft.level)
+let requested = ''
 let tool: Tool = 'select'
 let trial: Trial | undefined
 let pressed: { id: number; start: Point; hit?: Hit } | undefined
@@ -65,10 +68,22 @@ function jump(error: string) {
 function status() {
   const root = byId('status')
   const errors = draft.errors
+  const content = JSON.stringify(draft.level)
+  dirty.hidden = content === saved
+  dirty.textContent = requested === content ? '待确认下载' : '未导出'
   root.classList.toggle('bad', errors.length > 0)
   if (errors.length) {
     root.replaceChildren(element('strong', '', `${errors.length} 项需要修正`),
       ...errors.map((error) => button(error, () => jump(error), false, 'issue')))
+  } else if (requested === content) {
+    root.replaceChildren(element('strong', '', '已发起下载，请核对文件'))
+    if (!dirty.hidden) {
+      root.append(button('已确认保存', () => {
+        saved = content
+        requested = ''
+        status()
+      }))
+    }
   } else {
     root.replaceChildren(element('strong', '', '✓  校验通过'), element('span', '', `${WORLD.width} × ${WORLD.height}`))
   }
@@ -79,7 +94,6 @@ function status() {
 
 function update() {
   byId('title').textContent = draft.level.name || '未命名关卡'
-  byId('dirty').hidden = JSON.stringify(draft.level) === saved
   inspector.updateFields()
   waveChart(draft.level, cursor.wave, (i) => {
     cursor.wave = i
@@ -133,8 +147,9 @@ function download() {
   link.download = `${draft.level.id}.json`
   link.click()
   window.setTimeout(() => URL.revokeObjectURL(link.href), 1000)
-  saved = JSON.stringify(draft.level)
-  byId('dirty').hidden = true
+  // 浏览器无法告诉页面用户是否取消了下载，文件确认前仍保护当前改动。
+  requested = JSON.stringify(draft.level)
+  status()
 }
 
 function load(text: string) {
@@ -145,6 +160,7 @@ function load(text: string) {
   }
   reader.close()
   saved = JSON.stringify(draft.level)
+  requested = ''
   for (const box of byId('layers').querySelectorAll('input')) box.checked = true
   byId('coords').textContent = ''
   byId('chart').scrollLeft = 0
@@ -152,7 +168,25 @@ function load(text: string) {
   refresh()
 }
 
+function requestOpen(text: string) {
+  if (dirty.hidden) return load(text)
+  const title = element('h2', '', '替换当前草稿？')
+  title.id = 'replace-title'
+  const reason = requested === JSON.stringify(draft.level)
+    ? '下载已发起，请先确认文件已保存在本机。'
+    : '当前修改还没有导出，关闭页面后将无法找回。'
+  const proceed = button('继续打开', () => {
+    replace.close()
+    load(text)
+  }, false, 'danger')
+  replace.replaceChildren(title, element('p', '', reason),
+    row(button('取消', () => replace.close(), false, 'primary'), proceed))
+  replace.showModal()
+}
+
 function files() {
+  replace.setAttribute('aria-labelledby', 'replace-title')
+  document.body.append(replace)
   const themes = new Map<string, HTMLOptGroupElement>()
   LEVELS.forEach(({ theme, name }, i) => {
     let group = themes.get(theme)
@@ -165,7 +199,7 @@ function files() {
     group.append(new Option(`${i + 1} · ${name}`, String(i)))
   })
   open.onchange = () => {
-    load(JSON.stringify(LEVELS[Number(open.value)]))
+    requestOpen(JSON.stringify(LEVELS[Number(open.value)]))
     open.value = ''
   }
   action('export').onclick = download
@@ -191,10 +225,10 @@ function files() {
       action('apply').disabled = false
     }
   }
-  action('apply').onclick = () => load(source.value)
+  action('apply').onclick = () => requestOpen(source.value)
   action('cancel').onclick = () => reader.close()
   window.addEventListener('beforeunload', (e) => {
-    if (!byId('dirty').hidden) e.preventDefault()
+    if (!dirty.hidden) e.preventDefault()
   })
 }
 
@@ -232,7 +266,7 @@ function pointers() {
       if (!position) return draw()
       const copy = structuredClone(draft.level)
       const target = { ...cursor, ...pressed.hit }
-      Object.assign(selected(copy, target), position)
+      movePoint(copy, target, position)
       view.draw(copy, target, tool)
       canvas.style.cursor = 'grabbing'
     } else canvas.style.cursor = view.hit(draft.level, cursor, point) ? 'grab' : 'default'
@@ -249,7 +283,7 @@ function pointers() {
     } else if (down.hit) {
       const position = moved(point, down)
       Object.assign(cursor, down.hit, { tab: 'map' })
-      if (position) draft.change((level, next) => Object.assign(selected(level, next), position))
+      if (position) draft.change((level, next) => movePoint(level, next, position))
     } else return
     properties.scrollTop = 0
     refresh()
@@ -271,7 +305,7 @@ function history(back: boolean) {
 }
 
 function keyboard(event: KeyboardEvent) {
-  if (reader.open) return
+  if (reader.open || replace.open) return
   const key = event.key.toLowerCase()
   if (trial) {
     if (key === 'escape') endTrial()
@@ -295,7 +329,7 @@ function keyboard(event: KeyboardEvent) {
         const p = selected(level, next)
         const dx = Number(key === 'arrowright') - Number(key === 'arrowleft')
         const dy = Number(key === 'arrowdown') - Number(key === 'arrowup')
-        Object.assign(p, rounded({ x: p.x + step * dx, y: p.y + step * dy }))
+        movePoint(level, next, rounded({ x: p.x + step * dx, y: p.y + step * dy }))
       })
     } else return
     event.preventDefault()

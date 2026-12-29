@@ -5,7 +5,7 @@ import {
 } from '../core/types'
 import { button, byId, dropdown, element, row, sprite } from './controls'
 import {
-  canRemove, type Draft, type Edit, maps, referencingWave, removePath, removePoint, selected,
+  canRemove, type Draft, type Edit, maps, movePoint, referencingWave, removePath, removePoint, selected,
 } from './draft'
 
 const ticks = (n: number) => Number.isFinite(n) ? `${Number((n / HZ).toFixed(2))} 秒` : '—'
@@ -97,8 +97,9 @@ export class Inspector {
       Object.assign(cursor, { path: i, node: 0, site: null })
       this.refresh()
     })
+    const goal = level.paths.length > 1 ? '共用终点' : '终点'
     const points = dropdown('选择节点', route.map((_, i) =>
-      i === 0 ? '入口' : i === route.length - 1 ? '终点' : `节点 ${i + 1}`
+      i === 0 ? '入口' : i === route.length - 1 ? goal : `节点 ${i + 1}`
     ), site === null ? node : -1, (i) => {
       Object.assign(cursor, { node: i, site: null })
       this.refresh()
@@ -127,8 +128,8 @@ export class Inspector {
     const label = site === null ? `路线 ${path + 1} · ${points.value === '0' ? '入口' : points.selectedOptions[0].text}` : siteName(level.sites[site], site)
     const position = section(label,
       row(
-        this.number('X 坐标', `${key}.x`, p.x, (data, n) => { selected(data, cursor).x = n }, 0, WORLD.width),
-        this.number('Y 坐标', `${key}.y`, p.y, (data, n) => { selected(data, cursor).y = n }, 0, WORLD.height),
+        this.number('X 坐标', `${key}.x`, p.x, (data, x) => movePoint(data, cursor, { x }), 0, WORLD.width),
+        this.number('Y 坐标', `${key}.y`, p.y, (data, y) => movePoint(data, cursor, { y }), 0, WORLD.height),
       ),
     )
     this.root.append(position)

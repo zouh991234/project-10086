@@ -4,8 +4,10 @@ import { ENEMY_IDS, TOWER_IDS } from '../src/core/types'
 import { validateLevel } from '../src/core/validate'
 import {
   Draft,
+  canRemove,
   locate,
   maps,
+  movePoint,
   place,
   referencingWave,
   removePath,
@@ -128,6 +130,35 @@ describe('关卡工坊 · 导入、导出与历史', () => {
 })
 
 describe('关卡工坊 · 地图与入口', () => {
+  it('多路共用一个终点，移动、单轴改值与撤销同步所有路线，仍能独立修改普通节点', () => {
+    const source = LEVELS.find((level) => level.id === 'sanctum')
+    if (!source) throw new Error('缺少星灯古树')
+    const draft = new Draft(source)
+    const path = 1
+    const route = source.paths[path]
+    const node = route.length - 1
+    const goal = route[node]
+    const first = { x: goal.x - 3, y: goal.y + 2 }
+    Object.assign(draft.cursor, { path, node })
+    expect(canRemove(draft.level, draft.cursor)).toBe(false)
+    draft.change(removePoint)
+    expect(draft.level).toEqual(source)
+    draft.change((level, cursor) => movePoint(level, cursor, first))
+    draft.change((level, cursor) => movePoint(level, cursor, { x: first.x + 1 }))
+    for (const points of draft.level.paths) expect(points.at(-1)).toEqual({ x: first.x + 1, y: first.y })
+    expect(draft.errors).toEqual([])
+    draft.undo()
+    for (const points of draft.level.paths) expect(points.at(-1)).toEqual(first)
+    draft.undo()
+    expect(draft.level).toEqual(source)
+    draft.cursor.node--
+    expect(canRemove(draft.level, draft.cursor)).toBe(true)
+    draft.change((level, cursor) => movePoint(level, cursor, { x: 100 }))
+    expect(draft.level.paths[path][node - 1].x).toBe(100)
+    expect(draft.level.paths[0]).toEqual(source.paths[0])
+    for (const points of draft.level.paths) expect(points.at(-1)).toEqual(goal)
+  })
+
   it('插点、拖移、删除只修改副本，撤销时定位到刚才的节点', () => {
     const draft = new Draft(meadow)
     const a = { x: 133, y: 365 }

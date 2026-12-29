@@ -4,6 +4,7 @@ import { ENEMIES, TOWERS } from '../core/content'
 import { type Command, HZ, type Level, type Point } from '../core/types'
 import { Board, paintTerrain, type Preview } from '../rendering/board'
 import { Effects } from '../rendering/effects'
+import { pickTarget } from '../rendering/hit'
 import { button, byId, dropdown, element, row, sprite, waveChart } from './controls'
 import type { MapView } from './map'
 
@@ -202,32 +203,17 @@ export class Trial {
   hit(point: Point) {
     if (this.finished || this.game.paused) return
     const game = this.game
-    let site = -1
-    let nearest = Infinity
-    for (const [i, spot] of game.level.sites.entries()) {
-      const built = game.towers.some((t) => t.site === i)
-      const crystal = game.crystals.some((c) => c.site === i)
-      const d = Math.hypot(point.x - spot.x, point.y - spot.y + (built ? 29 : crystal ? 20 : 0))
-      if (d < (built ? 76 : 65) && d < nearest) {
-        nearest = d
-        site = i
-      }
+    // 工坊直接绘制当前逻辑步，和 Board.draw 默认的插值进度一致。
+    const { site, enemy, blocked } = pickTarget(game, this.board, this.view.viewport, point, this.selection, 1)
+    if (blocked >= 0) {
+      const crystal = game.crystals.some((item) => item.site === blocked)
+      this.refresh(crystal ? '先打碎这里的蜜晶，或另选空木台' : '这里已有防御塔，请另选空木台')
+      return
     }
+    if (enemy >= 0) return this.send({ op: 'focus', target: { type: 'enemy', id: enemy } })
     const kind = this.selection.kind
-    if (!kind) {
-      let target: number | undefined
-      for (const enemy of game.enemies) {
-        const spot = this.board.position(this.view.viewport, enemy)
-        const d = Math.hypot(spot.x - point.x, spot.y - point.y - 24)
-        if (d < nearest && d < ENEMIES[enemy.kind].size / 2) {
-          nearest = d
-          target = enemy.id
-        }
-      }
-      if (target !== undefined) return this.send({ op: 'focus', target: { type: 'enemy', id: target } })
-    }
-    if (game.crystals.some((c) => c.site === site)) this.send({ op: 'focus', target: { type: 'crystal', site } })
-    else if (site >= 0 && kind && !game.towers.some((t) => t.site === site)) this.send({ op: 'build', site, kind })
+    if (site >= 0 && kind) this.send({ op: 'build', site, kind })
+    else if (game.crystals.some((c) => c.site === site)) this.send({ op: 'focus', target: { type: 'crystal', site } })
     else {
       this.selection = { ...blank(), site: site < 0 || this.selection.site === site ? null : site }
       this.refresh()
