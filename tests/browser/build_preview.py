@@ -5,7 +5,7 @@ import sys
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from play import DIST, ROOT, Meadow
+from play import DIST, FRAMES, ROOT, Meadow
 from playwright.sync_api import Browser, Route, expect, sync_playwright
 
 OUTPUT = ROOT / "test-results" / "preview-links"
@@ -128,6 +128,55 @@ def check(game: Meadow, kind: str, short: bool, label: str) -> None:
     print(f"{prefix} 连线采样 {pixels}，预览 {gold} 金，短点后 {find('#cash').inner_text()} 金")
 
 
+def hold_during_change(game: Meadow, step: str):
+    # 旧版会在按住期间因萤火增加或波次切换而替换塔卡，松手的 click 误投给新按钮。
+    page, find = game.page, game.find
+    page.goto(URL, wait_until="networkidle")
+    game.click(".home [data-act=start]")
+    expect(find('[data-site="2"]')).to_be_attached()
+    game.site(2)
+    game.click("[data-kind=pod]")
+    game.site(8)
+    game.click("#launch")
+    if step != "live":
+        game.advance(2)
+    game.site(0)
+    expect(find("#tip")).to_contain_text("选一种塔")
+    card = find("[data-kind=pod]")
+    old = card.element_handle()
+    box = card.bounding_box()
+    assert old and box
+    cdp = page.context.new_cdp_session(page)
+    point = {"x": box["x"] + box["width"] / 2, "y": box["y"] + box["height"] / 2}
+    try:
+        cdp.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [point]})
+        if step == "live":
+            expect(find("#charge")).to_have_text("1", timeout=9000)
+        elif step == "crystal":
+            game.advance(55, until="#charge", minimum=1)
+            expect(find("#charge")).to_have_text("1")
+        else:
+            game.advance(240, until="#launch:not([hidden])")
+            expect(find("#launch")).to_be_visible()
+        page.wait_for_timeout(390)
+        before = int(find("#cash").inner_text())
+        cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+        expect(find("#tip")).to_contain_text("选一种塔")
+        assert old.evaluate("b => b.isConnected"), "不应因波次或萤火变化而替换按住的卡片"
+        after = int(find("#cash").inner_text())
+        assert before >= 90 and after >= before, (step, before, after)
+        expect(find('[data-site="0"]')).to_have_attribute("aria-label", "1 号空塔位")
+        # 下一次真实短点必须能建造，且只消费一座。
+        game.click("[data-kind=pod]")
+        expect(find('[data-site="0"]')).to_have_attribute("aria-label", "1 号豆荚连射 1 级")
+        if step != "live":
+            expect(find("#cash")).to_have_text(str(after - 90))
+        print(f"{step} 长按期间金币 {before} → {after}，松手保持空台，随后短点建塔成功")
+    finally:
+        cdp.detach()
+        old.dispose()
+
+
 def run(browser: Browser, dist: Path, width: int, height: int, touch: bool) -> None:
     def serve(route: Route) -> None:
         path = (dist / (urlsplit(route.request.url).path.lstrip("/") or "index.html")).resolve()
@@ -151,6 +200,15 @@ def run(browser: Browser, dist: Path, width: int, height: int, touch: bool) -> N
         for kind, short in (("fan", False), ("prism", False), ("fan", True)):
             check(game, kind, short, label)
             assert not errors, errors
+        if touch and width < height:
+            # 第一关使用另一个空白游客页，保留一次原生时钟实测。
+            for step in ("live", "crystal", "wave"):
+                with browser.new_context(viewport={"width": width, "height": height}, device_scale_factor=2,
+                                         has_touch=True, is_mobile=True, service_workers="block") as guest:
+                    guest.route("**/*", serve)
+                    if step != "live":
+                        guest.add_init_script(FRAMES)
+                    hold_during_change(Meadow(guest.new_page(), True), step)
 
 
 if __name__ == "__main__":
@@ -163,7 +221,7 @@ if __name__ == "__main__":
         raise FileNotFoundError(dist / "index.html")
     OUTPUT.mkdir(parents=True, exist_ok=True)
     with sync_playwright() as p, p.chromium.launch(headless=True) as browser:
-        print(f"Chromium {browser.version} 无头模式，{dist.name}，合成解锁进度，原生时钟与界面输入")
+        print(f"Chromium {browser.version} 无头模式，{dist.name}，合成解锁预览、空档长按，原生时钟与两组受控跨波输入")
         run(browser, dist, 1366, 768, False)
         run(browser, dist, 390, 844, True)
         run(browser, dist, 844, 390, True)

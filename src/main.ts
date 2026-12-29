@@ -153,7 +153,7 @@ function openForecast() {
 function clearModal() {
   fieldPress = undefined
   pressCard = undefined
-  previewOnly = undefined
+  previewOnly = false
   accounts.dispose()
   if (panel.open) panel.close()
   panel.replaceChildren()
@@ -353,9 +353,9 @@ function changeTrack(id: 'music' | 'sfx') {
 let pressCard:
   | { id: number; button: HTMLButtonElement; at: number; x: number; y: number; dragged: boolean }
   | undefined
-let previewOnly: HTMLButtonElement | undefined
+let previewOnly = false
 ui.addEventListener('pointerdown', (event) => {
-  previewOnly = undefined
+  previewOnly = false
   if (event.pointerType === 'mouse' || !event.isPrimary || !session) return
   const button = (event.target as Element).closest<HTMLButtonElement>('button[data-act="tower"]')
   if (button)
@@ -388,16 +388,17 @@ ui.addEventListener(
   },
   { passive: false },
 )
-ui.addEventListener('pointercancel', () => {
-  pressCard = undefined
+window.addEventListener('pointercancel', (event) => {
+  if (pressCard?.id === event.pointerId) pressCard = undefined
 })
-ui.addEventListener('pointerup', (event) => {
+// 即使按住期间操作栏切换，抬手仍按原手势处理，不能把旧触摸交给新按钮。
+window.addEventListener('pointerup', (event) => {
   const press = pressCard
   if (!press || press.id !== event.pointerId) return
   pressCard = undefined
   const over = document.elementFromPoint(event.clientX, event.clientY)
   if (press.dragged || !press.button.contains(over) || event.timeStamp - press.at >= 340) {
-    previewOnly = press.button
+    previewOnly = true
     session?.previewTower()
   }
 })
@@ -437,8 +438,8 @@ game.addEventListener('click', (event) => {
     return
   const control = (event.target as Element).closest<HTMLButtonElement>('button[data-act]')
   if (!control || loading || (panel.open && !panel.contains(control))) return
-  if (control === previewOnly && event.detail > 0) {
-    previewOnly = undefined
+  if (previewOnly && control.dataset.act === 'tower' && event.detail > 0) {
+    previewOnly = false
     // 部分触摸浏览器在抬手与合成点击之间又会聚焦卡片。
     session?.previewTower()
     return

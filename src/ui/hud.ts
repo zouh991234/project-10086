@@ -287,7 +287,10 @@ export class Hud {
     element('wings').classList.toggle('bright', game.sparks > 0)
     element('wings').classList.toggle('chosen', selection.lighting)
     const tower = game.towers.find((t) => t.site === selection.site)
-    const key = [game.phase, tower?.grade, selection.site, selection.kind, sell, game.sparks].join('/')
+    // 连续清障、波间换牌都会更新资源栏，保持手指下的塔卡和键盘焦点不动。
+    const key = tower
+      ? ['manage', tower.site, tower.kind, tower.grade, sell, game.phase === 'ready', game.sparks > 0].join('/')
+      : ['build', selection.site, selection.kind].join('/')
     if (this.menuKey !== key) {
       this.menuKey = key
       element('shop').innerHTML = offer(game, selection, sell)
