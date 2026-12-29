@@ -12,7 +12,7 @@
       941
     ],
     "alpha": false,
-    "quality": 90,
+    "quality": 86,
     "compression": 6,
     "version": "0.2.0",
     "origin": "内置 image_gen 原创生成",
@@ -33,7 +33,7 @@
       960
     ],
     "alpha": true,
-    "quality": 92,
+    "quality": 86,
     "compression": 6,
     "version": "0.2.0",
     "origin": "内置 image_gen 原创生成",
@@ -54,7 +54,7 @@
       941
     ],
     "alpha": false,
-    "quality": 90,
+    "quality": 86,
     "compression": 6,
     "version": "0.2.0",
     "origin": "内置 image_gen 原创生成",
@@ -78,7 +78,7 @@
       1672
     ],
     "alpha": false,
-    "quality": 90,
+    "quality": 86,
     "compression": 6,
     "version": "0.2.0",
     "origin": "内置 image_gen 原创生成",
@@ -101,7 +101,7 @@
       496
     ],
     "alpha": true,
-    "quality": 93,
+    "quality": 89,
     "compression": 6,
     "version": "0.2.0",
     "origin": "内置 image_gen 原创生成",
@@ -124,7 +124,7 @@
       960
     ],
     "alpha": true,
-    "quality": 91,
+    "quality": 86,
     "compression": 6,
     "version": "0.2.0",
     "origin": "内置 image_gen 原创生成",
@@ -147,7 +147,7 @@
       640
     ],
     "alpha": true,
-    "quality": 91,
+    "quality": 86,
     "compression": 6,
     "version": "0.4.0",
     "origin": "内置 image_gen 原创生成",
