@@ -1,6 +1,6 @@
 ---
 scope: "《芽灯小队》本地调试、扩展塔和敌人、关卡接入、平衡验证及主题资源维护"
-keywords: ["开发手册", "调试", "防御塔", "怪物", "关卡", "平衡", "图集", "存档升级"]
+keywords: ["开发手册", "调试", "防御塔", "怪物", "关卡", "平衡", "图集", "存档升级", "续玩", "主线回归"]
 module: "开发与内容制作"
 triggers: "首次接手、复现战斗问题、增加内容、调整主题或准备候选验证时"
 last_updated: "2026-12-29"
@@ -8,9 +8,9 @@ last_updated: "2026-12-29"
 
 # 《芽灯小队》开发手册
 
-> 版本: v1.0 | 状态: 当前实现 | 维护人: Project 10086 制作组 | 最后更新: 2026/12/29
+> 版本: v1.1 | 状态: 候选 | 维护人: Project 10086 制作组 | 最后更新: 2026/12/29
 
-从仓库根运行下列命令。先用[晴风草甸](../../data/levels/01-meadow.json)复现一局，确认现有行为，再改对应层。涉及多个平台时先看[架构总览](../architecture/overview.md)。游戏规则见 [GDD](../game-design/GDD.md)，画面和操作见 [DESIGN.md](../../DESIGN.md)。
+本手册对应 0.4.0 候选版。命令从仓库根运行。先用[晴风草甸](../../data/levels/01-meadow.json)复现一局，再用问题所在关卡对照。涉及多个平台时先看[架构总览](../architecture/overview.md)。游戏规则见 [GDD](../game-design/GDD.md)，画面和操作见 [DESIGN.md](../../DESIGN.md)。
 
 ## 启动与调试
 
@@ -27,9 +27,11 @@ npm run dev
 
 | 要查的现象 | 建议断点与预期 |
 | --- | --- |
-| 点击无效或指错对象 | [main.ts](../../src/main.ts) 的 `pointerup` → [Session.hit](../../src/ui/session.ts) → `site`。主指针抬起时移动超过 16 CSS 像素会被忽略。核对画布局部坐标、旋转方向与当前选塔模式 |
+| 点击无效或指错对象 | [main.ts](../../src/main.ts) 的 `pointerup` → [Session.hit](../../src/ui/session.ts) → [pickTarget](../../src/rendering/hit.ts)。主指针起止距离超过 16 CSS 像素会被忽略。核对画布局部坐标、旋转方向、角色重心与当前建造或点灯模式 |
 | 金币、集火或射程异常 | [Battle.command](../../src/core/battle.ts) 查看 `input`、`tick`、返回原因和 `record`。首关 `site: 2` 建 `pod` 后 180 金变 90 金，可点名 `site: 8` 的蜜晶。布阵阶段不射击 |
-| 同一步越线、漏怪或奖励异常 | 在 `Battle.step` 比较 `fire`、`impacts`、`moveEnemies` 前后的生命、剩余路程和 `stats`。用[战斗测试](../../tests/battle.test.ts)固定临界步复现 |
+| 键盘与触摸选择不同 | 查 `Session.navigate` 的屏幕方向、[nextTarget](../../src/rendering/hit.ts) 的可攻击目标排序和弹窗焦点。Q 与准星按钮使用同一规则，C 取消集火，Esc 优先退出选塔或点灯模式 |
+| 同一步越线、漏怪或奖励异常 | 在 `Battle.step` 依次比较 `updateStatuses`、`fire`、`impacts`、`enemySkills`、`moveEnemies` 前后的生命、盾量、剩余路程和 `stats`。用[战斗测试](../../tests/battle.test.ts)与[技能测试](../../tests/abilities.test.ts)固定临界步复现 |
+| 读档后局面不同 | 分别查 [Checkpoints.load](../../src/storage/checkpoint.ts) 的关卡许可与命令顺序、[openingOf](../../src/core/opening.ts) 的首次开波边界。前者恢复进行中的战斗和倍速，后者只在失败后重建布阵 |
 | 局面已变，画面或提示未变 | 查 `Session.receive` 收到的事件、`frame` 的刷新条件、[Hud.update](../../src/ui/hud.ts) 的缓存键和 [Board.draw](../../src/rendering/board.ts)。调试时不要额外调用 `drain()`，它会取走待消费事件 |
 | 图像空白或声音缺失 | 在网络面板检查包内资源路径和加载结果。核对 [ArtLibrary.load](../../src/platform/images.ts) 的名称、图集裁片和 [Sound.unlock](../../src/audio/sound.ts) 触发手势，分别排查音量、开关和后台暂停 |
 
@@ -39,11 +41,11 @@ npm run dev
 
 先定义这座塔要解决哪类敌群。沿用已有单体、范围、减速规则时，先填写配置，再接入图像和界面。新攻击机制需要补充模拟和测试。
 
-1. 在[类型定义](../../src/core/types.ts)为 `TowerKind` 增加唯一 ID，在[校验器](../../src/core/validate.ts)的 `towerIds` 登记同名项，并在 [towers.json](../../data/towers.json) 增加对应对象。[内容表](../../src/core/content.ts)按 ID 读取整个 JSON。
-2. 填写 `name`、`role`、正数 `speed` 和三级 `ranks`。`speed` 是每秒飞行的设计像素数。每级的 `cost`、`damage`、`interval` 是正整数，分别表示本次费用、单次伤害和冷却步数。`range` 为正，`radius` 非负，`slow` 大于等于 0 且小于 1。
-3. 在目标关的 `available` 中加入 ID。排列顺序也决定建造栏与数字键顺序。按 [towerArt](../../src/rendering/atlas.ts) 约定登记一级、二级、三级裁片，例如 `pod`、`pod2`、`pod3`。
-4. 更新[弹道和命中特效](../../src/rendering/effects.ts)中的配色与形态、[声音事件](../../src/audio/sound.ts)和[升级指标](../../src/ui/hud.ts)。核对图鉴、工坊预览、窄屏建造栏。微信实验版操作栏的第 4 格用于开波，增加同关可选塔数时要先处理[按钮布局](../../src/platform/wechat/game.ts)。
-5. 若有新机制，在 [combat.ts](../../src/core/combat.ts) 处理选敌与弹道，在 [battle.ts](../../src/core/battle.ts) 处理命中、持续时间和结算。补测射程边界、目标提前消失、飞弹发出后升级与卖塔、重复奖励、点灯与暂停。
+1. 在[类型定义](../../src/core/types.ts)的 `TOWER_IDS` 增加唯一 ID，并在 [towers.json](../../data/towers.json) 增加对应对象。`TowerKind` 和[校验器](../../src/core/validate.ts)共用这份 ID 列表。[内容表](../../src/core/content.ts)静态导入整个 JSON。
+2. 填写 `name`、`role`、正数 `speed` 和三级 `ranks`。攻击塔的 `speed` 是每秒飞行的设计像素数。每级费用 `cost` 和冷却步数 `interval` 为正整数，`range` 为正，`radius` 非负，`slow` 大于等于 0 且小于 1。攻击塔 `damage` 为正整数，风车苔为 0 且 `boost` 大于 0、不超过 1。
+3. 扩展技能时核对 `Rank` 和校验器的 `abilities`。当前 `pierce`、`chain` 计入首个目标，`burn` 是每秒灼伤，`relay` 是余光步数，均为对应塔种的必填正整数。在 [combat.ts](../../src/core/combat.ts) 处理选敌与弹道，在 [abilities.ts](../../src/core/abilities.ts) 处理点灯名单与风车加速，在 [battle.ts](../../src/core/battle.ts) 处理命中、状态与结算。
+4. 在目标关的 `available` 中按建造栏和数字键顺序填 1 至 3 个不同 ID，至少保留一种攻击塔。现有十关均使用三槽。按 [towerArt](../../src/rendering/atlas.ts) 的约定登记三级裁片，例如 `pod`、`pod2`、`pod3`，检查 [battleArt](../../src/platform/images.ts) 返回的图集能覆盖全部等级。
+5. 同步[弹道和命中特效](../../src/rendering/effects.ts)、[声音事件](../../src/audio/sound.ts)、[升级指标](../../src/ui/hud.ts)和[图鉴](../../src/ui/menu.ts)。检查工坊预览与窄屏建造栏。补测射程边界、目标提前消失、售出最后一座可清障塔、余弹、重复奖励、点灯与暂停。
 
 例如一级豆荚连射 `damage=16`、`interval=12`。连续有目标时理论单体秒伤为 `16 × 30 ÷ 12 = 40`。升级再付 80 金后总投入 170 金，布阵期售出退 170 金，开波后售出退 `floor(170 × 0.75) = 127` 金。
 
@@ -51,19 +53,19 @@ npm run dev
 
 怪物 ID 同时用于编队、预告、图鉴和战场图集。基础属性在内容表里定义，特殊行为在模拟里实现。
 
-1. 同步扩展 `EnemyKind`、校验器的 `enemyIds` 和 [enemies.json](../../data/enemies.json)。提供名称 `name`、特征说明 `trait`、基础生命 `hp`、每秒路程 `speed`、击杀金币 `gold`、越线损失 `leak` 和绘制尺寸 `size`。生命和损失取正整数，金币取非负整数，速度和尺寸取正数。
-2. 在目标关的 `waves[].groups[]` 编入新敌人。出生生命为 `max(1, round(hp × hpScale))`。例如飞耳狐基础生命 54，倍率 1.25 时取 68。图鉴仍显示基础生命 54。
-3. 在图集登记静态图和四帧动作，例如 `fox`、`fox0` 至 `fox3`。[drawEnemy](../../src/rendering/actors.ts) 有 `stride` 图集时按路程选帧，工坊试跑可使用静态图。给[工坊柱图](../../src/editor/editor.css)添加与 ID 对应的颜色，检查分组统计、预告和图鉴。
-4. `trait` 只提供说明。新增首领行为可沿 `crown` 查看 `spawnEnemies`、`hit`、`moveEnemies` 及警报、声音和[失败建议](../../src/ui/menu.ts)。现有首领存活且首次降至半血或以下时，当步速度变为 1.5 倍。为新行为验证首次触发、重复命中、同一步致死与越线。
+1. 扩展 `ENEMY_IDS` 和 [enemies.json](../../data/enemies.json)。提供名称 `name`、特征说明 `trait`、基础生命 `hp`、每秒路程 `speed`、击杀金币 `gold`、越线损失 `leak` 和绘制尺寸 `size`。生命和损失取正整数，金币取非负整数，速度和尺寸取正数。铆钉螺、露珠医、玻璃螯分别需要正整数 `armor`、`heal`、`shield`，特殊字段登记在校验器的 `traits`。
+2. 在目标关的 `waves[].groups[]` 编入新敌人。出生生命为 `max(1, round(hp × hpScale))`。例如飞耳狐基础生命 54，倍率 1.25 时取 68。图鉴仍显示基础生命 54。仅由战斗生成的绒芽菇没有主线编队，预告也不预加其数量。
+3. 在图集登记静态图和四帧动作，例如 `fox`、`fox0` 至 `fox3`。[drawEnemy](../../src/rendering/actors.ts) 按路程选帧并查找实际图集。检查编队、分裂和召援所需的图集都已加载，给[工坊柱图](../../src/editor/editor.css)添加与 ID 对应的颜色，核对预告和图鉴。
+4. `trait` 只提供说明。新增首领要联查 `isBoss`、`Battle.spawn`、`hit`、`moveEnemies`、警报、配乐和[失败建议](../../src/ui/menu.ts)。现有首领受伤后存活且首次降至半血或以下时，暮冠兽速度变为 1.5 倍，月冠蛾王召来四只绒芽菇。为新行为验证首次触发、重复命中、同一步致死与越线。
 
 ## 制作并接入关卡
 
 先写出本关要求玩家改变的一个决策，例如第二个入口迫使玩家在前后弯道之间分配火力。按[关卡工坊说明](editor.md)制作草稿、试跑和导出。试跑只修改副本，导出文件还要接入正式内容表。
 
 1. **准备底图。** 复用已有地图时从工坊选底图。新底图先完成下文的素材登记，再用已有关卡的副本建立新 JSON，改为新的 `id`、`name` 和 `map`，随关卡一起登记后打开工坊。[工坊可选底图](../../src/editor/draft.ts)来自 `LEVELS` 中的 `map`。
-2. **规划路线。** 在 1672 × 941 的世界内按入口到终点填写 `paths`，每条至少两点，相邻点不能重合。多入口尽量汇合到同一终点，栗栗绘制在首条路线末端。逐段对照原画路面，编辑折线不会改变底图。
+2. **规划路线。** 在 1672 × 941 的世界内按入口到终点填写 `paths`，每条至少两点，相邻点不能重合。所有路线的终点必须与首条路线的守护目标重合。逐段对照原画路面，编辑折线不会改变底图。用[月莲环池](../../data/levels/08-marsh.json)检查同入口四分支，用[星灯古树](../../data/levels/10-sanctum.json)检查三入口的[横竖屏预告](../../src/ui/waves.ts)。
 3. **摆放塔位和蜜晶。** `sites` 至少留一个空位。塔心相距至少 110，离每段道路中线至少 60。带障碍的位置填写 `crystal: {hp, gold}`，只允许这两个字段。保留可从空位开始逐个清障的路径。
-4. **编排资源和波次。** 设置 `gold`、`hearts`、`hpScale`、`breakTicks`、`available`，填写 `theme`、`difficulty`、`objective`。每波要有标题和编队，关卡上限 50 波，每波合计最多 500 只。`objective` 用于描述目标，判星仍由 `Battle.finish` 执行。
+4. **编排资源和波次。** 设置 `gold`、`hearts`、`hpScale`、`breakTicks`、`available`，填写 `theme`、`difficulty`、`objective`。倍率为正，乘以最高基础生命并取整后不能超过安全整数范围。每波要有标题和编队，关卡上限 50 波，每波计划出场合计最多 500 只。每组 `path` 为从 0 起的路线序号，`at` 是非负起始偏移，数量 `count` 和间隔 `gap` 是正整数。时间以步计。`objective` 描述目标，判星由 `Battle.finish` 执行。
 5. **登记文件。** 将导出结果放到 [data/levels](../../data/levels/)，沿用补零序号与短名称，例如 `01-meadow.json`。在 [content.ts](../../src/core/content.ts) 静态导入并按文件名字典序放进 `LEVELS`。关卡 ID 唯一，标识符以字母或数字开头，后续可含下划线和短横线。更改已发布 ID 或解锁顺序前先核对[存档升级](saves.md)。
 
 下面是首关中的一组编队。它走第一条路，计划在本波偏移 129、158、187、216、245 步生成，实际出场还要考虑种子对部分个体的一步延迟。
@@ -75,9 +77,9 @@ npm run dev
 ### 验证新关
 
 1. 运行 `npm run validate`。[配置检查](../../tools/validate.ts)按文件名逐项核对 `LEVELS`，再由[素材检查](../../tools/art.ts)核对图片和裁片。报错中的数组下标从 0 开始，工坊界面从 1 开始。
-2. 校验器按可用塔的最大射程检查能否接力清障、每条路能否被覆盖。首波只要求至少一组能被初始金币买得起的空位防线覆盖，射程圆与路段仅相切不算覆盖。多入口要逐条试跑，确认各入口实际守得住。
+2. 校验器排除风车苔，按可用攻击塔的最大射程检查能否接力清障、每条路能否被覆盖。首波只要求至少一组能被初始金币买得起的空位防线覆盖，含买得起的升级。射程圆与路段仅相切不算覆盖。多入口要逐条试跑，确认各入口实际守得住。
 3. 运行 `npm test -- tests/validation.test.ts tests/path.test.ts tests/editor.test.ts`。补充本关特殊规则的合法与非法样例。工坊单波试跑重置资源和塔位，再从头跑整关检验真实收入和节奏。
-4. 为新关建立固定输入策略和开波后不操作的对照。通过玩家界面检查上一关解锁、本关选择、预告、建塔、清障、点灯、胜负、重试、下一关和刷新读档。首关脚本没有走到的新关应独立记录验证结果。
+4. 在[主线策略表](../../tools/campaign-plans.ts)按关卡 ID 登记主方案、备选方案和空场对照。执行下文的主线回归。通过玩家界面检查上一关解锁、本关选择、预告、建塔、清障、点灯、续玩、胜负、重试、下一关与终章入口。
 
 ## 平衡分析与回归
 
@@ -86,13 +88,16 @@ npm run dev
 ```sh
 npm run balance -- --seed 10086
 npm --silent run balance -- --seed 10086 --json
-npm test -- tests/strategies.test.ts
+npm run campaign
+npm test -- tests/strategies.test.ts tests/campaign.test.ts
+node --import tsx tools/campaign-study.ts --level sanctum
 ```
 
 - [命令行入口](../../tools/balance.ts)中的晴风草甸对照使用 `meadowPlans` 和 `compareLights`。种子取 0 到 4294967295 之间的整数。`--json` 输出规则、编队预算、射程、逐波摘要和命令记录。要比较版本，分别保留对应输入和输出。
-- 新关在 [strategies.ts](../../tools/strategies.ts) 定义自己的 `Strategy`，用 `simulate(level, plan, seed)` 跑整局。购买项 `[2, 'pod', 2]` 表示把第 3 个塔位的豆荚升到二级。前一项资金不足或塔位受阻会等待。清障可选 `early` 或 `break`，点灯使用从 1 起算的波号、波内步数偏移与从 0 起算的塔位。无操作对照使用空购买列表。
+- 主线策略沿用 [strategies.ts](../../tools/strategies.ts) 定义的 `Strategy`，用 `simulate(level, plan, seed)` 跑整局。购买项 `[2, 'pod', 2]` 表示把第 3 个塔位的豆荚升到二级。前一项资金不足或塔位受阻会等待。清障可选 `early` 或 `break`，点灯使用从 1 起算的波号、波内步数偏移与从 0 起算的塔位。无操作对照使用空购买列表。
 - `waveBudget` 查看本波生命、收入上限和计划末次出场。`rangeReport` 查看射程圆覆盖的实际路长。覆盖时长、理论秒伤不能代替命中结算。比较点灯时机时锁定阵容和其他指令，检查同一时间段对敌实伤，剔除蜜晶伤害。
-- 首关[策略回归](../../tests/strategies.test.ts)要求有不同首笔投资的三星打法、无操作失败，并对照点灯时机。新关至少保存可复现的通关记录和无操作失败对照，再检查玩家是否能从画面读懂改变打法的原因。
+- [首关策略回归](../../tests/strategies.test.ts)比较不同首笔投资与点灯时机。[主线工具](../../tools/campaign.ts)要求首方案三星、末方案失败，生成 `test-results/campaign.json`。[主线测试](../../tests/campaign.test.ts)另验逐步复演、全清、点灯次数、备选方案可赢且操作不同、空场失败。增减塔种或敌种时也要复核其中的数量与出场断言。
+- [多种子对照](../balancing/campaign.md)比较两套打法、清障时段、点灯和单一攻击塔种。去掉 `--level sanctum` 可看全部主线，追加 `--json` 可核对每局的指令和逐波统计。上述命令直接调用战斗模拟，浏览器与设备操作单独验证。
 
 以下示例可放在策略测试中作为起点。`level` 指向待测关卡，须先按该关的开放塔种和位置调整购买项。空购买列表只发开波命令。若试验阵容失败，先看第一处漏怪和当波余额，再改布阵。
 
@@ -111,13 +116,23 @@ expect(trial.record[0]?.command).toEqual({ op: 'build', site: 2, kind: 'pod' })
 
 ## 主题和素材
 
-选关章节按 `level.theme` 分组，地图按 `level.map` 取图。改章节名只改变分组。要做新场景，还需同步底图、路线、图集和对应界面。
+选关章节按 `level.theme` 分组，地图按 `level.map` 取图。主题值「月露菌林」还控制夜间木台、蜜晶、入口萤火虫、图集加载和[第二章配乐](../art/audio.md)。改名时联查玩家端、工坊和声音。选关章标按章节顺序决定，增加新章节也要核对。
 
 1. 对照 [DESIGN.md](../../DESIGN.md) 核对色彩、层级与操作。[base.css](../../src/ui/base.css) 定义公共颜色及安全区，[battle.css](../../src/ui/battle.css) 管理战场控件，[panels.css](../../src/ui/panels.css) 管理弹窗。Canvas 的射程、角色、特效及微信面板有独立绘制代码，改 CSS 后需分别核对。
 2. 把已确认来源和使用范围的 PNG 放入 `art-source/`，在[素材清单](../../art-source/manifest.json)登记唯一 ID、用途、文件名、原始与发布尺寸、透明通道、压缩参数、版本、来源、状态、参考图和生成说明。ID 仅用小写字母、数字和短横线，文件名与 ID 对应。
-3. 图集裁片在 [atlas.ts](../../src/rendering/atlas.ts) 按 `[图集名, 左, 上, 宽, 高]` 登记，使用 1254 × 1254 基准坐标。战场、[菜单图标](../../src/ui/icons.ts)和[工坊控件](../../src/editor/controls.ts)共用裁片。新增整张图集时同步各入口的加载清单。
-4. 只做核对时运行 `npm run validate`。重新编码前确认 FFmpeg 可用，独立备份本地素材原件、清单和发布图，保留原目录结构。`npm run assets` 会遍历整份清单并覆盖 `public/art/` 中的对应 WebP。失败时还原同一批备份，重新校验。
-5. 重建 Web 和受影响的宿主。微信走[独立打包脚本](../../tools/wechat.mjs)，使用 JPEG 地形和 PNG 图集。逐端检查透明边、裁切、落脚点、地图走线、横竖屏命中和载入失败提示。素材检查不能判定使用权或画面可读性。
+3. 图集裁片在 [atlas.ts](../../src/rendering/atlas.ts) 按 `[图集名, 左, 上, 宽, 高]` 登记，使用 1254 × 1254 基准坐标。战场、[菜单图标](../../src/ui/icons.ts)和[工坊控件](../../src/editor/controls.ts)共用裁片。Web 战场按关取图，[工坊](../../src/editor/main.ts)载入全部登记底图和裁片引用的图集。
+4. 核对时运行 `npm run validate`。重新编码前确认 FFmpeg 可用，独立备份素材原件、清单和发布图，保留目录结构。`npm run assets` 遍历整份清单，覆盖 `public/art/` 中的对应 WebP 和 `public/art/thumbs/` 中的 320 × 180 选关缩略图。失败时还原同一批备份，重新校验。
+5. 重建 Web 和受影响的宿主。[微信入口](../../src/platform/wechat/game.ts)直接导入首关 JSON，[独立打包脚本](../../tools/wechat.mjs)使用 JPEG 地形和四张 PNG 图集。首关换塔、敌人或素材时联查打包清单、加载和按钮。逐端检查透明边、裁切、落脚点、地图走线、横竖屏命中和载入失败提示。使用权与素材状态见[素材登记](../art/assets.md)。
+
+排查缺图时，先按角色和姿态找裁片所属图集，再核对本关实际加载的清单。
+
+| 图集 | 主要裁片 |
+| --- | --- |
+| `actors`、`ranks`、`tokens` | 首关三塔各级、首关小兽静态图、木台与蜜晶、栗栗静态表情、资源和菜单图标 |
+| `branches`、`relays` | 棘羽矢、电萤枝、蜜蜡炉，以及风车苔、逐光盏、夜间木台与蜜晶、护盾闪光 |
+| `visitors` | 其余八种小兽静态图和入口萤火虫 |
+| `stride`、`springs`、`wings` | 每张四种小兽，每种四帧。绒芽菇用 `springs`，月冠蛾王用 `wings`，召援时两张都要加载 |
+| `lili` | 栗栗待机、警觉、受伤和欢呼各四帧 |
 
 ## 交付前验证
 
@@ -131,10 +146,12 @@ python -m playwright install chromium
 | 变更 | 运行与完成信号 |
 | --- | --- |
 | 通用检查 | `npm run check` 依次做类型检查、代码规范、内容和素材校验、Vitest。失败时先修复首个报错，再执行剩余检查 |
-| 战斗、地图或经济 | 另跑 `npm run balance` 和受影响关卡的专项回归，核对上文的逐波差异 |
-| 玩家构建与交互 | `npm run build` 后再运行 `npm run test:e2e`。[浏览器脚本](../../tests/browser/play.py)临时托管 `dist/`，用无头 Chromium 的鼠标与模拟触控操作。战斗流程加速帧回调，实时声音和性能另测 |
-| 工坊、性能和宿主 | 工坊运行 `npm run build:editor` 后执行[工坊实操](editor.md)。密集波次参考[负载复现](../testing/load.md)。微信、Windows 和移动端按[各自入口](../architecture/overview.md)单独检查 |
-| 存档改动 | 按[存档兼容与升级](saves.md)复核旧档、未知版本、并发页面和失败恢复，避免使用真实玩家数据 |
+| 战斗、地图或经济 | 另跑 `npm run balance` 和受影响关卡的专项回归。首关看点灯时机，主线看两种开局与空场对照 |
+| 玩家构建与交互 | 先 `npm run build`，再运行 `npm run test:e2e`、`npm run test:campaign` 和 `npm run test:quality`。分别检查[首关](../../tests/browser/play.py)、[两章连续通关](../../tests/browser/campaign.py)、[预览与集火等专项](../../tests/browser/quality.py)。主线命令会重新生成策略文件。无头 Chromium 中的鼠标与模拟触控、受控帧回调不能证明真机体验 |
+| 跨浏览器和离线 | 安装匹配的 WebKit 和 Firefox 后，用 `python -B tests/browser/compatibility.py` 检查首关。PWA 在普通构建外[单独打包](../platforms/offline.md)，用 `python -B tests/browser/offline.py` 检查断网重开、更新和回退 |
+| 工坊、声音与性能 | `npm run test:editor` 先构建再验证[工坊](editor.md)。`npm run test:audio` 检查[声音](../art/audio.md)波形和通道释放，另做设备试听。`npm run test:perf` 检查首关冷启动、帧间隔与重开，密集波次另见[负载复现](../testing/load.md) |
+| 独立宿主 | `npm run test:wechat` 构建首关实验包并运行宿主替身测试。[微信](../platforms/wechat.md)、[Windows](../platforms/windows.md)和[移动端](../platforms/mobile.md)分别按实际宿主检查 |
+| 存档改动 | 按[存档兼容与升级](saves.md)使用合成档复核旧档、未知版本、跨标签冲突、失败恢复和续玩。战斗规则、配置或命令语义变动时先判断旧记录能否复原，无法兼容需提升续玩版本并保留原档 |
 
 按[验收矩阵](../testing/acceptance.md)登记测试环境、操作与实测范围。准备发布或需要恢复上一版本时，执行[发布与回退手册](../operations/release.md)。
 
@@ -142,4 +159,5 @@ python -m playwright install chromium
 
 | 日期 | 版本 | 修改内容 |
 | --- | --- | --- |
+| 2026/12/29 | v1.1 | 对齐主线内容登记、战斗技能、章节图集与配乐、续玩排查及分端回归命令。 |
 | 2026/12/29 | v1.0 | 说明本地调试、增设塔与怪物、地图登记、关卡验证、平衡对照、主题素材和交付检查。 |
