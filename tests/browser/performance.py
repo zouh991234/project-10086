@@ -14,6 +14,12 @@ MEASURE = """
   const raw = window.requestAnimationFrame.bind(window);
   const initial = performance.now();
   const meter = window.measurement = { interval:[], cost:[], last:0, menu:0, field:0 };
+  window.stopMeasurement = () => {
+    window.requestAnimationFrame = raw;
+    delete window.measurement;
+    delete window.stopMeasurement;
+    return meter;
+  };
   const watch = new MutationObserver(() => {
     if (!meter.menu && document.querySelector('[data-act=start]')) meter.menu=performance.now()-initial;
     if (!meter.field && document.querySelector('[data-site]')) meter.field=performance.now()-initial;
@@ -33,6 +39,13 @@ MEASURE = """
 
 def quantile(values, point):
     return round(sorted(values)[int((len(values) - 1) * point)], 3)
+
+
+def wait_and_release(page, selector):
+    # wait_for_selector 返回的句柄会保留旧页面节点，影响多次重开后的内存取样。
+    element = page.wait_for_selector(selector)
+    assert element
+    element.dispose()
 
 
 def report(browser, url, width, height, touch, seconds, restarts):
@@ -59,9 +72,9 @@ def report(browser, url, width, height, touch, seconds, restarts):
 
     try:
         page.goto(url,wait_until='domcontentloaded')
-        page.wait_for_selector('[data-act=start]')
+        wait_and_release(page, '[data-act=start]')
         controls.click('[data-act=start]')
-        page.wait_for_selector('[data-site]')
+        wait_and_release(page, '[data-site]')
         page.wait_for_load_state('networkidle')
         boot = page.evaluate("""() => ({menuMs:Math.round(measurement.menu),boardMs:Math.round(measurement.field),
             transfer:performance.getEntriesByType('resource').reduce((n,item)=>n+item.transferSize,0),
@@ -75,7 +88,7 @@ def report(browser, url, width, height, touch, seconds, restarts):
         page.evaluate('measurement.interval=[];measurement.cost=[];measurement.last=0')
         started = time.monotonic()
         page.wait_for_timeout(seconds * 1000)
-        stats = page.evaluate('measurement')
+        stats = page.evaluate('stopMeasurement()')
         elapsed = time.monotonic()-started
         frames=stats['interval']
         cost=stats['cost']
@@ -84,7 +97,7 @@ def report(browser, url, width, height, touch, seconds, restarts):
         for n in range(restarts+1):
             controls.click('[data-act=pause]')
             controls.click('[data-act=retry]')
-            page.wait_for_selector('[data-site]')
+            wait_and_release(page, '[data-site]')
             if n in [0, 1, restarts//2, restarts]:
                 samples.append({'restart':n+1,**memory()})
             if n!=restarts:
