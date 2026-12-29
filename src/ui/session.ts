@@ -20,6 +20,7 @@ const reduced = window.matchMedia('(prefers-reduced-motion: reduce)')
 
 export function notice(text: string, bad = false, duration = 1800) {
   const node = document.querySelector('#announcements') as HTMLElement
+  pendingPrice = 0
   node.textContent = text
   node.classList.toggle('bad', bad)
   node.hidden = !text
@@ -27,9 +28,11 @@ export function notice(text: string, bad = false, duration = 1800) {
   if (text)
     clearAfter = window.setTimeout(() => {
       node.hidden = true
+      pendingPrice = 0
     }, duration)
 }
 let clearAfter = 0
+let pendingPrice = 0
 
 function context(canvas: HTMLCanvasElement, v: Viewport) {
   const dpr = Math.min(2, window.devicePixelRatio || 1, Math.sqrt(3200000 / (v.width * v.height)))
@@ -157,6 +160,16 @@ export class Session {
   }
 
   private refresh() {
+    // 连杀时余额会在提示消失前多次变化。只更新差额，不重新计时或覆盖新消息。
+    if (pendingPrice) {
+      const missing = pendingPrice - this.game.gold
+      if (missing <= 0) notice('')
+      else {
+        const node = document.getElementById('announcements') as HTMLElement
+        const text = `还差 ${missing} 金`
+        if (node.textContent !== text) node.textContent = text
+      }
+    }
     this.hud.update(this.game, this.selection, this.v, this.speed, this.progress.profile.taught, this.sell)
     if (this.tracking) this.hud.watch(this.game, this.tracking)
     this.lastDraw = 0
@@ -278,9 +291,10 @@ export class Session {
     const response = this.game.command(cmd)
     if (!response.ok) {
       let message = response.reason
+      let price: number | undefined
       if (message === '金币不足') {
         const tower = this.game.towers.find((t) => t.site === this.selection.site)
-        const price =
+        price =
           cmd.op === 'build'
             ? TOWERS[cmd.kind].ranks[0].cost
             : tower && TOWERS[tower.kind].ranks[tower.grade]?.cost
@@ -300,6 +314,7 @@ export class Session {
       }
       this.sound.cue('error')
       notice(message, true)
+      pendingPrice = price ?? 0
       return false
     }
     notice('')
@@ -327,6 +342,7 @@ export class Session {
   }
 
   deselect() {
+    if (pendingPrice) notice('')
     this.selection = blank()
     this.sell = false
     this.refresh()
@@ -379,6 +395,7 @@ export class Session {
 
   site(index: number) {
     if (this.game.paused || this.ended) return
+    if (pendingPrice) notice('')
     this.sell = false
     const tower = this.game.towers.find((t) => t.site === index)
     const crystal = this.game.crystals.find((b) => b.site === index)
@@ -439,6 +456,7 @@ export class Session {
     if (this.game.paused || this.ended) return
     const site = this.selection.site
     if ((name === 'upgrade' || name === 'light') && !this.game.towers.some((t) => t.site === site)) return
+    if (pendingPrice) notice('')
     this.sound.cue('tap')
     if (name === 'locate') {
       const left = this.game.crystals.length

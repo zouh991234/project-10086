@@ -288,6 +288,41 @@
 .spark-action.chosen {
   outline: 4px solid #fff888;
 }
+#targets.choosing-light [data-can-light]::after {
+  content: "";
+  position: absolute;
+  inset: -21% -3% 13%;
+  border-radius: 50%;
+  border: 3px dashed #fff7a6;
+  box-shadow: 0 0 0 2px #67421a, inset 0 0 0 2px #67421a;
+}
+#shop .spark-prompt.wood {
+  justify-content: center;
+  gap: 0.7em;
+  padding-inline: 0.8em;
+}
+.spark-prompt .pic {
+  width: 2.7em;
+}
+.spark-prompt [role="status"] {
+  text-align: center;
+  font-size: 1.1em;
+  line-height: 1.4;
+}
+.spark-prompt small {
+  display: block;
+  color: #fff4b9;
+  font-size: max(12px, 0.8em);
+}
+.spark-prompt button {
+  min-width: 44px;
+  min-height: 44px;
+}
+@media (max-width: 359px), (max-height: 380px) {
+  .spark-prompt .pic {
+    display: none;
+  }
+}
 .wave-actions {
   height: clamp(74px, calc(7.5 * var(--unit)), 130px);
   min-width: 8em;

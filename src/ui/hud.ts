@@ -54,7 +54,7 @@ export function hud(levelName: string, night = false) {
     <button id="threat" data-act="boss" hidden>${icon('crosshair')}<span></span></button>
     <button id="target-card" data-act="unfocus" aria-label="取消集火" hidden><span></span>${icon('close')}</button>
     <div class="dock">
-      <button id="wings" class="spark-action wood" data-act="spark" aria-label="使用萤火">${pic('spark')}<b id="charge"></b><span>萤火</span></button>
+      <button id="wings" class="spark-action wood" data-act="spark" aria-label="选择点灯的塔" aria-pressed="false">${pic('spark')}<b id="charge"></b><span>萤火</span></button>
       <div id="shop-wrap"><div id="tip" hidden></div><div id="shop"></div></div>
       <div class="wave-actions">
         <button data-act="forecast" id="forecast" class="foe-hint"></button>
@@ -117,6 +117,12 @@ function offer(game: Combat, selection: Preview, sell: boolean) {
         <button class="dismiss" aria-label="取消选择" data-act="deselect">${icon('close')}</button>
     </div>`
   }
+  if (selection.lighting)
+    return `<div class="spark-prompt wood">
+      ${pic('spark')}
+      <span role="status">选一座圈里的塔<small>再按「点灯」，消耗 1 枚萤火</small></span>
+      <button class="mini" data-act="deselect">取消</button>
+    </div>`
   return `<div class="build-list wood">${game.level.available
     .map((id) => {
       const spec = TOWERS[id]
@@ -162,7 +168,7 @@ export function hint(game: Combat, selection: Preview, taught: boolean, sell: bo
       ? '已满级'
       : `升级 · 射程 ${TOWERS[tower.kind].ranks[tower.grade - 1].range} → ${TOWERS[tower.kind].ranks[tower.grade].range}`
   }
-  if (selection.lighting) return '先选塔，再点「点灯」 · 金线连邻塔'
+  if (selection.lighting) return ''
   if (selection.kind) return `${TOWERS[selection.kind].role} · 再点一个加号建造`
   if (selection.site !== null) {
     if (selection.hover) {
@@ -285,12 +291,16 @@ export class Hud {
     )
     element('wave-progress').style.width = `${(100 * game.wave) / game.level.waves.length}%`
     element('wings').classList.toggle('bright', game.sparks > 0)
-    element('wings').classList.toggle('chosen', selection.lighting)
+    const wings = element('wings')
+    wings.classList.toggle('chosen', selection.lighting)
+    if (wings.getAttribute('aria-pressed') !== String(selection.lighting))
+      wings.setAttribute('aria-pressed', String(selection.lighting))
+    this.targets.classList.toggle('choosing-light', selection.lighting)
     const tower = game.towers.find((t) => t.site === selection.site)
     // 连续清障、波间换牌都会更新资源栏，保持手指下的塔卡和键盘焦点不动。
     const key = tower
       ? ['manage', tower.site, tower.kind, tower.grade, sell, game.phase === 'ready', game.sparks > 0].join('/')
-      : ['build', selection.site, selection.kind].join('/')
+      : ['build', selection.site, selection.kind, selection.lighting].join('/')
     if (this.menuKey !== key) {
       this.menuKey = key
       element('shop').innerHTML = offer(game, selection, sell)
@@ -348,7 +358,7 @@ export class Hud {
     }
 
     const tutor = firstUpgrade(game, taught)
-    const showUpgrade = tutor !== undefined && selection.site === null && !selection.kind
+    const showUpgrade = tutor !== undefined && selection.site === null && !selection.kind && !selection.lighting
     element('shop').classList.toggle('teach-upgrade', tutor !== undefined && selection.site === tutor)
     const targetKey = [
       showUpgrade,
@@ -370,7 +380,8 @@ export class Hud {
               : '空塔位'
           const width = Math.max(44, v.scale * 116)
           const marker = crystal ? 'data-crystal' : showUpgrade && tutor === i ? 'data-upgrade-hint' : ''
-          return `<button data-act="site" data-site="${i}" ${marker} aria-label="${i + 1} 号${label}" style="left:${p.x}px;top:${p.y}px;width:${width}px;height:${width}px">${showUpgrade && tutor === i ? upgradeArrow : ''}</button>`
+          const lamp = built && built.kind !== 'fan' ? 'data-can-light' : ''
+          return `<button data-act="site" data-site="${i}" ${marker} ${lamp} aria-label="${i + 1} 号${label}" style="left:${p.x}px;top:${p.y}px;width:${width}px;height:${width}px">${showUpgrade && tutor === i ? upgradeArrow : ''}</button>`
         })
         .join('')
     }

@@ -117,6 +117,61 @@ def first_moves(browser, url):
         print(f"图鉴八塔分级费用、{len(SIZES)} 种比例、误选与升级、动作图失败后重试、续局蜜晶计数通过")
 
 
+def quick_income(browser, url):
+    # 模拟双倍速连续击杀，余额越过建造门槛时不能还显示旧差额。
+    with browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True) as context:
+        context.add_init_script(FRAMES)
+        page = context.new_page()
+        page.goto(url, wait_until="networkidle")
+        game = Campaign(page, True)
+        find = game.find
+        game.click(START)
+        expect(find("#launch")).to_be_visible()
+        game.site(2)
+        game.click("[data-kind=pod]")
+        game.site(8)
+        game.click("[data-act=speed]")
+        game.click("#launch")
+        page.evaluate("renderStart()")
+        page.evaluate("playUntil([48,0,0,0])")
+        expect(find("#charge")).to_have_text("1")
+        game.click("#wings")
+        expect(find("#wings")).to_have_attribute("aria-pressed", "true")
+        expect(find(".spark-prompt")).to_be_visible()
+        expect(find(".choosing-light [data-can-light]")).to_have_count(1)
+        expect(find(".build-card")).to_have_count(0)
+        for width, height in SIZES:
+            page.set_viewport_size({"width": width, "height": height})
+            page.wait_for_function("document.querySelector('#world').width === innerWidth", polling=25)
+            check_controls(page, ".hud button")
+            if width in (390, 568):
+                page.screenshot(path=OUT / f"spark-choice-{width}.png", animations="disabled")
+        game.click(".spark-prompt [data-act=deselect]")
+        expect(find("#charge")).to_have_text("1")
+        expect(find("#wings")).to_have_attribute("aria-pressed", "false")
+        expect(find(".build-card")).to_have_count(3)
+        game.site(2)
+        game.click("[data-act=upgrade]")
+        game.click("[data-act=upgrade]")
+        notice = find("#announcements")
+        expect(notice).to_have_text("还差 70 金")
+        page.evaluate("playUntil([69,0,0,0])")
+        expect(notice).to_have_text("还差 63 金")
+        game.site(0)
+        expect(notice).to_be_hidden()
+        game.click("[data-kind=pod]")
+        expect(notice).to_have_text("还差 28 金")
+        page.evaluate("playUntil([139,0,0,0])")
+        expect(notice).to_have_text("还差 7 金")
+        page.evaluate("playUntil([149,0,0,0])")
+        expect(find("#cash")).to_have_text("90")
+        expect(notice).to_be_hidden()
+        expect(find('[data-site="0"]')).to_have_attribute("aria-label", "1 号空塔位")
+        game.click("[data-kind=pod]")
+        expect(find("#cash")).to_have_text("0")
+        print("萤火选塔、取消、双倍速更新升级与建塔差额、足额再次点按通过")
+
+
 def last_touch(browser, url):
     study = json.loads((ROOT / "test-results/campaign.json").read_text(encoding="utf8"))
     plan = study["plans"][0]
@@ -179,4 +234,5 @@ if __name__ == "__main__":
     with serve_build() as address, sync_playwright() as pw, pw.chromium.launch() as chromium:
         print(chromium.version, "全新游客，桌面鼠标和横屏触控模拟，受控帧")
         first_moves(chromium, address)
+        quick_income(chromium, address)
         last_touch(chromium, address)
