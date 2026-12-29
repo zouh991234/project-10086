@@ -84,7 +84,7 @@ export class Session {
     this.speed = resume?.speed ?? 1
     this.savedTick = this.game.tick
     this.board = new Board(level, art)
-    ;(document.getElementById('ui') as HTMLElement).innerHTML = hud(level.name)
+    ;(document.getElementById('ui') as HTMLElement).innerHTML = hud(level.name, level.theme === '月露菌林')
     if (level.id === 'sanctum') this.finale = new Finale()
     this.resize()
     // 动态地址栏或宿主面板可以在 window.resize 之后单独改变战场高度。
@@ -98,18 +98,18 @@ export class Session {
     const controls = document.querySelector('.controls') as HTMLElement
     const dock = document.querySelector('.dock') as HTMLElement
     const top = controls.offsetTop + controls.offsetHeight + 10
+    const compact = this.world.clientWidth <= 550
     const v = new Viewport(this.world.clientWidth, this.world.clientHeight, {
       top,
       // 古树上路紧贴波次牌。整局沿用同一套构图，避免蛾王登场时塔位移到手指下方。
-      landscapeTop: this.finale ? Math.max(0, top - this.world.clientHeight * 0.05) : 0,
+      landscapeTop: compact ? top : this.finale ? Math.max(0, top - this.world.clientHeight * 0.05) : 0,
+      landscapeBottom: compact ? Math.min(this.world.clientHeight * 0.36, 134) : 0,
       bottom: Math.min(this.world.clientHeight * 0.33, parseFloat(getComputedStyle(dock).bottom) + 166),
     })
     this.v = v
     this.ctx = context(this.world, v)
-    if (v.vertical) {
-      const scale = Math.max(1, Math.min(1.55, v.width / 430))
-      document.getElementById('shop')?.style.setProperty('--scale', String(scale))
-    }
+    const scale = v.vertical ? Math.max(1, Math.min(1.55, v.width / 430)) : 1
+    document.getElementById('shop')?.style.setProperty('--scale', String(scale))
     const terrain = context(this.terrain, v)
     paintTerrain(terrain, v, this.art, this.game.level)
     this.refresh()
@@ -219,7 +219,10 @@ export class Session {
       this.effects.receive(e, this.time)
       this.sound.event(e)
       if (e.type === 'boss') this.sound.music('boss')
-      if (e.type === 'clear') notice(`蜜晶开了！  +${e.amount} 金   +1 萤火`)
+      if (e.type === 'clear') {
+        const status = this.game.crystals.length ? '蜜晶开了！' : '蜜晶全清 · 通关加一星'
+        notice(`${status}  +${e.amount} 金   +1 萤火`)
+      }
       if (e.type === 'wave' && e.amount) {
         const wave = this.game.level.waves[e.amount - 1]
         notice(`第 ${e.amount} 波　${waveCue(this.game.level, wave, this.v.vertical)}`, false, 1600)
@@ -341,8 +344,8 @@ export class Session {
     this.sell = false
     const tower = this.game.towers.find((t) => t.site === index)
     const crystal = this.game.crystals.find((b) => b.site === index)
-    if (this.selection.kind && (crystal || tower)) {
-      notice('请在空木台上建塔')
+    if (this.selection.kind && crystal) {
+      notice('先清掉蜜晶，才能在这里建塔')
       return
     }
     if (this.selection.lighting && !tower) {
@@ -399,6 +402,15 @@ export class Session {
     const site = this.selection.site
     if ((name === 'upgrade' || name === 'light') && !this.game.towers.some((t) => t.site === site)) return
     this.sound.cue('tap')
+    if (name === 'locate') {
+      const left = this.game.crystals.length
+      if (left) {
+        this.deselect()
+        this.hud.revealCrystals(reduced.matches)
+      }
+      notice(left ? `还剩 ${left} 颗蜜晶，清光多一星` : '蜜晶已清光，通关多一星', false, 2600)
+      return
+    }
     if (name === 'cycle') {
       const target = nextTarget(this.game)
       if (!target) return notice('等小兽进入射程再集火')

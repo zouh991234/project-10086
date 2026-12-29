@@ -27,6 +27,7 @@
     "preview": "vite preview --host 127.0.0.1",
     "test:e2e": "python tests/browser/play.py",
     "test:quality": "python tests/browser/quality.py",
+    "test:first": "npm run campaign && python tests/browser/first_run.py",
     "test:audio": "python tests/browser/audio.py",
     "test:perf": "python tests/browser/performance.py",
     "test:windows": "python tests/browser/windows.py",

@@ -1,0 +1,182 @@
+"""从两个空白游客档验证首次建塔、蜜晶目标和连续触摸跨过结算的行为。"""
+
+import json
+
+from playwright.sync_api import expect, sync_playwright
+
+from campaign import Campaign, FRAMES
+from play import ROOT, serve_build
+
+OUT = ROOT / "test-results" / "entry"
+START = ".home [data-act=start]"
+SIZES = [(1366, 768), (852, 393), (768, 1024), (375, 375), (412, 412), (480, 520), (540, 540),
+         (568, 320), (667, 375), (740, 500), (844, 390), (320, 568), (360, 780), (390, 844)]
+
+
+def check_controls(page, selector):
+    issues = page.evaluate("""selector => {
+        const issues = [];
+        for (const el of document.querySelectorAll(selector)) {
+            const r = el.getBoundingClientRect();
+            if (!r.width || !r.height) continue;
+            const label = el.dataset.act || el.id;
+            if (r.left < -1 || r.top < -1 || r.right > innerWidth+1 || r.bottom > innerHeight+1)
+              issues.push([label, '越界']);
+            const hit = document.elementFromPoint(r.x + r.width/2, r.y + r.height/2);
+            if (!el.contains(hit)) issues.push([label, '中心被挡', hit?.tagName]);
+        }
+        return issues;
+    }""", selector)
+    assert not issues, (page.viewport_size, issues)
+
+
+def first_moves(browser, url):
+    with browser.new_context(viewport={"width": 1366, "height": 768}) as context:
+        context.add_init_script(FRAMES)
+        page = context.new_page()
+        errors, requested = [], []
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.on("request", lambda request: requested.append(request.url.split("/")[-1]))
+        for art in ("lili", "stride"):
+            page.route(f"**/art/{art}.webp", lambda route: route.abort(), times=1)
+        game = Campaign(page, False)
+        find = game.find
+        page.goto(url, wait_until="networkidle")
+        assert "medal-lamp.webp" in requested and "medals.webp" not in requested
+        assert not {"lili.webp", "stride.webp"}.intersection(requested)
+        game.click(".home [data-act=guide]")
+        game.click('[data-tab="towers"]')
+        specs = json.loads((ROOT / "data/towers.json").read_text(encoding="utf8"))
+        for spec in specs.values():
+            costs = [r["cost"] for r in spec["ranks"]]
+            row = find(".catalog").filter(has_text=spec["name"])
+            expect(row.locator(".tower-costs")).to_have_text(
+                f"建造 {costs[0]} · 升二级 {costs[1]} · 升三级 {costs[2]}")
+        game.click("#panel .close")
+        game.click(START)
+        expect(find('[data-site="2"]')).to_be_visible()
+        page.evaluate("renderStart()")
+        expect(find("#tip")).to_contain_text("无伤、清光 4 颗蜜晶各加一星")
+        expect(find("#crystal-count")).to_have_text("0/4")
+        for width, height in SIZES:
+            page.set_viewport_size(dict(width=width, height=height))
+            page.wait_for_function("document.querySelector('#world').width === innerWidth", polling=30)
+            check_controls(page, ".hud button")
+            game.check_sites()
+            gap = page.evaluate("""() => {
+              const box = s => document.querySelector(s).getBoundingClientRect();
+              const left = Math.max(box('#crystal-goal').right,box('.bonus-star').right);
+              const right = Math.min(...['#wings','.wave-plaque > .pic','.controls'].map(box)
+                .filter(el => el.y < 80).map(el => el.left));
+              return Math.floor(right - left);
+            }""")
+            assert gap >= 4, (width, height, gap)
+        game.site(2)
+        game.click("[data-kind=pod]")
+        expect(find("#tip")).to_contain_text("场上")
+        expect(find('[data-site="2"]')).to_have_attribute("data-upgrade-hint", "")
+        page.evaluate("renderStart()")
+        page.screenshot(path=OUT / "first-upgrade.png", animations="disabled")
+        # 真实首次试玩时，玩家把塔身和底栏同名卡片混淆。
+        game.click("[data-kind=pod]")
+        game.site(2)
+        expect(find("#cash")).to_have_text("90")
+        expect(find(".teach-upgrade [data-act=upgrade]")).to_be_visible()
+        game.click("[data-act=upgrade]")
+        expect(find("#cash")).to_have_text("10")
+        expect(find("[data-upgrade-hint]")).to_have_count(0)
+        game.click("#crystal-goal")
+        expect(find("#announcements")).to_contain_text("还剩 4 颗")
+        expect(find("#target-card")).to_be_hidden()
+        game.site(8)
+        game.click("#launch")
+        page.evaluate("playUntil([150,0,0,0])")
+        expect(find("#crystal-count")).to_have_text("1/4")
+        expect(find("#charge")).to_have_text("1")
+        game.click("#wings")
+        game.site(2)
+        page.evaluate("renderStart()")
+        light = find("[data-act=light]")
+        expect(light).to_contain_text("点灯 · 1 塔")
+        expect(light).to_contain_text("双倍射速 6 秒")
+        for width, height in ((360, 780), (320, 568), (375, 375), (568, 320), (844, 390), (1366, 768)):
+            page.set_viewport_size(dict(width=width, height=height))
+            page.wait_for_function("document.querySelector('#world').width === innerWidth", polling=30)
+            check_controls(page, ".hud button")
+            if width == 360:
+                page.screenshot(path=OUT / "light-button.png", animations="disabled")
+        page.wait_for_load_state("networkidle")
+        assert {"lili.webp", "stride.webp"}.issubset(requested)
+        game.leave()
+        page.reload(wait_until="networkidle")
+        game.click(START)
+        expect(find("#crystal-count")).to_have_text("1/4")
+        page.wait_for_load_state("networkidle")
+        assert all(requested.count(key + ".webp") >= 2 for key in ("lili", "stride"))
+        assert not errors, errors
+        print(f"图鉴八塔分级费用、{len(SIZES)} 种比例、误选与升级、动作图失败后重试、续局蜜晶计数通过")
+
+
+def last_touch(browser, url):
+    study = json.loads((ROOT / "test-results/campaign.json").read_text(encoding="utf8"))
+    plan = study["plans"][0]
+    finish = study["runs"][0]["attempts"][0]["ticks"]
+    with browser.new_context(viewport={"width": 852, "height": 393}, has_touch=True,
+                             is_mobile=True, device_scale_factor=1) as context:
+        context.add_init_script(FRAMES)
+        page = context.new_page()
+        errors = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        game = Campaign(page, True)
+        find = game.find
+        page.goto(url, wait_until="networkidle")
+        game.click(START)
+        expect(find("#world")).to_be_visible()
+        page.evaluate("renderStart()")
+        for entry in plan["record"]:
+            step = entry["tick"]
+            assert page.evaluate("n => playUntil([n,0,0,0])", step) == [step, ""]
+            game.command(entry["command"])
+        assert page.evaluate("n => playUntil([n,0,0,0])", finish - 1) == [finish - 1, ""]
+        expect(find("#crystal-count")).to_have_text("4/4")
+        expect(find("#crystal-goal.complete")).to_be_visible()
+        # 只观测浏览器送来的实际手势。最后一次建塔卡输入和下一次触摸相隔不到 420 ms。
+        page.evaluate("""() => {
+          window.presses = [];
+          document.addEventListener("pointerdown", e => {
+            if (e.isTrusted) presses.push([e.timeStamp,e.target.closest("button")?.dataset.act]);
+          }, true);
+        }""")
+        page.touchscreen.tap(426, 329)
+        assert page.evaluate("n => playUntil([n,0,0,0])", finish) == [finish, "result"]
+        page.wait_for_timeout(120)
+        page.touchscreen.tap(426, 329)
+        first, second = page.evaluate("presses")
+        assert first[1] == "tower" and second[1] in ("retry", "prizes"), (first, second)
+        elapsed = second[0] - first[0]
+        assert 0 < elapsed < 420, f"未落在连点窗口，间隔 {elapsed:.1f} ms"
+        expect(find("#panel-title")).to_have_text("守护成功")
+        page.wait_for_timeout(450)
+        for width, height in SIZES:
+            page.set_viewport_size(dict(width=width, height=height))
+            check_controls(page, ".result button")
+            rect = find(".result-body").evaluate("el => [el.scrollWidth-el.clientWidth, el.scrollHeight-el.clientHeight]")
+            assert max(rect) <= 1, (width, height, rect)
+            if width in (852, 375, 390, 568):
+                page.screenshot(path=OUT / f"result-{width}.png", animations="disabled")
+        game.click(".prize-strip")
+        expect(find(".medal-gallery")).to_be_visible()
+        game.click("#panel .close")
+        expect(find(".outcome.reviewed")).to_be_visible()
+        game.click(".outcome [data-act=next]")
+        expect(find("#location")).to_have_text("风车麦丘")
+        assert not errors, errors
+        print(f"末波前后触摸间隔 {elapsed:.1f} ms，结算保留，奖励与下一关可达，{len(SIZES)} 种比例无须滚动")
+
+
+if __name__ == "__main__":
+    OUT.mkdir(parents=True, exist_ok=True)
+    with serve_build() as address, sync_playwright() as pw, pw.chromium.launch() as chromium:
+        print(chromium.version, "全新游客，桌面鼠标和横屏触控模拟，受控帧")
+        first_moves(chromium, address)
+        last_touch(chromium, address)

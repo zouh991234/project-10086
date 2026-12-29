@@ -130,9 +130,10 @@
     width: calc(20.7vw - var(--right) - 24px);
   }
 }
-@media (max-aspect-ratio: 10 / 11) {
+@media (max-aspect-ratio: 10 / 11), (max-width: 550px) {
   #threat.finale {
     top: auto;
+    bottom: var(--threat-bottom, calc(max(13px, var(--bottom)) + 132px));
     right: var(--right);
     width: min(310px, 50vw - var(--right) - 4px);
     height: 40px;

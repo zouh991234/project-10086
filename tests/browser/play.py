@@ -286,6 +286,8 @@ class Meadow:
         self.click("#wings")
         self.site(2)
         expect(self.find("#tip")).to_contain_text("2 座塔")
+        expect(self.find("[data-act=light]")).to_contain_text("点灯 · 2 塔")
+        expect(self.find("[data-act=light]")).to_contain_text("双倍射速 6 秒")
         self.click("[data-act=light]")
         expect(self.find("#charge")).to_have_text("0")
 

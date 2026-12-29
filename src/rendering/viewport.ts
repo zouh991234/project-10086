@@ -14,11 +14,11 @@ export class Viewport {
   constructor(
     readonly width: number,
     readonly height: number,
-    insets?: { top: number; bottom: number; landscapeTop?: number },
+    insets?: { top: number; bottom: number; landscapeTop?: number; landscapeBottom?: number },
   ) {
     this.vertical = height > width * 1.1
     const maxWidth = this.vertical ? width : Math.min(width, height * 2.28)
-    const bottom = this.vertical ? (insets?.bottom ?? Math.min(height * 0.19, 150)) : 0
+    const bottom = this.vertical ? (insets?.bottom ?? Math.min(height * 0.19, 150)) : (insets?.landscapeBottom ?? 0)
     const top = this.vertical ? (insets?.top ?? Math.min(height * 0.082, 70)) : (insets?.landscapeTop ?? 0)
     const space = height - top - bottom
     this.mapHeight = Math.min(space, maxWidth * (this.vertical ? 1.95 : 0.735))
