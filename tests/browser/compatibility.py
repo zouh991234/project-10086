@@ -148,9 +148,18 @@ class Compatibility(Campaign):
             self.site(site)
             expect(self.find("#tip")).to_contain_text("建塔")
         self.viewport(*PORTRAIT)
+        # 宿主调整容器时窗口大小未必变化。缩短战场后直接用画布建塔，恢复高度再查触点。
+        self.page.evaluate("document.querySelector('#game').style.height='760px'")
+        self.page.wait_for_function("""() => ['#terrain', '#world'].every(id =>
+            document.querySelector(id).height === 760 * devicePixelRatio)""", polling=50)
+        self.check_sites()
         self.click("[data-kind=pod]")
         self.site(2)
         expect(self.find("#cash")).to_have_text("90")
+        self.page.evaluate("document.querySelector('#game').style.removeProperty('height')")
+        self.page.wait_for_function("""() => ['#terrain', '#world'].every(id =>
+            document.querySelector(id).height === 844 * devicePixelRatio)""", polling=50)
+        self.check_sites()
         self.viewport(844, 390)
         self.site(8)
         expect(self.find("#target-card")).to_contain_text("128/128")

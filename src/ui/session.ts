@@ -50,6 +50,11 @@ export class Session {
   private readonly hud = new Hud(document.querySelector('#targets') as HTMLDivElement)
   private readonly world = document.querySelector('#world') as HTMLCanvasElement
   private readonly terrain = document.querySelector('#terrain') as HTMLCanvasElement
+  private readonly layout = new ResizeObserver(() => {
+    const { clientWidth, clientHeight } = this.world
+    if (!clientWidth || !clientHeight) return
+    if (clientWidth !== this.v.width || clientHeight !== this.v.height) this.resize()
+  })
   private ctx!: CanvasRenderingContext2D
   private v!: Viewport
   private last = 0
@@ -82,6 +87,8 @@ export class Session {
     ;(document.getElementById('ui') as HTMLElement).innerHTML = hud(level.name)
     if (level.id === 'sanctum') this.finale = new Finale()
     this.resize()
+    // 动态地址栏或宿主面板可以在 window.resize 之后单独改变战场高度。
+    this.layout.observe(this.world)
     this.animation = requestAnimationFrame(this.frame)
     sound.setNight(level.theme === '月露菌林')
     sound.music(this.game.enemies.some((e) => isBoss(e.kind)) ? 'boss' : 'battle')
@@ -112,6 +119,7 @@ export class Session {
   }
 
   dispose() {
+    this.layout.disconnect()
     cancelAnimationFrame(this.animation)
     this.ended = true
     this.world.width = this.terrain.width = 1
