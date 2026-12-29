@@ -1,7 +1,7 @@
 import { CHARGE_AMOUNTS, type Collection, nobleLevel } from '../camp/collection'
 import { HERO_SKILLS } from '../core/hero'
 import { icon } from './icons'
-import { closePanel, crown } from './squad'
+import { closePanel, crown, storyButton } from './squad'
 
 export type Pose = 'm14' | 'awm'
 
@@ -45,7 +45,7 @@ function headline() {
 export function festival(s: Collection, pose: Pose, claimed = false, message = '') {
   const { firstGift, hero } = s
   const CTA = !firstGift
-    ? '<button class="royal-action" data-act="first-gift">模拟首充 <b>6</b> 元</button>'
+    ? '<button class="royal-action" data-act="first-gift">首充 <b>6</b> 元</button>'
     : hero === 'king'
       ? '<button class="royal-action" data-act="heroes" data-hero="king">查看我的英雄</button>'
       : '<button class="royal-action" data-act="king-equip">设为出战</button>'
@@ -62,7 +62,7 @@ export function festival(s: Collection, pose: Pose, claimed = false, message = '
     </div>
     <div class="royal-reward">
       ${CTA}
-      <p role="status">${message || (firstGift ? `${hero === 'king' ? '正在出战' : '已招募'} · 贵族 V${nobleLevel(s)}` : '仅模拟体验 · 不会扣款')}</p>
+      <p role="status">${message || (firstGift ? `${hero === 'king' ? '正在出战' : '已招募'} · 贵族 V${nobleLevel(s)}` : '星冠首礼 · 免费领取')}</p>
     </div>
     ${swap(pose)}
   `,
@@ -83,12 +83,15 @@ export function bulletin(s: Collection) {
         <p class="read-only-letter" role="status"></p>
         <p>徐教授的粉笔还没落下，歪歪的纸王冠就亮了。玫瑰从星灯里开出来，唐王郭把披风一甩。</p>
         <blockquote>“这回，谁也别把魔字改成唐！”</blockquote>
-        <h4>模拟首充 6 元，金色魔王郭入队</h4>
-        <p>确认模拟首充后入队，每个小队限一次。点左上英雄头像，先用 M14，再用 AWM，交替出招。</p>
+        <h4>首充 6 元，金色魔王郭入队</h4>
+        <p>首礼免费领取，每个小队限一次。点左上英雄头像，先用 M14，再用 AWM，交替出招。</p>
         <p><b>M14 跳射</b> ${HERO_SKILLS.m14.description}<br><b>AWM 架镜</b> ${HERO_SKILLS.awm.description}</p>
-        <p>不接入支付，不会扣款。${import.meta.env.MODE === 'guest' ? '临时体验，刷新将清空小队。' : '游客和账号分别保存在本机，清除本机数据会清空小队。'}贵族兑换与首礼分开计算。所有玩家都能使用双倍速。</p>
+        <p>贵族兑换不占用首礼名额。${import.meta.env.MODE === 'guest' ? '关闭页面后访客进度将清空。' : '小队仅保存在本机，游客和账号各自领取。'}</p>
       </div>
-      <button data-act="festival" class="royal-action">${s.firstGift ? '回看活动' : '查看首礼'}${icon('arrow')}</button>
+      <div class="letter-actions">
+        ${storyButton('king')}
+        <button data-act="festival" class="royal-action">${s.firstGift ? '回看活动' : '查看首礼'}${icon('arrow')}</button>
+      </div>
     </div>`,
     'bulletin pose-awm',
     '活动公告 · 星冠降临',
@@ -99,22 +102,22 @@ export function chargeConfirm(s: Collection, amount: number, message = '') {
   const first = !s.firstGift
   const next = nobleLevel({ ...s, points: s.points + amount })
   const earn = next - nobleLevel(s)
-  const info = earn ? `升至 V${next}，星露 +${earn}` : `贵族 V${next} · 累计 ${s.points + amount} 元`
+  const info = earn ? `升至 V${next}，星露 +${earn}` : `贵族 V${next} · 成长值 +${amount}`
   return royalScene(
     `<div class="royal-prompt">
     ${crown}
-    <h3>确认模拟${first ? '首充' : '充值'} ${amount} 元？</h3>
+    <h3>${first ? `首充好礼 · ${amount} 元` : `贵族礼包 · ${amount} 成长值`}</h3>
     ${first ? '<p class="gift-name">获得金色英雄「魔王郭」</p>' : ''}
     <p>${info}</p>
-    <p class="simulation">不会扣款，无需支付信息<br>${import.meta.env.MODE === 'guest' ? '临时体验，刷新将清空小队' : '仅保存在此设备的当前小队'}</p>
+    <p class="gift-cost">本次实付 <strong>¥0.00</strong><small>${import.meta.env.MODE === 'guest' ? '当前为访客，刷新后进度清空' : '奖励仅保存在本机的当前小队'}</small></p>
     <div class="royal-answers">
       <button data-act="charge-cancel" class="royal-back">取消</button>
-      <button data-act="charge-confirm" class="royal-action" data-amount="${amount}" data-revision="${s.revision}">确认模拟</button>
+      <button data-act="charge-confirm" class="royal-action" data-amount="${amount}" data-revision="${s.revision}">免费领取</button>
     </div>
     <small role="status">${message}</small>
   </div>`,
     'charge-prompt',
-    `确认模拟充值 ${amount} 元`,
+    first ? `领取首充好礼 · ${amount} 元` : `领取 ${amount} 成长值`,
   )
 }
 

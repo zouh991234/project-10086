@@ -9,6 +9,7 @@ import './ui/finale.css'
 import './ui/medal-watch.css'
 import './ui/squad.css'
 import './ui/festival.css'
+import './ui/hero-story.css'
 import { tracksLevel } from './achievements'
 import { Sound } from './audio/sound'
 import { type GalleryState, gallery, type MedalView } from './collection/gallery'
@@ -197,6 +198,7 @@ function clearModal() {
 
 function close() {
   if (accounts.busy) return
+  if (modal === 'hero-story') return campPanel.closeStory()
   if (modal === 'chapter-trials') {
     show(stageSelect(progress.profile), 'levels')
     panel.querySelector<HTMLButtonElement>('.trials-link')?.focus({ preventScroll: true })

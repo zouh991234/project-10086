@@ -91,7 +91,7 @@
   pointer-events: none;
   position: absolute;
   inset: 0;
-  z-index: 2;
+  z-index: -1;
 }
 .rose-light i {
   position: absolute;
@@ -532,7 +532,16 @@
   font-size: 1.15em;
   color: #ffd77d;
 }
-.royal-prompt .simulation {
+.royal-prompt .gift-cost strong {
+  color: #ffdf7c;
+  font-size: 1.5em;
+}
+.royal-prompt .gift-cost small {
+  display: block;
+  font-size: 0.94em;
+  color: #ffe9d4;
+}
+.royal-prompt .gift-cost {
   margin: 1.1em auto;
   color: #f7e9e5;
   font-size: 0.89em;
@@ -554,7 +563,7 @@
   border-radius: 1.06em;
   background: #40182f;
 }
-.royal-prompt small {
+.royal-prompt > small[role="status"] {
   color: #ffeda0;
 }
 @media (min-aspect-ratio: 10 / 11) and (max-height: 530px),

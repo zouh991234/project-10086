@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import catalog from '../art-source/manifest.json'
 import chapters from '../data/chapters.json'
+import { HEROES } from '../src/camp/heroes'
 import { LEVELS } from '../src/core/content'
 import { frames } from '../src/rendering/atlas'
 
@@ -83,6 +84,17 @@ for (const [id, [key, x, y, w, h]] of Object.entries(frames)) {
     y + h > 1254
   )
     throw new Error(`图块越界 ${id}`)
+}
+for (const [id, hero] of Object.entries(HEROES)) {
+  if (hero.rarity !== 'gold') continue
+  const { name, pages } = hero.story
+  if (!name.trim() || !pages.length) throw new Error(`${id} 需要完整传记`)
+  for (const page of pages) {
+    if (!page.title.trim() || !page.alt.trim() || !names.has(page.art))
+      throw new Error(`${id} 缺少章节标题、插画或图注`)
+    if (!page.lines.length || page.lines.some((line) => !line.trim()))
+      throw new Error(`${id} 传记内容为空`)
+  }
 }
 for (const name of [
   ...LEVELS.map((l) => l.map),

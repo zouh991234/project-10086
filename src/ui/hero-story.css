@@ -1,0 +1,324 @@
+.story-button {
+  background: linear-gradient(#863154, #4b1634);
+  border: 2px solid #e1a74c;
+  border-radius: 3em;
+  padding: 0.27em 0.95em 0.27em 0.5em;
+  min-height: 44px;
+  font-size: max(13px, 0.9em);
+  color: #ffe8a3;
+  box-shadow:
+    0 2px #582527,
+    inset 0 1px #fff2ca94;
+}
+.story-button .pic {
+  width: 2.05em;
+}
+.letter-actions {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0.65em;
+}
+.letter-actions .story-button {
+  font-size: max(12px, 0.94em);
+}
+.letter .letter-actions .royal-action {
+  min-width: 0;
+  min-height: 46px;
+  padding: 0.4em 1em;
+  margin-bottom: 0;
+  font-size: max(13px, 1.04em);
+}
+@media (max-width: 620px), (max-height: 440px) {
+  .letter-actions .story-button,
+  .letter .letter-actions .royal-action {
+    padding-inline: 0.5em;
+  }
+  .letter-actions .story-button .pic {
+    width: 1.7em;
+  }
+}
+@media (max-width: 390px) and (max-height: 510px) {
+  .letter-actions .story-button .pic,
+  .letter .letter-actions .royal-action .icon {
+    display: none;
+  }
+}
+.roster .squad-note:empty,
+.nobles .squad-note:empty {
+  display: none;
+}
+#panel:has(.hero-story)::backdrop {
+  background: #210921c4;
+  backdrop-filter: blur(4px);
+}
+.hero-story {
+  position: relative;
+  display: grid;
+  grid-template-columns: 48% 52%;
+  width: min(960px, 94vw);
+  height: min(520px, 90dvh);
+  border: 4px solid #f6c364;
+  border-radius: clamp(20px, 3vw, 36px);
+  background: #ffefbf;
+  box-shadow:
+    0 0 0 2px #703917,
+    0 7px 0 1px #672539,
+    0 14px 34px #170c26b5;
+  overflow: hidden;
+  isolation: isolate;
+  font-size: clamp(15px, min(2.08vw, 2.85dvh), 20px);
+  color: #492916;
+}
+.story-plate {
+  position: relative;
+  isolation: isolate;
+  background: #352040 url("/art/coronation.webp") 83% center / cover;
+  box-shadow: inset -7px 0 14px #3d142892;
+  min-height: 0;
+}
+.story-plate img {
+  display: block;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  padding: 2.3% 2.5% 11%;
+  filter: drop-shadow(0 6px 6px #1c081e6e);
+}
+.hero-story[data-page="0"] img {
+  object-fit: cover;
+  object-position: 50% 46%;
+  padding: 0;
+  filter: none;
+}
+.story-plate span {
+  position: absolute;
+  inset: auto 0 0;
+  padding: 2.7em 0.24em 0.92em;
+  font-size: 0.93em;
+  letter-spacing: 0.13em;
+  text-align: center;
+  color: #ffeda7;
+  text-shadow: 0 2px 1px #40102c;
+  background: linear-gradient(transparent, #200920d9 66%, #180926);
+}
+.story-page {
+  position: relative;
+  min-height: 0;
+  padding: 1.5em 1.6em 1.28em 1.8em;
+  display: flex;
+  flex-direction: column;
+  background: radial-gradient(ellipse at top, #fffced, transparent 80%), #fff1c9;
+  box-shadow: inset 6px 0 14px #ad722346;
+}
+.story-page::before {
+  content: "";
+  position: absolute;
+  inset: 0.5em;
+  border: 1px solid #ca943f9c;
+  border-radius: 0 1em 1em 0;
+  pointer-events: none;
+}
+.story-prose {
+  min-height: 0;
+  flex: 1;
+  align-content: safe center;
+  padding: 0.3em 0.32em 0.3em 0;
+  font-weight: 540;
+  line-height: 1.73;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #ce963e transparent;
+  overscroll-behavior: contain;
+}
+.story-prose:focus-visible {
+  outline: 2px solid #985425;
+  outline-offset: 2px;
+}
+.story-prose h3 {
+  margin: 0 0 0.64em;
+  color: #802043;
+  font-weight: 950;
+  letter-spacing: 0.06em;
+  font-size: 1.46em;
+  line-height: 1.4;
+  padding-right: 1.6em;
+}
+.story-prose h3::before {
+  content: "";
+  display: inline-block;
+  width: 0.5em;
+  height: 0.5em;
+  margin-right: 0.55em;
+  vertical-align: 0.14em;
+  transform: rotate(45deg);
+  background: #ba2c45;
+  border: 3px solid #f4b549;
+}
+.story-prose p {
+  margin: 0;
+}
+.story-prose p + p {
+  margin-top: 0.74em;
+}
+.story-page nav {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.35em;
+  font-size: 0.92em;
+  color: #88472b;
+  border-top: 1px solid #bd893869;
+  padding-top: 0.65em;
+}
+.story-page .story-prev {
+  padding: 0.2em;
+  min-height: 44px;
+}
+.story-prev .icon {
+  transform: rotate(180deg);
+}
+.story-page .squad-primary {
+  min-width: 5.5em;
+  padding: 0.4em 0.76em;
+  font-size: 1em;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .story-prose,
+  .story-plate img {
+    animation: unfold-story 0.25s ease-out;
+  }
+  @keyframes unfold-story {
+    from {
+      opacity: 0.42;
+      translate: 7px 0;
+    }
+  }
+}
+@media (max-aspect-ratio: 10 / 11) {
+  .hero-story {
+    width: min(92vw, 580px);
+    height: min(91dvh, 940px);
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(0, 1fr) min(52%, 400px);
+    font-size: clamp(15px, 4.15vw, 20px);
+  }
+  .story-page {
+    padding: 1.15em 1.35em;
+  }
+  .story-page::before {
+    border-radius: 0 0 1em 1em;
+  }
+  .story-plate span {
+    padding-bottom: 0.6em;
+    font-size: 0.93em;
+  }
+  .hero-story[data-page="0"] img {
+    object-position: 50% 42%;
+  }
+  .story-prose {
+    padding-top: 0.1em;
+    line-height: 1.6;
+  }
+  .story-prose h3 {
+    font-size: 1.28em;
+  }
+}
+@media (max-width: 440px) {
+  .roster header:has(.story-button) {
+    gap: 0.46em;
+    padding-left: 0;
+  }
+  .story-button {
+    font-size: 13px;
+    padding-inline: 0.54em;
+  }
+  .story-button .pic {
+    width: 1.55em;
+  }
+}
+@media (min-aspect-ratio: 10 / 11) and (max-height: 540px),
+  (min-aspect-ratio: 10 / 11) and (max-width: 720px) {
+  .hero-story {
+    grid-template-columns: 41% 59%;
+    height: 92dvh;
+  }
+  .story-page {
+    padding: 0.9em 1em 1em;
+  }
+  #panel .hero-story .squad-close {
+    left: 10px;
+    right: auto;
+  }
+  .story-prose {
+    line-height: 1.5;
+  }
+  .story-prose h3 {
+    font-size: 1.14em;
+    padding-right: 2.5em;
+    min-height: 2em;
+    display: flex;
+    align-items: center;
+  }
+  .story-page nav {
+    padding-top: 0.36em;
+  }
+  .story-page .squad-primary {
+    min-width: 4.3em;
+    padding-inline: 0.46em;
+  }
+  .story-plate span {
+    letter-spacing: 0;
+  }
+  .hero-story[data-page="0"] img {
+    object-fit: contain;
+    background: #220d25;
+  }
+}
+@media (max-width: 485px) and (max-height: 530px) {
+  .hero-story {
+    grid-template-columns: 1fr;
+    grid-template-rows: 31% 69%;
+    font-size: 14px;
+  }
+  .story-plate img {
+    width: 46%;
+    padding: 1%;
+  }
+  .hero-story[data-page="0"] img {
+    object-fit: contain;
+    background: transparent;
+    width: 46%;
+  }
+  .story-plate span {
+    inset: 50% auto auto 41%;
+    background: #260a26e6;
+    width: 7em;
+    line-height: 1.4;
+    padding: 0.35em;
+    border-radius: 1em;
+    translate: 0 -50%;
+    border: 1px solid #efbb7d99;
+  }
+  #panel .hero-story .squad-close {
+    right: 9px;
+    left: auto;
+  }
+  .story-page {
+    padding: 0.76em 1.2em;
+  }
+  .story-page::before {
+    border-radius: 0 0 1em 1em;
+  }
+  .story-prose h3 {
+    min-height: 0;
+    font-size: 1.15em;
+    margin-bottom: 0.32em;
+  }
+  .story-page nav {
+    padding-top: 0.27em;
+  }
+}

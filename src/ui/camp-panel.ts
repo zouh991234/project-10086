@@ -1,12 +1,13 @@
 import type { Sound } from '../audio/sound'
 import { type CollectionAction, FRAMES, hasFrame } from '../camp/collection'
-import { HERO_NAMES } from '../camp/heroes'
+import { HERO_NAMES, HEROES } from '../camp/heroes'
 import { isHeroId } from '../core/hero'
 import { writeCamp } from '../platform/camp-write'
 import type { PlayerHub } from '../player/hub'
 import { portraitContents } from './identity'
 import { bulletin, chargeAmount, chargeConfirm, festival, type Pose } from './festival'
 import { type NobleTab, nobles } from './nobles'
+import { storySheet } from './hero-story'
 import { heroes } from './squad'
 
 // 确认页之外的预览、换页不占锁。一次操作只进入一个写入队列。
@@ -31,6 +32,16 @@ export class CampPanel {
     private readonly show: (content: string, kind: string) => void,
     private readonly paint: () => void,
   ) {}
+
+  private storyFrom: 'heroes' | 'bulletin' = 'heroes'
+
+  closeStory() {
+    const hero = this.panel.querySelector<HTMLElement>('.hero-story')?.dataset.hero
+    if (!isHeroId(hero)) return
+    const { state } = this.players.slot.camp
+    this.show(this.storyFrom === 'heroes' ? heroes(state, hero) : bulletin(state), this.storyFrom)
+    this.panel.querySelector<HTMLButtonElement>('.story-button')?.focus()
+  }
 
   handle(act: string, button: HTMLButtonElement) {
     if (!writing.has(act)) return this.dispatch(act, button)
@@ -77,6 +88,17 @@ export class CampPanel {
     }
     const data = button.dataset
     switch (act) {
+      case 'hero-story':
+      case 'story-page': {
+        if (!isHeroId(data.hero)) break
+        const story = HEROES[data.hero].story
+        const page = Number(data.page ?? 0)
+        if (!story?.pages[page]) break
+        if (act === 'hero-story') this.storyFrom = button.closest('.bulletin') ? 'bulletin' : 'heroes'
+        this.show(storySheet(data.hero, story, page), 'hero-story')
+        this.panel.querySelector<HTMLElement>('.story-prose')?.focus({ preventScroll: true })
+        break
+      }
       case 'heroes':
       case 'leader-pick': {
         camp.refresh()

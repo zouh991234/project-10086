@@ -784,5 +784,29 @@
       "guardians"
     ],
     "prompt": "Redraw the supplied exact 2x2 sprite sheet for a tower defense game, all four heroes in distinct briefly startled flinching expressions because a tiny beast just slipped through the defenses! Each same original elf, same outfit, standing 3/4 left in its own quadrant leaning back, shoulders scrunched up, eyes tightly shut or wide startled, cheeks puffed, clutching their props close to protect them. Comically surprised and worried, absolutely cute, no tears, no damage or injury. Top left our cheerful scout with yellow folded paper crown grasping his golden egg with the leaf. Top right academic professor with glasses askew holding onto his pink chalk pencil and slate book. Bottom left sleepy weaver in teal fish-shaped hat suddenly woken, hugging his goldfish pillow tight. Bottom right crimson-cloaked prince with tilted gold ruby crown, purple horns, hugging ivory and gold rose trumpet. Maintain exactly the original face, proportions, colors, art style and SAME 2 BY 2 GRID, centered figures with enough room, dark clean ink line art, all 4 full body silhouettes including feet. High quality, four distinct full isolated chibi sprites. Keep transparent blank margins around EACH and an empty cross area in the center. No other shapes, no emotes or icons, no ground shadow, no letters, no grid. True transparency."
+  },
+  {
+    "id": "paper-crown",
+    "purpose": "英雄传记 · 徐教授扶正唐王郭的纸冠，玫瑰点亮",
+    "source": "paper-crown.png",
+    "original": [
+      1254,
+      1254
+    ],
+    "release": [
+      900,
+      900
+    ],
+    "alpha": false,
+    "quality": 89,
+    "compression": 6,
+    "version": "0.6.0",
+    "origin": "内置 image_gen 原创生成",
+    "status": "项目私有使用，发行前复核",
+    "references": [
+      "guardians",
+      "king"
+    ],
+    "prompt": "参考小队原设和魔王郭的角色图。方形游戏剧情插画，无文字边框。夜林中，贝雷帽、白色挑染与圆眼镜的徐教授手上沾着粉笔灰，正一本正经地替橙围巾的唐王郭戴正歪纸冠。小郭怀抱一朵亮起金星的红玫瑰，眨眼偷笑。两人中近景，星灯照亮折痕、眼睛和脸颊。桌角地图、金蛋，背景远处小星灯。莓红、紫蓝、古金，手绘棕线、平涂与柔和的体积阴影。"
   }
 ]

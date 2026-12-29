@@ -241,7 +241,8 @@ def first_gift(browser: Browser, url: str, plan: dict) -> None:
         game.click("#panel [data-act=close]")
         game.click("[data-act=festival]")
         game.click("[data-act=first-gift]")
-        expect(game.find("#panel")).to_contain_text("模拟")
+        expect(game.find("#panel")).not_to_contain_text("模拟")
+        expect(game.find("#panel")).to_contain_text("免费领取")
         game.click("[data-act=charge-confirm]")
         game.click("[data-act=king-equip]")
         game.click("#panel [data-act=close]")
@@ -262,7 +263,7 @@ def first_gift(browser: Browser, url: str, plan: dict) -> None:
         again = game.stored("camp")
         assert again and again["dew"] == won["dew"] and again["wins"] == won["wins"], again
         expect(game.find(".squad-payout")).to_have_count(0)
-        print("模拟首充 6 元、M14 与 AWM 交替、两局草甸三星、首胜与亲守各 1 星露且重打不重复发放")
+        print("免费领首充礼、M14 与 AWM 交替、两局草甸三星、首胜与亲守各 1 星露且重打不重复发放")
 
 
 def main() -> None:

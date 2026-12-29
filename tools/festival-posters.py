@@ -98,11 +98,11 @@ def export(folder, dist):
                         if pose=="awm":
                             page.locator('#panel [data-pose="awm"]').click()
                         poster=page.locator(".poster.pose-"+pose)
-                        expect(poster).to_contain_text("不会扣款")
+                        expect(poster).to_contain_text("免费领取")
                         page.add_style_tag(content=PRESS)
                         page.evaluate(TYPESET, caption)
                         page.wait_for_load_state("networkidle")
-                        expect(poster).to_contain_text("模拟首充 6 元")
+                        expect(poster).to_contain_text("首充 6 元")
                         assert poster.bounding_box()=={"x":0,"y":0,"width":w,"height":h}
                         page.screenshot(path=target, animations="disabled",scale="css")
                         print(target.name,w,h,target.stat().st_size)
