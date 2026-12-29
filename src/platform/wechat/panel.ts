@@ -23,12 +23,20 @@ export function slab(c: Pen, x: number, y: number, w: number, h: number, color: 
   c.fill()
 }
 
-export function label(c: Pen, text: string, x: number, y: number, size: number, color = cream) {
+export function label(
+  c: Pen,
+  text: string,
+  x: number,
+  y: number,
+  size: number,
+  color = cream,
+  maxWidth?: number,
+) {
   c.fillStyle = color
   c.font = `bold ${size}px "PingFang SC", "Microsoft YaHei", sans-serif`
   c.textBaseline = 'middle'
   c.textAlign = 'center'
-  c.fillText(text, x, y)
+  c.fillText(text, x, y, maxWidth)
 }
 
 /** 所有矩形都使用安全区内的逻辑像素。按钮沿用绘制时的矩形响应触摸。 */
@@ -126,7 +134,7 @@ export class Panel {
     if (!text) return
     const w = Math.min(this.span, 28 + text.length * 15)
     slab(this.c, this.center - w / 2, this.deck - 36, w, 30, '#412718')
-    label(this.c, text, this.center, this.deck - 20, 14)
+    label(this.c, text, this.center, this.deck - 20, 14, cream, w - 24)
   }
 
   banner(y: number, title: string, line: string, detail: string) {

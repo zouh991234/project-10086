@@ -1,10 +1,21 @@
+import meadow from '../../../data/levels/01-meadow.json'
 import { Battle } from '../../core/battle'
 import { FixedClock } from '../../core/clock'
-import { ENEMIES, LEVELS, TOWERS } from '../../core/content'
-import { type Command, HZ, LIGHT, type Point, type TowerKind } from '../../core/types'
+import { ENEMIES, TOWERS } from '../../core/content'
+import {
+  type Command,
+  type EnemyKind,
+  HZ,
+  isBoss,
+  type Level,
+  LIGHT,
+  type Point,
+  type TowerKind,
+} from '../../core/types'
 import type { Pictures } from '../../rendering/atlas'
 import { Board, paintTerrain, type Preview } from '../../rendering/board'
 import { Effects } from '../../rendering/effects'
+import { pickTarget } from '../../rendering/hit'
 import { Progress } from '../../storage/profile'
 import { listenForTaps, loadArt, measure, supportPaths, type WeChat } from './host'
 import { label, Panel, slab } from './panel'
@@ -26,7 +37,13 @@ const progress = new Progress({
   setItem: (key, value) => wx.setStorageSync(key, value),
 })
 
-const level = LEVELS[0]
+// 让构建只保留首关数据，避免把其他地图、路线和波次带进实验包。
+const level = meadow as Level
+const forecasts = level.waves.map(({ groups }) => {
+  const counts = new Map<EnemyKind, number>()
+  for (const { kind, count } of groups) counts.set(kind, (counts.get(kind) ?? 0) + count)
+  return Array.from(counts, ([kind, count]) => `${ENEMIES[kind].name}×${count}`).join(' ')
+})
 const clock = new FixedClock()
 let game = new Battle(level)
 let art: Pictures
@@ -34,6 +51,7 @@ let board: Board | undefined
 let panel: Panel
 let loadError = ''
 let hidden = false
+let framePending = false
 let speed: 1 | 2 = 1
 let last = Date.now()
 let time = 0
@@ -48,9 +66,12 @@ async function load() {
   try {
     art = await loadArt(wx, level.map)
     board = new Board(level, art)
+    if (progress.warning) tell(progress.warning)
+    resetClock()
   } catch (error) {
     loadError = error instanceof Error ? error.message : '插画加载失败'
   }
+  draw()
 }
 
 function resetClock() {
@@ -86,6 +107,7 @@ function issue(command: Command, cost = 0) {
     return false
   }
   if (command.op === 'pause' || command.op === 'resume' || command.op === 'launch') resetClock()
+  if (command.op === 'upgrade') notice = ''
   return true
 }
 
@@ -99,34 +121,18 @@ function choose(kind: TowerKind) {
 }
 
 function mapTap(point: Point) {
-  const v = layout.view
-  const world = v.unproject({ x: point.x, y: point.y - layout.mapY })
-  // 以屏幕距离比较近邻，避免竖屏上两个方向的缩放差异改变命中范围。
-  const distance = (p: Point) => Math.hypot((p.x - world.x) * v.sx, (p.y - world.y) * v.sy)
-  let best = Math.max(22, 76 * v.scale)
-  let site: number | null = null
-  for (const [i, spot] of level.sites.entries()) {
-    const d = distance(spot)
-    if (d < best) {
-      best = d
-      site = i
-    }
+  if (!board) return
+  const p = { x: point.x, y: point.y - layout.mapY }
+  const { site, enemy, blocked } = pickTarget(game, board, layout.view, p, selection, clock.fraction)
+  if (blocked >= 0) {
+    return tell(
+      game.crystals.some((item) => item.site === blocked) ? '先打碎这里的蜜晶' : '请在空木台上建塔',
+    )
   }
-  let enemyId: number | null = null
-  if (!selection.kind && board) {
-    for (const enemy of game.enemies) {
-      const pos = board.position(v, enemy, clock.fraction)
-      const d = Math.hypot(pos.x - point.x, pos.y + layout.mapY - point.y - 24 * v.scale)
-      if (d < best) {
-        best = d
-        enemyId = enemy.id
-      }
-    }
-  }
-  if (enemyId !== null) {
+  if (enemy >= 0) {
     select()
-    issue({ op: 'focus', target: { type: 'enemy', id: enemyId } })
-  } else if (site === null) {
+    if (issue({ op: 'focus', target: { type: 'enemy', id: enemy } }) && !game.focus) tell('已取消集火')
+  } else if (site < 0) {
     select()
   } else if (game.crystals.some((item) => item.site === site)) {
     select()
@@ -138,6 +144,23 @@ function mapTap(point: Point) {
   } else {
     select(selection.site === site ? null : site)
   }
+}
+
+function battleHint() {
+  const focus = game.focus
+  if (focus?.type === 'enemy') {
+    const enemy = game.enemies.find((item) => item.id === focus.id)
+    if (enemy) return `集火${ENEMIES[enemy.kind].name} · ${enemy.hp}/${enemy.maxHp}`
+  } else if (focus?.type === 'crystal') {
+    const crystal = game.crystals.find((item) => item.site === focus.site)
+    if (crystal) return `蜜晶 ${crystal.hp}/${crystal.maxHp} · +${crystal.gold} 金币`
+  }
+  if (game.phase === 'ready') {
+    return `首波 ${forecasts[0]} · ${game.towers.length ? '点蜜晶集火' : '点木桩，再选塔'}`
+  }
+  const boss = game.enemies.find((enemy) => isBoss(enemy.kind))
+  if (boss) return `${ENEMIES[boss.kind].name} · ${boss.enraged ? '正在冲刺！' : ENEMIES[boss.kind].trait}`
+  return game.wave < forecasts.length ? `下波 ${forecasts[game.wave]}` : ''
 }
 
 function controls() {
@@ -192,7 +215,7 @@ function controls() {
       1,
       'light',
       '点灯',
-      `${game.links(id).length} 座塔`,
+      game.sparks ? `${game.links(id).length} 座塔` : '需 1 萤火',
       () => {
         if (issue({ op: 'light', site: id })) tell(`已点亮 · 加速 ${LIGHT.ticks / HZ} 秒`)
       },
@@ -211,8 +234,7 @@ function controls() {
     }
     if (kind) hint = `${TOWERS[kind].name} · ${TOWERS[kind].role} · 点木桩建造`
     else if (site !== null) hint = '选下方的塔建在这里'
-    else if (!game.towers.length) hint = '点木桩，再选下方的塔'
-    else if (game.phase === 'ready') hint = '点蜜晶集火 · 开波后开始射击'
+    else hint = battleHint()
   }
   if (game.phase === 'active') {
     const x = margin + slot * 3
@@ -232,7 +254,7 @@ function controls() {
       true,
     )
   }
-  panel.hint(notice && Date.now() < noticeUntil ? notice : progress.warning || hint)
+  panel.hint(notice && Date.now() < noticeUntil ? notice : hint)
 }
 
 function overlay() {
@@ -240,10 +262,15 @@ function overlay() {
   const x = width / 2,
     y = height / 2
   c.fillStyle = 'rgba(21,38,23,.63)'
-  c.fillRect(0, 0, width, height)
+  c.fillRect(-layout.left, -layout.top, layout.windowWidth, layout.windowHeight)
   const best = `最佳 ${progress.profile.stars[level.id] ?? 0} 星`
   if (game.paused) {
-    panel.banner(y, '已暂停', `${level.name} · ${best}`, '点蜜晶集火，点防御塔升级或点灯')
+    panel.banner(
+      y,
+      '已暂停',
+      `${level.name} · ${best}`,
+      progress.warning || '点蜜晶集火，点防御塔升级或点灯',
+    )
     panel.button('restart', x - 128, y + 30, 116, '重开', restart)
     panel.button('resume', x + 12, y + 30, 116, '继续', () => issue({ op: 'resume' }), '', true)
   } else {
@@ -252,7 +279,13 @@ function overlay() {
     const detail = won
       ? `获得 ${game.stars} 星 · ${best}`
       : `第 ${game.wave} 波 · ${leak ? ENEMIES[leak].name : '小兽'}冲过了防线`
-    const line = `剩余灯火 ${game.hearts} · 击碎 ${game.stats.cleared} 处蜜晶`
+    const line = won
+      ? `剩余灯火 ${game.hearts} · 击碎 ${game.stats.cleared} 处蜜晶`
+      : !game.towers.length
+        ? '先在弯道建塔，再开波'
+        : game.sparks
+          ? '敌人靠近时，点亮弯道上的塔'
+          : '在终点前补一座塔，拦住漏网的小兽'
     panel.banner(y, won ? '守住了星灯' : '星灯熄灭了', detail, progress.warning || line)
     panel.button('restart', x - 72, y + 30, 144, '再来一局', restart, '', true)
   }
@@ -278,9 +311,13 @@ const touch = listenForTaps(
     else panel.hit(local(p))?.tap()
     draw()
   },
+  () => {
+    if (!board || blocked()) draw()
+  },
 )
 
 function draw() {
+  if (hidden) return
   const { windowWidth, windowHeight, left, top, height, mapY, view, dpr } = layout
   c.save()
   c.scale(dpr, dpr)
@@ -301,25 +338,27 @@ function draw() {
     else controls()
   }
   c.restore()
+  // 加载、暂停和结算画面只在触摸或窗口变化时重绘。未消费的帧回调最多保留一个。
+  if (board && !blocked() && !framePending) {
+    framePending = true
+    requestAnimationFrame(frame)
+  }
 }
 
 function frame() {
-  if (!hidden) {
-    const now = Date.now()
-    const elapsed = Math.max(0, Math.min(250, now - last))
-    last = now
-    if (board && !blocked()) {
-      time += elapsed * speed
-      clock.advance(elapsed, speed, () => game.step())
-      for (const event of game.drain()) {
-        if (event.type === 'won') progress.award(level.id, game.stars)
-        effects.receive(event, time)
-        if (event.type === 'clear') tell(`蜜晶 +${event.amount} 金币 · 萤火 +1`)
-      }
-    }
-    draw()
+  framePending = false
+  if (hidden || blocked()) return
+  const now = Date.now()
+  const elapsed = Math.max(0, Math.min(250, now - last))
+  last = now
+  time += elapsed * speed
+  if (game.phase !== 'ready') clock.advance(elapsed, speed, () => game.step())
+  for (const event of game.drain()) {
+    if (event.type === 'won') progress.award(level.id, game.stars)
+    effects.receive(event, time)
+    if (event.type === 'clear') tell(`蜜晶 +${event.amount} 金币 · 萤火 +1`)
   }
-  requestAnimationFrame(frame)
+  draw()
 }
 
 wx.onWindowResize(() => {
@@ -339,4 +378,3 @@ wx.onShow(() => {
 })
 draw()
 void load()
-requestAnimationFrame(frame)

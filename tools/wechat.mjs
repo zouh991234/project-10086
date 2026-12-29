@@ -48,16 +48,23 @@ const files = {
   ),
   'art/meadow.jpg': picture('meadow', '-c:v', 'mjpeg', '-q:v', '3'),
 }
-for (const atlas of ['actors', 'ranks', 'tokens', 'stride']) {
-  const edge = atlas === 'tokens' ? 418 : atlas === 'stride' ? 628 : 836
+for (const [atlas, transform] of Object.entries({
+  actors: 'scale=836:836:flags=lanczos',
+  ranks: 'scale=836:836:flags=lanczos',
+  stride: 'scale=628:628:flags=lanczos',
+  // 小游戏只画首行的灯火、金币、萤火。先等比缩放，再裁掉下方图标，保留共享切片的横向比例。
+  tokens: 'scale=418:418:flags=lanczos,crop=418:136:0:0',
+})) {
   files[`art/${atlas}.png`] = picture(
     atlas,
     '-vf',
-    `scale=${edge}:${edge}:flags=lanczos`,
+    transform,
     '-pix_fmt',
     'rgba',
     '-c:v',
     'png',
+    '-pred',
+    'mixed',
   )
 }
 

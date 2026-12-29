@@ -8,7 +8,7 @@ const script = readFileSync(pack('game.js'), 'utf8')
 const level = JSON.parse(readFileSync('data/levels/01-meadow.json', 'utf8'))
 const files = ['art/actors.png', 'art/ranks.png', 'art/tokens.png', 'art/stride.png', 'art/meadow.jpg']
 
-test('小游戏成品只包含独立脚本、项目配置和首关图片，发行清单小于 4 MB', () => {
+test('小游戏成品只包含独立脚本、项目配置和首关资源，发行清单小于 4 MB', () => {
   const entries = readdirSync('dist-wechat', { recursive: true })
     .map((name) => name.replaceAll('\\', '/'))
     .filter((name) => name !== 'project.private.config.json' && statSync(pack(name)).isFile())
@@ -18,6 +18,13 @@ test('小游戏成品只包含独立脚本、项目配置和首关图片，发�
   assert.equal(config.compileType, 'game')
   assert.equal(config.appid, undefined)
   assert.equal(JSON.parse(readFileSync(pack('game.json'), 'utf8')).deviceOrientation, 'portrait')
+  const maps = readdirSync('data/levels')
+    .filter((name) => name.endsWith('.json'))
+    .map((name) => JSON.parse(readFileSync(`data/levels/${name}`, 'utf8')).name)
+  assert.deepEqual(
+    maps.filter((name) => script.includes(name)),
+    [level.name],
+  )
   assert.doesNotMatch(
     script,
     /\b(document|window|localStorage|HTMLImageElement|globalThis|require|fetch|Image|URL)\b/,
@@ -27,7 +34,9 @@ test('小游戏成品只包含独立脚本、项目配置和首关图片，发�
     if (name.endsWith('.png')) {
       assert.equal(data.subarray(1, 4).toString(), 'PNG')
       assert.equal(data[25], 6, '保留 RGBA 透明通道')
-      assert.equal(data.readUInt32BE(16), data.readUInt32BE(20))
+      const edge = name === 'art/stride.png' ? 628 : 836
+      const expected = name === 'art/tokens.png' ? [418, 136] : [edge, edge]
+      assert.deepEqual([data.readUInt32BE(16), data.readUInt32BE(20)], expected)
     } else {
       assert.equal(data.readUInt16BE(), 0xffd8)
       assert.equal(data.readUInt16BE(data.length - 2), 0xffd9)
@@ -43,6 +52,7 @@ async function boot({ failArt, storage = new Map(), failWrite = false, width = 3
   const hooks = {}
   const calls = []
   const labels = []
+  const forecasts = new Set()
   const pictures = []
   const stack = []
   let matrix = [1, 0, 0, 1, 0, 0]
@@ -50,6 +60,7 @@ async function boot({ failArt, storage = new Map(), failWrite = false, width = 3
   let frame
   let now = 0
   let writes = 0
+  let draws = 0
   const viewport = {
     windowWidth: width,
     windowHeight: height,
@@ -96,12 +107,14 @@ async function boot({ failArt, storage = new Map(), failWrite = false, width = 3
     },
     fillRect(x, y, w, h) {
       if (x === 0 && y === 0 && w === viewport.windowWidth && h === viewport.windowHeight) {
+        draws++
         labels.length = 0
         pictures.length = 0
       }
     },
     fillText(text, x, y) {
       labels.push({ text, ...at(matrix, x, y) })
+      if (text.startsWith('下波 ')) forecasts.add(text)
     },
     drawImage(img, ...args) {
       if (args.length === 4) {
@@ -114,7 +127,12 @@ async function boot({ failArt, storage = new Map(), failWrite = false, width = 3
           x >= 0 && y >= 0 && w > 0 && h > 0 && x + w <= img.width + 1e-6 && y + h <= img.height + 1e-6,
           `${img.path} 切片越界`,
         )
-        pictures.push({ source: img.path, sx: x, sy: y, ...at(matrix, args[4], args[5]) })
+        pictures.push({
+          source: img.path,
+          sx: x,
+          sy: y,
+          ...at(matrix, args[4] + args[6] / 2, args[5] + args[7] / 2),
+        })
       }
     },
   }
@@ -196,10 +214,11 @@ async function boot({ failArt, storage = new Map(), failWrite = false, width = 3
     now += ms
     const callback = frame
     frame = undefined
-    callback()
+    callback?.()
     assert.equal(stack.length, 0)
   }
-  const find = (text) => labels.findLast((item) => item.text === text)
+  const find = (text) =>
+    labels.findLast((item) => (typeof text === 'string' ? item.text === text : text.test(item.text)))
   const tap = (point) => {
     const finger = typeof point === 'string' ? find(point) : point
     assert.ok(finger, `${String(point)} 未显示，屏幕文字 ${labels.map((item) => item.text).join(' / ')}`)
@@ -215,13 +234,28 @@ async function boot({ failArt, storage = new Map(), failWrite = false, width = 3
   assert.deepEqual(calls.filter((name) => name.startsWith('art/')).sort(), [...files].sort())
   assert.equal(canvas.width, width * 2)
   assert.equal(canvas.height, height * 2)
-  return { hooks, advance, site, stats, find, tap, pictures, storage, viewport, writes: () => writes }
+  return {
+    hooks,
+    advance,
+    site,
+    stats,
+    find,
+    tap,
+    pictures,
+    forecasts,
+    storage,
+    viewport,
+    writes: () => writes,
+    draws: () => draws,
+    pending: () => !!frame,
+  }
 }
 
 test('无 DOM 启动，图片报错可重试，触摸拖出、取消、多指和重复抬手不扣费', async () => {
   const game = await boot({ failArt: 'art/ranks.png' })
   const { hooks, advance, site, stats, find, tap } = game
   assert.ok(find('插画加载失败 · ranks'))
+  assert.equal(game.pending(), false)
   tap('重新加载')
   await settle()
   advance()
@@ -263,6 +297,61 @@ test('无 DOM 启动，图片报错可重试，触摸拖出、取消、多指和
   assert.deepEqual(stats(), [10, 45, 0])
 })
 
+test('首波预告、建造受阻、无萤火提示、触摸移动目标与取消集火', async () => {
+  for (const [width, height] of [
+    [320, 568],
+    [844, 390],
+  ]) {
+    const { find, site, tap, advance, stats, pictures } = await boot({ width, height })
+    assert.ok(find('首波 紫绒球×6 · 点木桩，再选塔'))
+    tap('90')
+    tap(site(8))
+    assert.ok(find('先打碎这里的蜜晶'))
+    tap(site(0))
+    assert.deepEqual(stats(), [10, 90, 0])
+    tap(site(0))
+    assert.ok(find('需 1 萤火'))
+    tap('点灯')
+    assert.ok(find('打碎蜜晶可获得萤火'))
+    tap('升级')
+    assert.ok(find('豆荚连射 2级 · 伤害 25 → 36'))
+    tap('开波')
+    assert.ok(find('下波 紫绒球×9'))
+    advance(200)
+    const puff = pictures.find((image) => image.source === 'art/stride.png')
+    assert.ok(puff)
+    tap(puff)
+    assert.ok(find('集火紫绒球 · 65/65'))
+    tap(puff)
+    assert.ok(find('已取消集火'))
+    tap(site(10))
+    assert.ok(find('没有塔能打到这里'))
+  }
+})
+
+test('暂停停止请求和绘制新帧，静态按钮仍能按下和取消，继续后仅有一条帧循环', async () => {
+  const { tap, advance, hooks, find, pending, draws } = await boot()
+  tap('开波')
+  tap('暂停')
+  const atPause = draws()
+  for (let i = 0; i < 60; i++) advance(16)
+  assert.equal(pending(), false)
+  assert.equal(draws(), atPause)
+  const resume = find('继续')
+  hooks.TouchStart({ touches: [resume] })
+  assert.ok(find('继续').clientY > resume.clientY)
+  hooks.TouchCancel()
+  assert.equal(find('继续').clientY, resume.clientY)
+  assert.equal(pending(), false)
+  tap('继续')
+  tap('暂停')
+  tap('继续')
+  const atResume = draws()
+  for (let i = 0; i < 60; i++) advance(16)
+  assert.equal(pending(), true)
+  assert.equal(draws(), atResume + 60)
+})
+
 test('按 30 步推进清障与点灯，隐藏和主动暂停后均须手动恢复', async () => {
   const { hooks, advance, site, stats, find, tap } = await boot({ width: 320, height: 568 })
   tap('90')
@@ -270,6 +359,7 @@ test('按 30 步推进清障与点灯，隐藏和主动暂停后均须手动恢�
   tap(site(8))
   assert.ok(find('集火蜜晶 · 击碎可得萤火'))
   tap('开波')
+  assert.ok(find('蜜晶 128/128 · +45 金币'))
   for (let i = 0; i < 8; i++) advance(250)
   assert.deepEqual(stats(), [10, 90, 0])
   hooks.TouchStart({ touches: [find('暂停')] })
@@ -287,6 +377,7 @@ test('按 30 步推进清障与点灯，隐藏和主动暂停后均须手动恢�
   advance(100)
   assert.deepEqual(stats(), [10, 135, 1])
   tap(site(2))
+  assert.ok(find('1 座塔'))
   tap('点灯')
   assert.deepEqual(stats(), [10, 135, 0])
   assert.ok(find('已点亮 · 加速 6 秒'))
@@ -299,12 +390,13 @@ test('按 30 步推进清障与点灯，隐藏和主动暂停后均须手动恢�
   tap('开波')
   for (let i = 0; i < 800 && !find('星灯熄灭了'); i++) advance(250)
   assert.ok(find('星灯熄灭了'))
+  assert.ok(find('先在弯道建塔，再开波'))
   tap('再来一局')
   assert.deepEqual(stats(), [10, 180, 0])
 })
 
 // 首关默认种子，按“优先清障”策略记录的模拟步号执行真实点按，另一组用例覆盖失败终局。
-function playToVictory({ tap, site, advance, find }) {
+function playToVictory({ tap, site, advance, find, pictures }) {
   let elapsed = 0
   function until(tick) {
     const deadline = Math.ceil((tick * 1000) / 30)
@@ -346,6 +438,15 @@ function playToVictory({ tap, site, advance, find }) {
   upgrade(4426, 9)
   build(4456, 1, '135')
   upgrade(4576, 1)
+  until(4890)
+  assert.ok(find('暮冠兽 · 半血后冲刺'))
+  // 动作图集第四行是暮冠兽。从实际绘制的中心点名，立刻取消，保持原战斗策略。
+  const boss = pictures.find((image) => image.source === 'art/stride.png' && image.sy > 450)
+  assert.ok(boss)
+  tap(boss)
+  assert.ok(find(/^集火暮冠兽 · \d+\/2150$/))
+  tap(boss)
+  assert.ok(find('已取消集火'))
   upgrade(5114, 1)
   until(5199)
   assert.ok(find('第 10 波'))
@@ -357,6 +458,9 @@ function playToVictory({ tap, site, advance, find }) {
 test('触摸完成十波无伤全清，保存一次，重新启动后可读回最高星', async () => {
   const game = await boot()
   playToVictory(game)
+  assert.ok(game.forecasts.has('下波 岩甲龟×2 紫绒球×10 飞耳狐×4'))
+  assert.ok(game.forecasts.has('下波 岩甲龟×3 暮冠兽×1 紫绒球×10 飞耳狐×8'))
+  assert.equal(game.pending(), false)
   game.advance(250)
   assert.equal(game.writes(), 1)
   assert.equal(JSON.parse(game.storage.get('project10086.profile')).stars.meadow, 3)
@@ -376,6 +480,12 @@ test('写入失败保留旧档，未知存档版本不覆盖', async () => {
   assert.equal(JSON.parse(storage.get(key)).stars.meadow, 1)
   storage.set(key, '{"version":99}')
   const newer = await boot({ storage })
+  assert.ok(newer.find('存档损坏或版本不兼容，已保留原档'))
+  newer.tap('暂停')
+  assert.ok(newer.find('存档损坏或版本不兼容，已保留原档'))
+  newer.tap('继续')
+  newer.advance(2300)
+  assert.ok(newer.find('首波 紫绒球×6 · 点木桩，再选塔'))
   playToVictory(newer)
   assert.ok(newer.find('存档损坏或版本不兼容，已保留原档'))
   assert.equal(newer.writes(), 0)

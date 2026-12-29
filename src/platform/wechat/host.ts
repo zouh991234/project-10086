@@ -50,8 +50,9 @@ export function measure(wx: WeChat, canvas: Screen) {
   const width = (safe?.right ?? windowWidth) - left
   const height = (safe?.bottom ?? windowHeight) - top
   const vertical = height > width * 1.1
-  const mapY = vertical ? 0 : 40
-  const view = new Viewport(width, vertical ? height : height - 108)
+  const mapY = vertical ? 0 : 44
+  // 竖屏在入口为敌人血条留出空间，终点与预告条分开。横屏把控制栏放在上下两侧。
+  const view = new Viewport(width, vertical ? height : height - mapY - 68, { top: 64, bottom: 104 })
   return { windowWidth, windowHeight, dpr, left, top, width, height, mapY, view }
 }
 export type Layout = ReturnType<typeof measure>
@@ -105,10 +106,13 @@ export function listenForTaps(
   wx: WeChat,
   hit: (point: Point) => string | null,
   activate: (id: string, point: Point) => void,
+  redrawIdle: () => void,
 ) {
   let start: { id: string; finger: Finger } | null = null
   const cancel = () => {
+    if (!start) return
     start = null
+    redrawIdle()
   }
   const point = (f: Finger) => ({ x: f.clientX, y: f.clientY })
   const matches = (f: Finger) =>
@@ -118,7 +122,9 @@ export function listenForTaps(
     hit(point(f)) === start.id
   wx.onTouchStart(({ touches }) => {
     const id = touches.length === 1 ? hit(point(touches[0])) : null
-    start = id ? { id, finger: touches[0] } : null
+    if (!id) return cancel()
+    start = { id, finger: touches[0] }
+    redrawIdle()
   })
   wx.onTouchMove(({ touches }) => {
     if (touches.length !== 1 || !matches(touches[0])) cancel()
@@ -128,8 +134,9 @@ export function listenForTaps(
     const finger = changedTouches[0]
     const id = start?.id
     const confirmed = id && !touches.length && changedTouches.length === 1 && matches(finger)
-    cancel()
-    if (confirmed) activate(id, point(finger))
+    if (!confirmed) return cancel()
+    start = null
+    activate(id, point(finger))
   })
   return { cancel, pressed: () => start?.id }
 }
