@@ -1,39 +1,33 @@
 import type { BattleEvent } from '../core/types'
 import { createProfile, type Settings } from '../storage/profile'
 import { playPulse, pulseDuration, type Track } from './score'
-import { hz, tone } from './synth'
+import { Channel, hz, tone } from './synth'
 
 type Scene = Track | 'silent'
 type Cue = 'tap' | 'error' | 'focus' | 'gold' | 'pause'
 
-function phrase(bus: GainNode, notes: number[], spacing: number, level = 0.095, length = 0.26) {
+function phrase(bus: Channel, notes: number[], spacing: number, level = 0.095, length = 0.26) {
   const start = bus.context.currentTime
   for (const [i, note] of notes.entries()) {
     tone(bus, start + i * spacing, hz(note), length, level, 'triangle')
   }
 }
 
-function channel(context: AudioContext, bus: GainNode | undefined, volume: number) {
-  if (!bus && volume > 0) {
-    bus = context.createGain()
-    bus.gain.value = 0
-    bus.connect(context.destination)
-  }
-  bus?.gain.setTargetAtTime(volume, context.currentTime, 0.009)
-  return volume > 0 ? bus : undefined
-}
-
 export class Sound {
   private settings = createProfile().settings
   private context?: AudioContext
-  private musicBus?: GainNode
-  private effectsBus?: GainNode
+  private readonly channels = new Set<Channel>()
+  private musicBus?: Channel
+  private effectsBus?: Channel
   private scene: Scene = 'silent'
+  private night = false
   private pulse = 0
   private timer?: ReturnType<typeof setInterval>
   private suspended = false
   private disposed = false
   private nextEffect = new Map<string, number>()
+  private volleyAt = -1
+  private volleyCount = 0
 
   /** 由用户的点击或按键同步调用。创建前只记录场景和选项，不积压音效。 */
   unlock(): void {
@@ -62,19 +56,21 @@ export class Sound {
     this.mix()
   }
 
+  setNight(enabled: boolean): void {
+    if (enabled === this.night) return
+    this.night = enabled
+    if (this.scene === 'menu' || this.scene === 'silent') return
+    this.stopMusic()
+    this.pulse = 0
+    this.mix()
+  }
+
   music(scene: Scene): void {
     if (this.scene === scene) return
     this.stopMusic()
     // 结算的最后一音比按键提示长。立即重开或回营地时，旧音效随旧局一起淡出。
-    if (
-      scene !== 'silent' &&
-      this.effectsBus &&
-      (this.nextEffect.has('won') || this.nextEffect.has('lost'))
-    ) {
-      this.effectsBus.gain.setTargetAtTime(0, this.effectsBus.context.currentTime, 0.009)
-      this.effectsBus = undefined
-      this.nextEffect.clear()
-    }
+    if (scene !== 'silent' && (this.nextEffect.has('won') || this.nextEffect.has('lost')))
+      this.stopEffects()
     this.scene = scene
     this.pulse = 0
     this.mix()
@@ -84,24 +80,29 @@ export class Sound {
     const ctx = this.context
     if (!ctx || this.suspended) return
     const { music, musicVolume, sfx, sfxVolume } = this.settings
-    this.effectsBus = channel(ctx, this.effectsBus, sfx ? sfxVolume : 0)
-    if (!this.effectsBus) this.nextEffect.clear()
+    if (sfx && sfxVolume) {
+      this.effectsBus ??= new Channel(ctx, this.channels)
+      this.effectsBus.volume(sfxVolume)
+    } else {
+      this.stopEffects()
+    }
     if (!music || !musicVolume || this.scene === 'silent') {
       this.stopMusic()
       return
     }
-    this.musicBus = channel(ctx, this.musicBus, musicVolume)
-    if (this.timer !== undefined || !this.musicBus) return
+    this.musicBus ??= new Channel(ctx, this.channels)
+    this.musicBus.volume(musicVolume)
+    if (this.timer !== undefined) return
     const bus = this.musicBus
     const track = this.scene
-    const span = pulseDuration(track)
+    const span = pulseDuration(track, this.night)
     let next = ctx.currentTime + 0.018
     // 只预排即将到来的拍子。主线程卡顿后从当前时刻接着奏，不把错过的音堆在一帧。
     const schedule = () => {
       const now = ctx.currentTime
       if (next < now) next = now + 0.01
       while (next < now + 0.14) {
-        playPulse(bus, track, this.pulse++, next)
+        playPulse(bus, track, this.pulse++, next, this.night)
         next += span
       }
     }
@@ -112,10 +113,15 @@ export class Sound {
   private stopMusic() {
     clearInterval(this.timer)
     this.timer = undefined
-    if (this.musicBus) {
-      this.musicBus.gain.setTargetAtTime(0, this.musicBus.context.currentTime, 0.009)
-      this.musicBus = undefined
-    }
+    this.musicBus?.fade()
+    this.musicBus = undefined
+  }
+
+  private stopEffects() {
+    this.effectsBus?.fade()
+    this.effectsBus = undefined
+    this.nextEffect.clear()
+    this.volleyAt = -1
   }
 
   private effect(name: string, gap: number) {
@@ -151,39 +157,77 @@ export class Sound {
     }
   }
 
-  event({ type, tower, amount }: BattleEvent): void {
+  private projectile({ type, tower, radius, site }: BattleEvent) {
+    const bus = this.effect(type + tower, 0.09)
+    if (!bus) return
+    const now = bus.context.currentTime
+    // 密集射击轻微错开发声，收低后排音量。木质与爆破音有细小音高变化。
+    if (now - this.volleyAt >= 0.06) {
+      this.volleyAt = now
+      this.volleyCount = 0
+    }
+    const at = now + this.volleyCount * 0.002
+    const level = 1 / Math.sqrt(1 + 0.36 * this.volleyCount)
+    this.volleyCount++
+    const pitch = 1 + Math.sin(now * 9 + (site ?? 0)) * 0.036
+    if (type === 'impact') {
+      if (tower === 'nut') {
+        // 命中蜜晶没有范围爆炸，保留短促撞击。
+        tone(bus, at, 337 * pitch, 0.073, 0.066 * level, 'triangle', 108)
+        if (radius) tone(bus, at + 0.008, 127 * pitch, 0.255, 0.126 * level, 'sine', 48)
+      } else if (tower === 'bell') {
+        tone(bus, at, 1180, 0.123, 0.034 * level, 'sine', 784)
+      } else if (tower === 'quill') {
+        tone(bus, at, 513 * pitch, 0.067, 0.063 * level, 'triangle', 143)
+      } else if (tower === 'volt') {
+        tone(bus, at, 698, 0.076, 0.05 * level, 'triangle', 208)
+      } else if (tower === 'wax') {
+        tone(bus, at, 247 * pitch, 0.134, 0.074 * level, 'sine', 98)
+      } else if (tower === 'prism') {
+        tone(bus, at, 587, 0.183, 0.041 * level)
+        tone(bus, at + 0.018, 880, 0.126, 0.024 * level)
+      } else {
+        tone(bus, at, 306 * pitch, 0.061, 0.052 * level, 'triangle', 182)
+      }
+    } else if (tower === 'nut') {
+      tone(bus, at, 184 * pitch, 0.17, 0.115 * level, 'triangle', 62)
+      tone(bus, at + 0.014, 335, 0.065, 0.048 * level, 'sine', 110)
+    } else if (tower === 'bell') {
+      tone(bus, at, 784, 0.29, 0.043 * level)
+      tone(bus, at, 1584, 0.135, 0.016 * level)
+    } else if (tower === 'quill') {
+      tone(bus, at, 1100 * pitch, 0.093, 0.045 * level, 'triangle', 257)
+    } else if (tower === 'volt') {
+      tone(bus, at, 349, 0.085, 0.048 * level, 'triangle', 1175)
+      tone(bus, at + 0.041, 880, 0.1, 0.024 * level, 'sine', 1319)
+    } else if (tower === 'wax') {
+      tone(bus, at, 254 * pitch, 0.158, 0.075 * level, 'sine', 112)
+      tone(bus, at + 0.076, 414, 0.08, 0.034 * level, 'sine', 707)
+    } else if (tower === 'prism') {
+      tone(bus, at, 987, 0.185, 0.04 * level, 'sine', 1174)
+      tone(bus, at, 1480, 0.11, 0.012 * level)
+    } else {
+      tone(bus, at, 429 * pitch, 0.076, 0.079 * level, 'sine', 159)
+    }
+  }
+
+  event(event: BattleEvent): void {
     // 同种塔齐射与爆栗群伤合并发声，不能吞掉同帧的破晶、漏怪和结算。
-    const volley = type === 'fire' || type === 'impact'
-    const bus = this.effect(volley ? type + tower : type, volley ? 0.09 : 0.12)
+    const { type, tower, amount } = event
+    if (type === 'fire' || type === 'impact') {
+      this.projectile(event)
+      return
+    }
+    const bus = this.effect(type === 'arc' ? type + tower : type, 0.12)
     if (!bus) return
     const now = bus.context.currentTime
     switch (type) {
-      case 'fire':
-        if (tower === 'nut') {
-          tone(bus, now, 184, 0.17, 0.128, 'triangle', 62)
-          tone(bus, now + 0.014, 335, 0.065, 0.048, 'sine', 110)
-        } else if (tower === 'bell') {
-          tone(bus, now, 784, 0.29, 0.043)
-          tone(bus, now, 1584, 0.135, 0.016)
-        } else if (tower === 'quill') {
-          tone(bus, now, 1100, 0.093, 0.045, 'triangle', 257)
-        } else if (tower === 'volt') {
-          tone(bus, now, 349, 0.085, 0.048, 'triangle', 1175)
-          tone(bus, now + 0.041, 880, 0.1, 0.024, 'sine', 1319)
-        } else if (tower === 'wax') {
-          tone(bus, now, 254, 0.158, 0.075, 'sine', 112)
-          tone(bus, now + 0.076, 414, 0.08, 0.034, 'sine', 707)
-        } else if (tower === 'prism') {
-          tone(bus, now, 987, 0.185, 0.04, 'sine', 1174)
-          tone(bus, now, 1480, 0.11, 0.012)
-        } else {
-          tone(bus, now, 429, 0.076, 0.079, 'sine', 159)
-        }
+      case 'arc':
+        if (tower === 'volt') tone(bus, now + 0.026, 880, 0.094, 0.026, 'sine', 1175)
+        else tone(bus, now + 0.017, 802, 0.053, 0.023, 'triangle', 302)
         break
-      case 'impact':
-        if (tower === 'nut') tone(bus, now, 117, 0.22, 0.135, 'sine', 47)
-        else if (tower === 'bell') tone(bus, now, 1180, 0.11, 0.031, 'sine', 800)
-        else tone(bus, now, 280, 0.045, 0.047, 'triangle', 198)
+      case 'burn':
+        tone(bus, now, 654, 0.087, 0.024, 'triangle', 177)
         break
       case 'kill':
         tone(bus, now, 310, 0.123, 0.064, 'sine', 659)
@@ -227,13 +271,13 @@ export class Sound {
         tone(bus, now + 0.13, 233, 0.31, 0.113, 'sine', 87)
         break
       case 'wave':
-        phrase(bus, [62, 69, 74], 0.093, 0.095, 0.33)
+        phrase(bus, this.night ? [57, 64, 62] : [62, 69, 74], 0.093, 0.095, 0.33)
         break
       case 'boss':
-        phrase(bus, [40, 47, 52], 0.2, 0.19, 0.64)
+        phrase(bus, this.night ? [38, 45, 50] : [40, 47, 52], 0.2, 0.19, 0.64)
         break
       case 'rage':
-        phrase(bus, [47, 51, 59, 63], 0.085, 0.139, 0.36)
+        phrase(bus, this.night ? [45, 49, 57, 61] : [47, 51, 59, 63], 0.085, 0.139, 0.36)
         break
       case 'won':
         phrase(bus, [55, 62, 67, 71, 74, 79], 0.123, 0.15, 0.62)
@@ -245,23 +289,26 @@ export class Sound {
     }
   }
 
+  private silence() {
+    clearInterval(this.timer)
+    this.timer = undefined
+    for (const bus of this.channels) bus.disconnect()
+    this.musicBus = undefined
+    this.effectsBus = undefined
+    this.nextEffect.clear()
+    this.volleyAt = -1
+  }
+
   suspend(): void {
     if (!this.context || this.suspended) return
     this.suspended = true
-    this.musicBus?.disconnect()
-    this.stopMusic()
-    this.effectsBus?.disconnect()
-    this.effectsBus = undefined
-    this.nextEffect.clear()
+    this.silence()
     void this.context.suspend().catch(() => console.warn('音频暂停失败'))
   }
 
   dispose(): void {
     this.disposed = true
-    this.stopMusic()
-    this.effectsBus?.disconnect()
-    this.effectsBus = undefined
-    this.nextEffect.clear()
+    this.silence()
     if (this.context) {
       void this.context.close().catch(() => console.warn('音频释放失败'))
       this.context = undefined
