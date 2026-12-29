@@ -45,7 +45,7 @@ function headline() {
 export function festival(s: Collection, pose: Pose, claimed = false, message = '') {
   const { firstGift, hero } = s
   const CTA = !firstGift
-    ? '<button class="royal-action" data-act="first-gift">首充 <b>6</b> 元</button>'
+    ? '<button class="royal-action" data-act="first-gift" aria-describedby="first-gift-details">免费领取</button>'
     : hero === 'king'
       ? '<button class="royal-action" data-act="heroes" data-hero="king">查看我的英雄</button>'
       : '<button class="royal-action" data-act="king-equip">设为出战</button>'
@@ -56,13 +56,13 @@ export function festival(s: Collection, pose: Pose, claimed = false, message = '
     ${poseArt(pose)}
     ${claimed ? `<div aria-hidden="true" class="crown-burst">${crown}</div>` : ''}
     <div class="royal-copy">
-      <span class="gilded">${firstGift ? '金色英雄' : '首充即赠 · 金色英雄'}</span>
+      <span class="gilded">${firstGift ? '金色英雄' : '星冠首礼 · 金色英雄'}</span>
       ${headline()}
       <p class="royal-saying">${claimed ? '王冠落定，魔王郭加入小队！' : '“一半已是魔王？今夜，我要加冕！”'}</p>
     </div>
     <div class="royal-reward">
       ${CTA}
-      <p role="status">${message || (firstGift ? `${hero === 'king' ? '正在出战' : '已招募'} · 贵族 V${nobleLevel(s)}` : '星冠首礼 · 免费领取')}</p>
+      <p id="first-gift-details" role="status">${message || (firstGift ? `${hero === 'king' ? '正在出战' : '已招募'} · 贵族 V${nobleLevel(s)}` : '首充 6 元礼 · 实付 ¥0.00')}</p>
     </div>
     ${swap(pose)}
   `,
@@ -83,7 +83,7 @@ export function bulletin(s: Collection) {
         <p class="read-only-letter" role="status"></p>
         <p>徐教授的粉笔还没落下，歪歪的纸王冠就亮了。玫瑰从星灯里开出来，唐王郭把披风一甩。</p>
         <blockquote>“这回，谁也别把魔字改成唐！”</blockquote>
-        <h4>首充 6 元，金色魔王郭入队</h4>
+        <h4>首充 6 元礼 · 金色魔王郭</h4>
         <p>首礼免费领取，每个小队限一次。点左上英雄头像，先用 M14，再用 AWM，交替出招。</p>
         <p><b>M14 跳射</b> ${HERO_SKILLS.m14.description}<br><b>AWM 架镜</b> ${HERO_SKILLS.awm.description}</p>
         <p>贵族兑换不占用首礼名额。${import.meta.env.MODE === 'guest' ? '关闭页面后访客进度将清空。' : '小队仅保存在本机，游客和账号各自领取。'}</p>

@@ -185,7 +185,7 @@ def exercise(game: Reader, out: Path, size: str):
     expect(find(".bulletin .story-button")).to_be_focused()
     click(".bulletin [data-act=festival]")
     game.copy()
-    expect(find(".royal-reward")).to_contain_text("免费领取")
+    expect(find(".royal-reward button")).to_have_text("免费领取")
     click("#panel [data-act=first-gift]")
     game.free_offer()
     click("#panel [data-act=charge-cancel]")
