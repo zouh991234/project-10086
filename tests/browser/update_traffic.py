@@ -93,6 +93,6 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory(dir=output) as path:
         os.environ["TEMP"] = os.environ["TMP"] = path
         report = measure(Path(path), args.previous.resolve(), args.current.resolve())
-    print("本机回环按文件体积计，含工作线程，不含响应头与传输压缩。47 份离线资源校验后续局。")
+    print(f"本机回环按文件体积计，含工作线程，不含响应头与传输压缩。{report['verified']} 份离线资源校验后续局。")
     print(json.dumps(report, ensure_ascii=False))
     (output / "network.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")

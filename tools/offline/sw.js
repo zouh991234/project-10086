@@ -11,7 +11,7 @@ const resources = new Map(entries.map(([name, integrity]) => [new URL(name, scop
 async function previousImage(previous, request) {
   if (!previous || !self.crypto?.subtle) return
   const response = await caches.match(request.url, { cacheName: previous })
-  if (!response || response.status !== 200 || response.redirected || response.url !== request.url) return
+  if (response?.status !== 200 || response.redirected || response.url !== request.url) return
   const bytes = await response.clone().arrayBuffer()
   const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))
   if (`sha256-${btoa(String.fromCharCode(...hash))}` === request.integrity) return response
