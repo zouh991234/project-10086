@@ -160,7 +160,7 @@ function clearModal() {
 function close() {
   if (accounts.busy) return
   if ((modal === 'levels' && session) || (modal === 'medals' && session?.game.phase === 'won')) {
-    showResult()
+    showResult(true)
     return
   }
   if (modal === 'result' || (modal === 'ending' && session)) {
@@ -215,9 +215,10 @@ function paintCamp() {
   players.message = ''
 }
 
-function showResult() {
+function showResult(revisit = false) {
   if (!session) return
   show(settlement(session.game, index, prizeStrip(awards)), 'result')
+  if (revisit) panel.querySelector('.outcome')?.classList.add('reviewed')
 }
 
 function showGallery(selected?: string) {
@@ -355,6 +356,8 @@ game.addEventListener('click', (event) => {
       shelfScroll = 0
       return showGallery()
     case 'prizes':
+      sound.music('menu')
+      if (awards[0]?.tier === 'prism') sound.cue('prize')
       shelf.filter = 'earned'
       shelfScroll = 0
       return showGallery(control.dataset.medal)
@@ -387,6 +390,7 @@ game.addEventListener('click', (event) => {
     case 'medal-equip': {
       const slot = players.slot
       if (!slot.album.wear(control.dataset.medal ?? '')) return
+      if (slot.album.equipped) sound.cue('wear')
       if (!session) paintCamp()
       showGallery(shelf.selected)
       panel.querySelector<HTMLElement>('[data-act=medal-equip]')?.focus()

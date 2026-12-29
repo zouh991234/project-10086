@@ -348,3 +348,23 @@ test('无 Web Audio 时游戏仍可调用声音接口', () => {
   expect(audio.opens).toBe(0)
   expect(vi.getTimerCount()).toBe(0)
 })
+
+test('炫彩展开和佩戴使用独立短音，连点防叠响且尊重静音', () => {
+  const { audio, sound, settings } = setup()
+  sound.unlock()
+  sound.cue('prize')
+  const prize = audio.notes.length
+  expect(prize).toBeGreaterThan(3)
+  sound.cue('prize')
+  expect(audio.notes).toHaveLength(prize)
+  sound.cue('wear')
+  const equipped = audio.notes.length
+  expect(equipped).toBeGreaterThan(prize)
+  sound.cue('wear')
+  expect(audio.notes).toHaveLength(equipped)
+  sound.configure({ ...settings, sfx: false })
+  audio.currentTime += 2
+  sound.cue('prize')
+  sound.cue('wear')
+  expect(audio.notes).toHaveLength(equipped)
+})

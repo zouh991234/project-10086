@@ -355,7 +355,7 @@
   margin-top: -0.35em;
   width: 1.75em;
 }
-.outcome .stars .earned {
+.outcome:where(:not(.reviewed)) .stars .earned {
   animation: pop-star 0.4s cubic-bezier(0.24, 0.56, 0.43, 1.42) both;
 }
 .outcome .stars .earned:nth-child(2) {

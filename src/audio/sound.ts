@@ -4,7 +4,7 @@ import { playPulse, pulseDuration, type Track } from './score'
 import { Channel, hz, tone } from './synth'
 
 type Scene = Track | 'silent'
-type Cue = 'tap' | 'error' | 'focus' | 'gold' | 'pause'
+type Cue = 'tap' | 'error' | 'focus' | 'gold' | 'pause' | 'prize' | 'wear'
 
 function phrase(bus: Channel, notes: number[], spacing: number, level = 0.095, length = 0.26) {
   const start = bus.context.currentTime
@@ -134,7 +134,7 @@ export class Sound {
   }
 
   cue(name: Cue): void {
-    const bus = this.effect(name, name === 'gold' ? 0.24 : 0.055)
+    const bus = this.effect(name, name === 'prize' ? 1 : name === 'gold' || name === 'wear' ? 0.24 : 0.055)
     if (!bus) return
     const now = bus.context.currentTime
     switch (name) {
@@ -150,6 +150,13 @@ export class Sound {
       case 'gold':
         tone(bus, now + 0.036, 988, 0.12, 0.048)
         tone(bus, now + 0.095, 1318, 0.19, 0.036)
+        break
+      case 'prize':
+        phrase(bus, [67, 74, 79, 83, 86], 0.096, 0.069, 0.42)
+        tone(bus, now + 0.38, hz(79), 0.72, 0.047)
+        break
+      case 'wear':
+        phrase(bus, [71, 79], 0.074, 0.061, 0.23)
         break
       case 'pause':
         phrase(bus, [74, 67], 0.085, 0.07)

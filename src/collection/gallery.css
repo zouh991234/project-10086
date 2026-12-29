@@ -578,11 +578,16 @@
   align-items: center;
   justify-content: safe center;
   gap: 0.25em;
-  padding: 0.25em 0.3em;
-  margin-bottom: 0.6em;
+  padding: var(--headroom) 0.3em 0.36em;
   background: #c886392e;
   border-radius: 16px;
   overflow-x: auto;
+}
+.prize-batch ~ .medal-detail {
+  padding-top: 0.9em;
+}
+.medal-gallery .save-warning {
+  margin: calc(var(--headroom) + 5px) 1em 0.25em;
 }
 .prize-batch strong {
   white-space: nowrap;

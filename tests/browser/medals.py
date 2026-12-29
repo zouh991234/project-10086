@@ -152,6 +152,11 @@ class Collector(Campaign):
         self.detail(level, True)
         self.shot(f"{level}-detail")
         batch = self.find(".prize-batch [data-act=prize-review]")
+        if batch.count():
+            assert batch.evaluate_all("""buttons => {
+              const title = document.querySelector('#panel-title').getBoundingClientRect();
+              return buttons.every(button => button.getBoundingClientRect().top >= title.bottom);
+            }"""), "收藏室标题遮住本局奖励"
         if level == "sanctum" and self.touch:
             assert batch.count() >= 2
             batch.nth(1).tap()
@@ -163,6 +168,8 @@ class Collector(Campaign):
         expect(self.find(EQUIP)).to_have_attribute("aria-pressed", "true")
         self.click("#panel .close")
         expect(self.find("#panel-title")).to_have_text("守护成功")
+        expect(self.find(".outcome.reviewed .stars .earned")).to_have_count(3)
+        assert self.find(".outcome .earned").first.evaluate("el => getComputedStyle(el).animationName === 'none'")
         self.click(".outcome [data-act=home]")
         expect(self.find(WEARING)).to_be_visible()
         self.page.reload(wait_until="networkidle")
