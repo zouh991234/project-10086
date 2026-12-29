@@ -1,0 +1,23 @@
+{
+  "name": "project-10086-mobile",
+  "version": "0.2.0",
+  "private": true,
+  "license": "UNLICENSED",
+  "type": "module",
+  "engines": {
+    "node": "^24.0.0"
+  },
+  "packageManager": "npm@11.6.0",
+  "scripts": {
+    "sync": "node sync.mjs",
+    "verify": "node sync.mjs --verify"
+  },
+  "dependencies": {
+    "@capacitor/android": "9.2.1",
+    "@capacitor/core": "9.2.1",
+    "@capacitor/ios": "9.2.1"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "9.2.1"
+  }
+}

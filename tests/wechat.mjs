@@ -1,0 +1,383 @@
+import assert from 'node:assert/strict'
+import { readFileSync, readdirSync, statSync } from 'node:fs'
+import { test } from 'node:test'
+import { runInNewContext } from 'node:vm'
+
+const pack = (file) => `dist-wechat/${file}`
+const script = readFileSync(pack('game.js'), 'utf8')
+const level = JSON.parse(readFileSync('data/levels/01-meadow.json', 'utf8'))
+const files = ['art/actors.png', 'art/ranks.png', 'art/tokens.png', 'art/stride.png', 'art/meadow.jpg']
+
+test('小游戏成品只包含独立脚本、项目配置和首关图片，发行清单小于 4 MB', () => {
+  const entries = readdirSync('dist-wechat', { recursive: true })
+    .map((name) => name.replaceAll('\\', '/'))
+    .filter((name) => name !== 'project.private.config.json' && statSync(pack(name)).isFile())
+  assert.deepEqual(entries.sort(), ['game.js', 'game.json', 'project.config.json', ...files].sort())
+  assert.ok(entries.reduce((total, name) => total + statSync(pack(name)).size, 0) < 4_000_000)
+  const config = JSON.parse(readFileSync(pack('project.config.json'), 'utf8'))
+  assert.equal(config.compileType, 'game')
+  assert.equal(config.appid, undefined)
+  assert.equal(JSON.parse(readFileSync(pack('game.json'), 'utf8')).deviceOrientation, 'portrait')
+  assert.doesNotMatch(
+    script,
+    /\b(document|window|localStorage|HTMLImageElement|globalThis|require|fetch|Image|URL)\b/,
+  )
+  for (const name of files) {
+    const data = readFileSync(pack(name))
+    if (name.endsWith('.png')) {
+      assert.equal(data.subarray(1, 4).toString(), 'PNG')
+      assert.equal(data[25], 6, '保留 RGBA 透明通道')
+      assert.equal(data.readUInt32BE(16), data.readUInt32BE(20))
+    } else {
+      assert.equal(data.readUInt16BE(), 0xffd8)
+      assert.equal(data.readUInt16BE(data.length - 2), 0xffd9)
+    }
+  }
+})
+
+const nothing = () => {}
+const settle = () => new Promise((resolve) => setImmediate(resolve))
+
+// 仅从屏幕文字、图片和存储观察结果。通过实际地形绘制矩阵定位塔位，不读取游戏内部状态。
+async function boot({ failArt, storage = new Map(), failWrite = false, width = 390, height = 844 } = {}) {
+  const hooks = {}
+  const calls = []
+  const labels = []
+  const pictures = []
+  const stack = []
+  let matrix = [1, 0, 0, 1, 0, 0]
+  let terrain
+  let frame
+  let now = 0
+  let writes = 0
+  const viewport = {
+    windowWidth: width,
+    windowHeight: height,
+    pixelRatio: 3,
+    safeArea: { left: 0, right: width, top: 30, bottom: height - 26 },
+  }
+  const at = ([a, b, c, d, e, f], x, y) => ({
+    clientX: (a * x + c * y + e) / 2,
+    clientY: (b * x + d * y + f) / 2,
+    identifier: 9,
+  })
+  const pen = {
+    beginPath: nothing,
+    closePath: nothing,
+    fill: nothing,
+    stroke: nothing,
+    arc: nothing,
+    arcTo: nothing,
+    moveTo: nothing,
+    lineTo: nothing,
+    quadraticCurveTo: nothing,
+    setLineDash: nothing,
+    strokeText: nothing,
+    createRadialGradient: () => ({ addColorStop: nothing }),
+    save() {
+      stack.push(matrix)
+    },
+    restore() {
+      matrix = stack.pop()
+    },
+    translate(x, y) {
+      const [a, b, c, d, e, f] = matrix
+      matrix = [a, b, c, d, e + a * x + c * y, f + b * x + d * y]
+    },
+    rotate(angle) {
+      const [a, b, c, d, e, f] = matrix
+      const u = Math.cos(angle),
+        v = Math.sin(angle)
+      matrix = [a * u + c * v, b * u + d * v, c * u - a * v, d * u - b * v, e, f]
+    },
+    scale(x, y) {
+      const [a, b, c, d, e, f] = matrix
+      matrix = [a * x, b * x, c * y, d * y, e, f]
+    },
+    fillRect(x, y, w, h) {
+      if (x === 0 && y === 0 && w === viewport.windowWidth && h === viewport.windowHeight) {
+        labels.length = 0
+        pictures.length = 0
+      }
+    },
+    fillText(text, x, y) {
+      labels.push({ text, ...at(matrix, x, y) })
+    },
+    drawImage(img, ...args) {
+      if (args.length === 4) {
+        assert.equal(img.path, 'art/meadow.jpg')
+        terrain = matrix
+      } else {
+        const [x, y, w, h] = args
+        assert.equal(args.length, 8)
+        assert.ok(
+          x >= 0 && y >= 0 && w > 0 && h > 0 && x + w <= img.width + 1e-6 && y + h <= img.height + 1e-6,
+          `${img.path} 切片越界`,
+        )
+        pictures.push({ source: img.path, sx: x, sy: y, ...at(matrix, args[4], args[5]) })
+      }
+    },
+  }
+  const canvas = {
+    getContext(type) {
+      assert.equal(type, '2d')
+      return pen
+    },
+  }
+  const wx = {
+    createCanvas() {
+      calls.push('canvas')
+      return canvas
+    },
+    getWindowInfo() {
+      calls.push('windowInfo')
+      return viewport
+    },
+    getMenuButtonBoundingClientRect: () => ({
+      bottom: viewport.windowHeight > viewport.windowWidth ? 70 : 34,
+    }),
+    getStorageSync(key) {
+      calls.push('read')
+      return storage.get(key) ?? ''
+    },
+    setStorageSync(key, value) {
+      writes++
+      if (failWrite) throw new Error('存储空间不足')
+      storage.set(key, value)
+    },
+    createImage() {
+      return {
+        set src(path) {
+          calls.push(path)
+          assert.ok(files.includes(path))
+          assert.equal(typeof this.onload, 'function')
+          assert.equal(typeof this.onerror, 'function')
+          if (path === failArt) {
+            failArt = null
+            this.onerror()
+            return
+          }
+          const data = readFileSync(pack(path))
+          this.path = path
+          this.width = path.endsWith('jpg') ? 1672 : data.readUInt32BE(16)
+          this.height = path.endsWith('jpg') ? 941 : data.readUInt32BE(20)
+          this.onload()
+        },
+      }
+    },
+  }
+  for (const event of [
+    'TouchStart',
+    'TouchMove',
+    'TouchEnd',
+    'TouchCancel',
+    'Hide',
+    'Show',
+    'WindowResize',
+  ]) {
+    wx[`on${event}`] = (handler) => {
+      assert.equal(hooks[event], undefined)
+      hooks[event] = handler
+    }
+  }
+  runInNewContext(
+    script,
+    {
+      wx,
+      Date: { now: () => now },
+      requestAnimationFrame(fn) {
+        assert.equal(frame, undefined)
+        frame = fn
+      },
+    },
+    { filename: 'game.js', contextCodeGeneration: { strings: false, wasm: false } },
+  )
+  const advance = (ms = 0) => {
+    now += ms
+    const callback = frame
+    frame = undefined
+    callback()
+    assert.equal(stack.length, 0)
+  }
+  const find = (text) => labels.findLast((item) => item.text === text)
+  const tap = (point) => {
+    const finger = typeof point === 'string' ? find(point) : point
+    assert.ok(finger, `${String(point)} 未显示，屏幕文字 ${labels.map((item) => item.text).join(' / ')}`)
+    hooks.TouchStart({ touches: [finger], changedTouches: [finger] })
+    hooks.TouchEnd({ touches: [], changedTouches: [finger] })
+  }
+  const site = (index) => at(terrain, level.sites[index].x, level.sites[index].y)
+  const stats = () =>
+    labels.filter((item) => item.clientY < 130 && /^\d+$/.test(item.text)).map((item) => Number(item.text))
+  await settle()
+  advance()
+  assert.equal(calls[0], 'canvas')
+  assert.deepEqual(calls.filter((name) => name.startsWith('art/')).sort(), [...files].sort())
+  assert.equal(canvas.width, width * 2)
+  assert.equal(canvas.height, height * 2)
+  return { hooks, advance, site, stats, find, tap, pictures, storage, viewport, writes: () => writes }
+}
+
+test('无 DOM 启动，图片报错可重试，触摸拖出、取消、多指和重复抬手不扣费', async () => {
+  const game = await boot({ failArt: 'art/ranks.png' })
+  const { hooks, advance, site, stats, find, tap } = game
+  assert.ok(find('插画加载失败 · ranks'))
+  tap('重新加载')
+  await settle()
+  advance()
+  assert.deepEqual(stats(), [10, 180, 0])
+  tap(site(2))
+  const finger = find('90')
+  const start = { touches: [finger], changedTouches: [finger] }
+  const end = { touches: [], changedTouches: [finger] }
+  hooks.TouchStart(start)
+  hooks.TouchCancel(end)
+  hooks.TouchEnd(end)
+  hooks.TouchStart(start)
+  hooks.TouchMove({ touches: [find('135')] })
+  hooks.TouchEnd(end)
+  hooks.TouchStart(start)
+  hooks.TouchStart({ touches: [finger, { ...finger, identifier: 12 }] })
+  hooks.TouchEnd(end)
+  hooks.TouchStart(start)
+  hooks.TouchEnd({ touches: [], changedTouches: [{ ...finger, identifier: 10 }] })
+  assert.deepEqual(stats(), [10, 180, 0])
+  tap(finger)
+  hooks.TouchEnd(end)
+  assert.deepEqual(stats(), [10, 90, 0])
+  tap(site(2))
+  tap('升级')
+  assert.deepEqual(stats(), [10, 10, 0])
+  assert.ok(game.pictures.some((img) => img.source === 'art/ranks.png'))
+  tap('升级')
+  assert.ok(find('还差 115 金币'))
+  tap('出售')
+  tap('取消')
+  tap('出售')
+  tap('卖出 +170')
+  assert.deepEqual(stats(), [10, 180, 0])
+  Object.assign(game.viewport, { windowWidth: 844, windowHeight: 390 })
+  hooks.WindowResize()
+  tap('135')
+  tap(site(3))
+  assert.deepEqual(stats(), [10, 45, 0])
+})
+
+test('按 30 步推进清障与点灯，隐藏和主动暂停后均须手动恢复', async () => {
+  const { hooks, advance, site, stats, find, tap } = await boot({ width: 320, height: 568 })
+  tap('90')
+  tap(site(2))
+  tap(site(8))
+  assert.ok(find('集火蜜晶 · 击碎可得萤火'))
+  tap('开波')
+  for (let i = 0; i < 8; i++) advance(250)
+  assert.deepEqual(stats(), [10, 90, 0])
+  hooks.TouchStart({ touches: [find('暂停')] })
+  hooks.Hide()
+  advance(15000)
+  hooks.Show()
+  assert.ok(find('已暂停'))
+  tap(site(2))
+  advance(5000)
+  tap('继续')
+  assert.deepEqual(stats(), [10, 90, 0])
+  tap('1×')
+  advance(250)
+  advance(250)
+  advance(100)
+  assert.deepEqual(stats(), [10, 135, 1])
+  tap(site(2))
+  tap('点灯')
+  assert.deepEqual(stats(), [10, 135, 0])
+  assert.ok(find('已点亮 · 加速 6 秒'))
+  tap('暂停')
+  hooks.Hide()
+  hooks.Show()
+  tap('重开')
+  assert.ok(find('1×'))
+  assert.deepEqual(stats(), [10, 180, 0])
+  tap('开波')
+  for (let i = 0; i < 800 && !find('星灯熄灭了'); i++) advance(250)
+  assert.ok(find('星灯熄灭了'))
+  tap('再来一局')
+  assert.deepEqual(stats(), [10, 180, 0])
+})
+
+// 首关默认种子，按“优先清障”策略记录的模拟步号执行真实点按，另一组用例覆盖失败终局。
+function playToVictory({ tap, site, advance, find }) {
+  let elapsed = 0
+  function until(tick) {
+    const deadline = Math.ceil((tick * 1000) / 30)
+    while (elapsed < deadline) {
+      const delta = Math.min(250, deadline - elapsed)
+      advance(delta)
+      elapsed += delta
+    }
+  }
+  function build(tick, id, price) {
+    until(tick)
+    tap(price)
+    tap(site(id))
+  }
+  function upgrade(tick, id) {
+    until(tick)
+    tap(site(id))
+    tap('升级')
+    tap(site(id))
+  }
+  build(0, 2, '90')
+  build(0, 3, '90')
+  tap('开波')
+  tap(site(8))
+  until(120)
+  tap(site(9))
+  upgrade(300, 2)
+  build(713, 0, '90')
+  tap(site(7))
+  build(1132, 4, '90')
+  tap(site(10))
+  upgrade(1342, 3)
+  build(1818, 8, '135')
+  upgrade(2313, 8)
+  upgrade(3066, 8)
+  upgrade(3486, 2)
+  upgrade(3958, 3)
+  build(4336, 9, '110')
+  upgrade(4426, 9)
+  build(4456, 1, '135')
+  upgrade(4576, 1)
+  upgrade(5114, 1)
+  until(5199)
+  assert.ok(find('第 10 波'))
+  until(5200)
+  assert.ok(find('守住了星灯'))
+  assert.ok(find('获得 3 星 · 最佳 3 星'))
+}
+
+test('触摸完成十波无伤全清，保存一次，重新启动后可读回最高星', async () => {
+  const game = await boot()
+  playToVictory(game)
+  game.advance(250)
+  assert.equal(game.writes(), 1)
+  assert.equal(JSON.parse(game.storage.get('project10086.profile')).stars.meadow, 3)
+  const again = await boot({ storage: game.storage })
+  again.tap('暂停')
+  assert.ok(again.find('晴风草甸 · 最佳 3 星'))
+})
+
+test('写入失败保留旧档，未知存档版本不覆盖', async () => {
+  const key = 'project10086.profile'
+  const storage = new Map([
+    [key, JSON.stringify({ version: 1, stars: { meadow: 1 }, music: true, sfx: false })],
+  ])
+  const full = await boot({ storage, failWrite: true })
+  playToVictory(full)
+  assert.ok(full.find('无法保存进度，请检查本机存储'))
+  assert.equal(JSON.parse(storage.get(key)).stars.meadow, 1)
+  storage.set(key, '{"version":99}')
+  const newer = await boot({ storage })
+  playToVictory(newer)
+  assert.ok(newer.find('存档损坏或版本不兼容，已保留原档'))
+  assert.equal(newer.writes(), 0)
+  assert.equal(storage.get(key), '{"version":99}')
+})

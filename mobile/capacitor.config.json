@@ -1,0 +1,7 @@
+{
+  "appId": "app.project10086.sprout",
+  "appName": "芽灯小队",
+  "webDir": "../dist",
+  "android": { "path": ".local/android" },
+  "ios": { "path": ".local/ios" }
+}

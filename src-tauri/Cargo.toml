@@ -1,0 +1,15 @@
+[package]
+name = "yadeng-xiaodui"
+version = "0.2.0"
+edition = "2024"
+rust-version = "1.92"
+publish = false
+
+[build-dependencies]
+tauri-build = "=2.8.0"
+
+[dependencies]
+tauri = { version = "=2.13.0", default-features = false, features = ["wry", "compression", "custom-protocol"] }
+
+[profile.release]
+strip = true

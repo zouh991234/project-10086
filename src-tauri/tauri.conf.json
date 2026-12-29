@@ -1,0 +1,36 @@
+{
+  "productName": "芽灯小队",
+  "version": "0.2.0",
+  "identifier": "app.project10086.sprout",
+  "build": {
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "create": false,
+        "title": "芽灯小队",
+        "width": 1280,
+        "height": 720,
+        "minWidth": 800,
+        "minHeight": 450,
+        "resizable": true,
+        "center": true,
+        "preventOverflow": true,
+        "backgroundColor": "#244b35",
+        "useHttpsScheme": true,
+        "browserAcceleratorKeys": false,
+        "devtools": false
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; style-src-attr 'unsafe-inline'; connect-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'"
+    }
+  },
+  "bundle": {
+    "active": false,
+    "publisher": "芽灯小队",
+    "icon": ["icons/icon.ico"]
+  }
+}
