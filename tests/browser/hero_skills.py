@@ -1,0 +1,292 @@
+"""从营地实玩四位英雄。先执行 npx --no-install tsx tools/hero-balance.ts 生成草甸双式记录。
+
+python tests/browser/hero_skills.py --dist dist
+仅控制浏览器帧时间。战斗、模拟首充、续玩和领奖均走游戏入口，独立游客档只读核对。
+"""
+
+import argparse
+import json
+import sys
+from collections.abc import Iterator
+from contextlib import contextmanager
+from pathlib import Path
+from unittest.mock import patch
+
+from playwright.sync_api import Browser, Route, expect, sync_playwright
+
+import play
+from campaign import FRAMES, Campaign
+from first_run import check_controls
+
+OUT = play.ROOT / "test-results" / "hero-skills"
+BALANCE = play.ROOT / "test-results" / "hero-balance.json"
+START = ".home [data-act=start]"
+HEROES = "[data-act=heroes]"
+BUTTON = "#hero-skill"
+CHARGE = "#skill-charge"
+WATCH = "#medal-watch"
+NAMES = {"guo": "唐王郭", "xu": "徐教授", "wei": "摸鱼伟", "king": "魔王郭"}
+SKILLS = {"guo": "egg", "xu": "chalk", "wei": "fish", "king": "m14"}
+
+
+class HeroGame(Campaign):
+    def shot(self, label: str) -> None:
+        self.page.screenshot(path=OUT / f"{label}.png", animations="disabled", timeout=20000)
+
+    def stored(self, name: str) -> dict | None:
+        return self.page.evaluate("key => JSON.parse(localStorage.getItem(key))", "project10086." + name)
+
+    def checkpoint(self, version: int, casts: list[tuple[int, str]]) -> int:
+        run = self.stored("run")
+        assert run and run["levelId"] == "meadow" and run["version"] == version, run
+        actual = [(row["tick"], row["command"]["hero"]) for row in run["record"]
+                  if row["command"]["op"] == "hero"]
+        assert actual == casts, (actual, casts)
+        return run["tick"]
+
+    def equip(self, hero: str) -> None:
+        self.click(HEROES)
+        expect(self.find("[data-act=leader-pick]")).to_have_count(4)
+        choice = f'[data-act=leader-pick][data-hero="{hero}"]'
+        self.click(choice)
+        expect(self.find(choice)).to_have_attribute("aria-pressed", "true")
+        expect(self.find("#panel")).to_contain_text(NAMES[hero])
+        self.click("[data-act=leader-equip]")
+        self.click("#panel [data-act=close]")
+        expect(self.find(HEROES)).to_have_attribute("data-hero", hero)
+        camp = self.stored("camp")
+        assert camp and camp["hero"] == hero and not camp["firstGift"], camp
+
+    def field(self, hero: str) -> None:
+        self.focus = None
+        expect(self.find("#world")).to_be_visible()
+        expect(self.find("#location")).to_have_text("晴风草甸")
+        expect(self.find(BUTTON)).to_have_attribute("data-hero", hero)
+        expect(self.find(BUTTON)).to_have_attribute("aria-keyshortcuts", "J")
+        assert NAMES[hero] in (self.find(BUTTON).get_attribute("aria-label") or "")
+        self.page.evaluate("renderStart()")
+        check_controls(self.page, "#hero-skill, #crystal-goal, .controls button")
+        self.check_sites()
+
+    def skill(self, skill: str, ready: bool, label: str, *, locked: bool = False) -> None:
+        button = self.find(BUTTON)
+        expect(button).to_have_attribute("data-skill", skill)
+        expect(button).to_have_attribute("data-ready", str(ready).lower())
+        expect(button).to_have_attribute("data-locked", str(locked).lower())
+        expect(self.find(CHARGE)).to_have_text(label)
+
+    def until(self, tick: int, *, result: bool = False) -> None:
+        reached = self.page.evaluate("n => playUntil([n, 0, 0, 0])", tick)
+        assert reached == [tick, "result" if result else ""], (reached, tick, result)
+
+
+@contextmanager
+def visitor(browser: Browser, url: str, label: str, size: tuple[int, int], touch: bool) -> Iterator[HeroGame]:
+    errors: list[str] = []
+
+    def local_only(route: Route) -> None:
+        if route.request.url.startswith(url):
+            route.continue_()
+        else:
+            errors.append("尝试访问本地构建以外的资源")
+            route.abort()
+
+    with browser.new_context(
+        viewport={"width": size[0], "height": size[1]}, has_touch=touch, is_mobile=touch,
+        device_scale_factor=2 if touch else 1, service_workers="block",
+    ) as context:
+        context.route("**/*", local_only)
+        context.add_init_script(FRAMES)
+        page = context.new_page()
+        page.set_default_timeout(7500)
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.on("response", lambda response: errors.append(f"HTTP {response.status} {response.url}")
+                if response.status >= 400 else None)
+        game = HeroGame(page, touch)
+        try:
+            page.goto(url, wait_until="networkidle")
+            expect(game.find(HEROES)).to_have_attribute("data-hero", "guo")
+            yield game
+            assert not errors, errors
+        except Exception:
+            game.shot(f"{label}-failure")
+            if errors:
+                print(errors, file=sys.stderr)
+            raise
+
+
+def free_hero(browser: Browser, url: str, hero: str, size: tuple[int, int]) -> None:
+    skill = SKILLS[hero]
+    with visitor(browser, url, hero, size, hero != "guo") as game:
+        if hero != "guo":
+            game.equip(hero)
+        game.click(START)
+        game.field(hero)
+        game.skill(skill, False, "技能")
+        game.click(BUTTON)
+        expect(game.find("#announcements")).to_contain_text("等小兽出现")
+        assert game.stored("run") is None
+        game.command({"op": "launch"})
+        game.page.keyboard.press("j")
+        assert game.checkpoint(1, []) == 0
+        game.until(1)
+        game.skill(skill, True, "技能")
+        game.command({"op": "pause"})
+        game.page.keyboard.press("j")
+        assert game.checkpoint(1, []) == 1
+        game.command({"op": "resume"})
+        game.until(120)
+        if game.touch:
+            game.click("#hero-skill .skill-portrait")
+        else:
+            game.page.keyboard.press("j")
+        game.skill(skill, False, "24s")
+        game.page.keyboard.press("j")
+        game.click(BUTTON)
+        assert game.checkpoint(2, [(120, hero)]) == 120
+        game.until(129 if hero == "wei" else 123)
+        game.shot(skill)
+        game.until(150)
+        game.skill(skill, False, "23s")
+        # 重载后 rAF 从零计时，游戏续玩则从已保存的模拟步继续。
+        offset = 0
+        if hero == "xu":
+            game.leave()
+            offset = game.checkpoint(2, [(120, hero)])
+            assert offset == 150
+            game.page.reload(wait_until="networkidle")
+            game.equip("wei")
+            expect(game.find(START)).to_contain_text("继续第 1 波")
+            game.click(START)
+            game.field("xu")
+            game.skill("chalk", False, "23s")
+        game.until(839 - offset)
+        game.skill(skill, False, "1s")
+        game.page.keyboard.press("j")
+        game.checkpoint(2, [(120, hero)])
+        game.until(840 - offset)
+        game.skill(skill, True, "技能")
+        game.click(BUTTON)
+        assert game.checkpoint(2, [(120, hero), (840, hero)]) == 840
+        game.skill(skill, False, "24s")
+        print(f"{size} {NAMES[hero]} 首只入场、暂停、出招和 720 步冷却通过")
+
+
+def tracked_prism(browser: Browser, url: str) -> None:
+    with visitor(browser, url, "prism", (320, 568), True) as game:
+        game.click(".home [data-act=medals]")
+        game.click(".medal-filters [data-filter=prism]")
+        game.click("[data-act=medal-detail][data-medal=prism-meadow]")
+        game.click("[data-act=medal-play][data-track=prism-meadow]")
+        game.field("guo")
+        game.command({"op": "launch"})
+        game.until(90)
+        game.skill("egg", False, "禁用", locked=True)
+        game.click(BUTTON)
+        expect(game.find("#announcements")).to_contain_text("追踪炫彩时禁用")
+        game.page.keyboard.press("j")
+        game.checkpoint(1, [])
+        expect(game.find(WATCH)).to_have_attribute("data-state", "tracking")
+        game.command({"op": "pause"})
+        game.find("#watch-choice").select_option(value="")
+        game.command({"op": "resume"})
+        game.skill("egg", True, "技能")
+        game.page.keyboard.press("j")
+        game.checkpoint(2, [(90, "guo")])
+        game.command({"op": "pause"})
+        game.find("#watch-choice").select_option("prism-meadow")
+        game.command({"op": "resume"})
+        expect(game.find(WATCH)).to_have_attribute("data-state", "missed")
+        expect(game.find(WATCH)).to_contain_text("已使用英雄技能")
+        print("炫彩追踪禁用头像和 J，解除后可出手，重新追踪仍失去本局资格")
+
+
+def king_battle(game: HeroGame, plan: dict, *, capture: bool) -> None:
+    game.field("king")
+    game.skill("m14", False, "M14")
+    casts: list[tuple[int, str]] = []
+    for event in plan["record"]:
+        tick, command = event["tick"], event["command"]
+        game.until(tick)
+        if command["op"] != "hero":
+            game.command(command)
+            continue
+        first = not casts
+        skill, next_skill = ("m14", "awm") if first else ("awm", "m14")
+        game.skill(skill, True, skill.upper())
+        if first:
+            game.click(BUTTON)
+        else:
+            game.page.keyboard.press("j")
+        casts.append((tick, "king"))
+        assert game.checkpoint(2, casts) == tick
+        game.skill(next_skill, False, "24s")
+        if capture:
+            game.until(tick + (3 if first else 15))
+            game.shot(skill)
+    assert len(casts) == 2
+    game.until(plan["tick"] - 1)
+    game.until(plan["tick"], result=True)
+    expect(game.find("#panel-title")).to_have_text("守护成功")
+    expect(game.find(".criterion.pass")).to_have_count(3)
+    assert game.stored("run") is None
+
+
+def first_gift(browser: Browser, url: str, plan: dict) -> None:
+    with visitor(browser, url, "king", (1366, 768), False) as game:
+        game.click(HEROES)
+        game.click("[data-act=leader-pick][data-hero=king]")
+        expect(game.find("#panel [data-act=leader-equip]")).to_have_count(0)
+        game.click("#panel [data-act=close]")
+        game.click("[data-act=festival]")
+        game.click("[data-act=first-gift]")
+        expect(game.find("#panel")).to_contain_text("模拟")
+        game.click("[data-act=charge-confirm]")
+        game.click("[data-act=king-equip]")
+        game.click("#panel [data-act=close]")
+        start = game.stored("camp")
+        assert start and start["hero"] == "king" and start["firstGift"] and start["points"] == 6, start
+        game.click(START)
+        king_battle(game, plan, capture=True)
+        won = game.stored("camp")
+        assert won and won["wins"]["king"] == ["meadow"] and won["dew"] == start["dew"] + 2, won
+        expect(game.find(".squad-payout")).to_contain_text("今日首胜 +1")
+        expect(game.find(".squad-payout")).to_contain_text("首次亲守 +1")
+        game.shot("victory")
+        game.page.reload(wait_until="networkidle")
+        expect(game.find(HEROES)).to_have_attribute("data-hero", "king")
+        game.click(".home [data-act=levels]")
+        game.click(play.FIRST)
+        king_battle(game, plan, capture=False)
+        again = game.stored("camp")
+        assert again and again["dew"] == won["dew"] and again["wins"] == won["wins"], again
+        expect(game.find(".squad-payout")).to_have_count(0)
+        print("模拟首充 6 元、M14 与 AWM 交替、两局草甸三星、首胜与亲守各 1 星露且重打不重复发放")
+
+
+def main() -> None:
+    if sys.platform == "win32" and not sys.stdout.isatty():
+        sys.stdout.reconfigure(encoding="utf-8", line_buffering=True)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--dist", type=Path, default=play.DIST, help="冻结的 Web 构建目录")
+    dist = parser.parse_args().dist.resolve()
+    if not (dist / "index.html").is_file():
+        raise FileNotFoundError(dist / "index.html")
+    if not BALANCE.is_file():
+        raise FileNotFoundError("请先执行 npx --no-install tsx tools/hero-balance.ts")
+    study = json.loads(BALANCE.read_text(encoding="utf-8"))
+    plan = next(row for row in study["combo"] if row["seed"] == 10086)
+    assert plan["levelId"] == "meadow" and plan["stars"] == 3 and plan["casts"] == 2
+    OUT.mkdir(parents=True, exist_ok=True)
+    with patch.object(play, "DIST", dist), play.serve_build() as url, sync_playwright() as pw:
+        with pw.chromium.launch(headless=True) as browser:
+            print(f"Chromium {browser.version}，受控帧，独立游客档")
+            free_hero(browser, url, "guo", (1366, 768))
+            free_hero(browser, url, "xu", (390, 844))
+            free_hero(browser, url, "wei", (844, 390))
+            tracked_prism(browser, url)
+            first_gift(browser, url, plan)
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,174 @@
+"""实际操作首期活动与出战，检查入口、图片、触点、取消、首礼和刷新后状态。"""
+import argparse
+import json
+import sys
+from pathlib import Path
+from urllib.parse import urlsplit
+
+from play import DIST, ROOT
+from playwright.sync_api import Browser, Route, expect, sync_playwright
+
+ORIGIN = "http://festival.test"
+DEVICES = [(1366, 768), (390, 844), (844, 390), (568, 320), (320, 568), (768, 1024),
+           (1024, 768), (375, 375), (412, 915), (1280, 720), (2560, 1080), (320, 320)]
+CHECK = """(panel) => {
+    const host = document.querySelector(panel ? '#panel' : '.home')
+    const rect = (el) => el.getBoundingClientRect()
+    const fmt = (r) => ['left','top','width','height'].map(key=>Math.round(r[key]))
+    const nodes = Array.from(host.querySelectorAll('button, input')).filter(el=>el.getClientRects().length)
+    const errors=[]
+    for (const b of nodes) {
+      const r=rect(b)
+      const hit = b.dataset.act || b.id
+      const clip = b.closest('.noble-content, .royal-prompt')
+      if (clip && (r.y<rect(clip).y-1 || r.bottom>rect(clip).bottom+1)) continue
+      if (r.width < 43.9 || r.height < 43.9) errors.push(['触点不足',hit,fmt(r)])
+      if (r.left<-.5 || r.top<-.5 || r.right>innerWidth+.5 || r.bottom>innerHeight+.5)
+        errors.push(['屏外',hit,fmt(r)])
+      const top=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)
+      if (!b.contains(top)) errors.push(['中心被挡',hit,fmt(r),top?.outerHTML.slice(0,82)])
+      for(const c of nodes.slice(nodes.indexOf(b)+1)) {
+        const k=rect(c)
+        if (Math.min(r.right,k.right)-Math.max(r.left,k.left)>1 && Math.min(r.bottom,k.bottom)-Math.max(r.top,k.top)>1)
+          errors.push(['相交',hit,fmt(r),c.dataset.act,fmt(k)])
+      }
+    }
+    for(const area of host.querySelectorAll('.squad-shell,.roster-choices,.dossier,.letter-text,.royal-prompt,.rank-list,.noble-content,.skill-switch,.royal-reward')) {
+      if (area.scrollWidth>area.clientWidth+2) errors.push(['横向裁切',area.className,area.scrollWidth,area.clientWidth])
+    }
+    return errors
+}"""
+
+
+def visit(browser: Browser, dist: Path, out: Path, width: int, height: int, failures: list):
+    size = f"{width}x{height}"
+    touch = width < 1000
+    errors, files, statuses = [], [], []
+
+    def serve(route: Route) -> None:
+        url = route.request.url
+        part = urlsplit(url).path.lstrip("/") or "index.html"
+        path = (dist / part).resolve()
+        if route.request.method == "GET" and url.startswith(ORIGIN + "/") and path.is_relative_to(dist) and path.is_file():
+            files.append(part)
+            route.fulfill(path=path)
+        else:
+            errors.append(part)
+            route.abort()
+
+    with browser.new_context(viewport={"width": width, "height": height}, device_scale_factor=1,
+                             is_mobile=touch and browser.browser_type.name != "firefox", has_touch=touch, reduced_motion="reduce",
+                             service_workers="block") as context:
+        page = context.new_page()
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.set_default_timeout(3500)
+        page.route("**/*", serve)
+        page.goto(ORIGIN + "/", wait_until="networkidle")
+
+        def state():
+            return page.evaluate("JSON.parse(localStorage.getItem('project10086.camp'))")
+
+        def click(act, panel=True):
+            scope = "#panel" if panel else ".home"
+            target = page.locator(f"{scope} [data-act={act}]")
+            target.tap() if touch else target.click()
+
+        def shot(step, panel=True):
+            page.evaluate("""async (p) => {
+                const host=document.querySelector(p?'#panel':'.home')
+                await Promise.all([...host.querySelectorAll('img')].map(el=>el.decode()))
+                await document.fonts.ready
+                for(const animation of host.getAnimations({subtree:true})) {
+                  if (animation.effect.getTiming().iterations === 1) await animation.finished
+                }
+                await new Promise(ok=>requestAnimationFrame(()=>requestAnimationFrame(ok)))
+            }""", panel)
+            for problem in page.evaluate(CHECK, panel):
+                failures.append([size,step,*problem])
+            page.screenshot(path=out / f"{size}-{step}.png", scale="css", animations="disabled")
+            statuses.append(step)
+
+        try:
+            shot("home", False)
+            assert not set(["art/king.webp","art/king-awm.webp","art/royal-title.webp","art/coronation.webp"]).intersection(files)
+            click("festival",False)
+            shot("poster")
+            expect(page.locator("#panel")).to_contain_text("不会扣款")
+            assert not state()
+            page.locator('#panel [data-pose=awm]').click()
+            shot("aim")
+            expect(page.locator("#panel .hero-flight img")).to_have_attribute("src", "./art/king-awm.webp")
+            click("first-gift")
+            shot("confirm")
+            click("charge-cancel")
+            assert not state()
+            click("close")
+            click("bulletin", False)
+            shot("notice")
+            assert state()["noticeRead"] and not state()["firstGift"]
+            click("festival")
+            click("first-gift")
+            click("charge-confirm")
+            shot("get")
+            first = state()
+            assert first["points"] == 6 and first["firstGift"] and first["hero"] == "guo" and first["dew"] == 1
+            assert not page.locator("#panel [data-act=first-gift]").count()
+            click("king-equip")
+            shot("squad")
+            assert state()["hero"] == "king"
+            click("close")
+            click("nobles", False)
+            shot("rank")
+            click("noble-card")
+            shot("month")
+            switch = page.locator("#panel .noble-tabs [data-act=noble-frames]")
+            switch.tap() if touch else switch.click()
+            shot("frames")
+            click("noble-code")
+            shot("code")
+            click("close")
+            page.reload(wait_until="networkidle")
+            expect(page.locator(".home [data-act=heroes]")).to_have_attribute("data-hero", "king")
+            assert not page.locator(".bulletin-button .unread").count()
+            click("festival",False)
+            expect(page.locator("#panel [data-act=heroes]")).to_be_visible()
+            click("close")
+            click("start",False)
+            expect(page.locator("#hero-skill")).to_have_attribute("data-hero", "king")
+            page.wait_for_load_state("networkidle")
+            page.screenshot(path=out / f"{size}-field.png", scale="css", animations="disabled")
+            assert not errors, errors
+            print(size,"首礼、公告、名片与出战",len(statuses),"处，完成")
+        except Exception as exc:
+            page.screenshot(path=out / f"{size}-failure.png",scale="css", timeout=5000)
+            failures.append([size, statuses[-1] if statuses else "加载", str(exc)[:330]])
+            print(size, failures[-1])
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--dist", type=Path, default=DIST)
+    parser.add_argument("--sizes",nargs="*")
+    parser.add_argument("--engine",choices=["chromium","webkit","firefox"],default="chromium")
+    args = parser.parse_args()
+    if not (args.dist / "index.html").is_file():
+        raise FileNotFoundError(args.dist)
+    out = ROOT / "test-results" / "festival" / args.dist.name / args.engine
+    out.mkdir(parents=True,exist_ok=True)
+    failures = []
+    targets = [(w,h) for w,h in DEVICES if not args.sizes or f"{w}x{h}" in args.sizes]
+    if not targets or (args.sizes and len(targets) != len(set(args.sizes))):
+        parser.error("请从已定义的视口列表选择尺寸")
+    with sync_playwright() as driver, getattr(driver,args.engine).launch(headless=True) as browser:
+        print(args.engine, browser.version)
+        for w,h in targets:
+            visit(browser, args.dist.resolve(), out, w, h, failures)
+    (out/"issues.json").write_text(json.dumps(failures,ensure_ascii=False,indent=2),encoding="utf8")
+    print("共发现",len(failures),"个问题",failures[:3])
+    assert not failures
+
+
+if __name__ == "__main__":
+    if sys.platform == "win32" and not sys.stdout.isatty():
+        sys.stdout.reconfigure(encoding="utf-8", line_buffering=True)
+    main()

@@ -60,6 +60,10 @@ jobs:
           npm run test:first
           npm run test:placement
           npm run test:picker
+          npm run test:heroes
+          npm run test:festival
+          npm run test:nobility
+          npm run test:camp-accounts
           npm run test:shortcuts
           npm run test:journey
           npm run test:audio
