@@ -7,17 +7,17 @@ import subprocess
 import sys
 from bisect import bisect_left
 from contextlib import contextmanager
-from dataclasses import replace
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from playwright.sync_api import Page, expect, sync_playwright
+from playwright.sync_api import Browser, Page, Route, expect, sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(ROOT / "tests" / "browser"))
 import play
 from campaign import FRAMES, Campaign, Plan, load_plans
+from hero_skills import BALANCE, BUTTON, HeroGame
 from medals import EQUIP, WEARING, proofs
 
 FPS = 30
@@ -150,10 +150,10 @@ def live(page: Page, steps: int):
     page.evaluate("steps => live(steps)", steps)
 
 
-def seek(game: Campaign, plan: Plan, until: int, start: int = 0):
+def seek(game: Campaign, record: list[dict], until: int, start: int = 0):
     """镜头外仅发送原有通关记录中的点击，保留画布命中、经济和战斗判定。"""
     tick = start
-    for event in plan.record:
+    for event in record:
         if start <= event["tick"] < until:
             game.page.evaluate("n => advance(n)", event["tick"] - tick)
             game.command(event["command"])
@@ -207,7 +207,7 @@ def finale(rec: Recorder, game: Campaign, plan: Plan):
         live(page, 30)
 
     # 转为 2× 后，每个录制步推进两个战斗步。由奇数步起跑，才能在 6177、6357 精确点灯。
-    seek(game, replace(plan, record=proof["record"]), 5901)
+    seek(game, proof["record"], 5901)
     game.click("[data-act=speed]")
     expect(game.find("#speed")).to_have_text("2×")
     page.mouse.move(2, 2)
@@ -251,6 +251,31 @@ def finale(rec: Recorder, game: Campaign, plan: Plan):
         page.wait_for_timeout(3100)
 
 
+def opening(game: Campaign, commands: list[dict]):
+    """晴风草甸开局按原记录点木台、预览、建塔，再开第一波。"""
+    build, launch = commands[:2]
+    if (build["tick"] != 0 or build["command"]["op"] != "build"
+            or launch != {"tick": 0, "command": {"op": "launch"}}):
+        raise ValueError("草甸开局已变，请重新校准建塔和开波镜头")
+    site, kind = build["command"]["site"], build["command"]["kind"]
+    page = game.page
+    live(page, 22)
+    game.site(site)
+    choice = f'#build-picker[data-anchor="{site}"] [data-kind="{kind}"]'
+    expect(game.find(choice)).to_be_enabled()
+    live(page, 13)
+    game.find(choice).hover()
+    live(page, 30)
+    game.click(choice)
+    expect(game.find("#build-picker")).to_be_hidden()
+    expect(game.find(f'[data-site="{site}"]')).to_have_attribute("aria-label", f"{site + 1} 号爆栗炮 1 级")
+    page.mouse.move(2, 2)
+    live(page, 30)
+    game.command(launch["command"])
+    page.mouse.move(2, 2)
+    live(page, 60)
+
+
 def record(rec: Recorder, game: Campaign, plan: Plan):
     page = game.page
     if plan.id == "meadow":
@@ -262,18 +287,8 @@ def record(rec: Recorder, game: Campaign, plan: Plan):
             game.click(".home [data-act=start]")
             expect(game.find("#location")).to_have_text(plan.name)
             page.evaluate("renderStart()")
-            live(page, 22)
-            game.site(2)
-            live(page, 13)
-            game.find("[data-kind=nut]").hover()
-            live(page, 30)
-            game.click("[data-kind=nut]")
-            page.mouse.move(2, 2)
-            live(page, 30)
-            game.click("#launch")
-            page.mouse.move(2, 2)
-            live(page, 60)
-        seek(game, plan, 462, start=60)
+            opening(game, plan.record)
+        seek(game, plan.record, 462, start=60)
         with rec.take(page, "击碎蜜晶"):
             live(page, 20)
             game.site(8)
@@ -289,28 +304,158 @@ def record(rec: Recorder, game: Campaign, plan: Plan):
     expect(game.find("#location")).to_have_text(plan.name)
     page.evaluate("renderStart()")
     if plan.id == "falls":
-        seek(game, plan, 3924)
+        seek(game, plan.record, 3924)
         with rec.take(page, "丹枫瀑布"):
             live(page, 24)
             light(game, 2, 36)
             live(page, 159)
     elif plan.id == "nocturne":
-        seek(game, plan, 5214)
+        seek(game, plan.record, 5214)
         with rec.take(page, "蓝伞夜径"):
             expect(game.find("#wave")).to_have_text("第 8 / 8 波")
             live(page, 132)
     elif plan.id == "marsh":
-        seek(game, plan, 5750)
+        seek(game, plan.record, 5750)
         with rec.take(page, "月莲环池"):
             live(page, 48)
             light(game, 5, 30)
             live(page, 58)
 
 
+def festival_plan(path: Path) -> dict:
+    study = json.loads(path.read_text(encoding="utf-8-sig"))
+    plan = next((row for row in study["combo"] if row["seed"] == 10086), None)
+    if (not plan or plan["levelId"] != "meadow" or plan["hero"] != "king"
+            or plan["stars"] != 3 or plan["casts"] != 2 or plan["phase"] != "won"):
+        raise ValueError("需要种子 10086 的草甸三星双式记录，请检查 --hero-plan")
+    return plan
+
+
+def coronation(rec: Recorder, game: HeroGame):
+    page = game.page
+    expect(game.find(".home [data-act=heroes]")).to_have_attribute("data-hero", "guo")
+    if any(game.stored(key) is not None for key in ("camp", "profile", "run", "medals")):
+        raise RuntimeError("首期活动必须从独立空白游客档开始")
+    # 首次按键开启游戏自己的声音。只预解码活动画面，不写入角色或成绩。
+    page.keyboard.press("Shift")
+    page.evaluate("""async () => {
+        window.demoArt = ['king', 'king-awm', 'royal-title', 'coronation'].map(name => {
+            const image = new Image();
+            image.src = './art/' + name + '.webp';
+            return image;
+        });
+        await Promise.all(demoArt.map(image => image.decode()));
+    }""")
+
+    def show(button: str, scene: str, hold: int):
+        game.click(button)
+        page.mouse.move(2, 2)
+        expect(game.find(scene)).to_be_visible()
+        page.wait_for_timeout(hold)
+
+    with rec.take(page, "星冠降临"):
+        page.wait_for_timeout(1750)
+        show(".home [data-act=bulletin]", "#panel .bulletin", 4200)
+        show("#panel [data-act=festival]", "#panel .poster.pose-m14", 2600)
+        show("#panel [data-act=king-pose][data-pose=awm]", "#panel .poster.pose-awm", 2400)
+        show("#panel [data-act=first-gift]", "#panel .charge-prompt", 2200)
+        expect(game.find("#panel")).to_contain_text("不会扣款")
+        show("#panel [data-act=charge-confirm]", "#panel .coronated", 3000)
+        first = game.stored("camp")
+        if not first or not first["firstGift"] or first["hero"] != "guo" or first["points"] != 6:
+            raise RuntimeError("模拟首充未按预期入队或自动替换了出战英雄")
+        show("#panel [data-act=king-equip]", "#panel .roster[data-hero=king]", 2500)
+        expect(game.find("#panel [data-act=leader-play]")).to_have_text("开始守护")
+        if game.stored("camp")["hero"] != "king":
+            raise RuntimeError("魔王郭未设为出战")
+
+
+def festival(rec: Recorder, game: HeroGame, plan: dict):
+    page = game.page
+    events = plan["record"]
+    casts = [(i, e["tick"]) for i, e in enumerate(events) if e["command"]["op"] == "hero"]
+    if len(casts) != 2 or casts[-1][0] != len(events) - 1:
+        raise ValueError("双式路线已变，请重新校准出招和结算镜头")
+
+    coronation(rec, game)
+    game.click("#panel [data-act=leader-play]")
+    game.field("king")
+    game.skill("m14", False, "M14")
+    with rec.take(page, "魔王郭出战"):
+        opening(game, events)
+
+    # 每个出招镜头提前 40 步开拍。镜头外只跳过等待，所有建造、清障和点灯仍由界面输入。
+    start = 60
+    for n, (index, tick) in enumerate(casts):
+        first = n == 0
+        skill, following = ("m14", "awm") if first else ("awm", "m14")
+        seek(game, events, tick - 40, start)
+        with rec.take(page, "M14 金蛋群袭" if first else "AWM 红弹追击与三星结算"):
+            live(page, 40)
+            game.skill(skill, True, skill.upper())
+            if first:
+                game.click(BUTTON)
+                page.mouse.move(2, 2)
+            else:
+                page.keyboard.press("j")
+            game.skill(following, False, "24s")
+            run = game.stored("run")
+            if (not run or run["version"] != 2 or run["tick"] != tick or run["speed"] != 1
+                    or run["seed"] != plan["seed"] or run["record"] != events[:index + 1]):
+                raise RuntimeError(f"{skill.upper()} 出招时的战斗断点与实战方案不一致")
+            if first:
+                live(page, 62)
+                start = tick + 62
+                continue
+            live(page, plan["tick"] - tick - 1)
+            expect(game.find(".outcome")).to_have_count(0)
+            live(page, 1)
+            expect(game.find("#panel-title")).to_have_text("守护成功")
+            expect(game.find(".criterion.pass")).to_have_count(3)
+            expect(game.find(".squad-payout")).to_contain_text("首次亲守 +1")
+            expect(game.find(".squad-payout")).to_contain_text("今日首胜 +1")
+            page.wait_for_function("!localStorage.getItem('project10086.run')", polling=20)
+            won = game.stored("camp")
+            if won["wins"]["king"] != ["meadow"] or game.stored("profile")["stars"].get("meadow") != 3:
+                raise RuntimeError("草甸三星或魔王郭亲守成绩未入档")
+            page.wait_for_timeout(2850)
+    print(f"草甸第 {plan['tick']} 步三星，已核对 {len(events)} 条指令", flush=True)
+
+
+@contextmanager
+def recording_page(browser: Browser, url: str, profile: dict | None = None):
+    errors = []
+
+    def local_only(route: Route):
+        if route.request.url.startswith(url) and route.request.method == "GET":
+            route.continue_()
+        else:
+            errors.append("录制页面尝试访问本地构建以外的服务")
+            route.abort()
+
+    with browser.new_context(viewport={"width": 1920, "height": 1080}, service_workers="block") as context:
+        context.route("**/*", local_only)
+        page = context.new_page()
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.set_default_timeout(7500)
+        init = INIT
+        if profile is not None:
+            init += f"localStorage.setItem('project10086.profile', JSON.stringify({json.dumps(profile)}));"
+        page.add_init_script(init)
+        page.goto(url, wait_until="networkidle")
+        yield page
+        if errors:
+            raise RuntimeError(errors)
+
+
 def main():
+    if sys.platform == "win32" and not sys.stdout.isatty():
+        sys.stdout.reconfigure(encoding="utf-8", line_buffering=True)
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dist", type=Path, default=ROOT / "dist")
     parser.add_argument("--plan", type=Path, default=ROOT / "test-results/campaign.json")
+    parser.add_argument("--festival", action="store_true", help="空白游客档实录首期活动、魔王郭双式和草甸三星")
+    parser.add_argument("--hero-plan", type=Path, default=BALANCE, help="活动实战方案，默认 test-results/hero-balance.json")
     parser.add_argument("--output", type=Path, default=ROOT / "test-results/trailer/demo.mp4")
     args = parser.parse_args()
     output = args.output.resolve()
@@ -318,32 +463,28 @@ def main():
         raise FileExistsError(f"请为复录指定新的 --output 文件名，已有 {output.name}")
     output.parent.mkdir(parents=True, exist_ok=True)
     play.DIST = args.dist.resolve()
-    plans = load_plans(args.plan)
-    if len(plans) != 10:
+    hero = festival_plan(args.hero_plan) if args.festival else None
+    plans = [] if args.festival else load_plans(args.plan)
+    if not args.festival and len(plans) != 10:
         raise ValueError("需要完整十关的通关指令")
     with TemporaryDirectory(dir=output.parent) as folder, play.serve_build() as url, sync_playwright() as pw:
         rec = Recorder(Path(folder))
         browser = pw.chromium.launch(headless=True)
         print(f"Chromium {browser.version}，1920×1080，{FPS} fps", flush=True)
         try:
+            if hero:
+                with recording_page(browser, url) as page:
+                    festival(rec, HeroGame(page, False), hero)
             for index, plan in enumerate(plans):
                 if plan.id not in {"meadow", "falls", "nocturne", "marsh", "sanctum"}:
                     continue
-                page = browser.new_page(viewport={"width": 1920, "height": 1080})
-                errors = []
-                page.on("pageerror", lambda error: errors.append(str(error)))
                 # 每幕单独建档。仅填入前置关卡星级，不修改战斗、当前关星级或个人存档。
                 profile = {
                     "version": 2, "stars": {p.id: p.stars for p in plans[:index]}, "taught": index > 0,
                     "settings": {"music": True, "sfx": True, "musicVolume": 0.55, "sfxVolume": 0.75},
                 }
-                page.add_init_script(INIT + f"localStorage.setItem('project10086.profile', JSON.stringify({json.dumps(profile)}));")
-                page.set_default_timeout(5000)
-                page.goto(url, wait_until="networkidle")
-                record(rec, Campaign(page, False), plan)
-                if errors:
-                    raise RuntimeError(errors)
-                page.close()
+                with recording_page(browser, url, profile) as page:
+                    record(rec, Campaign(page, False), plan)
         finally:
             browser.close()
         rec.finish(output)
