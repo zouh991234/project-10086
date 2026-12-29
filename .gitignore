@@ -1,0 +1,37 @@
+# 依赖、编译与测试产物
+node_modules/
+dist/
+dist-*/
+target/
+coverage/
+reports/
+playwright-report/
+test-results/
+__pycache__/
+*.pyc
+*.tsbuildinfo
+*.log
+*.tmp
+.tmp/
+.local/
+.cache/
+.vite/
+outputs/
+
+# 机器、本地平台工程和私有配置
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+.codegraph/
+.env*
+.npmrc
+project.private.config.json
+*.key
+*.pfx
+*.p12
+*.pem
+*.keystore
+*.jks
+*.mobileprovision
+*.dat
