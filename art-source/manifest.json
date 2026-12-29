@@ -1,0 +1,184 @@
+[
+  {
+    "id": "meadow",
+    "purpose": "晴风草甸地形",
+    "source": "meadow.png",
+    "original": [
+      1672,
+      941
+    ],
+    "release": [
+      1672,
+      941
+    ],
+    "alpha": false,
+    "quality": 90,
+    "compression": 6,
+    "version": "0.2.0",
+    "origin": "内置 image_gen 原创生成",
+    "status": "项目私有使用，发行前复核",
+    "references": [],
+    "prompt": "Use case: stylized-concept. Asset type: finished original background plate for a premium, cozy mobile tower defense game, LANDSCAPE WIDESCREEN 16:9, full bleed, completely unmarked. Strict near-overhead orthographic view looking straight down at a sunlit small floating woodland meadow, about 75 degrees down. THE MAIN SUBJECT IS A VERY READABLE single continuous broad smooth buttery ochre sandy footpath with softly rounded bends, low golden bevels, a couple of tiny inlaid flat pebble pairs and a few faded tiny tracks. It crosses the whole screen in a strong unique meander. Precise path plan: it enters from a little dark arched hollow tree tunnel on LEFT edge at 37% height, runs right through open lawn to x=30%, makes a rounded downhill turn to y=69%, sweeps broadly along lower lawn to x=53%, curls up in a long vertical section to y=30%, arcs over to the right at x=70%, bends down towards y=59%, then exits at x=92% y=59%. Exactly ONE uninterrupted sandy path 8 to 10 percent of the image height wide; NO branches, no circles, no forks, no central junction. The ground alongside the path is clean lush warm spring pea-green soft grassy clearings with generous even negative space across the whole middle 80% for placing game characters later. No pads or marked holes. \nRich storybook setting framing the gameplay: dark teal shaded clusters of chunky round leafy tree crowns at the outer corners; intricate tiny pink and ivory wildflowers, round honey-red mushrooms, ferns and curved walnut wooden fences only near the far edges; a little babbling turquoise brook with bright stones and white foam curving in the extreme bottom right corner; a few organically glowing hanging golden firefly lanterns peeking from outer foliage. Dappled sunlight from upper left, soft blue-green contact shadows. Bright, inviting, warm and clear. High-end hand-painted 2D digital game illustration, confident thick colored edge lines around props, beautifully sculpted pillowy forms, velvety smooth gradients with cel-shaded shapes, saturated harmonious green, golden honey, turquoise, jade palette, magical little details concentrated on periphery, exceptionally polished, playful, cohesive and readable small. No sky or horizon. No characters, no towers, no UI, no letters, no symbols, no borders or logos, no distracting dirt patches or clutter on grass. No screenshot frame, no realistic textures."
+  },
+  {
+    "id": "actors",
+    "purpose": "三塔、三敌、栗栗、蜜晶、木台",
+    "source": "actors.png",
+    "original": [
+      1254,
+      1254
+    ],
+    "release": [
+      1254,
+      1254
+    ],
+    "alpha": true,
+    "quality": 92,
+    "compression": 6,
+    "version": "0.2.0",
+    "origin": "内置 image_gen 原创生成",
+    "status": "项目私有使用，发行前复核",
+    "references": [],
+    "prompt": "Use case: stylized-concept. Asset type: a single square 3 by 3 video game sprite atlas PNG, TRANSPARENT BACKGROUND true alpha. Exactly NINE distinct isolated original sprites, precisely aligned to a square 3 by 3 invisible grid, generous even transparent gutters, same scale and same margins around each, all fully visible, each sprite centered and fits into 77% of its cell. Strict rows and columns. No borders, no grid lines, no text or markings, no background, no floor shadows or vignette. This is a cohesive first production set for a sunlit forest tower defense game. Exquisitely polished professional hand-illustrated chunky chibi cartoon 2D game assets, bright opaque local colors, warm very dark chocolate bold tapered outlines (must read at 64 px!), juicy stylized light from upper left, clear cel-shaded volume and a few tiny glossy highlights, playful storybook charm, low detail at small scale. View of each from front and slightly above, a little 3/4. \nTOP ROW THREE different friendly forest defense towers on short cut log plinths, each pointing slightly to upper RIGHT, big simple emblematic silhouettes and leaf accents, no faces: cell 1 a green pea-pod sprout turret, a lime-green pod with an oversized hollow round wooden blowpipe muzzle in a gold band and two tall leaves. Cell 2 a bright burnt-orange chestnut bomb cannon, fat round chestnut mortar with black hollow barrel, glowing fuse and red oak leaves. Cell 3 a cyan crystal icy bellflower tower with three pointed sky blue petals and a large sparkling sapphire crystal in its center, blue leaves.\nMIDDLE ROW THREE adorable mischief-making monsters running towards RIGHT, dark thick outlines and tiny feet, easy to distinguish, NO plinths: cell 4 a round fluffy lavender-purple sootball with two small horns, huge cream eyes and tiny fangs, little hopping feet. Cell 5 a sleek little coral-pink wing-eared fox wisp with tiny fluttering fins, forward leaning and fast. Cell 6 a squat fat dark teal tortoise beetle in chunky stone-grey plate armor, tiny eyes, yellow horns, tough and slow.\nBOTTOM ROW: cell 7 the main hero, an adorable round fluffy IVORY flying squirrel with a huge curly warm brown squirrel tail, two fresh green sprout leaves on head, red neck scarf, dot eyes and rosy cheeks, hugging one large glowing yellow five-point star lantern, sitting looking slightly LEFT. Cell 8 a breakable small mossy old stump with a big glowing amber honey crystal cluster inside and two tiny golden mushrooms, no face. Cell 9 a vacant build platform, low round flat sawn wooden stump disc, seen angled from above as an oval, beveled thick bark rim, subtle concentric woodgrain and a couple small leaves growing around edge, completely blank plain smooth tan center (we add our own plus symbol). Each of the nine subjects is centered in a separate cell, no touching or overlapping, fully isolated. Entire sheet is clean and crisp as UI icons. "
+  },
+  {
+    "id": "haven",
+    "purpose": "横屏营地",
+    "source": "haven.png",
+    "original": [
+      1672,
+      941
+    ],
+    "release": [
+      1672,
+      941
+    ],
+    "alpha": false,
+    "quality": 90,
+    "compression": 6,
+    "version": "0.2.0",
+    "origin": "内置 image_gen 原创生成",
+    "status": "项目私有使用，发行前复核",
+    "references": [
+      "actors",
+      "meadow"
+    ],
+    "prompt": "Use case: illustration-story. Create a gorgeous full-bleed widescreen 16:9 original illustrated title screen background for a premium, light-hearted Chinese woodland adventure game. Reference 1 is the original character atlas: use the EXACT ivory flying squirrel from the lower left as the hero with round cheeks, sprout of two fresh green leaves on the head, billowing red scarf, large curled chestnut tail with wide caramel stripe, warm brown ears, glossy eyes, small pink paw pads, and a luminous lemon-yellow five point star lantern held in its paws. Keep its distinctive design and colors, new expressive pose. Reference 2 is the lighting and tree palette. Make ONE uninterrupted new illustration, not a sprite sheet or top down map. Low point of view. Center of interest x=70% y=49%: the hero sitting delightfully proud and slightly leaning forward on a large round mossy tree stump, staring in amazement at its own glowing star, big happy open smile. The head and full body are large and readable even thumbnail-size. A tiny round purple fluffy horned monster peeks curiously out of plants on the right, a tiny coral flying-eared fox from the atlas bounds through the lower foreground. Winding golden path passes in the distance into a quaint acorn-village with whimsical little windmills and rolling hills under rich cyan sky. The upper corners are framed by a grand dark leafy arch of trees, dangling golden acorn lanterns and vines. Bottom edge flowers, curled ferns and 3 warm ruby toadstools in sharp focus. Sunbeams, sparkling cream dust motes, rim light on tail and scarf, a hint of luminous atmosphere. Very intentional visual hierarchy: LEFT 44 PERCENT MUST REMAIN NATURALLY OPEN AND SIMPLE with sunlit dreamy pale turquoise sky, soft clouds and distant tree shapes, mellow green meadow below. On this left area we will add a logo and controls ourselves, do NOT put any lettering, objects, panels or silhouettes there. The detail and the cute characters are concentrated on the RIGHT. Rich enchanting lively colors, crisp silhouette, charming traditional cartoon draftsmanship, thick tapered cocoa outlines, tactile cel-shaded characters with subtle painted highlights, gorgeous volumetric hand-rendered game environment with depth. This should feel like a bespoke high-budget game's key art. No text, no UI, no logo, no watermark, no frames, no montage, no title."
+  },
+  {
+    "id": "portrait",
+    "purpose": "竖屏营地",
+    "source": "portrait.png",
+    "original": [
+      941,
+      1672
+    ],
+    "release": [
+      941,
+      1672
+    ],
+    "alpha": false,
+    "quality": 90,
+    "compression": 6,
+    "version": "0.2.0",
+    "origin": "内置 image_gen 原创生成",
+    "status": "项目私有使用，发行前复核",
+    "references": [
+      "haven"
+    ],
+    "prompt": "Use case: illustration-story. Compose a vertical 9:16 PORTRAIT mobile version of this original woodland game key art. Preserve our gorgeous hand drawn style, lighting, moss and flowers, turquoise sky, honey light, character identities, dark tapered ink and glossy cel shading. Redraw the arrangement for a tall phone. Center the same joyous round ivory sprig squirrel, with green double leaf, flowing red scarf and striped curly chestnut tail holding the same glowing yellow five point star lamp, on the middle of a mossy stump. FULL head, star and paws are in the central band from 31 to 66 percent height! The squirrel's face should be at about y=47%, center x=50%. One small horned purple fluffy creature peeks in from side near shoulder. Keep the upper 30% open pale turquoise sky with soft white clouds between canopy corners for a future logo, and the lower 27% a soft simple mossy grass foreground with toadstools and ferns framing the very edges for future buttons. Keep the acorn village and windmill in the distance. Charming sunbeams and acorn lanterns on side tree branches. NO text, NO symbols, no interface elements, no labels, no borders, no logo. Portrait image."
+  },
+  {
+    "id": "title",
+    "purpose": "中文标题字标",
+    "source": "title.png",
+    "original": [
+      1983,
+      793
+    ],
+    "release": [
+      1240,
+      496
+    ],
+    "alpha": true,
+    "quality": 93,
+    "compression": 6,
+    "version": "0.2.0",
+    "origin": "内置 image_gen 原创生成",
+    "status": "项目私有使用，发行前复核",
+    "references": [
+      "haven"
+    ],
+    "prompt": "Use case: logo-brand. Single finished original Chinese video game title logo as a die-cut transparent PNG with TRUE alpha background. Wordmark ONLY. Wide horizontal composition around 2.5:1. Exact simplified Chinese text “芽灯小队” in this order as ONE compact arched row of four fully readable characters: 芽 灯 小 队. Verify 灯 is 火丁 and 队 is 阝人. Do not add quotation marks. The logo must be iconic at small size. Custom very bold rounded bouncy playful Chinese display lettering, the four glyphs slightly tilted outward and staggered like hand-made soft wooden toys. Character fronts in bright sunny marigold yellow graduating to honey orange at bottom, wide creamy buttery bevel and thick dark burnt-chestnut brown hand ink outline with dimensional caramel shaded sides. Glossy tiny white highlights on the tops, and gently carved details in the bevels. Two fresh green sprout leaves sprouting from 芽 at top left, a single small glowing golden five-point lantern star nested playfully between the upper edges of the middle characters, a couple of little oak leaves at the bottom right edge. A few tiny glints. Strong continuous dark silhouette behind type. Match the hand-painted storybook atmosphere in the reference, but don't include its scenery, animals or objects. Exquisite polished casual game wordmark asset ready to put directly on a pale sky. No background shapes or sky, no ribbon, no plinth, no outer signboard, no drop shadow on backdrop, no people, no mascot, no extra lettering or English, no watermark, all four characters at equal size dominating the image, tight bounding box but no clipping whatsoever."
+  },
+  {
+    "id": "ranks",
+    "purpose": "二三级防御塔、暮冠兽与两种表情",
+    "source": "ranks.png",
+    "original": [
+      1254,
+      1254
+    ],
+    "release": [
+      1254,
+      1254
+    ],
+    "alpha": true,
+    "quality": 91,
+    "compression": 6,
+    "version": "0.2.0",
+    "origin": "内置 image_gen 原创生成",
+    "status": "项目私有使用，发行前复核",
+    "references": [
+      "actors"
+    ],
+    "prompt": "Use case: stylized-concept. One SINGLE original game sprite atlas on TRUE TRANSPARENT alpha, square image. Follow the supplied reference's exact hand-rendered mobile game style, strong tapered dark brown outlines, upper left highlights, sculpted cel-shaded colors, proportions. The reference is our project's existing sprites, please design exactly NINE NEW sprites, strict regular 3 by 3 invisible grid, each sprite centered in its cell with completely empty gutters, 78% cell occupancy, consistent scale across rows. No text, no ground shadows, no panels. All fully visible. Each tower stands on a low wooden stump and faces RIGHT with the same angle and silhouette language as our original. Preserve identities. \nROW ONE is the level TWO upgrade of the three towers across the top of the reference. Left: leafy green peapod gun now with a pair of short brass-ringed hollow pea barrels and larger spring leaves with little gold buds. Center: orange chestnut mortar now with wider reinforced brass steel muzzle, extra red leaves and a fuse. Right: cyan frozen bellflower with two drooping crystal bell heads instead of one. \nROW TWO is the level THREE upgrade of the SAME TYPES, looks opulent and powerful but clear, no excessive details. Left: triple-barrel pea pod blaster with giant bright green leaves and golden leaf armor, white flower. Middle: massive double heavy chestnut mortar with ribbed brass-and-red metal reinforcement, red flare wings, ember fuse. Right: regal ice-blue lotus with three bellflower blossoms, icy leafy crown and shiny sapphire diamond. \nROW THREE is a set of characters. Left: ONE brand-new enemy boss, a giant angry violet fluffy horned forest boar-beast with big ivory tusks, wearing a very distinctive thick lustrous golden crown with red gem, purple furry paws, squat and iconic charging towards the RIGHT. Center: the same ivory SPRIG SQUIRREL from the reference bottom left, hugging its golden star anxiously, with concerned open eyes and a tiny wobbly mouth, facing LEFT, red scarf and two green leaves. Right: the same squirrel in happy victory, eyes closed laughing, proudly lifting the golden star UP in both paws, facing LEFT. Exactly nine separate transparent icons. Keep actual transparent background around every icon. No shadows, grid lines or extra elements."
+  },
+  {
+    "id": "tokens",
+    "purpose": "生命、金币、萤火、地图、书、设置、星、种子、旗帜",
+    "source": "tokens.png",
+    "original": [
+      1254,
+      1254
+    ],
+    "release": [
+      1254,
+      1254
+    ],
+    "alpha": true,
+    "quality": 90,
+    "compression": 6,
+    "version": "0.2.0",
+    "origin": "内置 image_gen 原创生成",
+    "status": "项目私有使用，发行前复核",
+    "references": [
+      "actors"
+    ],
+    "prompt": "Use case: stylized-concept. Asset type: ONE square atlas of exactly NINE crisp hand-painted two-dimensional game icons as 3 rows of 3, transparent PNG alpha. Preserve this reference's bespoke woodland storybook game style, thick warm dark chocolate outline, bright upper left gloss, tactile bevel, very readable at 32 pixels. Absolutely no floors, shadows, particles beyond individual silhouette, characters, boxes, buttons, borders, circles around icons, numbers or letters, no UI panels, no sheet background. Equal-size icons separated, centered and entirely inside each invisible 3 x 3 square cell with at least a 12% margin. Make each icon a cutout of just the object specified. \nTop row: ONE a glossy, plump red heart with a tiny cream shine and orange shading, TWO a single golden round coin in slight 3/4 view with a raised five-point gold star on front, THREE a glowing round filled amber glass acorn firefly lantern with two glowing mint wings and a leaf cap. \nMiddle row: ONE a folded parchment treasure map with a red pin and a dotted path between green hills, TWO a thick brown closed illustrated field guide book with green leaf clasp and red bookmark, THREE a chunky 3D softly carved ivory and brass cogwheel for settings with a hollow round center. \nBottom row: ONE a beautiful plump golden five point award star with beveled corners, TWO a flying green sprout bud seed projectile pointing to upper right, THREE a gently waving deep red triangular pennant flag on a tiny wooden post with gold knob and a small yellow star motif. Grid positions precise. Completely transparent negative space. No typography or drop shadows."
+  },
+  {
+    "id": "stride",
+    "purpose": "绒球、狐、龟、首领四帧运动图集",
+    "source": "stride.png",
+    "original": [
+      1254,
+      1254
+    ],
+    "release": [
+      1254,
+      1254
+    ],
+    "alpha": true,
+    "quality": 90,
+    "compression": 6,
+    "version": "0.2.0",
+    "origin": "内置 image_gen 原创生成",
+    "status": "项目私有使用，发行前复核",
+    "references": [
+      "actors",
+      "ranks"
+    ],
+    "prompt": "Use case: stylized-concept. Create a production hand-drawn SIDE-SCROLLER WALK CYCLE SPRITE ATLAS of exactly 4 rows × 4 columns, 16 distinct separated transparent cutout sprites on transparent RGBA alpha. Square overall. Use our original supplied references to keep EACH monster's exact design. Reference 1 middle row are our three small monsters. Reference 2 at lower left is the boss. All 16 looking and traveling RIGHT, 3/4 side view, graphic readable chunky videogame art. No text, no frame, no borders, no grid lines, no floor, no shadows, no streaks or special effects, no accessories other than their existing designs. All sprites stable size, proportions, camera and ground level within each invisible square cell. Clear gutters and outer margins of 12% of cell width. Every single cell contains one FULL sprite including its feet. Exactly centered at x 12.5%, 37.5%, 62.5%, 87.5% of canvas.\nRow 1: four animation frames of the reference 1 purple furry little horned round puffball with cream eyes and white fangs. Bounce cycle with short legs going from crouch, pushing off, both feet forward in air, landing feet apart. Alternate foot and tuft poses, keep two horns in every frame.\nRow 2: four different frames of coral red flying fox with huge pink wing ears, cream tip tail and cream muzzle. Running gallop with ears flapping, forward paws stretching then curling under, then back paws stretching. \nRow 3: four frames of the grey angular stone shell armored beetle turtle with golden horns and dark teal stubby legs, heavy walking cycle alternating legs and gently bobbing head.\nRow 4: four frames of the lower left boss of reference 2, the fluffy deep violet huge crowned BOAR, gold and red crown, ivory tusks, pink pig nose and short hooved feet, charging run cycle, different foot placements and rising and falling mane. Thick brown-black outlines and velvety cel highlights like reference, clear distinctive silhouette. Retain exact characters; don't let any two cells touch. Plain transparent area between cells. No extra sprites."
+  }
+]

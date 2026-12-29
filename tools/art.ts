@@ -1,0 +1,92 @@
+import { execFileSync } from 'node:child_process'
+import { existsSync, readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import catalog from '../art-source/manifest.json'
+import { LEVELS } from '../src/core/content'
+import { frames } from '../src/rendering/atlas'
+
+const encode = process.argv.includes('--encode')
+const names = new Set(catalog.map((item) => item.id))
+if (names.size !== catalog.length) throw new Error('素材编号重复')
+
+// 只解析发行管线会生成的有损 WebP 及带 Alpha 的扩展头。
+function webp(buf: Buffer) {
+  if (
+    buf.toString('ascii', 0, 4) !== 'RIFF' ||
+    buf.toString('ascii', 8, 12) !== 'WEBP' ||
+    buf.readUInt32LE(4) + 8 !== buf.length
+  ) {
+    throw new Error('无效的 WebP 文件或长度不匹配')
+  }
+  if (buf.toString('ascii', 12, 16) === 'VP8X')
+    return [buf.readUIntLE(24, 3) + 1, buf.readUIntLE(27, 3) + 1, !!(buf[20] & 16)]
+  if (buf.toString('ascii', 12, 16) !== 'VP8 ') throw new Error('未知的 WebP 图像头')
+  return [buf.readUInt16LE(26) & 0x3fff, buf.readUInt16LE(28) & 0x3fff, false]
+}
+
+let bytes = 0
+for (const item of catalog) {
+  const { id, source, original, release, alpha, quality, compression } = item
+  if (!/^[a-z0-9-]+$/.test(id) || source !== `${id}.png` || !item.prompt || !item.purpose || !item.status)
+    throw new Error(`${id} 缺少来源信息`)
+  const raw = readFileSync(resolve('art-source', source))
+  if (
+    raw.toString('ascii', 1, 4) !== 'PNG' ||
+    raw.readUInt32BE(16) !== original[0] ||
+    raw.readUInt32BE(20) !== original[1] ||
+    alpha !== (raw[25] === 6)
+  )
+    throw new Error(`${id} 原图格式与台账不同`)
+  if (item.references.some((ref) => !names.has(ref))) throw new Error(`${id} 缺少参考图`)
+  const file = resolve('public', 'art', `${id}.webp`)
+  if (encode) {
+    const scale =
+      original[0] === release[0] ? [] : ['-vf', `scale=${release[0]}:${release[1]}:flags=lanczos`]
+    execFileSync(
+      'ffmpeg',
+      [
+        '-nostdin',
+        '-v',
+        'error',
+        '-y',
+        '-i',
+        resolve('art-source', source),
+        ...scale,
+        '-c:v',
+        'libwebp',
+        '-quality',
+        String(quality),
+        '-compression_level',
+        String(compression),
+        file,
+      ],
+      { windowsHide: true },
+    )
+  }
+  const image = readFileSync(file)
+  const [w, h, a] = webp(image)
+  if (w !== release[0] || h !== release[1] || a !== alpha)
+    throw new Error(`${id} 发布图尺寸或透明通道不匹配`)
+  bytes += image.length
+}
+for (const [id, [key, x, y, w, h]] of Object.entries(frames)) {
+  const sheet = catalog.find((c) => c.id === key)
+  if (
+    !sheet?.alpha ||
+    sheet.release[0] !== sheet.release[1] ||
+    x < 0 ||
+    y < 0 ||
+    w <= 0 ||
+    h <= 0 ||
+    x + w > 1254 ||
+    y + h > 1254
+  )
+    throw new Error(`图块越界 ${id}`)
+}
+for (const name of [...LEVELS.map((l) => l.map), 'title', 'portrait', 'haven']) {
+  if (!names.has(name)) throw new Error(`缺少场景 ${name}`)
+}
+if (!existsSync('public/sprig.svg')) throw new Error('缺少图标')
+console.log(
+  `${catalog.length} 张原图及发布图，${Object.keys(frames).length} 个裁片，发布图合计 ${bytes} 字节`,
+)
