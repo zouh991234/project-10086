@@ -1,0 +1,529 @@
+/* 一枚奖章占 1em，名片、奖章架和特写只需各自指定字号。 */
+.medal-badge {
+  --edge: #573219;
+  --silk: #70a832;
+  --glint: #fff8a0;
+  --metal: conic-gradient(from 40deg, #9a6324, #ffe585, #ab7021, #e5b854, #fff6a9, #9a6324);
+  --enamel: #bcdf76;
+  position: relative;
+  isolation: isolate;
+  display: inline-block;
+  flex: none;
+  width: 1em;
+  height: 1em;
+  pointer-events: none;
+  vertical-align: middle;
+}
+.medal-badge[data-tier="amber"] {
+  --silk: #e66a25;
+  --metal: conic-gradient(from 20deg, #f59720, #fff59b, #bc5007, #ffd947, #ff9d16, #fff9ab, #f59720);
+  --enamel: #ffc64f;
+}
+.medal-badge[data-tier="moon"] {
+  --edge: #372c59;
+  --silk: #807acb;
+  --glint: #e5ffff;
+  --metal: conic-gradient(from 45deg, #7586cc, #f4ffff, #9287cd, #ccefff, #869fde, #fffce1, #7586cc);
+  --enamel: #89c7ee;
+}
+.medal-badge[data-tier="prism"] {
+  --edge: #442663;
+  --silk: #9172e2;
+  --facet: #ffb2e0;
+  --glint: #aafffd;
+  --metal: conic-gradient(
+    from 25deg,
+    #ffafeb,
+    #fff7b4,
+    #65ffda,
+    #93bcff,
+    #cd92ff,
+    #ffb3bf,
+    #fff488,
+    #a1fffb,
+    #ffafeb
+  );
+  --enamel: #9890ff;
+}
+.medal-badge[data-earned="false"] {
+  --metal: linear-gradient(145deg, #fff1c7, #b68b62 44%, #ddc596 70%, #8b5c3b);
+  --enamel: #c5a175;
+}
+.medal-badge::before {
+  content: "";
+  position: absolute;
+  inset: 86% 6% 0;
+  background: radial-gradient(ellipse closest-side, #46200880, transparent);
+}
+.medal-mount,
+.medal-flares {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.medal-mount {
+  fill: var(--silk);
+  stroke: var(--edge);
+}
+.medal-face {
+  position: absolute;
+  inset: 13% 15% 17%;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  overflow: hidden;
+  background: var(--metal);
+  box-shadow:
+    0 0 0 0.024em var(--edge),
+    0 0.045em 0 0.014em var(--edge),
+    inset 0 0.024em 0 #fffbe6,
+    inset 0 -0.028em 0 #582c2559;
+}
+.medal-face::before {
+  content: "";
+  position: absolute;
+  inset: 10%;
+  border-radius: inherit;
+  background: radial-gradient(circle at 40% 33%, #fffde1 10%, transparent 70%), var(--enamel);
+  box-shadow:
+    0 0 0 0.013em var(--edge),
+    0 0.024em 0 #fff8c7,
+    inset 0 0.036em 0.04em #532b2370;
+}
+.medal-face > .medal-symbol {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 69%;
+  height: 69%;
+  filter: none;
+}
+.medal-missing {
+  position: relative;
+  font-size: 0.36em;
+  color: var(--edge);
+}
+.medal-badge[data-earned="false"] .pic > i {
+  filter: brightness(0);
+  opacity: 0.67;
+}
+.medal-lock {
+  position: absolute;
+  inset: 61% 8% 9% 62%;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #5a3524;
+  box-shadow: 0 0 0 0.016em #fff1bd;
+  color: #fff4cd;
+}
+.medal-lock > .icon {
+  width: 70%;
+  height: 70%;
+}
+.medal-badge[data-tier="prism"][data-earned="true"] .medal-face {
+  box-shadow:
+    0 0 0 0.018em #fff6a3,
+    0 0 0 0.036em var(--edge),
+    0 0.05em 0 0.026em #684695,
+    inset 0 0.026em 0 #fff,
+    inset 0 -0.025em 0 #702d9966;
+}
+.medal-flares {
+  fill: #fffef0;
+  stroke: #f6b524;
+  stroke-width: 1.25;
+  stroke-linejoin: round;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .medal-badge[data-tier="prism"][data-earned="true"] .medal-face::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      115deg,
+      transparent 32%,
+      #bdffff4f 40%,
+      #fff9 47%,
+      #ffd2fc66 51%,
+      transparent 62%
+    );
+    animation: medal-sheen 5.6s ease-in-out -3.8s infinite;
+  }
+  @keyframes medal-sheen {
+    0%,
+    78% {
+      transform: translateX(-100%);
+    }
+    100% {
+      transform: translateX(100%);
+    }
+  }
+}
+
+/* 用原生弹窗的纸页滚动。分类留在架顶，键盘移到下一层时为它留出空间。 */
+.parchment.medal-gallery {
+  width: min(
+    800px,
+    94vw,
+    calc(100vw - 2 * max(10px, env(safe-area-inset-left) + 8px, env(safe-area-inset-right) + 8px))
+  );
+}
+#panel .medal-gallery h2 {
+  display: flex;
+  align-items: center;
+  gap: 0.42em;
+  padding-inline: 1em;
+}
+.medal-gallery :where(h2) .pic {
+  width: 1.2em;
+}
+.medal-tally {
+  padding: 0.22em 0.6em;
+  border-radius: 2em;
+  color: #ffdf78;
+  font-size: 0.72em;
+  background: #623112;
+  box-shadow:
+    inset 0 2px #47240c,
+    0 1px #e49946;
+}
+.medal-gallery .paper {
+  --headroom: clamp(28px, 3vw, 38px);
+  --filter-height: 44px;
+  padding: 0;
+  scroll-padding-top: calc(var(--headroom) + var(--filter-height) + 12px);
+}
+.medal-filters {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(44px, 1fr)) minmax(54px, 1.25fr);
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  gap: 4px;
+  padding: var(--headroom) clamp(6px, 1.25vw, 14px) 8px;
+  background: linear-gradient(#fff7d5, #ffe6a9);
+  box-shadow: 0 2px 0 #bb712d66;
+}
+.medal-filters .tab {
+  padding: 0;
+  border-radius: 10px 10px 15px 15px;
+  color: #6a381b;
+  background: transparent;
+  font-size: clamp(16px, 1.6vw, 19px);
+}
+.medal-filters [data-filter="prism"] {
+  color: #653183;
+}
+.medal-filters .tab[aria-pressed="true"] {
+  color: var(--cream);
+  background: linear-gradient(#247454, #15583e);
+  box-shadow:
+    inset 0 0 0 2px #15523c,
+    inset 0 4px 0 #6abc75,
+    0 2px 0 #6e411c;
+}
+.medal-filters .tab[aria-pressed="true"]::after {
+  content: "";
+  position: absolute;
+  bottom: -5px;
+  left: calc(50% - 5px);
+  width: 10px;
+  height: 10px;
+  transform: rotate(45deg);
+  background: #155c42;
+  box-shadow: 2px 2px #6e411c;
+}
+.medal-rack {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(max(20%, 108px), 1fr));
+  padding: 0;
+  margin: 0;
+  list-style: none;
+  overflow: clip;
+}
+.medal-rack li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  position: relative;
+  padding: 6px 5px 17px;
+}
+/* 每层的圆木随名称自动下移，末行的空位也保留承托。 */
+.medal-rack li::after,
+.medal-portrait::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 13px;
+  background:
+    radial-gradient(
+      ellipse 16px 4px at 26% 53%,
+      #7f361b60 32%,
+      transparent 40%,
+      #8a381438 67%,
+      transparent 75%
+    ),
+    linear-gradient(
+      #924819 0 12%,
+      #ffdb82 12% 24%,
+      #e69e47 25%,
+      #cc6d25 55%,
+      #a9501f 56%,
+      #803b13 82%,
+      #643016 83%
+    );
+  box-shadow: 0 3px 4px #77380745;
+  pointer-events: none;
+}
+.medal-rack li:last-child::after {
+  width: 500%;
+}
+.medal-slot {
+  min-width: 0;
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: 3px;
+  padding: 4px 2px;
+  border-radius: 14px;
+  font-size: clamp(14px, 1.55vw, 18px);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+.medal-slot .medal-badge {
+  font-size: clamp(78px, min(12vw, 16dvh), 114px);
+}
+.medal-slot strong {
+  font-weight: 950;
+}
+.medal-gallery :is(.tab, .medal-slot):focus-visible {
+  outline-offset: 0;
+}
+.medal-caption {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 2px 0.55em;
+  align-items: center;
+  margin-top: auto;
+  color: #79431d;
+  font-size: max(14px, 0.85em);
+  font-weight: 700;
+}
+.medal-caption b,
+.medal-progress b {
+  color: var(--ink);
+}
+.medal-slot[data-earned="true"] b {
+  color: #135b38;
+}
+.medal-slot[data-equipped="true"] {
+  background: radial-gradient(ellipse closest-side at 50% 40%, #fffdf1 30%, #ffe37d 79%, transparent);
+}
+.medal-slot[data-equipped="true"] b {
+  border-radius: 6px;
+  color: var(--cream);
+  background: #196248;
+  padding: 2px 5px;
+}
+.medal-gallery .medal-empty {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  margin: 0;
+  padding: 24px 12px;
+}
+.medal-empty .pic {
+  width: clamp(76px, 16dvh, 144px);
+}
+@media (hover: hover) {
+  .medal-slot:hover,
+  .medal-filters .tab[aria-pressed="false"]:hover {
+    background-color: #eec16c66;
+  }
+}
+
+/* 翻到单枚奖章时，保留左上返回和右上关闭这两个固定触点。 */
+.medal-gallery .medal-back {
+  position: absolute;
+  z-index: 3;
+  top: -15px;
+  left: -7px;
+  width: 46px;
+  height: 46px;
+}
+.medal-detail {
+  display: grid;
+  grid-template-columns: minmax(0, 4fr) minmax(0, 6fr);
+  gap: clamp(14px, 2.3vw, 26px);
+  align-items: center;
+  padding: calc(var(--headroom) + 8px) clamp(12px, 2vw, 24px) 26px;
+  overflow-wrap: anywhere;
+  font-size: clamp(15px, 1.45vw, 18px);
+}
+.medal-portrait {
+  display: grid;
+  place-items: center;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding: 16px 0 24px;
+  font-size: clamp(118px, min(27vw, 34dvh), 230px);
+  background: #327353;
+  border-radius: 48% 48% 16px 16px / 27% 27% 16px 16px;
+  border: 3px solid #925021;
+  box-shadow: 0 3px #fffbdc;
+}
+.medal-detail:is([data-tier="prism"], [data-tier="moon"]) .medal-portrait {
+  background: #443975;
+}
+.medal-portrait img,
+.medal-portrait::before {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  z-index: -2;
+}
+.medal-portrait::before {
+  content: "";
+  z-index: -1;
+  background:
+    radial-gradient(ellipse closest-side, #fff5ae 28%, #fff6c065 75%, #18102c46 129%),
+    repeating-conic-gradient(from 3deg, #fff5bd36 0 9deg, transparent 10deg 22.5deg);
+  box-shadow: inset 0 4px 8px #3f212899;
+}
+.medal-inscription h3 {
+  font-size: clamp(23px, 2.6vw, 32px);
+  line-height: 1.25;
+  margin: 6px 0;
+}
+.medal-rank,
+.medal-progress,
+.medal-gate {
+  display: flex;
+  align-items: center;
+  gap: 0.38em;
+  color: #76401a;
+}
+.medal-rank,
+.medal-progress {
+  flex-wrap: wrap;
+}
+.medal-rank span {
+  border-left: 2px solid #c68b49;
+  padding-inline-start: 0.55em;
+  margin-inline-start: 0.17em;
+}
+.medal-rank,
+.medal-inscription time {
+  font-size: max(14px, 0.93em);
+}
+.medal-detail[data-tier="prism"] .medal-rank,
+.medal-verified {
+  color: #653183;
+}
+.medal-progress {
+  justify-content: space-between;
+  margin-top: 14px;
+}
+.medal-inscription progress {
+  --fill: linear-gradient(#a2e669, #338a42 68%, #237045);
+  display: block;
+  width: 100%;
+  height: 13px;
+  margin: 5px 0 10px;
+  appearance: none;
+  overflow: hidden;
+  border-radius: 1em;
+  border: 2px solid #874411;
+  background: #e2ae67;
+  box-shadow: 0 2px #fff8d4;
+}
+.medal-inscription progress::-webkit-progress-bar {
+  background: transparent;
+}
+.medal-inscription progress::-webkit-progress-value {
+  background: var(--fill);
+}
+.medal-inscription progress::-moz-progress-bar {
+  background: var(--fill);
+}
+.medal-detail[data-earned="true"] .medal-progress {
+  color: #145f3e;
+}
+.medal-inscription .medal-gate {
+  margin-top: 12px;
+}
+.medal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 16px;
+}
+.medal-actions button {
+  min-height: 46px;
+  min-width: 0;
+  padding: 0.5em 0.9em;
+  white-space: normal;
+  font-size: clamp(16px, 1.56vw, 19px);
+}
+@media (max-width: 550px) {
+  #panel .medal-gallery h2 {
+    padding-inline: 0.7em;
+  }
+  .medal-gallery h2 .pic {
+    display: none;
+  }
+  .medal-actions button {
+    flex: 1 1 auto;
+  }
+}
+@media (max-width: 374px) {
+  .medal-gallery .paper {
+    --filter-height: 92px;
+  }
+  .medal-filters {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 550px) and (orientation: portrait), (max-width: 470px) {
+  .medal-detail {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+    padding-top: var(--headroom);
+  }
+  .medal-portrait {
+    font-size: clamp(106px, 21dvh, 176px);
+    padding: 8px 0 16px;
+    border-radius: 60px 60px 14px 14px / 30px 30px 14px 14px;
+  }
+}
+@media (max-height: 510px) {
+  .medal-gallery .paper {
+    --headroom: 21px;
+  }
+  .medal-rack li {
+    padding-block: 3px 15px;
+  }
+  .medal-slot .medal-badge {
+    font-size: clamp(60px, 19dvh, 86px);
+  }
+  .medal-detail {
+    padding-block: calc(var(--headroom) + 4px) 16px;
+  }
+  .medal-portrait {
+    font-size: clamp(104px, 38dvh, 176px);
+    padding-block: 10px 18px;
+  }
+  .medal-inscription h3,
+  .medal-inscription p {
+    margin-block: 3px;
+  }
+  .medal-progress,
+  .medal-actions {
+    margin-top: 8px;
+  }
+}
