@@ -139,10 +139,66 @@ test('保存失败有明确提示，恢复后可再次保存会话中的最高�
   progress.award('meadow', 1)
   store.full = true
   progress.award('meadow', 3)
+  expect(progress.canRetryWin).toBe(true)
   expect(progress.warning).toContain('无法保存')
   expect(new Progress(store).profile.stars.meadow).toBe(1)
   store.full = false
   progress.award('meadow', 2)
   expect(progress.warning).toBe('')
+  expect(progress.pendingWin).toBe(false)
   expect(new Progress(store).profile.stars.meadow).toBe(3)
+})
+
+test('回营只读合并新解锁，保留本页待重试的通关成绩和设置', () => {
+  const store = new MemoryStore()
+  const stale = new Progress(store)
+  const active = new Progress(store)
+  active.award('meadow', 2)
+  stale.refreshScores()
+  expect(stale.profile.stars).toEqual({ meadow: 2 })
+  expect(store.writes).toBe(1)
+  store.full = true
+  stale.profile.settings.sfx = false
+  stale.award('mill', 2)
+  store.full = false
+  active.award('meadow', 3)
+  stale.refreshScores()
+  expect(stale.profile.stars).toEqual({ meadow: 3, mill: 2 })
+  expect(stale.profile.settings.sfx).toBe(false)
+  expect(stale.canRetryWin).toBe(true)
+  expect(store.writes).toBe(2)
+  stale.save()
+  expect(stale.pendingWin).toBe(false)
+  expect(new Progress(store).profile).toEqual(stale.profile)
+})
+
+test('写入失败后重试只带上本页改动，另一页新调的音乐音量不能被旧值覆盖', () => {
+  const store = new MemoryStore()
+  const first = new Progress(store)
+  first.award('meadow', 1)
+  const second = new Progress(store)
+  const settings = first.profile.settings
+  second.profile.settings.musicVolume = 0.2
+  second.award('meadow', 3)
+
+  settings.sfx = false
+  store.full = true
+  first.award('mill', 2)
+  expect(first.warning).toContain('无法保存')
+  expect(settings).toMatchObject({ musicVolume: 0.55, sfx: false })
+  expect(new Progress(store).profile.settings).toMatchObject({ musicVolume: 0.2, sfx: true })
+
+  store.full = false
+  second.profile.settings.musicVolume = 0.8
+  second.profile.taught = true
+  second.save()
+  first.award('mill', 1)
+  expect(first.warning).toBe('')
+  expect(first.profile.settings).toBe(settings)
+  expect(settings).toMatchObject({ musicVolume: 0.8, sfx: false })
+  expect(new Progress(store).profile).toMatchObject({
+    stars: { meadow: 3, mill: 2 },
+    settings: { musicVolume: 0.8, sfx: false },
+    taught: true,
+  })
 })

@@ -81,6 +81,7 @@ export class Progress {
   warning = ''
   private readonly store?: StoragePort
   private previous = { ...this.profile.settings }
+  private unsavedWin = false
 
   constructor(store: StoragePort) {
     const saved = this.read(store)
@@ -110,30 +111,54 @@ export class Progress {
     if (stars > (this.profile.stars[levelId] ?? 0)) this.profile.stars[levelId] = stars
   }
 
+  get pendingWin() {
+    return this.unsavedWin
+  }
+
+  get canRetryWin() {
+    return this.unsavedWin && !!this.store
+  }
+
+  private mergeProgress(latest: Profile) {
+    for (const [id, stars] of Object.entries(latest.stars)) this.keepBest(id, stars)
+    this.profile.taught ||= latest.taught
+  }
+
+  /** 回营时先同步另一页的解锁记录，不能覆盖本页尚未写入的成绩与声音设置。 */
+  refreshScores() {
+    if (!this.store) return
+    const latest = this.read(this.store)
+    if (latest) this.mergeProgress(latest)
+  }
+
   save(): void {
     if (!this.store) return
     // 另一页面可能已通关或升级了存档版本。写前再读一次，保留更高星数，遇到未知格式停止写入。
     const latest = this.read(this.store)
     if (!latest) return
-    for (const [id, stars] of Object.entries(latest.stars)) this.keepBest(id, stars)
-    this.profile.taught ||= latest.taught
-    // 只覆盖本页实际改动的选项，避免通关时还原另一页刚设好的音量。
+    this.mergeProgress(latest)
+    // 在最新存档的副本上合并。写入失败时，不能把另一页的音量当成本页的改动带到下次重试。
     const choices = this.profile.settings
+    const merged = latest.settings
     for (const key of Object.keys(choices) as (keyof Settings)[]) {
-      if (choices[key] === this.previous[key]) Object.assign(choices, { [key]: latest.settings[key] })
+      if (choices[key] !== this.previous[key]) Object.assign(merged, { [key]: choices[key] })
     }
     try {
-      this.store.setItem(PROFILE_KEY, JSON.stringify(this.profile))
-      this.previous = { ...choices }
-      this.warning = ''
+      this.store.setItem(PROFILE_KEY, JSON.stringify({ ...this.profile, settings: merged }))
     } catch {
       this.warning = '无法保存进度，请检查本机存储'
+      return
     }
+    Object.assign(choices, merged)
+    this.previous = merged
+    this.unsavedWin = false
+    this.warning = ''
   }
 
   award(levelId: string, stars: number): void {
     if (!isScore(levelId, stars)) throw new RangeError('关卡或星数无效')
     this.keepBest(levelId, stars)
+    this.unsavedWin = true
     this.save()
   }
 }

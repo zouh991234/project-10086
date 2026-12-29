@@ -1,0 +1,170 @@
+import { Battle } from '../core/battle'
+import { LEVELS } from '../core/content'
+import { type Command, HZ, type Level } from '../core/types'
+import type { StoragePort } from './profile'
+
+const RUN_KEY = 'project10086.run'
+// 战斗规则、关卡或指令含义变更，无法按旧规则复原时需要升级此版本。
+const VERSION = 1
+const MAX_TICKS = 30 * 60 * HZ
+const MAX_COMMANDS = 4096
+const MAX_CHARS = 256 * 1024
+
+type Run = { game: Battle; speed: 1 | 2 }
+type RunStorage = StoragePort & { removeItem(key: string): void }
+
+function inProgress(game: Battle) {
+  return game.phase === 'active' || game.phase === 'break'
+}
+
+function integer(value: unknown, max: number): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= max
+}
+
+function object(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function isCommand(value: unknown, level: Level): value is Command {
+  if (!object(value)) return false
+  const fields = Object.keys(value).length
+  const last = level.sites.length - 1
+  switch (value.op) {
+    case 'launch':
+    case 'pause':
+    case 'resume':
+      return fields === 1
+    case 'build':
+      return (
+        fields === 3 && integer(value.site, last) && level.available.some((kind) => kind === value.kind)
+      )
+    case 'upgrade':
+    case 'sell':
+    case 'light':
+      return fields === 2 && integer(value.site, last)
+    case 'focus': {
+      const target = value.target
+      if (fields !== 2) return false
+      if (target === null) return true
+      if (!object(target) || Object.keys(target).length !== 2) return false
+      if (target.type === 'crystal') return integer(target.site, last)
+      return target.type === 'enemy' && integer(target.id, Number.MAX_SAFE_INTEGER) && target.id > 0
+    }
+    default:
+      return false
+  }
+}
+
+function advanceTo(game: Battle, tick: number) {
+  for (let i = game.tick; i < tick; i++) {
+    // 布阵、暂停和终局都不会增加步号，不能靠继续 step 等待下一条命令。
+    if (game.paused || !inProgress(game)) return false
+    game.step()
+    if (game.tick % HZ === 0) game.drain()
+  }
+  return true
+}
+
+function restore(raw: string, allowed?: (level: Level) => boolean): Run | 'locked' | undefined {
+  if (raw.length > MAX_CHARS) return
+  let data: unknown
+  try {
+    data = JSON.parse(raw)
+  } catch {
+    return
+  }
+  if (!object(data) || data.version !== VERSION || Object.keys(data).length !== 6) return
+  const { levelId, seed, tick, speed, record } = data
+  const level = LEVELS.find((item) => item.id === levelId)
+  if (!level || !integer(seed, 0xffffffff) || !integer(tick, MAX_TICKS)) return
+  if (speed !== 1 && speed !== 2) return
+  if (!Array.isArray(record) || !record.length || record.length > MAX_COMMANDS) return
+  if (allowed && !allowed(level)) return 'locked'
+
+  const game = new Battle(level, seed)
+  for (const entry of record) {
+    if (!object(entry) || Object.keys(entry).length !== 2) return
+    if (!integer(entry.tick, tick) || entry.tick < game.tick || !isCommand(entry.command, level)) return
+    if (!advanceTo(game, entry.tick) || !game.command(entry.command).ok) return
+  }
+  if (!advanceTo(game, tick) || !inProgress(game)) return
+  if (game.paused) game.command({ op: 'resume' })
+  game.drain()
+  return { game, speed }
+}
+
+/** 每个页面只更新自己读到或写入的那一份战斗进度。 */
+export class Checkpoints {
+  warning = ''
+  private previous: string | null | undefined = null
+
+  constructor(private readonly port: RunStorage) {}
+
+  private read() {
+    try {
+      return this.port.getItem(RUN_KEY)
+    } catch {
+      this.warning = '无法读取战斗进度，请检查本机存储'
+    }
+  }
+
+  load(allowed?: (level: Level) => boolean): Run | undefined {
+    const raw = this.read()
+    if (raw === undefined) return
+    const run = raw === null ? undefined : restore(raw, allowed)
+    if (run === 'locked' || (raw !== null && !run)) {
+      this.previous = undefined
+      this.warning =
+        run === 'locked' ? '续玩关卡尚未解锁，已保留原档' : '战斗进度损坏或版本不兼容，已保留原档'
+      return
+    }
+    this.previous = raw
+    this.warning = ''
+    return run
+  }
+
+  private unchanged() {
+    if (this.previous === undefined) return false
+    const raw = this.read()
+    if (raw === undefined) return false
+    if (raw === this.previous) return true
+    this.warning = '其他页面已更新战斗进度，请回营地重新载入'
+    return false
+  }
+
+  save(game: Battle, speed: 1 | 2): void {
+    if (!inProgress(game) || !this.unchanged()) return
+    const { level, tick, seed, record } = game
+    if (!LEVELS.includes(level) || !integer(seed, 0xffffffff) || (speed !== 1 && speed !== 2)) {
+      this.warning = '当前战斗不支持续玩'
+      return
+    }
+    if (!integer(tick, MAX_TICKS) || record.length > MAX_COMMANDS) {
+      this.warning = '战斗记录过长，本次进度未保存'
+      return
+    }
+    const raw = JSON.stringify({ version: VERSION, levelId: level.id, seed, tick, speed, record })
+    if (raw.length > MAX_CHARS) {
+      this.warning = '战斗记录过长，本次进度未保存'
+      return
+    }
+    try {
+      if (raw !== this.previous) this.port.setItem(RUN_KEY, raw)
+      this.previous = raw
+      this.warning = ''
+    } catch {
+      this.warning = '无法保存战斗进度，请检查本机存储'
+    }
+  }
+
+  clear(): void {
+    if (!this.unchanged()) return
+    try {
+      if (this.previous !== null) this.port.removeItem(RUN_KEY)
+      this.previous = null
+      this.warning = ''
+    } catch {
+      this.warning = '无法清除战斗进度，请检查本机存储'
+    }
+  }
+}

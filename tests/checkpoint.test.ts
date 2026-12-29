@@ -1,0 +1,315 @@
+import { expect, test, vi } from 'vitest'
+import { Battle } from '../src/core/battle'
+import { LEVELS } from '../src/core/content'
+import type { Command } from '../src/core/types'
+import { Checkpoints } from '../src/storage/checkpoint'
+import { campaign } from '../tools/campaign-plans'
+import { simulate } from '../tools/strategies'
+
+const key = 'project10086.run'
+const profile = 'project10086.profile'
+
+function storage(raw?: string) {
+  const data = new Map([[profile, '星级和设置']])
+  if (raw !== undefined) data.set(key, raw)
+  return {
+    data,
+    getItem: vi.fn((name: string) => data.get(name) ?? null),
+    setItem: vi.fn((name: string, value: string) => {
+      data.set(name, value)
+    }),
+    removeItem: vi.fn((name: string) => {
+      data.delete(name)
+    }),
+  }
+}
+
+function issue(game: Battle, ...commands: Command[]) {
+  for (const command of commands) expect(game.command(command)).toEqual({ ok: true })
+}
+
+const launch = { op: 'launch' } as const
+const pause = { op: 'pause' } as const
+const resume = { op: 'resume' } as const
+
+function opened() {
+  const game = new Battle(LEVELS[0])
+  issue(game, launch)
+  return game
+}
+
+function recover(checkpoints: Checkpoints, expected: Battle, speed: 1 | 2) {
+  const run = checkpoints.load()
+  if (!run) throw new Error(checkpoints.warning || '找不到战斗进度')
+  expect(run.speed).toBe(speed)
+  expect(run.game.drain()).toEqual([])
+  expected.drain()
+  expect(run.game).toEqual(expected)
+  return run.game
+}
+
+test('只存开波后的成功指令，零步内重复建卖、清障和暂停恢复保持原顺序', () => {
+  const store = storage()
+  const checkpoints = new Checkpoints(store)
+  expect(checkpoints.load()).toBeUndefined()
+  expect(checkpoints.warning).toBe('')
+  const game = new Battle(LEVELS[0], 0)
+  const build = { op: 'build', site: 2, kind: 'pod' } as const
+  issue(game, build, { op: 'upgrade', site: 2 }, { op: 'sell', site: 2 }, build)
+  expect(game.command(build).ok).toBe(false)
+  issue(game, { op: 'focus', target: { type: 'crystal', site: 8 } }, pause)
+  checkpoints.save(game, 1)
+  expect(store.setItem).not.toHaveBeenCalled()
+  issue(game, resume, launch, pause)
+  checkpoints.save(game, 2)
+  checkpoints.save(game, 2)
+  expect(store.setItem).toHaveBeenCalledTimes(1)
+  expect(JSON.parse(store.data.get(key) ?? '')).toEqual({
+    version: 1,
+    levelId: 'meadow',
+    seed: 0,
+    tick: 0,
+    speed: 2,
+    record: game.record,
+  })
+  expect(game.paused).toBe(true)
+  expect(game.drain().some((event) => event.type === 'wave')).toBe(true)
+  issue(game, resume)
+  const other = new Checkpoints(store)
+  const recovered = recover(other, game, 2)
+  expect(store.setItem).toHaveBeenCalledTimes(1)
+  recovered.step()
+  expect(recovered.tick).toBe(1)
+  expect(recovered.shots).toHaveLength(1)
+  expect(recovered.drain().map((event) => event.type)).toEqual(['fire'])
+  other.save(recovered, 1)
+  recover(new Checkpoints(store), recovered, 1)
+  other.clear()
+  expect(store.data).toEqual(new Map([[profile, '星级和设置']]))
+})
+
+test('当前步刚发出的点名、在途弹道和随机出场时间可复原，波间暂停后可提前开波', () => {
+  const slot = new Checkpoints(storage())
+  const game = new Battle(LEVELS[0], 0xffffffff)
+  issue(game, { op: 'build', kind: 'pod', site: 0 }, launch)
+  for (let i = 0; i < 8; i++) game.step()
+  expect(game.shots).toHaveLength(1)
+  const focus = { op: 'focus', target: { type: 'enemy', id: game.enemies[0].id } } as const
+  issue(game, focus, { op: 'focus', target: null }, focus)
+  slot.save(game, 1)
+  const recovered = recover(slot, game, 1)
+  for (let i = 0; i < 1000 && game.phase !== 'break'; i++) {
+    game.step()
+    recovered.step()
+  }
+  expect(game.phase).toBe('break')
+  expect(recovered).toEqual(game)
+  issue(game, pause)
+  slot.save(game, 2)
+  issue(game, resume)
+  const rest = recover(slot, game, 2)
+  issue(rest, launch)
+  slot.save(rest, 2)
+  expect(recover(slot, rest, 2).wave).toBe(2)
+})
+
+test('终章点灯后续玩，完成余下指令仍与原三星战斗同一步结算，结算不能覆盖在途栏', () => {
+  const level = LEVELS[LEVELS.length - 1]
+  const plan = simulate(level, campaign[level.id][0])
+  const store = storage()
+  const slot = new Checkpoints(store)
+  let game = new Battle(level, plan.seed)
+  let cursor = 0
+  const checkpoint = plan.lights[0].tick
+  for (let i = 0; i < plan.ticks; i++) {
+    while (plan.record[cursor]?.tick === i) issue(game, plan.record[cursor++].command)
+    if (i === checkpoint) {
+      slot.save(game, 2)
+      game = recover(new Checkpoints(store), game, 2)
+    }
+    game.step()
+    game.drain()
+  }
+  expect(game.phase).toBe('won')
+  expect(game.tick).toBe(plan.ticks)
+  expect(game.stars).toBe(3)
+  expect(game.stats).toEqual(plan.stats)
+  expect(game.gold).toBe(plan.gold)
+  expect(game.record).toEqual(plan.record)
+  slot.save(game, 1)
+  const lost = opened()
+  for (let i = 0; i < 2000 && lost.phase !== 'lost'; i++) lost.step()
+  expect(lost.phase).toBe('lost')
+  slot.save(lost, 2)
+  expect(store.setItem).toHaveBeenCalledTimes(1)
+  expect(slot.load()?.game.tick).toBe(checkpoint)
+})
+
+const start = { tick: 0, command: launch }
+const valid = { version: 1, levelId: 'meadow', seed: 10086, tick: 1, speed: 1, record: [start] }
+
+test.each([
+  ['非法 JSON', '{'],
+  ['高版本', JSON.stringify({ ...valid, version: 2 })],
+  ['未登记的关卡', JSON.stringify({ ...valid, levelId: 'missing' })],
+  ['种子溢出', JSON.stringify({ ...valid, seed: 2 ** 32 })],
+  ['小数步号', JSON.stringify({ ...valid, tick: 1.5 })],
+  ['错误倍速', JSON.stringify({ ...valid, speed: '1' })],
+  ['超长文本', ' '.repeat(262144) + JSON.stringify(valid)],
+  ['步数过大', JSON.stringify({ ...valid, tick: 1e12 })],
+  ['多余状态', JSON.stringify({ ...valid, gold: 999 })],
+])('%s 留在原处，不能被自动保存和清理覆盖', (_, raw) => {
+  const store = storage(raw)
+  const slot = new Checkpoints(store)
+  expect(slot.load()).toBeUndefined()
+  expect(slot.warning).toContain('已保留原档')
+  slot.save(opened(), 1)
+  slot.clear()
+  expect(store.setItem).not.toHaveBeenCalled()
+  expect(store.removeItem).not.toHaveBeenCalled()
+  expect(store.data.get(key)).toBe(raw)
+})
+
+test('拒绝步号错乱、无法执行的指令和无法抵达的局面，暂停或提前终局不会卡住恢复', () => {
+  const at = (tick: number, command: unknown) => ({ tick, command })
+  const cancel = { op: 'focus', target: null }
+  for (const record of [
+    [],
+    [null],
+    [at(0, { op: 'unknown' }), start],
+    [at(0, { op: 'build', site: '0', kind: 'pod' }), start],
+    [at(0, { op: 'build', site: 2, kind: 'wax' }), start],
+    [at(0, { op: 'focus' }), start],
+    [at(0, { op: 'focus', target: { type: 'rock', site: 8 } }), start],
+    [at(0, { op: 'sell', site: 0 }), start],
+    [start, at(1, cancel), at(0, cancel)],
+    [start, at(2, cancel)],
+    [start, at(0, pause), at(1, resume)],
+    [at(1, launch)],
+    [start, start],
+    [start, ...Array(4096).fill(at(0, cancel))],
+  ]) {
+    const slot = new Checkpoints(storage(JSON.stringify({ ...valid, record })))
+    expect(slot.load()).toBeUndefined()
+    expect(slot.warning).toContain('已保留原档')
+  }
+  const ended = new Checkpoints(storage(JSON.stringify({ ...valid, tick: 5000 })))
+  expect(ended.load()).toBeUndefined()
+  expect(ended.warning).toContain('已保留原档')
+})
+
+test('另一页刚保存或清理的进度不会被旧页面删除、倒退或重新写回', () => {
+  const store = storage()
+  const first = new Checkpoints(store)
+  const second = new Checkpoints(store)
+  const game = opened()
+  first.save(game, 1)
+  const other = recover(second, game, 1)
+  other.step()
+  second.save(other, 2)
+  const newest = store.data.get(key)
+  first.clear()
+  expect(first.warning).toContain('其他页面')
+  first.save(game, 1)
+  expect(store.data.get(key)).toBe(newest)
+  recover(first, other, 2)
+  expect(first.warning).toBe('')
+  second.clear()
+  first.save(other, 2)
+  expect(first.warning).toContain('其他页面')
+  expect(store.data.has(key)).toBe(false)
+})
+
+test('打开后才出现的新版记录不会被新一局覆盖，重新读到空栏后可再保存', () => {
+  const store = storage()
+  const slot = new Checkpoints(store)
+  const game = opened()
+  expect(slot.load()).toBeUndefined()
+  const future = JSON.stringify({ ...valid, version: 99 })
+  store.data.set(key, future)
+  slot.save(game, 1)
+  slot.clear()
+  expect(slot.warning).toContain('其他页面')
+  expect(slot.load()).toBeUndefined()
+  expect(slot.warning).toContain('已保留原档')
+  expect(store.data.get(key)).toBe(future)
+  store.data.delete(key)
+  expect(slot.load()).toBeUndefined()
+  expect(slot.warning).toBe('')
+  slot.save(game, 1)
+  recover(slot, game, 1)
+})
+
+test('尚未解锁的关卡保留原档，首关开波和结算不能覆盖，恢复解锁后可续玩', () => {
+  const store = storage()
+  const slot = new Checkpoints(store)
+  const game = new Battle(LEVELS[1])
+  issue(game, launch)
+  slot.save(game, 2)
+  const raw = store.data.get(key)
+  expect(slot.load((level) => level === LEVELS[0])).toBeUndefined()
+  expect(slot.warning).toContain('尚未解锁')
+  slot.save(opened(), 1)
+  slot.clear()
+  expect(store.data.get(key)).toBe(raw)
+  expect(store.setItem).toHaveBeenCalledTimes(1)
+  expect(store.removeItem).not.toHaveBeenCalled()
+  expect(slot.load((level) => level === LEVELS[1])?.game.level).toBe(LEVELS[1])
+  expect(slot.warning).toBe('')
+  slot.clear()
+  expect(store.data.has(key)).toBe(false)
+})
+
+test('大量点名超过记录体积或指令数上限，仍可读取上一次有效进度', () => {
+  const store = storage()
+  const slot = new Checkpoints(store)
+  const game = opened()
+  issue(game, { op: 'build', site: 2, kind: 'pod' })
+  slot.save(game, 1)
+  const focus = { op: 'focus', target: { type: 'crystal', site: 8 } } as const
+  for (let i = 0; i < 3800; i++) game.command(focus)
+  expect(game.record.length).toBeLessThan(4096)
+  expect(JSON.stringify(game.record).length).toBeGreaterThan(262144)
+  slot.save(game, 1)
+  expect(slot.warning).toContain('过长')
+  const other = opened()
+  for (let i = 0; i < 4096; i++) other.command({ op: 'focus', target: null })
+  expect(JSON.stringify(other.record).length).toBeLessThan(262144)
+  slot.save(other, 1)
+  expect(slot.warning).toContain('过长')
+  expect(store.setItem).toHaveBeenCalledTimes(1)
+  expect(slot.load()?.game.record).toHaveLength(2)
+})
+
+test('读取、写入和清理失败均有提示，重试保留最近一次成功写入的进度', () => {
+  const store = storage()
+  const slot = new Checkpoints(store)
+  const game = opened()
+  const fail = () => {
+    throw new Error('本机存储暂不可用')
+  }
+  store.getItem.mockImplementationOnce(fail)
+  expect(slot.load()).toBeUndefined()
+  expect(slot.warning).toContain('无法读取')
+  slot.save(game, 1)
+  expect(slot.warning).toBe('')
+  const original = store.data.get(key)
+  game.step()
+  store.getItem.mockImplementationOnce(fail)
+  slot.save(game, 2)
+  expect(slot.warning).toContain('无法读取')
+  expect(store.data.get(key)).toBe(original)
+  store.setItem.mockImplementationOnce(fail)
+  slot.save(game, 2)
+  expect(slot.warning).toContain('无法保存')
+  expect(store.data.get(key)).toBe(original)
+  slot.save(game, 2)
+  expect(slot.warning).toBe('')
+  store.removeItem.mockImplementationOnce(fail)
+  slot.clear()
+  expect(slot.warning).toContain('无法清除')
+  recover(new Checkpoints(store), game, 2)
+  slot.clear()
+  expect(slot.warning).toBe('')
+  expect(store.data.has(key)).toBe(false)
+})
