@@ -121,8 +121,8 @@ export class Trial {
     }
     pen.restore()
     const now = game.tick * 1000 / HZ
-    this.board.draw(pen, viewport, game, selection, now, this.reduced.matches ? 0 : this.effects.hurt(now))
-    this.effects.draw(pen, viewport, art, now, this.reduced.matches, this.cash, this.board.siteCenters)
+    const layout = this.board.draw(pen, viewport, game, selection, now, this.reduced.matches ? 0 : this.effects.hurt(now))
+    this.effects.draw(pen, viewport, art, now, this.reduced.matches, this.cash, layout)
     const wave = this.single ?? game.wave - 1
     if (this.wave !== wave) {
       this.wave = wave

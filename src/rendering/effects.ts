@@ -100,7 +100,17 @@ export function drawShots(c: Pen, game: Combat, v: Viewport) {
   }
 }
 
-type Burst = { e: BattleEvent; start: number; life: number }
+type RewardLayout = {
+  sites: readonly Point[]
+  bars: readonly (Point & { width: number; height: number })[]
+}
+
+type Burst = {
+  e: BattleEvent
+  start: number
+  life: number
+  reward?: { view: Viewport; sites: readonly Point[]; x: number; y: number; side: number }
+}
 
 const killGroupMs = 320
 const killLabelMs = 420
@@ -126,7 +136,7 @@ function flyCoin(c: Pen, x: number, y: number, size: number) {
   c.stroke()
 }
 
-function rewardLabel(point: Point, v: Viewport, sites: readonly Point[], size: number) {
+function rewardLabel(point: Point, v: Viewport, { sites, bars }: RewardLayout, size: number) {
   const u = v.scale
   const offset = (v.vertical ? 88 : 56) * u
   const margin = offset + size * 4
@@ -134,13 +144,21 @@ function rewardLabel(point: Point, v: Viewport, sites: readonly Point[], size: n
   const top = Math.max(v.offsetY + size, 110 * u)
   const above = Math.max(top, point.y - (v.vertical ? 110 : 136) * u)
   // 预留三位奖励与完整上浮距离。合并数字变长时也不左右跳。
-  for (const y of [above, point.y + 58 * u]) {
-    if (y + size > v.offsetY + v.mapHeight) continue
+  const below = point.y + 58 * u
+  for (const y of [above, below, above - size * 3.2, below + size * 3.2]) {
+    if (y < top || y + size > v.offsetY + v.mapHeight) continue
     for (const side of [preferred, -preferred]) {
       const x = point.x + side * offset
       const cx = x + side * 1.48 * size
       if (cx - size * 2 < 0 || cx + size * 2 > v.width) continue
+      const blocked = bars.some(
+        (bar) =>
+          Math.abs(bar.x - cx) < size * 2 + bar.width / 2 &&
+          y + size * 1.4 > bar.y &&
+          y - size * 3.5 < bar.y + bar.height,
+      )
       if (
+        !blocked &&
         !sites.some(
           (p) =>
             Math.abs(p.x - cx) < size * 2 + 47 * u &&
@@ -195,11 +213,12 @@ export class Effects {
     now: number,
     reduce: boolean,
     cash: Point,
-    sites: readonly Point[] = [],
+    layout: RewardLayout,
   ) {
     const u = v.scale
     this.bursts = this.bursts.filter((burst) => now - burst.start < burst.life)
-    for (const { e, start, life } of this.bursts) {
+    for (const burst of this.bursts) {
+      const { e, start, life } = burst
       const k = Math.max(0, (now - start) / life)
       const point = v.project(e)
       const x = point.x,
@@ -213,7 +232,11 @@ export class Effects {
       if (e.type === 'kill' && e.amount) {
         // 横屏让出血条，竖屏让出来怪的纵列。命中已经有火花，收币不再叠一层散星。
         const size = Math.max(13, 24 * u)
-        const { x: sx, y: startY, side } = rewardLabel(point, v, sites, size)
+        // 只在出现时选位置。合并收入和小兽移动时保持方向，转屏后按新布局重新定位。
+        if (burst.reward?.view !== v || burst.reward.sites !== layout.sites) {
+          burst.reward = { view: v, sites: layout.sites, ...rewardLabel(point, v, layout, size) }
+        }
+        const { x: sx, y: startY, side } = burst.reward
         const age = now - start
         const show = age < (reduce ? killGroupMs : killLabelMs)
         const rise = reduce ? 0 : Math.min(1, age / killLabelMs) * 1.6 * size

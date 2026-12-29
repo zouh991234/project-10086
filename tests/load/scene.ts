@@ -74,8 +74,8 @@ async function measure(mode: Mode) {
       const drawing = performance.now()
       for (const event of game.drain()) effects.receive(event, time)
       ctx.clearRect(0, 0, v.width, v.height)
-      board.draw(ctx, v, game, selection, time, effects.hurt(time), clock.fraction)
-      effects.draw(ctx, v, art.pictures, time, false, cash, board.siteCenters)
+      const layout = board.draw(ctx, v, game, selection, time, effects.hurt(time), clock.fraction)
+      effects.draw(ctx, v, art.pictures, time, false, cash, layout)
       const done = performance.now()
       samples.push({
         tick: game.tick,

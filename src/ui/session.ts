@@ -192,7 +192,7 @@ export class Session {
     const c = this.ctx
     c.clearRect(0, 0, this.v.width, this.v.height)
     const hurt = this.effects.hurt(this.time)
-    this.board.draw(
+    const layout = this.board.draw(
       c,
       this.v,
       this.game,
@@ -201,7 +201,7 @@ export class Session {
       reduced.matches ? 0 : hurt,
       this.clock.fraction,
     )
-    this.effects.draw(c, this.v, this.art, this.time, reduced.matches, this.cash, this.board.siteCenters)
+    this.effects.draw(c, this.v, this.art, this.time, reduced.matches, this.cash, layout)
     this.finale?.render(this.game, reduced.matches)
   }
 

@@ -57,10 +57,6 @@ export class Board {
   private layout?: Viewport
   private sites: Point[] = []
 
-  /** 本帧塔位中心，数字和血条共用同一份屏幕坐标。 */
-  get siteCenters(): readonly Point[] {
-    return this.sites
-  }
   constructor(
     private readonly level: Level,
     private readonly art: Pictures,
@@ -243,17 +239,12 @@ export class Board {
       this.sites = this.level.sites.map((site) => v.project(site))
       this.layout = v
     }
-    for (const { x, y, width, enemy } of arrangeBars(
-      actors,
-      this.sites,
-      u,
-      v.offsetY + 2,
-      v.offsetY + v.mapHeight,
-      game.tick,
-    )) {
+    const bars = arrangeBars(actors, this.sites, u, v.offsetY + 2, v.offsetY + v.mapHeight, game.tick)
+    for (const { x, y, width, enemy } of bars) {
       if (enemy.shield)
         gauge(c, x, y, width, enemy.shield / (ENEMIES[enemy.kind].shield ?? enemy.shield), '#77eeff')
       else gauge(c, x, y, width, enemy.hp / enemy.maxHp, enemy.slow > 0 ? '#65deff' : '#90ef51')
     }
+    return { sites: this.sites, bars }
   }
 }

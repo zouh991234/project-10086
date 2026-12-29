@@ -9,6 +9,7 @@ interface Actor {
 }
 interface Bar extends Point {
   width: number
+  height: number
   enemy: Enemy
 }
 
@@ -72,7 +73,7 @@ export function arrangeBars(
       if ((priority || !crowdedAt(below)) && !obscured(below)) y = below
       else if (!priority || crowded) continue
     }
-    bars.push({ x, y, width, enemy })
+    bars.push({ x, y, width, height, enemy })
   }
   return bars
 }

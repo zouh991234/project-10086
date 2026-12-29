@@ -11,7 +11,14 @@ const cash = { x: 86, y: 32 }
 const kill = Object.freeze({ type: 'kill', x: 260, y: 369, amount: 7 } as const)
 
 // 从星币外沿与金额文字的实际绘制中记录位置，不访问特效队列。
-function frame(effects: Effects, now: number, view = wide, reduce = false, sites: Point[] = []) {
+function frame(
+  effects: Effects,
+  now: number,
+  view = wide,
+  reduce = false,
+  sites: Point[] = [],
+  bars: (Point & { width: number; height: number })[] = [],
+) {
   const coins: Point[] = []
   const labels: (Point & { text: string })[] = []
   const pen = {
@@ -31,7 +38,7 @@ function frame(effects: Effects, now: number, view = wide, reduce = false, sites
       coins.push({ x, y })
     },
   }
-  effects.draw(pen as unknown as CanvasRenderingContext2D, view, {}, now, reduce, cash, sites)
+  effects.draw(pen as unknown as CanvasRenderingContext2D, view, {}, now, reduce, cash, { sites, bars })
   return { coins, labels, texts: labels.map((label) => label.text) }
 }
 
@@ -69,6 +76,26 @@ test('金额遇到木台时让到另一侧，币和数字仍作为一个整体�
   const larger = frame(effects, 120, wide, false, blocked)
   expect(larger.texts).toEqual(['+14'])
   expect(larger.coins[0].x).toBe(shifted.coins[0].x)
+})
+
+test('飞币让开正在显示的血条，血条消失和合并金额时沿原路径上浮', () => {
+  const sites: Point[] = []
+  const sample = new Effects()
+  sample.receive(kill, 0)
+  const original = frame(sample, 0).labels[0]
+  const bars = [{ x: original.x, y: original.y - 2, width: 32, height: 5 }]
+  const effects = new Effects()
+  effects.receive(kill, 0)
+  const moved = frame(effects, 0, wide, false, sites, bars).labels[0]
+  expect(moved.x).toBeLessThan(wide.project(kill).x)
+  effects.receive(kill, 120)
+  const merged = frame(effects, 200, wide, false, sites).labels[0]
+  expect(merged.x).toBeLessThan(moved.x)
+  expect(merged.y).toBeLessThan(moved.y)
+  expect(merged.text).toBe('+14')
+  const rotated = frame(effects, 240, tall, false, sites).labels[0]
+  expect(rotated.x).toBeLessThan(tall.project(kill).x)
+  expect(rotated.x).toBeGreaterThan(0)
 })
 
 test('靠边击杀首领时给三位数奖励和上浮留出空间', () => {
