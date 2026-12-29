@@ -8,9 +8,9 @@ last_updated: "2026-12-29"
 
 # 《芽灯小队》Windows 试玩版
 
-> 版本: v1.4 | 状态: 试玩 | 维护人: Project 10086 制作组 | 最后更新: 2026/12/29
+> 版本: v1.5 | 状态: 试玩 | 维护人: Project 10086 制作组 | 最后更新: 2026/12/29
 
-**0.5.1 提供未签名的 Windows x64 便携试玩版。** 解压后保留同目录的 `yadeng-xiaodui.exe`、`WebView2Loader.dll` 和 `THIRD-PARTY-NOTICES.txt`，双击 EXE。电脑须已有 [Microsoft Edge WebView2 Runtime](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/distribution)。关卡、插画与战斗都在本机运行，游客可直接游玩。安装包和签名仍待完成。
+**0.5.3 提供未签名的 Windows x64 便携试玩版。** 解压后保留同目录的 `yadeng-xiaodui.exe`、`WebView2Loader.dll` 和 `THIRD-PARTY-NOTICES.txt`，双击 EXE。电脑须已有 [Microsoft Edge WebView2 Runtime](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/distribution)。关卡、插画与战斗都在本机运行，游客可直接游玩。安装包和签名仍待完成。
 
 [账号包](windows-account.md)可通过同一游戏账号在 Web 和 Windows 间同步最高星、奖章与佩戴状态。退出程序后需重新登录。战斗断点、声音设置和教学标记留在各自设备，详见[存档说明](../development/saves.md)。
 
@@ -44,13 +44,26 @@ Get-Item -LiteralPath src-tauri/target/release/yadeng-xiaodui.exe, src-tauri/tar
 3. 完成胜负各一局，调整音量，退出重启后核对星级和设置。按[验收矩阵](../testing/acceptance.md)另测冷启动、密集波帧时间和连续重开内存。构建成功只说明程序已生成。
 4. 安装、覆盖升级、回退与签名另行验证。回退前备份进度，旧版本无法识别新存档时停止降级。
 
+## 0.5.3 的 Windows x64 试玩
+
+- 以 `fd53445` 构建。使用已锁定的 GNU 工具链离线编译。独立游客模式和指定试玩账号服务的模式各过 8 个 Rust 测试。两组使用同一套用例。
+- 核对归档内 EXE、WebView2Loader.dll、中文说明与第三方声明共四个文件。声明工具检查 242 个 Cargo 依赖，汇总 163 份不同文本，未决条目为 0。该范围不覆盖 MinGW 链接对象、Web 前端与素材、另装的 WebView2 Runtime。仍需独立完成发行许可审查。
+- 在 WebView2 154.0.4258.37 真实窗口确认开局、建塔扣款、开波、暂停、全屏与 Esc 退出及返回营地。[本版验收](../testing/0.5.3.md)另列成品校验和平台覆盖范围。没有针对该包申请签名、生成安装器、重测外部账号注册或上架。
+
+### 0.5.3 便携版实测
+
+Windows 11 10.0.26300，AMD Radeon 880M，WebView2 154.0.4258.37，96 DPI、DPR 1，窗口和画布均为 1280 × 720。Canvas 2D 与 GPU 合成启用。两次分别保存到 `test-results/windows53-performance/performance.json` 和 `test-results/windows53-long/performance.json`，均为同一 EXE。
+
+- **首波**。首次启动至营地可操作的上界为 856.4 ms，同目录再开为 662.6 ms。10.001 秒内 1,200 个帧间隔，每秒 119.99 次回调。间隔 P50 / P95 为 8.3 / 8.5 ms，回调同步耗时 P95 为 0.6 ms。暂停 2,015.2 ms 内无页面 RAF。十次点击至下一帧确认状态的 P50 / P95 为 2.7 / 3.6 ms。关闭后重启读回第 114 步，2× 续玩推进到第 160 步。
+- **长测**。同一脚本传入 `--performance --restarts 120`。预热后第 1、30、60、90、120 次重开，强制 GC 后的 JS 堆依次为 3.195、3.439、3.532、3.569、3.607 MiB。上述各点 DOM 节点均为 243，文档 2 份，监听器 74–75 个。重启从第 112 步续玩到第 167 步。读数只覆盖该机脚本堆和帧回调，不代表显存、整机内存、物理显示延迟或所有刷新率。
+
 ## 真实窗口回归与性能取样
 
-安装[固定版本的 Playwright](../../tests/browser/requirements.txt) 后，从仓库根依次运行。示例指向 0.5.1 交付目录，省略目录时使用 `src-tauri/target/release`。取样期间让游戏保持前台，避免同时编译、录屏或执行其他性能测试。
+安装[固定版本的 Playwright](../../tests/browser/requirements.txt) 后，从仓库根依次运行。示例指向 0.5.3 交付目录，省略目录时使用 `src-tauri/target/release`。取样期间让游戏保持前台，避免同时编译、录屏或执行其他性能测试。
 
 ```powershell
-python -B -X utf8 tests/browser/windows.py outputs/v0.5.1/Windows --evidence test-results/windows51-smoke-repeat
-python -B -X utf8 tests/browser/windows.py outputs/v0.5.1/Windows --performance --evidence test-results/windows51-performance-repeat
+python -B -X utf8 tests/browser/windows.py outputs/v0.5.3/Windows --evidence test-results/windows53-smoke-repeat
+python -B -X utf8 tests/browser/windows.py outputs/v0.5.3/Windows --performance --evidence test-results/windows53-performance-repeat
 ```
 
 [窗口脚本](../../tests/browser/windows.py)只给本次启动的 WebView2 指定临时用户目录和本机回环调试端口。常规回归检查开局、建塔扣费、开波、暂停、F11、Esc 和返回营地。性能模式另存 `performance.json` 和截图。再次取样时更换 `--evidence` 目录以保留原记录。
@@ -60,7 +73,7 @@ python -B -X utf8 tests/browser/windows.py outputs/v0.5.1/Windows --performance 
 | 启动 | 从启动 EXE 到首次确认营地主按钮可点击，包含自动化连接与检查时间，记录为上界。分别报告空白用户目录首次启动和同一目录再次启动。页面首次内容绘制以页面导航为起点。 |
 | 第一波 | 窗口内容区为 1280 × 720 CSS 像素，记录系统 DPI、设备像素比和画布像素。晴风草甸第 3、4 号塔位建豆荚，原速预热 1 秒后采 10 秒。相邻游戏 RAF 时间戳之差用于计算 P50、P95 和超过 33.3 ms 的占比。FPS 为间隔数除以累计间隔秒数。 |
 | 点击和暂停 | 另开一局，点击豆荚卡片 10 次，记录从点击事件时间戳到下一次 RAF 确认选中状态切换的时间。这是软件估算，未包含显示器呈现。暂停后另取 2 秒统计页面 RAF 回调次数和同步耗时。 |
-| 连续重开 | 预热后与重开第 1、5、10 次分别回到空场布阵，等过场结束、强制 GC 后记录 JS 已用堆、DOM 节点和监听器。JS 堆仅覆盖脚本运行时，不能据此推算进程总内存、显存或长期泄漏。 |
+| 连续重开 | 默认记录预热后与重开第 1、5、10 次。增加 `--restarts` 时加测每 30 次与末次。各次回到空场布阵，等过场结束、强制 GC 后记录 JS 已用堆、DOM 节点和监听器。JS 堆仅覆盖脚本运行时，不能据此推算进程总内存、显存或长期泄漏。 |
 | 退出续玩 | 双倍速打碎第 9 号塔位蜜晶，保存回营并正常关闭窗口。用同一隔离目录重启 EXE，检查波次、步号、塔位、金币、萤火和倍速，再确认战斗继续推进。 |
 
 ### 0.5.1 便携版实测
@@ -105,5 +118,6 @@ Playwright 1.62.0 驱动前台窗口，内容区 1280 × 720 CSS 像素，144 DP
 
 | 日期 | 版本 | 修改内容 |
 | --- | --- | --- |
+| 2026/12/29 | v1.5 | 记录 0.5.3 便携包校验、两种编译模式、窗口操作、续玩与 120 次重开。 |
 | 2026/12/29 | v1.4 | 记录 0.5.1 账号便携包运行、按键和性能实测。 |
 | 2026/12/29 | v1.3 | 记录构建、全屏按键、账号与本机存档边界，补充 0.5.0 实窗性能及重启续玩结果，保留 0.4.0 对照。 |
