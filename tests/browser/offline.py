@@ -181,10 +181,13 @@ def reject_broken_update(page: Page):
     page.wait_for_function("window.newState === 'redundant'")
 
 
-def switch(page: Page, neighbor: Page, url: str, version: str, saved: dict) -> Page:
+def switch(page: Page, neighbor: Page, server, url: str, version: str, saved: dict) -> Page:
     before = cache_names(page)
-    # 由普通导航触发更新，不调用开发工具强制安装。
     old = page.locator('[name="test-version"]').get_attribute("content")
+    # 先记录旧缓存和请求起点，再提供新文件。浏览器主动检查也属于这次升级。
+    server.requests.clear()
+    server.version = version
+    # 由普通导航触发更新，不调用开发工具强制安装。
     response = page.reload(wait_until="networkidle")
     assert response and response.from_service_worker
     page.evaluate("async () => { window.gameRegistration = await navigator.serviceWorker.ready }")
@@ -261,6 +264,10 @@ def verify(folder: Path, server, origin: str):
             assert page.evaluate("fetch('sprig.svg?other').then(r => r.text()).then(s => s.includes('two'))")
             assert page.evaluate("fetch('missing.html').then(r => r.status)") == 404
             assert page.evaluate("fetch('index.html', {method:'POST'}).then(r => r.status)") == 501
+            # 先撤下被拒绝的版本。注入损坏样本期间，后台自动检查只能看到当前版本。
+            server.version = "one"
+            page.wait_for_function("async () => !(await navigator.serviceWorker.ready).installing")
+            assert cache_names(page) == before
             server.fault = None
             # 即便活动包中的某张图损坏，也只能用通过校验的网络版本修复候选包。
             page.evaluate("""async () => {
@@ -271,8 +278,7 @@ def verify(folder: Path, server, origin: str):
                 const response = await cache.match(url)
                 await cache.put(url, new Response(new Uint8Array([0]), {headers: response.headers}))
             }""")
-            server.requests.clear()
-            page = switch(page, neighbor, url, "two", saved)
+            page = switch(page, neighbor, server, url, "two", saved)
             art = sorted(p for p in server.requests if p.endswith(".webp"))
             assert art == ["art/thumbs/mill.webp", "art/thumbs/ruins.webp"], art
             files = [p for p in server.requests if p and p != "sw.js" and (folder / "two" / p).is_file()]
