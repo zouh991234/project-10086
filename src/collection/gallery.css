@@ -639,10 +639,51 @@
   }
 }
 @media (min-width: 471px) and (orientation: landscape) and (max-height: 510px) {
+  /* 横屏把关卡和操作放在各自栏底，切换奖章时只让长说明滚动。 */
+  .prize-batch ~ .medal-detail {
+    position: relative;
+    grid-template-rows: minmax(0, 1fr) 46px;
+    row-gap: 8px;
+    padding-block: 6px 12px;
+    overflow: visible;
+  }
   .prize-batch ~ .medal-detail .medal-portrait {
-    position: sticky;
-    top: 0;
-    align-self: start;
-    font-size: clamp(92px, 35dvh, 156px);
+    container-type: size;
+    align-self: stretch;
+    padding: 0 0 13px;
+  }
+  .prize-batch ~ .medal-detail .medal-badge {
+    font-size: min(100cqh, 94cqw);
+  }
+  .prize-batch ~ .medal-detail .medal-inscription {
+    align-self: stretch;
+    align-content: safe center;
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+  .prize-batch ~ .medal-detail :is(.medal-stage, .medal-stage-name, .medal-actions) {
+    position: absolute;
+    grid-area: 2 / 1 / 3 / 2;
+    inset: 0;
+    justify-content: center;
+    margin: 0;
+  }
+  .prize-batch ~ .medal-detail .medal-actions {
+    grid-column: 2 / 3;
+    justify-content: start;
+    gap: 8px;
+    flex-wrap: nowrap;
+  }
+  .prize-batch ~ .medal-detail .medal-actions button {
+    padding-inline: clamp(0.45em, 3vw - 10px, 0.9em);
+    font-size: clamp(14px, 2.2vw, 16px);
+  }
+  @media (max-width: 700px) {
+    .prize-batch ~ .medal-detail .medal-stage {
+      font-size: 0;
+    }
+    .prize-batch ~ .medal-detail .medal-stage select {
+      font-size: 14px;
+    }
   }
 }
