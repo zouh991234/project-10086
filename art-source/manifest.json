@@ -180,5 +180,329 @@
       "ranks"
     ],
     "prompt": "Use case: stylized-concept. Create a production hand-drawn SIDE-SCROLLER WALK CYCLE SPRITE ATLAS of exactly 4 rows × 4 columns, 16 distinct separated transparent cutout sprites on transparent RGBA alpha. Square overall. Use our original supplied references to keep EACH monster's exact design. Reference 1 middle row are our three small monsters. Reference 2 at lower left is the boss. All 16 looking and traveling RIGHT, 3/4 side view, graphic readable chunky videogame art. No text, no frame, no borders, no grid lines, no floor, no shadows, no streaks or special effects, no accessories other than their existing designs. All sprites stable size, proportions, camera and ground level within each invisible square cell. Clear gutters and outer margins of 12% of cell width. Every single cell contains one FULL sprite including its feet. Exactly centered at x 12.5%, 37.5%, 62.5%, 87.5% of canvas.\nRow 1: four animation frames of the reference 1 purple furry little horned round puffball with cream eyes and white fangs. Bounce cycle with short legs going from crouch, pushing off, both feet forward in air, landing feet apart. Alternate foot and tuft poses, keep two horns in every frame.\nRow 2: four different frames of coral red flying fox with huge pink wing ears, cream tip tail and cream muzzle. Running gallop with ears flapping, forward paws stretching then curling under, then back paws stretching. \nRow 3: four frames of the grey angular stone shell armored beetle turtle with golden horns and dark teal stubby legs, heavy walking cycle alternating legs and gently bobbing head.\nRow 4: four frames of the lower left boss of reference 2, the fluffy deep violet huge crowned BOAR, gold and red crown, ivory tusks, pink pig nose and short hooved feet, charging run cycle, different foot placements and rising and falling mane. Thick brown-black outlines and velvety cel highlights like reference, clear distinctive silhouette. Retain exact characters; don't let any two cells touch. Plain transparent area between cells. No extra sprites."
+  },
+  {
+    "id": "mill",
+    "purpose": "风车麦丘地形",
+    "source": "mill.png",
+    "original": [
+      1672,
+      941
+    ],
+    "release": [
+      1672,
+      941
+    ],
+    "alpha": false,
+    "quality": 88,
+    "compression": 5,
+    "version": "0.3.0",
+    "origin": "内置 image_gen 原创生成",
+    "status": "项目私有使用，发行前复核",
+    "references": [
+      "meadow"
+    ],
+    "prompt": "Use case: stylized-concept. Create ONE finished high-budget playable background plate, horizontal 16:9, wide and full bleed. Our original reference is from the same game. Match its beautifully hand-painted, plump stylized foliage and thick dimensional colored edge lines, lush saturation, polished cel shading, soft blue-green contact shadows and soft sunlight. Camera strictly overhead orthographic at about 75 degrees down. New environment and COMPLÉTELY DIFFERENT path layout from the reference. Theme: a different location on the same enchanted island, a golden late-summer windmill orchard with chestnut fences, ripe wheat sheaves, daisy clusters, ruby apples, yellow-green prairie grasses, antique wooden windmill with red pointed roof in the far upper right corner, a tinkling stream in far lower left corner. Sunny and warm.. Most important subject is the continuous, simple readable 8% image-height wide golden honey-sand walking road with rounded bends and tiny inset soft pebbles. EXACT route: ONE unbranched road begins at a rustic wooden gate on the LEFT edge at 65% height. It travels dead straight to the RIGHT for half of the entire board width, makes one broad rounded U turn UP to y=28%, returns to the LEFT until x=22%, curls UP and RIGHT? Instead keep it simple: an open Z shape road in ONE stroke starting LEFT at y=28%, horizontally RIGHT to x=74% y=28%, diagonally back DOWN LEFT to x=26% y=69%, then horizontally RIGHT to the RIGHT EDGE at y=69%. EXACTLY the shape of a giant capital letter Z with softly rounded corners. Follow this final giant Z shape only.. One Z-shaped road, TWO hairpin turns with rounded ends. This is important, no loops. The central 78% of the image is mostly clean smooth quiet grassy meadow, very subtle picturesque texture, open lawn between and around all road segments to accommodate game pieces. Path must be entirely visible, clear, wide, smooth, uncluttered, touching the edges at its ends. Beautiful detailed features, soft shade, tiny luminous wildflowers, mushrooms and storybook props frame the four outer corners and thin outer edges. Keep top 14% and bottom 19% decorative-only without important path since covered by UI. No badging, characters, text, towers, roads other than requested, circles, logos, grids, panels, arrows, symbols, structures in the open central lawn, UI, watermarks or sky. Crisp vivid friendly casual game illustration with elegant composition. Do not duplicate the input map. No buildings obstructing the path."
+  },
+  {
+    "id": "brook",
+    "purpose": "莓溪双桥地形",
+    "source": "brook.png",
+    "original": [
+      1672,
+      941
+    ],
+    "release": [
+      1672,
+      941
+    ],
+    "alpha": false,
+    "quality": 88,
+    "compression": 5,
+    "version": "0.3.0",
+    "origin": "内置 image_gen 原创生成",
+    "status": "项目私有使用，发行前复核",
+    "references": [
+      "meadow"
+    ],
+    "prompt": "Use case: stylized-concept. Create ONE finished high-budget playable background plate, horizontal 16:9, wide and full bleed. Our original reference is from the same game. Match its beautifully hand-painted, plump stylized foliage and thick dimensional colored edge lines, lush saturation, polished cel shading, soft blue-green contact shadows and soft sunlight. Camera strictly overhead orthographic at about 75 degrees down. New environment and COMPLÉTELY DIFFERENT path layout from the reference. Theme: the leafy forest around a bright turquoise spring flowing along the left edge, red water lilies, one log bridge, wild strawberries, little white dogwood blossoms, hollow logs with fireflies, mossy boulders and large lacy fern canopies growing along the outside edges. Gentle misty light filtering through the tree tops. Fresh vivid mint-green lawn, deeper emerald than the input.. Most important subject is the continuous, simple readable 8% image-height wide golden honey-sand walking road with rounded bends and tiny inset soft pebbles. EXACT route: Two entrances on the left and exactly ONE exit on the right. Make a sideways Y shaped continuous network of THREE path arms: the first entrance on a small wooden bridge at LEFT EDGE y=26%, going RIGHT across the lawn to x=32% then bending down-right to join the middle at (x=49%,y=48%). The second entrance from LEFT EDGE y=70% runs right across a second log bridge to x=32%, arcs up and right to meet the first path there at (49%,48%). After meeting they join into a single path heading RIGHT, bending UP as a rounded arch to (x=69% y=27%), then turning down into a beautiful broad curve to reach the right edge at y=60%.. EXACTLY TWO entrances on left side and ONE exit on right side. No loops. Two small wooden bridges across the river on far left. The bend on the right has a lovely open area of grass inside. The central 78% of the image is mostly clean smooth quiet grassy meadow, very subtle picturesque texture, open lawn between and around all road segments to accommodate game pieces. Path must be entirely visible, clear, wide, smooth, uncluttered, touching the edges at its ends. Beautiful detailed features, soft shade, tiny luminous wildflowers, mushrooms and storybook props frame the four outer corners and thin outer edges. Keep top 14% and bottom 19% decorative-only without important path since covered by UI. No badging, characters, text, towers, roads other than requested, circles, logos, grids, panels, arrows, symbols, structures in the open central lawn, UI, watermarks or sky. Crisp vivid friendly casual game illustration with elegant composition. Do not duplicate the input map. No buildings obstructing the path."
+  },
+  {
+    "id": "hive",
+    "purpose": "蜂蜜回廊地形",
+    "source": "hive.png",
+    "original": [
+      1672,
+      941
+    ],
+    "release": [
+      1672,
+      941
+    ],
+    "alpha": false,
+    "quality": 88,
+    "compression": 5,
+    "version": "0.3.0",
+    "origin": "内置 image_gen 原创生成",
+    "status": "项目私有使用，发行前复核",
+    "references": [
+      "meadow"
+    ],
+    "prompt": "Use case: stylized-concept. Create ONE finished high-budget playable background plate, horizontal 16:9, wide and full bleed. Our original reference is from the same game. Match its beautifully hand-painted, plump stylized foliage and thick dimensional colored edge lines, lush saturation, polished cel shading, soft blue-green contact shadows and soft sunlight. Camera strictly overhead orthographic at about 75 degrees down. New environment and COMPLÉTELY DIFFERENT path layout from the reference. Theme: Honeycomb cafe in the wildflowers forest. Cozy round straw beehive cottages, hanging braces, hives tucked in tree bases and amber-colored shelves, rich honey drip details at the far corners, softly waving lavender patches, marigolds, pink lupines, bee boxes only at very outside. Middle ground is fresh and pear green, scattered flowers in distant border. Late afternoon honey sunlight.. Most important subject is the continuous, simple readable 8% image-height wide golden honey-sand walking road with rounded bends and tiny inset soft pebbles. EXACT route: Unbranched single road laid out exactly like a broad angular looping CURL / squared spiral. Start from a large honey tree door at (x=6%,y=38%). Go DOWN along x=12% to y=72%, round the corner then RIGHT along y=72% to x=86%, then bend UP to y=28%, then LEFT straight at y=28% until x=34%, then curl DOWN and finally RIGHT ending near x=62%,y=49% INSIDE the map like the center of a rectangular spiral.. The END of the path is a simple empty rounded sand cul-de-sac in the middle of the map, no object in it. There are NO additional branches or paths, no islands. The cozy honey country of beekeepers. The central 78% of the image is mostly clean smooth quiet grassy meadow, very subtle picturesque texture, open lawn between and around all road segments to accommodate game pieces. Path must be entirely visible, clear, wide, smooth, uncluttered, touching the edges at its ends. Beautiful detailed features, soft shade, tiny luminous wildflowers, mushrooms and storybook props frame the four outer corners and thin outer edges. Keep top 14% and bottom 19% decorative-only without important path since covered by UI. No badging, characters, text, towers, roads other than requested, circles, logos, grids, panels, arrows, symbols, structures in the open central lawn, UI, watermarks or sky. Crisp vivid friendly casual game illustration with elegant composition. Do not duplicate the input map. No buildings obstructing the path."
+  },
+  {
+    "id": "falls",
+    "purpose": "丹枫瀑布地形",
+    "source": "falls.png",
+    "original": [
+      1672,
+      941
+    ],
+    "release": [
+      1672,
+      941
+    ],
+    "alpha": false,
+    "quality": 88,
+    "compression": 5,
+    "version": "0.3.0",
+    "origin": "内置 image_gen 原创生成",
+    "status": "项目私有使用，发行前复核",
+    "references": [
+      "meadow"
+    ],
+    "prompt": "Use case: stylized-concept. Create ONE finished high-budget playable background plate, horizontal 16:9, wide and full bleed. Our original reference is from the same game. Match its beautifully hand-painted, plump stylized foliage and thick dimensional colored edge lines, lush saturation, polished cel shading, soft blue-green contact shadows and soft sunlight. Camera strictly overhead orthographic at about 75 degrees down. New environment and COMPLÉTELY DIFFERENT path layout from the reference. Theme: the final stop in the sunny forest before the moon woods: a magnificent autumn red maple grove and jewel-blue stream at the far right edge, copper maple leaves and big glowing golden lanterns, stacks of pumpkins, a giant hollow ancient arch at the right edge. Pumpkin orange, rich scarlet, distant turquoise and honey gold accents framing soft spring green lawn.. Most important subject is the continuous, simple readable 8% image-height wide golden honey-sand walking road with rounded bends and tiny inset soft pebbles. EXACT route: A single uninterrupted W shaped route. It ENTERS at a deep tunnel in the far RIGHT boundary at y=30%, travels to the left, drops down into a large rounded dip around x=74%,y=69%, then goes up in a tall rounded arc at x=50%,y=24%, then goes down into a second rounded dip at x=28%,y=68%, and then exits left at x=0%,y=33%. ONE path, just a wide flowing W shape with a single central arch, no loops.. Make this path very clear and wide, extremely readable, no side roads. Soft dramatic autumn sun, delicious warm hues and immaculate clean shadow detail. The central 78% of the image is mostly clean smooth quiet grassy meadow, very subtle picturesque texture, open lawn between and around all road segments to accommodate game pieces. Path must be entirely visible, clear, wide, smooth, uncluttered, touching the edges at its ends. Beautiful detailed features, soft shade, tiny luminous wildflowers, mushrooms and storybook props frame the four outer corners and thin outer edges. Keep top 14% and bottom 19% decorative-only without important path since covered by UI. No badging, characters, text, towers, roads other than requested, circles, logos, grids, panels, arrows, symbols, structures in the open central lawn, UI, watermarks or sky. Crisp vivid friendly casual game illustration with elegant composition. Do not duplicate the input map. No buildings obstructing the path."
+  },
+  {
+    "id": "nocturne",
+    "purpose": "蓝伞夜径地形",
+    "source": "nocturne.png",
+    "original": [
+      1672,
+      941
+    ],
+    "release": [
+      1672,
+      941
+    ],
+    "alpha": false,
+    "quality": 88,
+    "compression": 5,
+    "version": "0.3.0",
+    "origin": "内置 image_gen 原创生成",
+    "status": "项目私有使用，发行前复核",
+    "references": [
+      "meadow"
+    ],
+    "prompt": "Use case: stylized-concept. ONE widescreen full bleed landscape 16:9 original background image, a unique premium 2D illustrated tower defense forest map. Reference is our daylight map, retain its polished thick tapered colored contours and three dimensional hand-painted cel shading. NEW BIOME and NEW LAYOUT. The enchanted MOONLIGHT MUSHROOM WOOD: atmospheric midnight aquamarine teal grass under blue moonlight. Navy and blueberry colored tree clusters at outermost corners, a few very LARGE plump glowing turquoise, brilliant purple, peach and cyan bioluminescent mushroom parasols. Delicate cream firefly lanterns nestled on branches, magic mist and tiny glow motes. A shallow sparkling moonlit turquoise pond with floating luminous lily pads and a tiny yawning salamander only in the lower left corner. Contrast warm and cool, fresh, rich, readable at night, never black or muddy. All detail concentrated in outside 12% of frame. Center 78% of the picture clean and even, tranquil smooth luminous grassy space around the road to place dozens of game pieces. No covering parts of the road.\nThe focal point is a slightly luminous wide cream pale sand path with tiny polished lavender embedded stones, warm lilac clay borders, about 9% of total image height wide and entirely clear. The route is a single unbranched path shaped like a large generous S turned SIDEWAYS with exactly THREE long straight parallel lane sections, each of them 70 percent of image width. Starts from hollow mushroom arch at far LEFT y=25%, goes RIGHT all the way to x=82%, turns DOWN and back LEFT at y=47%, bends back down at x=19% to y=70%, then crosses to far RIGHT edge. Two broad well-rounded hairpin turns. Exactly ONE path, no crossovers, no branches or circles. Top-down 75 degree view like the reference. No towers, holes, characters, objects in the road, no signs or UI, no text, no tiles, no overlays. Edges keep light-dark contrast. Top 13% and bottom 17% reserved for decorations only. Timeless mysterious enchanted woodland mood."
+  },
+  {
+    "id": "grotto",
+    "purpose": "晶芽石窟地形",
+    "source": "grotto.png",
+    "original": [
+      1672,
+      941
+    ],
+    "release": [
+      1672,
+      941
+    ],
+    "alpha": false,
+    "quality": 88,
+    "compression": 5,
+    "version": "0.3.0",
+    "origin": "内置 image_gen 原创生成",
+    "status": "项目私有使用，发行前复核",
+    "references": [
+      "nocturne"
+    ],
+    "prompt": "Use case: stylized-concept. Create ONE finished high-budget playable background plate, horizontal 16:9, wide and full bleed. Our original reference is from the same game. Match its beautifully hand-painted, plump stylized foliage and thick dimensional colored edge lines, lush saturation, polished cel shading, soft blue-green contact shadows and soft sunlight. Camera strictly overhead orthographic at about 75 degrees down. New environment and COMPLÉTELY DIFFERENT path layout from the reference. Theme: moonlit nocturnal mushroom caves with glistening AMETHYST and icy blue crystal clusters and a few lantern moths resting at the far edges. Preserve the mood of a moonlit magical night with dark blue and cobalt trees, mint mushroom caps, velvet blue-green central moss, mint leaves, soft light. The path glows ivory at night.. Most important subject is the continuous, simple readable 8% image-height wide golden honey-sand walking road with rounded bends and tiny inset soft pebbles. EXACT route: A single very readable uninterrupted wavy royal-road layout in shape of a capital M. It starts at an open crystal tunnel in the far LEFT at y=63% and curves UP to the first rounded summit at x=25%,y=26%, curves DOWN to a central low bend at x=49%,y=70%, then UP to the second rounded summit at x=73%,y=26%, then curves down ending on the RIGHT edge at y=63%. Two tall rounded humps, flanking one deep low curve.. Absolutely NO crossovers or forks. No clouds or daylight sky. Strong nocturnal bioluminescent glow on crystal clusters. Quiet moss around the bends for building. The central 78% of the image is mostly clean smooth quiet grassy meadow, very subtle picturesque texture, open lawn between and around all road segments to accommodate game pieces. Path must be entirely visible, clear, wide, smooth, uncluttered, touching the edges at its ends. Beautiful detailed features, soft shade, tiny luminous wildflowers, mushrooms and storybook props frame the four outer corners and thin outer edges. Keep top 14% and bottom 19% decorative-only without important path since covered by UI. No badging, characters, text, towers, roads other than requested, circles, logos, grids, panels, arrows, symbols, structures in the open central lawn, UI, watermarks or sky. Crisp vivid friendly casual game illustration with elegant composition. Do not duplicate the input map. No buildings obstructing the path."
+  },
+  {
+    "id": "marsh",
+    "purpose": "月莲环池地形",
+    "source": "marsh.png",
+    "original": [
+      1672,
+      941
+    ],
+    "release": [
+      1672,
+      941
+    ],
+    "alpha": false,
+    "quality": 88,
+    "compression": 5,
+    "version": "0.3.0",
+    "origin": "内置 image_gen 原创生成",
+    "status": "项目私有使用，发行前复核",
+    "references": [
+      "nocturne"
+    ],
+    "prompt": "Use case: stylized-concept. Create ONE finished high-budget playable background plate, horizontal 16:9, wide and full bleed. Our original reference is from the same game. Match its beautifully hand-painted, plump stylized foliage and thick dimensional colored edge lines, lush saturation, polished cel shading, soft blue-green contact shadows and soft sunlight. Camera strictly overhead orthographic at about 75 degrees down. New environment and COMPLÉTELY DIFFERENT path layout from the reference. Theme: a bioluminescent moonlit lotus marsh garden, aquamarine and sapphire pool glints along the borders, pink lotus blossoms, pale lily pads, warm floating paper lanterns, dewdrops on large cool teal leaves, one small red arched wooden bridge near the right edge, muted soft turquoise lawn for gameplay. Indigo nocturnal lighting with azure rim light and a glowing pale moon.. Most important subject is the continuous, simple readable 8% image-height wide golden honey-sand walking road with rounded bends and tiny inset soft pebbles. EXACT route: A single connected network: a thick sand road starts at the far left at y=45%, at x=24% it FORKS into TWO EQUAL width paths, one arcing in a big ROUND arch along the upper third (y=25%), the other mirroring it on the lower third (y=71%). They reunite at x=75%, then the SINGLE road continues right over a short bridge and exits right edge at y=45%. A large oval island in the middle like a ring with entrance left and exit right.. Exactly one horizontal OVAL LOOP with a short connector to left and to right. The interior oval meadow is large empty grass to build towers on, no water there. Keep all important paths away from upper and lower edges. No annotations. The central 78% of the image is mostly clean smooth quiet grassy meadow, very subtle picturesque texture, open lawn between and around all road segments to accommodate game pieces. Path must be entirely visible, clear, wide, smooth, uncluttered, touching the edges at its ends. Beautiful detailed features, soft shade, tiny luminous wildflowers, mushrooms and storybook props frame the four outer corners and thin outer edges. Keep top 14% and bottom 19% decorative-only without important path since covered by UI. No badging, characters, text, towers, roads other than requested, circles, logos, grids, panels, arrows, symbols, structures in the open central lawn, UI, watermarks or sky. Crisp vivid friendly casual game illustration with elegant composition. Do not duplicate the input map. No buildings obstructing the path."
+  },
+  {
+    "id": "ruins",
+    "purpose": "星晷遗迹地形",
+    "source": "ruins.png",
+    "original": [
+      1672,
+      941
+    ],
+    "release": [
+      1672,
+      941
+    ],
+    "alpha": false,
+    "quality": 88,
+    "compression": 5,
+    "version": "0.3.0",
+    "origin": "内置 image_gen 原创生成",
+    "status": "项目私有使用，发行前复核",
+    "references": [
+      "nocturne"
+    ],
+    "prompt": "Use case: stylized-concept. Create ONE finished high-budget playable background plate, horizontal 16:9, wide and full bleed. Our original reference is from the same game. Match its beautifully hand-painted, plump stylized foliage and thick dimensional colored edge lines, lush saturation, polished cel shading, soft blue-green contact shadows and soft sunlight. Camera strictly overhead orthographic at about 75 degrees down. New environment and COMPLÉTELY DIFFERENT path layout from the reference. Theme: midnight ruins of an overgrown stargazer temple in a moonlit wood with ancient carved stone pillars on the outer edges, a mysterious ornate turquoise stone sundial top right, indigo bushes, brass constellations along border, small radiant pale blue flowers, light turquoise runes on mossy rocks at outer edges, mysterious but friendly, no letters. The central ground is soft even cool blue-green moss.. Most important subject is the continuous, simple readable 8% image-height wide golden honey-sand walking road with rounded bends and tiny inset soft pebbles. EXACT route: The road network forms a clear broad X with ONLY ONE short final exit. Two different entrances are on LEFT EDGE, at 26% and 69% heights. Upper-left road and lower-left road cross at the precise center forming an X. The arms on the right bend towards one another in a big D-shaped figure and rejoin into a SINGLE road at x=78% y=48%, which exits RIGHT EDGE at y=48%. Clear crossing at center and one spacious looping D on the right.. The road surface is made of large smooth creamy pale flagstones with lilac warm seams, a few inlaid stars on the path. Do not include bridges across the X. No path heading toward top or bottom. The central 78% of the image is mostly clean smooth quiet grassy meadow, very subtle picturesque texture, open lawn between and around all road segments to accommodate game pieces. Path must be entirely visible, clear, wide, smooth, uncluttered, touching the edges at its ends. Beautiful detailed features, soft shade, tiny luminous wildflowers, mushrooms and storybook props frame the four outer corners and thin outer edges. Keep top 14% and bottom 19% decorative-only without important path since covered by UI. No badging, characters, text, towers, roads other than requested, circles, logos, grids, panels, arrows, symbols, structures in the open central lawn, UI, watermarks or sky. Crisp vivid friendly casual game illustration with elegant composition. Do not duplicate the input map. No buildings obstructing the path."
+  },
+  {
+    "id": "sanctum",
+    "purpose": "星灯古树地形",
+    "source": "sanctum.png",
+    "original": [
+      1672,
+      941
+    ],
+    "release": [
+      1672,
+      941
+    ],
+    "alpha": false,
+    "quality": 88,
+    "compression": 5,
+    "version": "0.3.0",
+    "origin": "内置 image_gen 原创生成",
+    "status": "项目私有使用，发行前复核",
+    "references": [
+      "nocturne"
+    ],
+    "prompt": "Use case: stylized-concept. Create ONE finished high-budget playable background plate, horizontal 16:9, wide and full bleed. Our original reference is from the same game. Match its beautifully hand-painted, plump stylized foliage and thick dimensional colored edge lines, lush saturation, polished cel shading, soft blue-green contact shadows and soft sunlight. Camera strictly overhead orthographic at about 75 degrees down. New environment and COMPLÉTELY DIFFERENT path layout from the reference. Theme: the last guardian grove for the star lamp beneath a legendary TREE OF THE MOON, stunning bioluminescent sapphire forest at night. A pale ivory GOLDEN TREE with glowing windows and a hollow door takes up the FAR RIGHT EDGE, with magical branches framing the right top and bottom. Luminous royal blue and lavender violet mushroom clusters, tiny golden star lanterns, blossom confetti, crystal clear streams in two outer corners. Clean open grassy CENTER, cool turquoise and mint grass. Beautiful contrast, refined dramatic warm and cool lighting, richest environment in the whole game.. Most important subject is the continuous, simple readable 8% image-height wide golden honey-sand walking road with rounded bends and tiny inset soft pebbles. EXACT route: Create a single connected network shaped like THREE curving horizontal lanes joined at one royal gate on the right. THREE entrances on the LEFT edge, one at 25%, one at 48%, one at 70% height. All three winding ivory paths move separately from left to right and converge just once near x=76% y=48% to form a short single road that leads directly into the gigantic tree door at the center of the far right edge.. The tree must stand far right. Three entrances leading to ONE exit, clear broad gaps of grass between winding paths big enough for tower placement, not too parallel, real curves. NO other paths or roads. The central 78% of the image is mostly clean smooth quiet grassy meadow, very subtle picturesque texture, open lawn between and around all road segments to accommodate game pieces. Path must be entirely visible, clear, wide, smooth, uncluttered, touching the edges at its ends. Beautiful detailed features, soft shade, tiny luminous wildflowers, mushrooms and storybook props frame the four outer corners and thin outer edges. Keep top 14% and bottom 19% decorative-only without important path since covered by UI. No badging, characters, text, towers, roads other than requested, circles, logos, grids, panels, arrows, symbols, structures in the open central lawn, UI, watermarks or sky. Crisp vivid friendly casual game illustration with elegant composition. Do not duplicate the input map. No buildings obstructing the path."
+  },
+  {
+    "id": "branches",
+    "purpose": "棘羽矢、电萤枝、蜜蜡炉的三个等级",
+    "source": "branches.png",
+    "original": [
+      1254,
+      1254
+    ],
+    "release": [
+      1254,
+      1254
+    ],
+    "alpha": true,
+    "quality": 91,
+    "compression": 5,
+    "version": "0.3.0",
+    "origin": "内置 image_gen 原创生成",
+    "status": "项目私有使用，发行前复核",
+    "references": [
+      "actors",
+      "ranks"
+    ],
+    "prompt": "Use case: stylized-concept. SPRITE ATLAS on genuinely transparent RGBA background, same clean bold hand-rendered illustration design as reference assets for our original premium mobile tower defense. One square PNG with precisely NINE independent sprites, exact regular 3 by 3 invisible grid, thin clear margins of 12 percent within each cell. No shadows, ground, text, symbols around the art, panels or lines. Each cell fully inside its space, no clipping. Each tower stands on low round cut log with smooth warm bark. Chibi chunky 3/4 front view, functional end aims diagonally up toward RIGHT side of screen, creamy key light from upper left, thick dark cocoa inking, bevels and clean readable silhouettes, like the reference artwork. Important: rows = three entirely different tower species, LEFT to RIGHT = grade ONE then grade TWO then grade THREE of that species with more parts and more ornate trims. No creature faces. \nTop ROW three grades of an aqua teal and red FEATHER CROSSBOW turret with a big rose-red sharpened thorn arrow aimed to the right, clear curved elegant bow silhouette in teal feather shapes: (1) a carved wooden crossbow with a single red tip, (2) twin red tipped crossbows with cyan white feathers, (3) an elaborate greatbow with magenta fletching, three pink quartz razor thorn bolts, gold trim and graceful teal fringes. \nMiddle ROW three grades of an electric firefly lightning tower: (1) a violet curved forked twig holding a yellow lightning shaped gem with bright lemon sparks in the middle, (2) twin purple prongs in brass coils holding a violet luminous orb with a strong yellow zigzag lightning bolt in it, (3) three purple lightning rods with a stunning golden electrical orb, violet flowers and gold brass details. \nBottom ROW three grades of a heated honey tower: (1) a squat copper cauldron with rich yellow honey bubbling and dripping from the rim and a wood honey dipper at an angle, (2) brass beekeeper pot of boiling honey with a flared pipe spout, (3) a busy brass glowing honey steampunk distilling kettle with twin spouts, big honeycomb, little white daisy and molten honey drops. \nEqual masses, instantly recognizable by silhouette, no overload of tiny details, three rows of three visible separate objects, ALL facing RIGHT like the original, transparent gaps."
+  },
+  {
+    "id": "visitors",
+    "purpose": "螺、籽团、蘑菇、露珠医、螯、鼹、蛾王、夜萤",
+    "source": "visitors.png",
+    "original": [
+      1254,
+      1254
+    ],
+    "release": [
+      1254,
+      1254
+    ],
+    "alpha": true,
+    "quality": 91,
+    "compression": 5,
+    "version": "0.3.0",
+    "origin": "内置 image_gen 原创生成",
+    "status": "项目私有使用，发行前复核",
+    "references": [
+      "actors"
+    ],
+    "prompt": "Use case: stylized-concept. One original, polished, square, transparent PNG game sprite atlas, EXACTLY 9 new distinct enemy characters for our forest tower-defense game. Closely match the attached original illustration style reference: colorful chibi forest monster silhouettes, dots or big expressive cartoon eyes, plump volumes, warm very dark espresso outlines, cel-shaded candy highlights, three quarter front view, facing toward the RIGHT. ALL subjects NOT on pedestals. Each cell is isolated, truly transparent, NO cast shadows or particles outside. 3 rows × 3 columns, perfectly regular grid of equally sized square cells, each subject WHOLE inside 80% of cell with large fully transparent gutters. Single character per cell, visible at small scale. \nTop row left to right: a grumpy mustard-yellow SNAIL in a thick round spiral brass riveted metal shell with a slit like a medieval armored helmet, cute angry eyes and stubby antennas. One small round charcoal grey sunflower seed monster with a tan vertical stripe and an orange sprout top, tiny scurrying feet. A cute TWO-CAPPED crimson toadstool mushroom imp with two fused pinkish-red mushroom heads of different heights and white spots on a cream body with tiny running brown feet. \nMiddle row left to right: An adorable pale aqua leafy healer spirit with a round translucent water drop knapsack, white flower, and tiny mint green plus-shaped badge. A bright PUMPKIN ORANGE crab with claws, wearing a transparent pale sky-blue soap bubble dome over its body for shield. A dark umber MOLE critter wearing round brass goggles on forehead, bright cream pointy shovel claws and tiny pink nose, digging its way to the right.\nBottom row: the single-capped tiny red baby version of the mushroom imp (only one red mushroom cap with spots), a magnificent nocturnal boss moth with an unfurled deep indigo wing cape with crescent moon patterns in yellow and earrings, a fluffy ivory collar, tiny wicked eyes and an elegant golden crown, and at last a separate free flying soft warm yellow firefly with two glowing wings shaped like mint green leaves. Accurate aligned clean cutout icons, imaginative personalities, no lettering or labels, no additional characters or props, no vignette or gradient background, no dividing lines, genuine transparent alpha channel."
+  },
+  {
+    "id": "relays",
+    "purpose": "风车苔、逐光盏的三个等级、月晶、夜木台、星爆",
+    "source": "relays.png",
+    "original": [
+      1254,
+      1254
+    ],
+    "release": [
+      1254,
+      1254
+    ],
+    "alpha": true,
+    "quality": 91,
+    "compression": 5,
+    "version": "0.3.0",
+    "origin": "内置 image_gen 原创生成",
+    "status": "项目私有使用，发行前复核",
+    "references": [
+      "branches",
+      "actors"
+    ],
+    "prompt": "Use case: stylized-concept. Single transparent square 3 by 3 sprite atlas for a forest tower defense game. 9 fully separate isolated icons centered on exact grid with generous transparent margins and gutters. Each silhouette fully inside 78% of one square. No shadow on ground, no text, no numbers, no frames, no lines. All objects face a little towards the right with clean cel volume, lovely bright thick dark cocoa-colored ink outlines, same professional mobile illustration style as the supplied ORIGINAL tower assets. Please generate this new set.\nFirst row same type across three upgrades: Mossy pinwheel support towers on little tree stump bases. (1) simple cute pot with vivid green leaves and a three bladed YELLOW and cream cloth garden pinwheel with a tiny turquoise center bead mounted upright, (2) a taller leaf green rounded miniature windmill with FOUR golden blades and brass metallic band, (3) a very deluxe fancy mint green windmill with broad golden six-blade rotor, teal gem, leaf flags and fine swirls above brown cut log. Must be immediately clear as windmill, not flower. \nSecond row three upgrades of same magical LIGHTHOUSE tower with intense amber light. (1) orange acorn glass lantern full of yellow light dangling from a shepherd's crook on a tree stump, little mint leaves. (2) carved wooden mini beacon tower with a large glowing faceted pink-gold lens and golden mirrors like petals refracting star light, two leaf decorations. (3) magnificent mini golden observatory tower with three brilliant pink glass prisms, a hovering radiant five-point gold star lamp, brass astrolabe on a beautifully sculpted stump.\nThird row, three isolated additional art assets: (1) a blue-violet bioluminescent glowing star crystal inside a broken tree trunk with beautiful tiny mushrooms in midnight blues like a night version of the glowing tree stump crystal in the second reference. (2) a vacant low round build platform of pale blue-cut wood with navy gnarly bark, tiny glowing fungi and turquoise leaves, blank flat top (no tower, no plus sign). (3) a puff of glowing sparkles from a golden cartoon starburst hit, tiny yellow stars and small white puffs of cloud. Avoid all other accessories. Empty negative space between each, authentic transparent alpha background."
+  },
+  {
+    "id": "springs",
+    "purpose": "铆钉螺、灰籽团、双生菇和绒芽菇四帧移动",
+    "source": "springs.png",
+    "original": [
+      1254,
+      1254
+    ],
+    "release": [
+      1254,
+      1254
+    ],
+    "alpha": true,
+    "quality": 90,
+    "compression": 5,
+    "version": "0.3.0",
+    "origin": "内置 image_gen 原创生成",
+    "status": "项目私有使用，发行前复核",
+    "references": [
+      "visitors"
+    ],
+    "prompt": "Use case: stylized-concept. Draw a square 4 columns by 4 rows game ANIMATION SPRITE SHEET. Exactly sixteen equally sized cutout creatures positioned in the center of sixteen invisible square cells, four columns at x 12.5%,37.5%,62.5%,87.5%. y 12.5%,37.5%,62.5%,87.5%. Each row is a cycle of FOUR DIFFERENT poses of one of our original creatures in the attached reference. All look and move RIGHT. Reproduce their exact original colors, proportions and shapes in crisp colorful cel shaded glossy illustrated fantasy chibi style, thick very dark brown fine outline with golden rim light. A transparent PNG sheet with actual transparent alpha, not mockup. No text, frames, grid lines, borders, shadows, backgrounds, pathways, action lines, magic effects, human, pedestal or other creatures. Reserve 8% empty margin on ALL FOUR sides of each invisible cell, silhouette FULLY inside its cell, NO touching. Stable body size with same baseline within each row. Readable at 44px. TOP ROW: Four unique walk cycle poses of the golden brass rivetted brown shell snail (reference top left) facing right. Show muscular contractions of the bright translucent amber foot and antennae swaying, eyes becoming more focused, shell bobbing. SECOND ROW: Run cycle of the striped charcoal and creamy round acorn runner with two orange leaves and brown shoes (reference top center). Hopping then running then leaping then landing with different foot placements and leaves swing. THIRD ROW: Four run poses of the red white-spotted cap cheerful mushroom pair (reference top right). Keep them TOGETHER, one large and one small as a single cutout in every frame. Their boots alternate positions. BOTTOM ROW: Four poses of only ONE tiny red white-spotted mushroom (reference bottom left). Springy leg poses running, feet alternately spread and tucked. Important four completely separated sprites in each row."
+  },
+  {
+    "id": "wings",
+    "purpose": "露珠医、无盾玻璃螯、掘根鼹和月冠蛾王四帧移动",
+    "source": "wings.png",
+    "original": [
+      1254,
+      1254
+    ],
+    "release": [
+      1254,
+      1254
+    ],
+    "alpha": true,
+    "quality": 90,
+    "compression": 5,
+    "version": "0.3.0",
+    "origin": "内置 image_gen 原创生成",
+    "status": "项目私有使用，发行前复核",
+    "references": [
+      "visitors"
+    ],
+    "prompt": "undefinedFirst row: Reference middle LEFT forest nurse, the pale mint round little leaf fairy with big green hat and white blossom carrying blue dewdrop watering pouch and a tiny cross on a green badge. Four poses leaping forwards, alternate raised and extended feet and fluttering leaf cape. Row two: Reference middle CENTER bright orange crab with large cute claws and black determined eyes. Four running poses of the orange crab WITHOUT its blue shield. IMPORTANT omit the shield bubble entirely; just its orange round shell, claws moving up-down and bare scuttling orange legs. Row three: Reference middle RIGHT brown mole wearing brass goggles, four running and digging frames, long ivory claw on front paw. Alternate left and right forward paw cycle and arched lower and higher positions. Bottom row: Four poses of the royal purple moth boss with shiny gold diamond tiara and fluffy white collar, reference bottom CENTER. Each frame has TWO navy violet wings with unmistakable golden crescent moon motif, gold trim, moving in an obvious flap cycle: wings spread upwards, spread outwards, spread low swooping down, then partially folded upward. Boss body always faces slightly right. Ensure all sixteen figures equally distributed in square cells."
   }
 ]

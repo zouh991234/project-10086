@@ -1,0 +1,160 @@
+{
+  "id": "mill",
+  "name": "风车麦丘",
+  "theme": "晨光森林",
+  "map": "mill",
+  "objective": "用棘羽矢守长坡，第五波起兼顾下方木门",
+  "difficulty": 2,
+  "gold": 210,
+  "hearts": 10,
+  "hpScale": 1,
+  "breakTicks": 150,
+  "paths": [
+    [
+      { "x": 106, "y": 266 },
+      { "x": 452, "y": 266 },
+      { "x": 872, "y": 266 },
+      { "x": 1168, "y": 266 },
+      { "x": 1187, "y": 268 },
+      { "x": 1203, "y": 274 },
+      { "x": 1212, "y": 283 },
+      { "x": 1216, "y": 295 },
+      { "x": 1215, "y": 305 },
+      { "x": 1207, "y": 317 },
+      { "x": 1193, "y": 326 },
+      { "x": 1173, "y": 339 },
+      { "x": 1050, "y": 381 },
+      { "x": 900, "y": 432 },
+      { "x": 750, "y": 483 },
+      { "x": 600, "y": 534 },
+      { "x": 494, "y": 571 },
+      { "x": 472, "y": 579 },
+      { "x": 455, "y": 590 },
+      { "x": 447, "y": 602 },
+      { "x": 446, "y": 612 },
+      { "x": 453, "y": 624 },
+      { "x": 469, "y": 633 },
+      { "x": 495, "y": 638 },
+      { "x": 960, "y": 638 },
+      { "x": 1544, "y": 638 }
+    ],
+    [
+      { "x": 177, "y": 638 },
+      { "x": 335, "y": 638 },
+      { "x": 495, "y": 638 },
+      { "x": 960, "y": 638 },
+      { "x": 1544, "y": 638 }
+    ]
+  ],
+  "sites": [
+    { "x": 210, "y": 405 },
+    { "x": 314, "y": 521 },
+    { "x": 581, "y": 393 },
+    { "x": 1320, "y": 267 },
+    { "x": 1097, "y": 514 },
+    { "x": 1436, "y": 455 },
+    {
+      "x": 416,
+      "y": 398,
+      "crystal": {
+        "hp": 160,
+        "gold": 45
+      }
+    },
+    {
+      "x": 776,
+      "y": 368,
+      "crystal": {
+        "hp": 160,
+        "gold": 50
+      }
+    },
+    {
+      "x": 918,
+      "y": 531,
+      "crystal": {
+        "hp": 210,
+        "gold": 60
+      }
+    },
+    {
+      "x": 1270,
+      "y": 467,
+      "crystal": {
+        "hp": 146,
+        "gold": 42
+      }
+    }
+  ],
+  "available": [
+    "quill",
+    "pod",
+    "bell"
+  ],
+  "waves": [
+    {
+      "title": "麦田来客",
+      "groups": [
+        { "kind": "puff", "count": 6, "at": 0, "gap": 41, "path": 0 }
+      ]
+    },
+    {
+      "title": "灰籽团排成串",
+      "groups": [
+        { "kind": "seed", "count": 8, "at": 0, "gap": 6, "path": 0 },
+        { "kind": "puff", "count": 4, "at": 110, "gap": 28, "path": 0 }
+      ]
+    },
+    {
+      "title": "狐狸追上麦坡",
+      "groups": [
+        { "kind": "puff", "count": 7, "at": 0, "gap": 21, "path": 0 },
+        { "kind": "fox", "count": 5, "at": 107, "gap": 19, "path": 0 }
+      ]
+    },
+    {
+      "title": "硬壳打头阵",
+      "groups": [
+        { "kind": "turtle", "count": 3, "at": 0, "gap": 85, "path": 0 },
+        { "kind": "seed", "count": 7, "at": 45, "gap": 6, "path": 0 },
+        { "kind": "seed", "count": 7, "at": 171, "gap": 6, "path": 0 }
+      ]
+    },
+    {
+      "title": "下方木门开了",
+      "groups": [
+        { "kind": "turtle", "count": 2, "at": 0, "gap": 85, "path": 0 },
+        { "kind": "puff", "count": 6, "at": 60, "gap": 22, "path": 0 },
+        { "kind": "seed", "count": 8, "at": 221, "gap": 6, "path": 1 }
+      ]
+    },
+    {
+      "title": "木门后的快脚客",
+      "groups": [
+        { "kind": "turtle", "count": 4, "at": 0, "gap": 58, "path": 0 },
+        { "kind": "puff", "count": 6, "at": 51, "gap": 18, "path": 0 },
+        { "kind": "fox", "count": 5, "at": 174, "gap": 18, "path": 1 },
+        { "kind": "fox", "count": 4, "at": 292, "gap": 20, "path": 1 }
+      ]
+    },
+    {
+      "title": "两队在坡底相遇",
+      "groups": [
+        { "kind": "turtle", "count": 5, "at": 0, "gap": 34, "path": 0 },
+        { "kind": "seed", "count": 12, "at": 94, "gap": 6, "path": 0 },
+        { "kind": "turtle", "count": 3, "at": 183, "gap": 34, "path": 1 },
+        { "kind": "seed", "count": 7, "at": 294, "gap": 6, "path": 1 }
+      ]
+    },
+    {
+      "title": "最后一阵麦浪",
+      "groups": [
+        { "kind": "turtle", "count": 6, "at": 0, "gap": 32, "path": 0 },
+        { "kind": "fox", "count": 8, "at": 72, "gap": 16, "path": 0 },
+        { "kind": "seed", "count": 14, "at": 163, "gap": 5, "path": 0 },
+        { "kind": "turtle", "count": 4, "at": 201, "gap": 34, "path": 1 },
+        { "kind": "fox", "count": 6, "at": 295, "gap": 15, "path": 1 }
+      ]
+    }
+  ]
+}

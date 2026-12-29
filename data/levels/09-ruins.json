@@ -1,0 +1,202 @@
+{
+  "id": "ruins",
+  "name": "星晷遗迹",
+  "theme": "月露菌林",
+  "map": "ruins",
+  "objective": "在星砖上减速，留萤火拦住半血冲刺的暮冠兽",
+  "difficulty": 9,
+  "gold": 300,
+  "hearts": 10,
+  "hpScale": 1,
+  "breakTicks": 150,
+  "paths": [
+    [
+      { "x": 63, "y": 272 },
+      { "x": 176, "y": 272 },
+      { "x": 229, "y": 274 },
+      { "x": 271, "y": 279 },
+      { "x": 310, "y": 287 },
+      { "x": 345, "y": 299 },
+      { "x": 383, "y": 318 },
+      { "x": 431, "y": 346 },
+      { "x": 486, "y": 382 },
+      { "x": 544, "y": 417 },
+      { "x": 605, "y": 450 },
+      { "x": 663, "y": 483 },
+      { "x": 723, "y": 522 },
+      { "x": 775, "y": 563 },
+      { "x": 836, "y": 612 },
+      { "x": 884, "y": 643 },
+      { "x": 924, "y": 662 },
+      { "x": 970, "y": 675 },
+      { "x": 1013, "y": 683 },
+      { "x": 1051, "y": 685 },
+      { "x": 1098, "y": 678 },
+      { "x": 1138, "y": 667 },
+      { "x": 1172, "y": 650 },
+      { "x": 1203, "y": 626 },
+      { "x": 1231, "y": 596 },
+      { "x": 1253, "y": 564 },
+      { "x": 1269, "y": 527 },
+      { "x": 1279, "y": 492 },
+      { "x": 1287, "y": 461 },
+      { "x": 1302, "y": 444 },
+      { "x": 1348, "y": 445 },
+      { "x": 1548, "y": 445 }
+    ],
+    [
+      { "x": 63, "y": 628 },
+      { "x": 175, "y": 627 },
+      { "x": 218, "y": 625 },
+      { "x": 260, "y": 620 },
+      { "x": 300, "y": 610 },
+      { "x": 344, "y": 594 },
+      { "x": 383, "y": 576 },
+      { "x": 439, "y": 542 },
+      { "x": 497, "y": 507 },
+      { "x": 548, "y": 478 },
+      { "x": 605, "y": 450 },
+      { "x": 659, "y": 419 },
+      { "x": 711, "y": 388 },
+      { "x": 759, "y": 352 },
+      { "x": 812, "y": 308 },
+      { "x": 861, "y": 269 },
+      { "x": 900, "y": 245 },
+      { "x": 937, "y": 227 },
+      { "x": 975, "y": 216 },
+      { "x": 1018, "y": 209 },
+      { "x": 1051, "y": 208 },
+      { "x": 1094, "y": 212 },
+      { "x": 1138, "y": 224 },
+      { "x": 1175, "y": 242 },
+      { "x": 1205, "y": 264 },
+      { "x": 1231, "y": 294 },
+      { "x": 1251, "y": 325 },
+      { "x": 1268, "y": 358 },
+      { "x": 1279, "y": 398 },
+      { "x": 1287, "y": 429 },
+      { "x": 1302, "y": 444 },
+      { "x": 1348, "y": 445 },
+      { "x": 1548, "y": 445 }
+    ]
+  ],
+  "sites": [
+    { "x": 208, "y": 451 },
+    { "x": 398, "y": 451 },
+    { "x": 605, "y": 295 },
+    { "x": 605, "y": 593 },
+    { "x": 830, "y": 448 },
+    { "x": 1127, "y": 448 },
+    { "x": 1397, "y": 280 },
+    { "x": 1403, "y": 597 },
+    {
+      "x": 437,
+      "y": 206,
+      "crystal": { "hp": 166, "gold": 50 }
+    },
+    {
+      "x": 421,
+      "y": 668,
+      "crystal": { "hp": 176, "gold": 56 }
+    },
+    {
+      "x": 997,
+      "y": 355,
+      "crystal": { "hp": 214, "gold": 62 }
+    },
+    {
+      "x": 997,
+      "y": 552,
+      "crystal": { "hp": 255, "gold": 67 }
+    }
+  ],
+  "available": ["volt", "wax", "bell"],
+  "waves": [
+    {
+      "title": "上路追星，下路紧跟",
+      "groups": [
+        { "kind": "puff", "count": 4, "at": 0, "gap": 36, "path": 0 },
+        { "kind": "puff", "count": 4, "at": 51, "gap": 36, "path": 1 }
+      ]
+    },
+    {
+      "title": "籽团轮流过星砖",
+      "groups": [
+        { "kind": "seed", "count": 11, "at": 0, "gap": 7, "path": 1 },
+        { "kind": "seed", "count": 11, "at": 84, "gap": 7, "path": 0 },
+        { "kind": "spore", "count": 3, "at": 215, "gap": 54, "path": 1 }
+      ]
+    },
+    {
+      "title": "两只医生各带一队",
+      "groups": [
+        { "kind": "snail", "count": 3, "at": 0, "gap": 47, "path": 0 },
+        { "kind": "medic", "count": 1, "at": 34, "gap": 1, "path": 0 },
+        { "kind": "snail", "count": 3, "at": 44, "gap": 47, "path": 1 },
+        { "kind": "medic", "count": 1, "at": 81, "gap": 1, "path": 1 },
+        { "kind": "fox", "count": 4, "at": 165, "gap": 26, "path": 1 }
+      ]
+    },
+    {
+      "title": "盾牌交错",
+      "groups": [
+        { "kind": "crab", "count": 4, "at": 0, "gap": 50, "path": 1 },
+        { "kind": "spore", "count": 4, "at": 18, "gap": 47, "path": 0 },
+        { "kind": "mole", "count": 4, "at": 99, "gap": 41, "path": 0 },
+        { "kind": "seed", "count": 12, "at": 260, "gap": 6, "path": 1 }
+      ]
+    },
+    {
+      "title": "小菇掉在星砖上",
+      "groups": [
+        { "kind": "spore", "count": 5, "at": 0, "gap": 36, "path": 1 },
+        { "kind": "spore", "count": 5, "at": 14, "gap": 36, "path": 0 },
+        { "kind": "snail", "count": 5, "at": 48, "gap": 43, "path": 0 },
+        { "kind": "fox", "count": 8, "at": 150, "gap": 15, "path": 1 }
+      ]
+    },
+    {
+      "title": "土浪过后还有狐狸",
+      "groups": [
+        { "kind": "turtle", "count": 6, "at": 0, "gap": 19, "path": 0 },
+        { "kind": "crab", "count": 6, "at": 5, "gap": 24, "path": 1 },
+        { "kind": "mole", "count": 5, "at": 20, "gap": 19, "path": 1 },
+        { "kind": "mole", "count": 5, "at": 30, "gap": 20, "path": 0 },
+        { "kind": "fox", "count": 7, "at": 220, "gap": 19, "path": 0 }
+      ]
+    },
+    {
+      "title": "露珠医跟着螺队",
+      "groups": [
+        { "kind": "snail", "count": 7, "at": 0, "gap": 18, "path": 1 },
+        { "kind": "turtle", "count": 7, "at": 9, "gap": 20, "path": 0 },
+        { "kind": "medic", "count": 4, "at": 17, "gap": 37, "path": 1 },
+        { "kind": "spore", "count": 7, "at": 39, "gap": 19, "path": 1 },
+        { "kind": "fox", "count": 9, "at": 228, "gap": 13, "path": 0 }
+      ]
+    },
+    {
+      "title": "星晷两头的硬壳",
+      "groups": [
+        { "kind": "turtle", "count": 8, "at": 0, "gap": 15, "path": 0 },
+        { "kind": "turtle", "count": 8, "at": 8, "gap": 15, "path": 1 },
+        { "kind": "crab", "count": 8, "at": 25, "gap": 14, "path": 1 },
+        { "kind": "spore", "count": 7, "at": 33, "gap": 13, "path": 0 },
+        { "kind": "seed", "count": 16, "at": 254, "gap": 8, "path": 0 }
+      ]
+    },
+    {
+      "title": "暮冠兽闯星晷",
+      "groups": [
+        { "kind": "crab", "count": 8, "at": 0, "gap": 18, "path": 0 },
+        { "kind": "turtle", "count": 8, "at": 6, "gap": 19, "path": 1 },
+        { "kind": "medic", "count": 3, "at": 15, "gap": 49, "path": 0 },
+        { "kind": "snail", "count": 7, "at": 14, "gap": 21, "path": 1 },
+        { "kind": "crown", "count": 1, "at": 50, "gap": 1, "path": 0 },
+        { "kind": "mole", "count": 7, "at": 116, "gap": 19, "path": 1 },
+        { "kind": "spore", "count": 7, "at": 140, "gap": 21, "path": 0 },
+        { "kind": "fox", "count": 8, "at": 227, "gap": 15, "path": 1 }
+      ]
+    }
+  ]
+}

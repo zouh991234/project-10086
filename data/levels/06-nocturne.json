@@ -1,0 +1,151 @@
+{
+  "id": "nocturne",
+  "name": "蓝伞夜径",
+  "theme": "月露菌林",
+  "map": "nocturne",
+  "objective": "让电萤枝守回弯，点名给同伴疗伤的露珠医",
+  "difficulty": 6,
+  "gold": 240,
+  "hearts": 10,
+  "hpScale": 1,
+  "breakTicks": 150,
+  "paths": [
+    [
+      { "x": 91, "y": 287 },
+      { "x": 135, "y": 290 },
+      { "x": 190, "y": 289 },
+      { "x": 270, "y": 282 },
+      { "x": 346, "y": 281 },
+      { "x": 1299, "y": 281 },
+      { "x": 1336, "y": 284 },
+      { "x": 1367, "y": 291 },
+      { "x": 1392, "y": 304 },
+      { "x": 1408, "y": 321 },
+      { "x": 1419, "y": 343 },
+      { "x": 1423, "y": 367 },
+      { "x": 1420, "y": 388 },
+      { "x": 1411, "y": 408 },
+      { "x": 1396, "y": 426 },
+      { "x": 1375, "y": 440 },
+      { "x": 1350, "y": 449 },
+      { "x": 1325, "y": 453 },
+      { "x": 1299, "y": 454 },
+      { "x": 353, "y": 454 },
+      { "x": 323, "y": 455 },
+      { "x": 296, "y": 460 },
+      { "x": 273, "y": 470 },
+      { "x": 254, "y": 483 },
+      { "x": 240, "y": 501 },
+      { "x": 232, "y": 523 },
+      { "x": 230, "y": 544 },
+      { "x": 233, "y": 564 },
+      { "x": 241, "y": 583 },
+      { "x": 256, "y": 601 },
+      { "x": 278, "y": 614 },
+      { "x": 302, "y": 623 },
+      { "x": 328, "y": 627 },
+      { "x": 351, "y": 629 },
+      { "x": 1548, "y": 629 }
+    ]
+  ],
+  "sites": [
+    { "x": 166, "y": 392 },
+    { "x": 523, "y": 367 },
+    { "x": 1240, "y": 367 },
+    { "x": 350, "y": 542 },
+    { "x": 1108, "y": 542 },
+    { "x": 1490, "y": 464 },
+    { "x": 845, "y": 542 },
+    {
+      "x": 1062,
+      "y": 367,
+      "crystal": { "hp": 144, "gold": 48 }
+    },
+    {
+      "x": 350,
+      "y": 367,
+      "crystal": { "hp": 174, "gold": 53 }
+    },
+    {
+      "x": 706,
+      "y": 367,
+      "crystal": { "hp": 212, "gold": 62 }
+    },
+    {
+      "x": 1296,
+      "y": 542,
+      "crystal": { "hp": 255, "gold": 71 }
+    }
+  ],
+  "available": ["volt", "quill", "pod"],
+  "waves": [
+    {
+      "title": "蓝伞下的脚步",
+      "groups": [{ "kind": "puff", "count": 8, "at": 0, "gap": 27, "path": 0 }]
+    },
+    {
+      "title": "蘑菇挤到弯道上",
+      "groups": [
+        { "kind": "spore", "count": 3, "at": 0, "gap": 47, "path": 0 },
+        { "kind": "seed", "count": 12, "at": 42, "gap": 7, "path": 0 },
+        { "kind": "fox", "count": 4, "at": 138, "gap": 22, "path": 0 }
+      ]
+    },
+    {
+      "title": "背水滴的医生",
+      "groups": [
+        { "kind": "snail", "count": 4, "at": 0, "gap": 39, "path": 0 },
+        { "kind": "medic", "count": 1, "at": 52, "gap": 1, "path": 0 },
+        { "kind": "puff", "count": 7, "at": 106, "gap": 19, "path": 0 }
+      ]
+    },
+    {
+      "title": "狐狸赶上了龟队",
+      "groups": [
+        { "kind": "turtle", "count": 4, "at": 0, "gap": 53, "path": 0 },
+        { "kind": "fox", "count": 6, "at": 109, "gap": 14, "path": 0 },
+        { "kind": "fox", "count": 5, "at": 238, "gap": 17, "path": 0 }
+      ]
+    },
+    {
+      "title": "一队两位医生",
+      "groups": [
+        { "kind": "snail", "count": 7, "at": 0, "gap": 32, "path": 0 },
+        { "kind": "medic", "count": 2, "at": 43, "gap": 111, "path": 0 },
+        { "kind": "spore", "count": 6, "at": 65, "gap": 31, "path": 0 },
+        { "kind": "seed", "count": 10, "at": 209, "gap": 6, "path": 0 }
+      ]
+    },
+    {
+      "title": "弯道两头都亮了",
+      "groups": [
+        { "kind": "turtle", "count": 8, "at": 0, "gap": 22, "path": 0 },
+        { "kind": "medic", "count": 3, "at": 31, "gap": 52, "path": 0 },
+        { "kind": "spore", "count": 5, "at": 35, "gap": 25, "path": 0 },
+        { "kind": "snail", "count": 3, "at": 36, "gap": 42, "path": 0 },
+        { "kind": "fox", "count": 8, "at": 94, "gap": 16, "path": 0 },
+        { "kind": "seed", "count": 10, "at": 199, "gap": 6, "path": 0 }
+      ]
+    },
+    {
+      "title": "追上那串小伞",
+      "groups": [
+        { "kind": "spore", "count": 8, "at": 0, "gap": 21, "path": 0 },
+        { "kind": "medic", "count": 5, "at": 15, "gap": 39, "path": 0 },
+        { "kind": "turtle", "count": 10, "at": 19, "gap": 19, "path": 0 },
+        { "kind": "snail", "count": 6, "at": 47, "gap": 25, "path": 0 },
+        { "kind": "fox", "count": 10, "at": 164, "gap": 13, "path": 0 }
+      ]
+    },
+    {
+      "title": "露珠医的长队",
+      "groups": [
+        { "kind": "turtle", "count": 13, "at": 0, "gap": 15, "path": 0 },
+        { "kind": "snail", "count": 9, "at": 23, "gap": 21, "path": 0 },
+        { "kind": "medic", "count": 6, "at": 41, "gap": 28, "path": 0 },
+        { "kind": "spore", "count": 10, "at": 57, "gap": 17, "path": 0 },
+        { "kind": "fox", "count": 12, "at": 172, "gap": 12, "path": 0 }
+      ]
+    }
+  ]
+}

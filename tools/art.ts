@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import catalog from '../art-source/manifest.json'
 import { LEVELS } from '../src/core/content'
@@ -87,6 +87,38 @@ for (const name of [...LEVELS.map((l) => l.map), 'title', 'portrait', 'haven']) 
   if (!names.has(name)) throw new Error(`缺少场景 ${name}`)
 }
 if (!existsSync('public/sprig.svg')) throw new Error('缺少图标')
+const thumbs = resolve('public', 'art', 'thumbs')
+if (encode) mkdirSync(thumbs, { recursive: true })
+for (const name of new Set(LEVELS.map((l) => l.map))) {
+  const path = resolve(thumbs, `${name}.webp`)
+  if (encode) {
+    execFileSync(
+      'ffmpeg',
+      [
+        '-nostdin',
+        '-v',
+        'error',
+        '-y',
+        '-i',
+        resolve('art-source', `${name}.png`),
+        '-vf',
+        'scale=320:180:flags=lanczos',
+        '-c:v',
+        'libwebp',
+        '-quality',
+        '82',
+        '-compression_level',
+        '5',
+        path,
+      ],
+      { windowsHide: true },
+    )
+  }
+  const buf = readFileSync(path)
+  const [w, h] = webp(buf)
+  if (w !== 320 || h !== 180) throw new Error(`${name} 缩略图尺寸不匹配`)
+  bytes += buf.length
+}
 console.log(
   `${catalog.length} 张原图及发布图，${Object.keys(frames).length} 个裁片，发布图合计 ${bytes} 字节`,
 )
