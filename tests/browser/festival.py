@@ -10,13 +10,20 @@ from playwright.sync_api import Browser, Route, expect, sync_playwright
 
 ORIGIN = "http://festival.test"
 DEVICES = [(1366, 768), (390, 844), (844, 390), (568, 320), (320, 568), (768, 1024),
-           (1024, 768), (375, 375), (412, 915), (1280, 720), (2560, 1080), (320, 320)]
+           (1024, 768), (375, 375), (412, 915), (1280, 720), (2560, 1080), (320, 320), (540, 540), (320, 480), (480, 320), (1360, 610), (375, 667), (932, 430)]
 CHECK = """(panel) => {
     const host = document.querySelector(panel ? '#panel' : '.home')
     const rect = (el) => el.getBoundingClientRect()
     const fmt = (r) => ['left','top','width','height'].map(key=>Math.round(r[key]))
     const nodes = Array.from(host.querySelectorAll('button, input')).filter(el=>el.getClientRects().length)
     const errors=[]
+    const story = host.querySelector('.royal-saying')
+    const price = host.querySelector('.royal-reward')
+    if(story?.getClientRects().length && rect(story).bottom > rect(price).top)
+      errors.push(['台词被挡',fmt(rect(story)),fmt(rect(price))])
+    const caption = host.querySelector('.gilded')
+    if(caption && rect(caption).height > parseFloat(getComputedStyle(caption).fontSize)*1.7)
+      errors.push(['标题折行',fmt(rect(caption))])
     for (const b of nodes) {
       const r=rect(b)
       const hit = b.dataset.act || b.id
@@ -74,6 +81,7 @@ def visit(browser: Browser, dist: Path, out: Path, width: int, height: int, fail
             target.tap() if touch else target.click()
 
         def shot(step, panel=True):
+            expect(page.locator("#panel")).not_to_have_attribute("aria-busy","true")
             page.evaluate("""async (p) => {
                 const host=document.querySelector(p?'#panel':'.home')
                 await Promise.all([...host.querySelectorAll('img')].map(el=>el.decode()))
@@ -114,6 +122,7 @@ def visit(browser: Browser, dist: Path, out: Path, width: int, height: int, fail
             assert first["points"] == 6 and first["firstGift"] and first["hero"] == "guo" and first["dew"] == 1
             assert not page.locator("#panel [data-act=first-gift]").count()
             click("king-equip")
+            expect(page.locator("#panel [data-act=leader-play]")).to_be_visible()
             shot("squad")
             assert state()["hero"] == "king"
             click("close")
@@ -133,7 +142,8 @@ def visit(browser: Browser, dist: Path, out: Path, width: int, height: int, fail
             click("festival",False)
             expect(page.locator("#panel [data-act=heroes]")).to_be_visible()
             click("close")
-            click("start",False)
+            click("heroes",False)
+            click("leader-play")
             expect(page.locator("#hero-skill")).to_have_attribute("data-hero", "king")
             page.wait_for_load_state("networkidle")
             page.screenshot(path=out / f"{size}-field.png", scale="css", animations="disabled")

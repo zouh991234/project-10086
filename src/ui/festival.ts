@@ -34,7 +34,7 @@ function swap(pose: Pose) {
       </button>`,
       )
       .join('')}</div>
-    <p aria-live="polite">${pose === 'm14' ? '金蛋群袭 · 一次击中至多 4 只' : '红弹追击 · 0.4 秒后再中一发'}</p>
+    <p aria-live="polite">${pose === 'm14' ? '首式 · 金蛋群袭，至多击中 4 只' : '次式 · 红弹追击，0.4 秒后再中一发'}</p>
   </div>`
 }
 
@@ -48,7 +48,7 @@ export function festival(s: Collection, pose: Pose, claimed = false, message = '
     ? '<button class="royal-action" data-act="first-gift">模拟首充 <b>6</b> 元</button>'
     : hero === 'king'
       ? '<button class="royal-action" data-act="heroes" data-hero="king">查看我的英雄</button>'
-      : '<button class="royal-action" data-act="king-equip">立即出战</button>'
+      : '<button class="royal-action" data-act="king-equip">设为出战</button>'
   return royalScene(
     `
     <div class="royal-brow"><span>${claimed ? '星冠加冕' : '首期超级活动'}</span>${claimed ? '金色英雄入队' : '星冠降临'}</div>
@@ -80,10 +80,11 @@ export function bulletin(s: Collection) {
       <div class="letter-seal">${crown}超级活动第一期</div>
       <h3>星冠降临</h3>
       <div class="letter-text" tabindex="0">
+        <p class="read-only-letter" role="status"></p>
         <p>徐教授的粉笔还没落下，歪歪的纸王冠就亮了。玫瑰从星灯里开出来，唐王郭把披风一甩。</p>
         <blockquote>“这回，谁也别把魔字改成唐！”</blockquote>
         <h4>模拟首充 6 元，金色魔王郭入队</h4>
-        <p>在活动页确认后直接获得，每份本机小队档案限一次。出战时由他守住终点，点击左上头像，轮流使出两式。</p>
+        <p>确认模拟首充后入队，每个小队限一次。点左上英雄头像，先用 M14，再用 AWM，交替出招。</p>
         <p><b>M14 跳射</b> ${HERO_SKILLS.m14.description}<br><b>AWM 架镜</b> ${HERO_SKILLS.awm.description}</p>
         <p>不接入支付，不会扣款。${import.meta.env.MODE === 'guest' ? '临时体验，刷新将清空小队。' : '游客和账号分别保存在本机，清除本机数据会清空小队。'}贵族兑换与首礼分开计算。所有玩家都能使用双倍速。</p>
       </div>

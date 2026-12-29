@@ -27,7 +27,7 @@ export function squadDoors(s: Collection) {
       ${crown}<span>贵族</span>${card.available ? '<i class="unread"></i>' : ''}
     </button>
     <button class="door-festival" data-act="festival" aria-label="首期超级活动，魔王郭，${s.firstGift ? '已加入小队' : '模拟首充 6 元，不扣款'}">
-      ${pic('king', '', true)}<span><b>魔王郭</b><small>${s.firstGift ? '星冠降临' : '模拟首充 6 元'}</small></span>
+      ${pic('king', '', true)}<span><b>魔王郭</b><small>${s.firstGift ? '星冠降临' : '首礼免费体验'}</small></span>
     </button>
   </nav>`
 }
@@ -56,7 +56,7 @@ export function heroes(s: Collection, chosen: HeroId, result = '') {
         <div class="hero-tag">${detail.title}</div>
         <h3>${HERO_NAMES[chosen]}</h3><q>${detail.line}</q>
         ${detail.skills.map((id) => `<article><b>${HERO_SKILLS[id].name}</b><p>${HERO_SKILLS[id].description}</p></article>`).join('')}
-        <p class="skill-use">战斗时点左上头像或按 J 出招，冷却 24 秒。${chosen === 'king' ? '两式交替。' : ''}出招后本局不计炫彩。</p>
+        <p class="skill-use">战斗时点左上头像或按 J 出招，冷却 24 秒。${chosen === 'king' ? '先用 M14，再用 AWM，交替出招。' : ''}出招后本局不计炫彩。</p>
         <p class="guard-progress">${locked ? '星冠降临 · 模拟首充 6 元招募' : `守过 ${s.wins[chosen].length} / ${LEVELS.length} 关 · 新关首次守住得 1 星露`}</p>
       </div>
     </div>
@@ -68,8 +68,8 @@ export function heroes(s: Collection, chosen: HeroId, result = '') {
         ${pic(id, '', true)}${id === s.hero ? icon('check') : !hasHero(s, id) ? icon('lock') : ''}
         <span>${HERO_NAMES[id]}</span></button>`,
       ).join('')}
-      <button class="squad-primary" data-act="${locked ? 'festival' : 'leader-equip'}" ${selected ? 'disabled' : ''}>${locked ? '看首礼' : selected ? '出战中' : '出战'}</button>
+      <button class="squad-primary" data-act="${locked ? 'festival' : selected ? 'leader-play' : 'leader-equip'}">${locked ? '看首礼' : selected ? '开始守护' : '出战'}</button>
     </footer>
-    <div class="squad-note" role="status">${result || '小队按玩家分开记录 · 仅限当前设备'}</div>
+    <div class="squad-note" role="status">${result || (import.meta.env.MODE === 'guest' ? '临时试玩 · 刷新清空小队' : '小队按玩家分开记录 · 仅限当前设备')}</div>
   </section>`
 }

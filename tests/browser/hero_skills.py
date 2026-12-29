@@ -229,6 +229,7 @@ def king_battle(game: HeroGame, plan: dict, *, capture: bool) -> None:
     game.until(plan["tick"], result=True)
     expect(game.find("#panel-title")).to_have_text("守护成功")
     expect(game.find(".criterion.pass")).to_have_count(3)
+    game.page.wait_for_function("!localStorage.getItem('project10086.run')", polling=20)
     assert game.stored("run") is None
 
 

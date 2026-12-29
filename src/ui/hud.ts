@@ -139,7 +139,7 @@ function firstUpgrade(game: Combat, taught: boolean) {
   if (first.kind === 'pod' && first.grade === 1 && game.gold >= TOWERS.pod.ranks[1].cost) return first.site
 }
 
-export function hint(game: Combat, selection: Preview, taught: boolean, sell: boolean) {
+export function hint(game: Combat, selection: Preview, taught: boolean, sell: boolean, tracking?: string) {
   if (sell) return ''
   const tower = game.towers.find((t) => t.site === selection.site)
   if (tower) {
@@ -216,8 +216,10 @@ export function hint(game: Combat, selection: Preview, taught: boolean, sell: bo
     game.phase === 'break' &&
     game.wave === 8 &&
     !game.towers.some((t) => t.kind === 'nut' && t.grade === 3)
-  )
+  ) {
+    if (tracking === 'one-variety') return '下波龟群扎堆，给同种塔留好萤火'
     return '下波龟群扎堆，在弯道升满爆栗炮'
+  }
   if (game.phase === 'ready' && game.level.id === 'meadow') {
     if (firstUpgrade(game, taught) !== undefined) return '点场上刚建好的塔，再点「升级」'
     if (!game.towers.length) return `点 ＋ 建塔 · 无伤、清光 ${game.crystals.length} 颗蜜晶各加一星`
@@ -227,6 +229,16 @@ export function hint(game: Combat, selection: Preview, taught: boolean, sell: bo
     return '下波绕外圈，两队在红桥前会合'
   if (game.phase === 'break' && game.wave === game.level.waves.length - 1 && game.crystals.length)
     return `还剩 ${game.crystals.length} 颗蜜晶，点左上角蜜晶找位置`
+  if (
+    game.level.id === 'meadow' &&
+    game.phase === 'active' &&
+    game.wave === 3 &&
+    game.enemies.length &&
+    !game.hero?.casts &&
+    !tracking?.startsWith('prism-') &&
+    (taught || !game.sparks || game.stats.lights)
+  )
+    return '点左上英雄头像出招 · 冷却 24 秒'
   if (taught) return ''
   if (game.phase === 'ready') return '准备好了就开始战斗'
   if (game.sparks && !game.stats.lights && game.wave <= 3) return '选塔点灯，射速翻倍'
@@ -264,7 +276,15 @@ export class Hud {
     }
   }
 
-  update(game: Combat, selection: Preview, v: Viewport, speed: number, taught: boolean, sell: boolean) {
+  update(
+    game: Combat,
+    selection: Preview,
+    v: Viewport,
+    speed: number,
+    taught: boolean,
+    sell: boolean,
+    tracking?: string,
+  ) {
     setText(element('life'), game.hearts)
     setText(element('cash'), game.gold)
     setText(element('charge'), game.sparks)
@@ -316,7 +336,7 @@ export class Hud {
     }
     const upgrade = element('shop').querySelector<HTMLButtonElement>('[data-act="upgrade"][data-cost]')
     if (upgrade) upgrade.disabled = game.gold < Number(upgrade.dataset.cost)
-    const tip = hint(game, selection, taught, sell)
+    const tip = hint(game, selection, taught, sell, tracking)
     element('tip').hidden = !tip
     setText(element('tip'), tip)
 

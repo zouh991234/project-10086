@@ -112,7 +112,15 @@ def launch(pw: Playwright, binary: Path, profile: str, evidence: Path) -> Iterat
 
 def smoke(p: Page, evidence: Path) -> None:
     p.reload(wait_until='networkidle')
-    p.get_by_role('button', name='开始守护').click()
+    p.locator('.home [data-act=festival]').click()
+    p.locator('#panel [data-pose=awm]').click()
+    expect(p.locator('.poster.pose-awm')).to_be_visible()
+    p.screenshot(path=evidence / 'windows-festival.png', animations='disabled')
+    p.locator('#panel [data-act=first-gift]').click()
+    p.locator('#panel [data-act=charge-confirm]').click()
+    p.locator('#panel [data-act=king-equip]').click()
+    p.locator('#panel [data-act=leader-play]').click()
+    expect(p.locator('#hero-skill')).to_have_attribute('data-hero', 'king')
     expect(p.locator('#cash')).to_have_text('180')
     p.wait_for_timeout(350)
     p.screenshot(path=evidence / 'windows.png')
@@ -120,7 +128,9 @@ def smoke(p: Page, evidence: Path) -> None:
     p.locator('[data-kind=pod]').click()
     expect(p.locator('#cash')).to_have_text('90')
     p.locator('#launch').click()
-    p.wait_for_timeout(1100)
+    expect(p.locator('#hero-skill')).to_have_attribute('data-ready', 'true')
+    p.locator('#hero-skill').click()
+    expect(p.locator('#hero-skill')).to_have_attribute('data-skill', 'awm')
     p.locator('[data-act=pause]').click()
     expect(p.locator('#panel-title')).to_have_text('第 1 关 · 晴风草甸')
     p.locator('.middle').click()
@@ -132,7 +142,11 @@ def smoke(p: Page, evidence: Path) -> None:
     p.locator('[data-act=pause]').click()
     p.locator('[data-act=home]').click()
     expect(p.locator(START)).to_be_visible()
-    print('开局、建塔扣费、开波与暂停、全屏、退出全屏和返回营地通过。')
+    p.reload(wait_until='networkidle')
+    expect(p.locator('.home [data-act=heroes]')).to_have_attribute('data-hero', 'king')
+    p.locator(START).click()
+    expect(p.locator('#hero-skill')).to_have_attribute('data-skill', 'awm')
+    print('活动与首礼、出战、建造、双式、开波与暂停、全屏、回营和续玩通过。')
 
 
 # 游戏在开局时才注册第一帧。保留原生计时、回调 ID 和取消行为，采样本身不用 RAF 轮询。
