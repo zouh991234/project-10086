@@ -8,9 +8,9 @@ last_updated: "2026-12-30"
 
 # 《芽灯小队》Windows 试玩版
 
-> 版本: v1.6 | 状态: 试玩 | 维护人: Project 10086 制作组 | 最后更新: 2026/12/30
+> 版本: v1.7 | 状态: 试玩 | 维护人: Project 10086 制作组 | 最后更新: 2026/12/30
 
-**0.6.0 提供未签名的 Windows x64 便携试玩版。** 解压后保留同目录的 `yadeng-xiaodui.exe`、`WebView2Loader.dll` 和 `THIRD-PARTY-NOTICES.txt`，双击 EXE。电脑须已有 [Microsoft Edge WebView2 Runtime](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/distribution)。关卡、插画与战斗都在本机运行，游客可直接游玩。安装包和签名仍待完成。
+**0.6.1 提供未签名的 Windows x64 便携试玩版。** 解压后保留同目录的 `yadeng-xiaodui.exe`、`WebView2Loader.dll` 和 `THIRD-PARTY-NOTICES.txt`，双击 EXE。电脑须已有 [Microsoft Edge WebView2 Runtime](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/distribution)。关卡、插画与战斗都在本机运行，游客可直接游玩。安装包和签名仍待完成。
 
 [账号包](windows-account.md)可通过同一游戏账号在 Web 和 Windows 间同步最高星、奖章与佩戴状态。退出程序后需重新登录。战斗断点、英雄、贵族、星露、名片框、声音设置和教学标记留在各自设备，详见[存档说明](../development/saves.md)。
 
@@ -44,6 +44,14 @@ Get-Item -LiteralPath src-tauri/target/release/yadeng-xiaodui.exe, src-tauri/tar
 3. 完成胜负各一局，调整音量，退出重启后核对星级和设置。按[验收矩阵](../testing/acceptance.md)另测冷启动、密集波帧时间和连续重开内存。构建成功只说明程序已生成。
 4. 安装、覆盖升级、回退与签名另行验证。回退前备份进度，旧版本无法识别新存档时停止降级。
 
+## 0.6.1 Windows x64 便携包
+
+- `cb8abde` 的 Web 资源与独立干净构建相同。Rust GNU 锁定依赖，离线优化构建带账号入口的 EXE。归档 14,948,974 字节，SHA-256 前 16 位 `b6c75f7f28d1cd0c`。EXE 22,844,928 字节，前 16 位 `12ce4aee3891754b`。对照 ZIP 四项正文，直接运行解压出的程序。242 个 Cargo 依赖、163 份不同声明，未决 0。覆盖范围沿用下列说明。
+- Windows 11 10.0.26300、WebView2 154.0.4258.37、Radeon 880M、Direct3D 11。1280 × 720、96 DPI、DPR 1。实际点击活动、切换 AWM 立绘、免费确认、出战与建塔。M14 出手，下一招为 AWM。暂停、恢复、F11、Esc、回营重载、再次进入核对通过。
+- 另用全新用户目录测量。首开营地可操作上界 923.2 ms，首次内容绘制 140 ms。重启分别为 926.0 与 204 ms。原速第一波 10.001 秒、1,199 个间隔，119.99 FPS。帧间隔 P50 / P95 为 8.3 / 8.5 ms，无超过 33.3 ms 的间隔。同步回调 P95 为 0.5 ms。暂停 2.003 秒，页面回调 0 次。另测 10 次空木台点击，至下一次 RAF 的软件估计 P50 / P95 为 4.65 / 9.6 ms。
+- 重开后强制 GC。序号 0 / 1 / 5 / 10 / 30 / 60 / 90 / 120 的 JS 已用堆依次为 3.485 / 3.695 / 3.735 / 3.843 / 3.916 / 4.008 / 4.071 / 4.095 MiB。第一次后节点保持 261，文档 2，监听器在 78–79 之间。堆缓慢上升，第 90 到 120 次多 0.024 MiB。这些计数不能证明没有泄漏。退出程序前在第 113 步保存，重启核对断点、2 倍速与阵容后继续到 158 步。
+- 本次未做真实账号注册、安装器、签名、缺失运行时处理和多机性能验收。站点、存档与局内回归见[本版验收](../testing/0.6.1.md)。
+
 ## 0.6.0 Windows x64 便携包
 
 - `06006b5` 附带账号入口的构建使用锁定依赖离线编译。前序候选单机、账号两种编译模式各过相同的 8 个 Rust 测试。最终核对 242 个 Cargo 依赖与 163 份不同声明，未决 0。EXE、DLL、中文说明和声明四份均从 ZIP 解压并逐个比对原件。EXE 23,147,520 字节，SHA-256 前 12 位 `cf916a926465`。ZIP 15,248,962 字节，前 12 位 `cfff4b8fa485`。
@@ -66,11 +74,11 @@ Windows 11 10.0.26300，AMD Radeon 880M，WebView2 154.0.4258.37，96 DPI、DPR 
 
 ## 真实窗口回归与性能取样
 
-安装[固定版本的 Playwright](../../tests/browser/requirements.txt) 后，从仓库根依次运行。示例指向 0.6.0 交付目录，省略目录时使用 `src-tauri/target/release`。取样期间让游戏保持前台，避免同时编译、录屏或执行其他性能测试。
+安装[固定版本的 Playwright](../../tests/browser/requirements.txt) 后，从仓库根依次运行。示例指向 0.6.1 交付目录，省略目录时使用 `src-tauri/target/release`。取样期间让游戏保持前台，避免同时编译、录屏或执行其他性能测试。
 
 ```powershell
-python -B -X utf8 tests/browser/windows.py outputs/v0.6.0/Windows --evidence test-results/windows60-smoke-repeat
-python -B -X utf8 tests/browser/windows.py outputs/v0.6.0/Windows --performance --evidence test-results/windows60-performance-repeat
+python -B -X utf8 tests/browser/windows.py outputs/v0.6.1/Windows --evidence test-results/windows61-smoke-repeat
+python -B -X utf8 tests/browser/windows.py outputs/v0.6.1/Windows --performance --restarts 120 --evidence test-results/windows61-performance-repeat
 ```
 
 [窗口脚本](../../tests/browser/windows.py)只给本次启动的 WebView2 指定临时用户目录和本机回环调试端口。常规回归检查开局、建塔扣费、开波、暂停、F11、Esc 和返回营地。性能模式另存 `performance.json` 和截图。再次取样时更换 `--evidence` 目录以保留原记录。
@@ -125,6 +133,7 @@ Playwright 1.62.0 驱动前台窗口，内容区 1280 × 720 CSS 像素，144 DP
 
 | 日期 | 版本 | 修改内容 |
 | --- | --- | --- |
+| 2026/12/30 | v1.7 | 记录 0.6.1 发出技能后的恢复、实窗操作与连续重开。 |
 | 2026/12/30 | v1.6 | 补入 0.6.0 解压实测、技能断点和性能取样。 |
 | 2026/12/29 | v1.5 | 记录 0.5.3 便携包校验、两种编译模式、窗口操作、续玩与 120 次重开。 |
 | 2026/12/29 | v1.4 | 记录 0.5.1 账号便携包运行、按键和性能实测。 |
