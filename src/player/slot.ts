@@ -60,7 +60,7 @@ export class PlayerSlot {
   }
 
   get warning() {
-    return this.progress.warning || this.album.warning || this.checkpoints.warning
+    return this.progress.warning || this.album.warning || this.checkpoints.warning || this.checkpoints.watchWarning
   }
 
   refresh() {
@@ -152,7 +152,7 @@ export class PlayerSlot {
   close(remove = false) {
     this.closed = true
     if (remove && this.user) {
-      for (const suffix of ['profile', 'run', 'medals']) this.port.removeItem(`project10086.${suffix}`)
+      for (const suffix of ['profile', 'run', 'medals', 'watch']) this.port.removeItem(`project10086.${suffix}`)
     }
   }
 }

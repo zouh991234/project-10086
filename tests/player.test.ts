@@ -90,6 +90,24 @@ describe('奖章、游客与账号的存档边界', () => {
     expect(local.size).toBe(1)
   })
 
+  it('续局目标由每个本机档各自保留，注销只清理本人的追踪键', () => {
+    const device = new Device()
+    const guest = new PlayerSlot(device)
+    const a = new PlayerSlot(device, first)
+    const b = new PlayerSlot(device, second)
+    const game = new Battle(LEVELS[0])
+    game.command({ op: 'launch' })
+    guest.checkpoints.save(game, 1, 'one-variety')
+    a.checkpoints.save(game, 2, 'pod-pair')
+    b.checkpoints.save(game, 1, 'prism-meadow')
+    expect(a.checkpoints.load()?.tracking).toBe('pod-pair')
+    a.close(true)
+    expect([...device.keys()].some((k) => k.includes(first.id))).toBe(false)
+    expect(new PlayerSlot(device, first).checkpoints.load()).toBeUndefined()
+    expect(guest.checkpoints.load()?.tracking).toBe('one-variety')
+    expect(b.checkpoints.load()?.tracking).toBe('prism-meadow')
+  })
+
   it('首次达成优先展示炫彩，低分重打不重复授予或改写日期，重载后可佩戴', () => {
     const local = new Device()
     const slot = new PlayerSlot(local)

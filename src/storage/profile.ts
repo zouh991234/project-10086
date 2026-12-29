@@ -5,8 +5,6 @@ export interface Settings {
   sfx: boolean
   musicVolume: number
   sfxVolume: number
-  /** 本机追踪哪一关的炫彩。省略或空串表示关闭，不随星数同步。 */
-  prismLevel?: string
 }
 
 export interface Profile {
@@ -74,11 +72,6 @@ export function decodeProfile(raw: string | null): Profile {
     profile.settings.musicVolume = options.musicVolume
     profile.settings.sfxVolume = options.sfxVolume
     profile.taught = data.taught
-    if (options.prismLevel !== undefined) {
-      if (typeof options.prismLevel !== 'string' || !/^[a-z0-9-]{0,48}$/.test(options.prismLevel))
-        throw new Error('炫彩追踪关卡无效')
-      profile.settings.prismLevel = options.prismLevel
-    }
   }
   return profile
 }

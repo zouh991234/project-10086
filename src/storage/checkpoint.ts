@@ -4,13 +4,14 @@ import { type Command, HZ, type Level } from '../core/types'
 import type { StoragePort } from './profile'
 
 const RUN_KEY = 'project10086.run'
+const WATCH_KEY = 'project10086.watch'
 // 战斗规则、关卡或指令含义变更，无法按旧规则复原时需要升级此版本。
 const VERSION = 1
 const MAX_TICKS = 30 * 60 * HZ
 const MAX_COMMANDS = 4096
 const MAX_CHARS = 256 * 1024
 
-type Run = { game: Battle; speed: 1 | 2; restartedFinale?: boolean }
+type Run = { game: Battle; speed: 1 | 2; restartedFinale?: boolean; tracking?: string }
 type RunStorage = StoragePort & { removeItem(key: string): void }
 
 function inProgress(game: Battle) {
@@ -111,6 +112,7 @@ function restore(raw: string, allowed?: (level: Level) => boolean): Run | 'locke
 /** 每个页面只更新自己读到或写入的那一份战斗进度。 */
 export class Checkpoints {
   warning = ''
+  watchWarning = ''
   private previous: string | null | undefined = null
   // 原文用来发现别页改动。即使同关同种子，只有恢复或写入成功的那一局才能清理它。
   private owner?: Battle
@@ -143,6 +145,20 @@ export class Checkpoints {
     this.previous = raw
     this.owner = run?.game
     this.warning = ''
+    this.watchWarning = ''
+    if (run) {
+      try {
+        const rawWatch = this.port.getItem(WATCH_KEY)
+        const prefix = `${run.game.level.id}:`
+        if (rawWatch?.startsWith(prefix)) {
+          const id = rawWatch.slice(prefix.length)
+          if (/^[a-z0-9-]{1,48}$/.test(id)) run.tracking = id
+          else this.watchWarning = '追踪记录无效，可在暂停时重新选择奖章'
+        }
+      } catch {
+        this.watchWarning = '无法读取追踪记录，可在暂停时重新选择奖章'
+      }
+    }
     return run
   }
 
@@ -155,7 +171,20 @@ export class Checkpoints {
     return false
   }
 
-  save(game: Battle, speed: 1 | 2): void {
+  // 旧版会重写档案并严格核对断点字段。追踪只附在本机续局上，写失败不影响战斗恢复。
+  private saveWatch(value?: string) {
+    try {
+      if (this.port.getItem(WATCH_KEY) !== (value ?? null)) {
+        if (value) this.port.setItem(WATCH_KEY, value)
+        else this.port.removeItem(WATCH_KEY)
+      }
+      this.watchWarning = ''
+    } catch {
+      this.watchWarning = '无法保存奖章追踪，续玩时请核对目标'
+    }
+  }
+
+  save(game: Battle, speed: 1 | 2, tracking?: string): void {
     if (!inProgress(game) || !this.unchanged()) return
     const { level, tick, seed, record } = game
     if (!LEVELS.includes(level) || !integer(seed, 0xffffffff) || (speed !== 1 && speed !== 2)) {
@@ -176,6 +205,7 @@ export class Checkpoints {
       this.previous = raw
       this.owner = game
       this.warning = ''
+      this.saveWatch(tracking && `${level.id}:${tracking}`)
     } catch {
       this.warning =
         this.owner && this.owner !== game
@@ -191,6 +221,7 @@ export class Checkpoints {
       this.previous = null
       this.owner = undefined
       this.warning = ''
+      this.saveWatch()
     } catch {
       this.warning = '无法清除战斗进度，请检查本机存储'
     }
