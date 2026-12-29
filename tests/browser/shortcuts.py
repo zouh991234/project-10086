@@ -1,5 +1,6 @@
 """先 npm run build，再执行 python -B tests/browser/shortcuts.py。两种输入各从空档开始。"""
 
+import json
 import sys
 
 from play import FRAMES, ROOT, Meadow, serve_build
@@ -157,6 +158,74 @@ def cross_level(stale: Meadow, url: str) -> None:
     expect(stale.find("#launch")).to_be_hidden()
 
 
+def checkpoint_owner(game: Meadow, outcome: str) -> None:
+    # 沿用双页实玩留下的第二关断点。只拒绝本页写入续局，仍可读、删和保存星级。
+    page = game.page
+    read = "localStorage.getItem('project10086.run')"
+    original = page.evaluate(read)
+    assert original and json.loads(original)["levelId"] == "mill"
+    expect(game.find(START)).to_contain_text("风车麦丘")
+    game.click(".home [data-act=levels]")
+    same = outcome == "同关重开"
+    game.click(f'[data-act=stage][data-index="{1 if same else 0}"]')
+    expect(game.find("#panel-title")).to_have_text("还有一局在进行")
+    game.click("[data-act=fresh]")
+    expect(game.find("#location")).to_have_text("风车麦丘" if same else "晴风草甸")
+    if outcome == "胜利":
+        game.purchase(2, 90, 80, build="pod")
+    page.evaluate("""() => {
+        const save = Storage.prototype.setItem;
+        window.refusedRuns = 0;
+        Storage.prototype.setItem = function(key, value) {
+            if (this === localStorage && key === 'project10086.run') {
+                window.refusedRuns++;
+                throw new DOMException('测试容量不足', 'QuotaExceededError');
+            }
+            return save.call(this, key, value);
+        };
+        window.restoreWrites = () => { Storage.prototype.setItem = save; };
+    }""")
+    game.click("#launch")
+    assert page.evaluate("window.refusedRuns") > 0, f"{outcome}未触发续局写入故障"
+    assert page.evaluate(read) == original, f"{outcome}开波写入失败时旧局丢失"
+    if outcome == "恢复写入":
+        # 同一新局首次保存失败，恢复写入后用切换倍速触发重试，再重载续玩至结算。
+        page.evaluate("restoreWrites()")
+        game.click("[data-act=speed]")
+        game.advance(4)
+        game.leave()
+        saved = json.loads(page.evaluate(read))
+        assert saved["levelId"] == "meadow" and saved["speed"] == 2 and saved["tick"] > 0
+        page.reload(wait_until="networkidle")
+        expect(game.find(START)).to_contain_text("晴风草甸")
+        game.click(START)
+        expect(game.find("#speed")).to_have_text("2×")
+        game.advance(180, until=".outcome.lost")
+        assert page.evaluate(read) is None, "已成功接替旧局的战斗结束后应清除自己的断点"
+        return
+
+    game.click("[data-act=speed]")
+    if outcome in ("暂停重开", "同关重开"):
+        game.advance(4)
+        game.click("[data-act=pause]")
+        game.click(".menu-row [data-act=retry]")
+        expect(game.find("#launch")).to_have_text("开始战斗")
+        game.leave()
+    else:
+        if outcome == "胜利":
+            game.purchase(2, 125)
+            game.purchase(3, 135, 110, 165, build="nut")
+            game.purchase(1, 135, 110, 165, build="nut")
+            game.purchase(4, 90, 80, 125, build="pod")
+            game.win(2)
+        else:
+            game.advance(180, until=".outcome.lost")
+        game.click(".outcome [data-act=home]")
+    assert page.evaluate(read) == original, f"{outcome}后误删或改写了第二关旧断点"
+    page.reload(wait_until="networkidle")
+    expect(game.find(START)).to_contain_text("风车麦丘")
+
+
 def run(browser: Browser, url: str, touch: bool) -> None:
     width, height = (390, 844) if touch else (1366, 768)
     with browser.new_context(
@@ -174,6 +243,10 @@ def run(browser: Browser, url: str, touch: bool) -> None:
             reuse_opening(game)
             if not touch:
                 cross_level(game, url)
+                game.leave()
+                for outcome in ("胜利", "失败", "暂停重开", "同关重开", "恢复写入"):
+                    checkpoint_owner(game, outcome)
+                print("换关写入失败时胜负、暂停重开与同关重开保留旧局，恢复后新局可续玩及清理")
             assert not errors, errors
             mode = "触屏" if touch else "键盘、预告与双页跨关续玩"
             print(f"{width}×{height} {mode}，第三波失败、沿用开局及无损换阵通过")

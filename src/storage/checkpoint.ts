@@ -112,6 +112,8 @@ function restore(raw: string, allowed?: (level: Level) => boolean): Run | 'locke
 export class Checkpoints {
   warning = ''
   private previous: string | null | undefined = null
+  // 原文用来发现别页改动。即使同关同种子，只有恢复或写入成功的那一局才能清理它。
+  private owner?: Battle
 
   constructor(private readonly port: RunStorage) {}
 
@@ -124,8 +126,13 @@ export class Checkpoints {
   }
 
   load(allowed?: (level: Level) => boolean): Run | undefined {
+    this.owner = undefined
     const raw = this.read()
-    if (raw === undefined) return
+    if (raw === undefined) {
+      // 营地没有展示续玩提示，存储恢复后只允许向空栏写入。
+      this.previous = null
+      return
+    }
     const run = raw === null ? undefined : restore(raw, allowed)
     if (run === 'locked' || (raw !== null && !run)) {
       this.previous = undefined
@@ -134,6 +141,7 @@ export class Checkpoints {
       return
     }
     this.previous = raw
+    this.owner = run?.game
     this.warning = ''
     return run
   }
@@ -166,17 +174,22 @@ export class Checkpoints {
     try {
       if (raw !== this.previous) this.port.setItem(RUN_KEY, raw)
       this.previous = raw
+      this.owner = game
       this.warning = ''
     } catch {
-      this.warning = '无法保存战斗进度，请检查本机存储'
+      this.warning =
+        this.owner && this.owner !== game
+          ? '无法保存新战斗，已保留上一局进度'
+          : '无法保存战斗进度，请检查本机存储'
     }
   }
 
-  clear(): void {
-    if (!this.unchanged()) return
+  clear(game: Battle): void {
+    if (this.owner !== game || !this.unchanged()) return
     try {
-      if (this.previous !== null) this.port.removeItem(RUN_KEY)
+      this.port.removeItem(RUN_KEY)
       this.previous = null
+      this.owner = undefined
       this.warning = ''
     } catch {
       this.warning = '无法清除战斗进度，请检查本机存储'

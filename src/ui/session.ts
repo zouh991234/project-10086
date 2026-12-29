@@ -188,7 +188,7 @@ export class Session {
         this.ended = true
         this.sound.music('silent')
         if (game.phase === 'won') this.saveVictory()
-        else if (!this.progress.pendingWin) this.checkpoints.clear()
+        else if (!this.progress.pendingWin) this.checkpoints.clear(this.game)
         this.finish()
         return
       }
@@ -200,7 +200,7 @@ export class Session {
     if (this.game.phase !== 'won') return
     this.progress.award(this.game.level.id, this.game.stars)
     // 先写入通关星数。配额不足时，玩家还可以从最后一份战斗进度重试。
-    if (!this.progress.pendingWin) this.checkpoints.clear()
+    if (!this.progress.pendingWin) this.checkpoints.clear(this.game)
     this.sound.configure(this.progress.profile.settings)
   }
 

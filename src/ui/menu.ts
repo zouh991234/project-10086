@@ -133,7 +133,7 @@ function audioRow(s: Settings, id: 'music' | 'sfx', label: string) {
 export function newBattlePrompt(run: Combat, next: number) {
   return frame(
     '还有一局在进行',
-    `<p>已保留「${run.level.name}」第 ${run.wave} 波。重开「${LEVELS[next].name}」并出怪后，会替换这份进度。</p>
+    `<p>已保留「${run.level.name}」第 ${run.wave} 波。「${LEVELS[next].name}」开波并保存成功后，才会替换这份进度。</p>
     <div class="menu-row"><button class="wood" data-act="fresh" data-index="${next}">重新布阵</button>
     <button class="primary" data-act="start">继续旧局</button></div>`,
     'levels',

@@ -443,7 +443,7 @@ game.addEventListener('click', (event) => {
       return
     case 'retry':
       if (!progress.pendingWin && (session?.game.phase === 'active' || session?.game.phase === 'break'))
-        checkpoints.clear()
+        checkpoints.clear(session.game)
       return void play(index)
     case 'next':
       return void play(index + 1)
