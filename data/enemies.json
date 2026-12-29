@@ -1,0 +1,38 @@
+{
+  "puff": {
+    "name": "紫绒球",
+    "trait": "成群蹦跳",
+    "hp": 65,
+    "speed": 148,
+    "gold": 7,
+    "leak": 1,
+    "size": 81
+  },
+  "fox": {
+    "name": "飞耳狐",
+    "trait": "沿路疾跑",
+    "hp": 54,
+    "speed": 245,
+    "gold": 8,
+    "leak": 1,
+    "size": 94
+  },
+  "turtle": {
+    "name": "岩甲龟",
+    "trait": "厚甲耐打",
+    "hp": 310,
+    "speed": 96,
+    "gold": 18,
+    "leak": 2,
+    "size": 111
+  },
+  "crown": {
+    "name": "暮冠兽",
+    "trait": "半血后冲刺",
+    "hp": 2150,
+    "speed": 81,
+    "gold": 80,
+    "leak": 5,
+    "size": 154
+  }
+}

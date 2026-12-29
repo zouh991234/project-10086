@@ -1,0 +1,95 @@
+{
+  "pod": {
+    "name": "豆荚连射",
+    "role": "快速单攻",
+    "speed": 960,
+    "ranks": [
+      {
+        "cost": 90,
+        "damage": 16,
+        "range": 235,
+        "interval": 12,
+        "radius": 0,
+        "slow": 0
+      },
+      {
+        "cost": 80,
+        "damage": 25,
+        "range": 248,
+        "interval": 11,
+        "radius": 0,
+        "slow": 0
+      },
+      {
+        "cost": 125,
+        "damage": 36,
+        "range": 262,
+        "interval": 9,
+        "radius": 0,
+        "slow": 0
+      }
+    ]
+  },
+  "nut": {
+    "name": "爆栗炮",
+    "role": "范围爆破",
+    "speed": 530,
+    "ranks": [
+      {
+        "cost": 135,
+        "damage": 42,
+        "range": 250,
+        "interval": 36,
+        "radius": 92,
+        "slow": 0
+      },
+      {
+        "cost": 110,
+        "damage": 68,
+        "range": 261,
+        "interval": 33,
+        "radius": 108,
+        "slow": 0
+      },
+      {
+        "cost": 165,
+        "damage": 102,
+        "range": 276,
+        "interval": 30,
+        "radius": 126,
+        "slow": 0
+      }
+    ]
+  },
+  "bell": {
+    "name": "霜铃花",
+    "role": "群体减速",
+    "speed": 790,
+    "ranks": [
+      {
+        "cost": 110,
+        "damage": 10,
+        "range": 226,
+        "interval": 22,
+        "radius": 85,
+        "slow": 0.32
+      },
+      {
+        "cost": 85,
+        "damage": 17,
+        "range": 240,
+        "interval": 20,
+        "radius": 96,
+        "slow": 0.4
+      },
+      {
+        "cost": 135,
+        "damage": 26,
+        "range": 255,
+        "interval": 18,
+        "radius": 108,
+        "slow": 0.48
+      }
+    ]
+  }
+}

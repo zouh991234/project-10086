@@ -1,0 +1,185 @@
+{
+  "id": "meadow",
+  "name": "晴风草甸",
+  "theme": "晨光森林",
+  "map": "meadow",
+  "objective": "守住星灯，清除四处蜜晶",
+  "difficulty": 1,
+  "gold": 180,
+  "hearts": 10,
+  "hpScale": 1,
+  "breakTicks": 150,
+  "paths": [
+    [
+      { "x": 88, "y": 359 },
+      { "x": 163, "y": 370 },
+      { "x": 260, "y": 369 },
+      { "x": 350, "y": 366 },
+      { "x": 392, "y": 370 },
+      { "x": 420, "y": 381 },
+      { "x": 444, "y": 401 },
+      { "x": 457, "y": 430 },
+      { "x": 463, "y": 460 },
+      { "x": 461, "y": 495 },
+      { "x": 449, "y": 558 },
+      { "x": 450, "y": 592 },
+      { "x": 460, "y": 622 },
+      { "x": 482, "y": 648 },
+      { "x": 512, "y": 669 },
+      { "x": 561, "y": 686 },
+      { "x": 607, "y": 695 },
+      { "x": 671, "y": 698 },
+      { "x": 726, "y": 690 },
+      { "x": 779, "y": 675 },
+      { "x": 819, "y": 654 },
+      { "x": 844, "y": 628 },
+      { "x": 863, "y": 588 },
+      { "x": 872, "y": 551 },
+      { "x": 877, "y": 461 },
+      { "x": 880, "y": 393 },
+      { "x": 888, "y": 345 },
+      { "x": 905, "y": 315 },
+      { "x": 930, "y": 289 },
+      { "x": 965, "y": 269 },
+      { "x": 1008, "y": 255 },
+      { "x": 1041, "y": 252 },
+      { "x": 1088, "y": 259 },
+      { "x": 1127, "y": 272 },
+      { "x": 1160, "y": 296 },
+      { "x": 1183, "y": 327 },
+      { "x": 1195, "y": 364 },
+      { "x": 1205, "y": 442 },
+      { "x": 1216, "y": 476 },
+      { "x": 1238, "y": 505 },
+      { "x": 1269, "y": 526 },
+      { "x": 1310, "y": 540 },
+      { "x": 1356, "y": 545 },
+      { "x": 1548, "y": 543 }
+    ]
+  ],
+  "sites": [
+    { "x": 301, "y": 229 },
+    { "x": 273, "y": 541 },
+    { "x": 636, "y": 521 },
+    { "x": 1036, "y": 433 },
+    { "x": 1373, "y": 386 },
+    { "x": 1229, "y": 664 },
+    { "x": 793, "y": 202 },
+    {
+      "x": 472,
+      "y": 222,
+      "crystal": {
+        "hp": 144,
+        "gold": 45
+      }
+    },
+    {
+      "x": 652,
+      "y": 314,
+      "crystal": {
+        "hp": 128,
+        "gold": 45
+      }
+    },
+    {
+      "x": 1026,
+      "y": 642,
+      "crystal": {
+        "hp": 215,
+        "gold": 62
+      }
+    },
+    {
+      "x": 1369,
+      "y": 203,
+      "crystal": {
+        "hp": 260,
+        "gold": 70
+      }
+    }
+  ],
+  "available": [
+    "pod",
+    "nut",
+    "bell"
+  ],
+  "waves": [
+    {
+      "title": "绒球来啦",
+      "groups": [
+        { "kind": "puff", "count": 6, "at": 0, "gap": 46, "path": 0 }
+      ]
+    },
+    {
+      "title": "树洞里的回声",
+      "groups": [
+        { "kind": "puff", "count": 4, "at": 0, "gap": 31, "path": 0 },
+        { "kind": "puff", "count": 5, "at": 185, "gap": 29, "path": 0 }
+      ]
+    },
+    {
+      "title": "飞耳狐追上来了",
+      "groups": [
+        { "kind": "puff", "count": 5, "at": 0, "gap": 32, "path": 0 },
+        { "kind": "fox", "count": 5, "at": 129, "gap": 29, "path": 0 }
+      ]
+    },
+    {
+      "title": "挤成一团",
+      "groups": [
+        { "kind": "puff", "count": 6, "at": 0, "gap": 11, "path": 0 },
+        { "kind": "puff", "count": 6, "at": 102, "gap": 12, "path": 0 },
+        { "kind": "puff", "count": 6, "at": 205, "gap": 11, "path": 0 }
+      ]
+    },
+    {
+      "title": "硬壳先锋",
+      "groups": [
+        { "kind": "turtle", "count": 3, "at": 0, "gap": 93, "path": 0 },
+        { "kind": "puff", "count": 7, "at": 42, "gap": 24, "path": 0 }
+      ]
+    },
+    {
+      "title": "小心身后的狐狸",
+      "groups": [
+        { "kind": "turtle", "count": 4, "at": 0, "gap": 71, "path": 0 },
+        { "kind": "fox", "count": 7, "at": 120, "gap": 22, "path": 0 }
+      ]
+    },
+    {
+      "title": "两队夹击",
+      "groups": [
+        { "kind": "turtle", "count": 2, "at": 0, "gap": 145, "path": 0 },
+        { "kind": "puff", "count": 5, "at": 29, "gap": 12, "path": 0 },
+        { "kind": "fox", "count": 2, "at": 92, "gap": 15, "path": 0 },
+        { "kind": "puff", "count": 5, "at": 165, "gap": 11, "path": 0 },
+        { "kind": "fox", "count": 2, "at": 227, "gap": 12, "path": 0 }
+      ]
+    },
+    {
+      "title": "追风接力",
+      "groups": [
+        { "kind": "turtle", "count": 4, "at": 0, "gap": 56, "path": 0 },
+        { "kind": "fox", "count": 5, "at": 42, "gap": 17, "path": 0 },
+        { "kind": "fox", "count": 5, "at": 164, "gap": 17, "path": 0 }
+      ]
+    },
+    {
+      "title": "龟群来了，准备爆栗炮",
+      "groups": [
+        { "kind": "turtle", "count": 14, "at": 0, "gap": 7, "path": 0 },
+        { "kind": "puff", "count": 11, "at": 12, "gap": 11, "path": 0 },
+        { "kind": "fox", "count": 11, "at": 86, "gap": 8, "path": 0 }
+      ]
+    },
+    {
+      "title": "暮冠兽登场",
+      "groups": [
+        { "kind": "turtle", "count": 3, "at": 0, "gap": 65, "path": 0 },
+        { "kind": "crown", "count": 1, "at": 72, "gap": 1, "path": 0 },
+        { "kind": "puff", "count": 10, "at": 121, "gap": 13, "path": 0 },
+        { "kind": "fox", "count": 8, "at": 237, "gap": 21, "path": 0 }
+      ]
+    }
+  ]
+}

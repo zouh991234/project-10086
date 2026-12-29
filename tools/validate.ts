@@ -1,0 +1,33 @@
+import { readFileSync, readdirSync } from 'node:fs'
+import { LEVELS } from '../src/core/content'
+import { validateContent } from '../src/core/validate'
+
+const files = readdirSync('data/levels')
+  .filter((name) => name.endsWith('.json'))
+  .sort()
+const levels: unknown[] = files.map((name) => {
+  const file = `data/levels/${name}`
+  try {
+    return JSON.parse(readFileSync(file, 'utf8'))
+  } catch (error) {
+    throw new Error(`${file} 无法读取关卡 JSON`, { cause: error })
+  }
+})
+
+const errors = validateContent(levels).map((message) =>
+  message.replace(/^levels\[(\d+)\]/, (_, index) => `data/levels/${files[index]}`),
+)
+if (levels.length !== LEVELS.length) errors.push('data/levels 关卡数量与 LEVELS 解锁表不一致')
+levels.forEach((level, i) => {
+  if (JSON.stringify(level) !== JSON.stringify(LEVELS[i])) {
+    errors.push(`data/levels/${files[i]} 未按文件顺序登记到 LEVELS[${i}]`)
+  }
+})
+if (errors.length) {
+  console.error(errors.join('\n'))
+  process.exitCode = 1
+} else {
+  console.log(
+    `配置校验通过，${LEVELS.length} 关，共 ${LEVELS.reduce((sum, level) => sum + level.waves.length, 0)} 波。`,
+  )
+}
