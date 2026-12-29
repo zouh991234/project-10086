@@ -73,7 +73,8 @@ class Checks {
   }
 
   roster(value: unknown, type: 'towers' | 'enemies') {
-    if (!this.requireObject(value, type)) return
+    if (!this.requireObject(value, type)) return 0
+    let maxHp = 0
     const ids: readonly string[] = type === 'towers' ? towerIds : enemyIds
     for (const id of Object.keys(value)) {
       if (!ids.includes(id)) this.errors.push(`${type}.${id} 类型未登记`)
@@ -90,6 +91,7 @@ class Checks {
       if (type === 'enemies') {
         this.text(spec.trait, `${key}.trait`)
         this.count(spec.hp, `${key}.hp`)
+        if (integer(spec.hp)) maxHp = Math.max(maxHp, spec.hp)
         this.count(spec.gold, `${key}.gold`, 0)
         this.count(spec.leak, `${key}.leak`)
         const trait = traits.get(id)
@@ -118,6 +120,7 @@ class Checks {
         }
       })
     }
+    return maxHp
   }
 
   point(value: unknown, key: string): value is Point {
@@ -136,7 +139,12 @@ class Checks {
     return true
   }
 
-  level(value: unknown, key: string, towers?: Record<TowerKind, TowerSpec>) {
+  level(
+    value: unknown,
+    key: string,
+    towers: Record<TowerKind, TowerSpec> | undefined,
+    maxHp = Math.max(...enemyIds.map((id) => ENEMIES[id].hp)),
+  ) {
     if (!this.requireObject(value, key)) return
     const before = this.errors.length
     for (const field of ['name', 'theme', 'objective']) this.text(value[field], `${key}.${field}`)
@@ -149,6 +157,8 @@ class Checks {
     this.count(value.difficulty, `${key}.difficulty`)
     this.count(value.breakTicks, `${key}.breakTicks`, 0)
     if (!positive(value.hpScale)) this.errors.push(`${key}.hpScale 需要正数`)
+    else if (!Number.isSafeInteger(Math.round(maxHp * value.hpScale)))
+      this.errors.push(`${key}.hpScale 使敌人生命超出安全整数范围`)
 
     const available = this.list(value.available, `${key}.available`)
     if (available.length > 3) this.errors.push(`${key}.available 战斗面板最多放三种塔`)
@@ -160,6 +170,7 @@ class Checks {
     })
 
     const paths = this.list(value.paths, `${key}.paths`)
+    let goal: Point | undefined
     paths.forEach((route, p) => {
       const at = `${key}.paths[${p}]`
       const points = this.list(route, at)
@@ -168,6 +179,11 @@ class Checks {
       points.forEach((point, i) => {
         if (!this.point(point, `${at}[${i}]`)) return
         if (last && distance(point, last) === 0) this.errors.push(`${at}[${i}] 与上一点重合`)
+        if (i === points.length - 1) {
+          if (p === 0) goal = point
+          else if (goal && (point.x !== goal.x || point.y !== goal.y))
+            this.errors.push(`${at} 终点必须与第一条路线的守护目标重合`)
+        }
         last = point
       })
     })
@@ -276,11 +292,11 @@ export function validateContent(
   const check = new Checks()
   check.roster(towers, 'towers')
   const validTowers = check.errors.length === 0 ? (towers as Record<TowerKind, TowerSpec>) : undefined
-  check.roster(enemies, 'enemies')
+  const maxHp = check.roster(enemies, 'enemies')
   const ids = new Set<string>()
   check.list(levels, 'levels').forEach((level, index) => {
     const key = `levels[${index}]`
-    check.level(level, key, validTowers)
+    check.level(level, key, validTowers, maxHp)
     if (!object(level) || typeof level.id !== 'string') return
     if (ids.has(level.id)) check.errors.push(`${key}.id 重复的解锁关卡 ${level.id}`)
     ids.add(level.id)

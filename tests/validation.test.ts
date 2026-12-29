@@ -28,6 +28,16 @@ describe('关卡导入与内容登记', () => {
     expect(validateLevel(JSON.parse(JSON.stringify(level)))).toEqual([])
   })
 
+  it('生命倍率不能使现有或新登记的敌人溢出，含波中召唤物', () => {
+    for (const hpScale of [1e308, Number.MAX_SAFE_INTEGER]) {
+      expect(validateLevel({ ...level, hpScale }).join(' ')).toContain('hpScale')
+    }
+    const enemies = structuredClone(ENEMIES)
+    enemies.puff.hp = Number.MAX_SAFE_INTEGER
+    expect(validateContent([{ ...level, hpScale: 2 }], TOWERS, enemies).join(' ')).toContain('hpScale')
+    expect(validateContent([{ ...level, hpScale: 1 }], TOWERS, enemies)).toEqual([])
+  })
+
   it('错误有字段路径，无效嵌套类型不会导致导入器抛异常', () => {
     for (const input of [null, 3, {}, [], 'meadow', { waves: [null] }]) {
       expect(validateLevel(input).length).toBeGreaterThan(0)
@@ -89,6 +99,13 @@ describe('道路、塔位与蜜晶', () => {
     { x: 1300, y: 200 },
   ]
   const road = { ...level, paths: [path], sites: [{ x: 600, y: 300 }] }
+
+  it('分支可以从不同方向接近，同一关只在栗栗所在的终点扣灯火', () => {
+    const fork = [{ x: 0, y: 100 }, { ...path[1] }]
+    expect(validateLevel({ ...road, paths: [path, fork] })).toEqual([])
+    fork[1].x -= 1
+    expect(validateLevel({ ...road, paths: [path, fork] }).join(' ')).toContain('paths[1] 终点')
+  })
 
   it('检查整段道路与塔心间距，拒绝退化路段和界外坐标', () => {
     expect(validateLevel(road)).toEqual([])
