@@ -31,7 +31,11 @@ export function publicOrigin(value) {
   const local = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)
   if (
     (url.protocol !== 'https:' && !(local && url.protocol === 'http:')) ||
-    url.username || url.password || url.pathname !== '/' || url.search || url.hash
+    url.username ||
+    url.password ||
+    url.pathname !== '/' ||
+    url.search ||
+    url.hash
   ) {
     throw new TypeError('请指定游戏的 HTTPS 来源，本机回环调试可使用 HTTP。')
   }
@@ -80,8 +84,11 @@ export async function readBody(req, fields, limit) {
     throw new RequestError(400, 'invalid_json', '无法读取请求中的 JSON 数据。')
   }
   if (
-    !data || typeof data !== 'object' || Array.isArray(data) ||
-    Object.keys(data).length !== fields.length || fields.some((key) => !Object.hasOwn(data, key))
+    !data ||
+    typeof data !== 'object' ||
+    Array.isArray(data) ||
+    Object.keys(data).length !== fields.length ||
+    fields.some((key) => !Object.hasOwn(data, key))
   ) {
     throw new RequestError(400, 'invalid_fields', '请检查请求字段。')
   }

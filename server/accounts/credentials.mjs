@@ -85,7 +85,10 @@ export function sessionCookie(secure) {
   const prefix = secure ? '__Host-yadeng_session=' : 'yadeng_session='
   return {
     read(header = '') {
-      const matches = header.split(';').map((part) => part.trim()).filter((part) => part.startsWith(prefix))
+      const matches = header
+        .split(';')
+        .map((part) => part.trim())
+        .filter((part) => part.startsWith(prefix))
       if (matches.length !== 1) return null
       const token = matches[0].slice(prefix.length)
       return /^[A-Za-z0-9_-]{43}$/.test(token) ? sessionDigest(token) : null

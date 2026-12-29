@@ -36,7 +36,7 @@ export function createAccounts(db) {
   }
 
   function current(digest) {
-    return digest ? bySession.get(digest, Date.now()) ?? null : null
+    return digest ? (bySession.get(digest, Date.now()) ?? null) : null
   }
 
   function requireUser(digest, playerId) {
@@ -51,8 +51,11 @@ export function createAccounts(db) {
   function issue(user, oldDigest) {
     const token = randomBytes(32).toString('base64url')
     if (oldDigest) revoke.run(oldDigest)
-    db.prepare('INSERT INTO sessions(digest, account_id, expires_at) VALUES (?, ?, ?)')
-      .run(sessionDigest(token), user.id, Date.now() + sessionSeconds * 1000)
+    db.prepare('INSERT INTO sessions(digest, account_id, expires_at) VALUES (?, ?, ?)').run(
+      sessionDigest(token),
+      user.id,
+      Date.now() + sessionSeconds * 1000,
+    )
     return { user: { id: user.id, name: user.name }, token }
   }
 
@@ -63,10 +66,12 @@ export function createAccounts(db) {
       const { salt, hash } = await newCredentials(password)
       const id = randomUUID()
       return transaction(db, () => {
-        const inserted = db.prepare(`
+        const inserted = db
+          .prepare(`
           INSERT INTO accounts(id, name, salt, password_hash) VALUES (?, ?, ?, ?)
           ON CONFLICT(name) DO NOTHING
-        `).run(id, name, salt, hash)
+        `)
+          .run(id, name, salt, hash)
         if (!inserted.changes) throw new RequestError(409, 'name_taken', '该账号名已被使用。')
         return issue({ id, name }, digest)
       })
@@ -107,8 +112,11 @@ export function createAccounts(db) {
         if (action === 'delete') {
           db.prepare('DELETE FROM accounts WHERE id = ?').run(account.id)
         } else {
-          db.prepare('UPDATE accounts SET salt = ?, password_hash = ? WHERE id = ?')
-            .run(replacement.salt, replacement.hash, account.id)
+          db.prepare('UPDATE accounts SET salt = ?, password_hash = ? WHERE id = ?').run(
+            replacement.salt,
+            replacement.hash,
+            account.id,
+          )
           db.prepare('DELETE FROM sessions WHERE account_id = ? AND digest <> ?').run(account.id, digest)
         }
       })

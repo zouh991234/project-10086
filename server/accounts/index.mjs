@@ -5,21 +5,27 @@ import {
   checkOrigin,
   LoopbackServer,
   publicOrigin,
-  readBody,
   RequestError,
+  readBody,
   respond,
   respondError,
 } from './http.mjs'
+import { createSaves, saveLimit } from './saves.mjs'
 
 const formLimit = 4096
 
-export function createAccountServer({ database, origin }) {
+export function createAccountServer({ database, origin, validateSave }) {
+  if (validateSave !== undefined && typeof validateSave !== 'function') {
+    throw new TypeError('validateSave 必须是同步函数。')
+  }
   const site = publicOrigin(origin)
   const cookie = sessionCookie(site.startsWith('https:'))
   const db = openDatabase(database)
   let accounts
+  let saves
   try {
     accounts = createAccounts(db)
+    saves = createSaves(db, accounts, validateSave)
   } catch (error) {
     db.close()
     throw error
@@ -33,6 +39,13 @@ export function createAccountServer({ database, origin }) {
     switch (`${req.method} ${req.url}`) {
       case 'GET /v1/session':
         return { user: accounts.current(digest) }
+      case 'GET /v1/save':
+        return saves.read(digest, playerId)
+      case 'PUT /v1/save': {
+        accounts.requireUser(digest, playerId)
+        const body = await readBody(req, ['revision', 'save'], saveLimit + formLimit)
+        return saves.write(digest, playerId, body)
+      }
       case 'POST /v1/register':
       case 'POST /v1/login': {
         const form = await readBody(req, ['name', 'password'], formLimit)
@@ -47,11 +60,13 @@ export function createAccountServer({ database, origin }) {
         cookie.set(res)
         return { ok: true }
       case 'POST /v1/password': {
+        accounts.requireUser(digest, playerId)
         const form = await readBody(req, ['password', 'newPassword'], formLimit)
         await accounts.changeAccount('password', form, digest, playerId)
         return { ok: true }
       }
       case 'POST /v1/delete': {
+        accounts.requireUser(digest, playerId)
         const form = await readBody(req, ['password'], formLimit)
         await accounts.changeAccount('delete', form, digest, playerId)
         cookie.set(res)

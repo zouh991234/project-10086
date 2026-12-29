@@ -29,6 +29,14 @@ const migrations = [
   CREATE INDEX sessions_by_expiry ON sessions(expires_at);
   PRAGMA application_id = 0x59444143;
   PRAGMA user_version = 1;`,
+  `CREATE TABLE saves (
+    account_id TEXT PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,
+    revision INTEGER NOT NULL CHECK (revision BETWEEN 1 AND 9007199254740991),
+    data TEXT NOT NULL CHECK (
+      length(CAST(data AS BLOB)) <= 262144 AND json_valid(data) AND json_type(data) = 'object'
+    )
+  ) STRICT;
+  PRAGMA user_version = 2;`,
 ]
 
 export function openDatabase(path) {
