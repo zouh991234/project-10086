@@ -116,12 +116,22 @@ function restore(raw: string, allowed?: (level: Level) => boolean): Run | 'locke
   return { game: current, speed, restartedFinale: true }
 }
 
+// 旧版只认六个断点字段，重开同一关也不会清掉新版的追踪。
+// 用已保存的指令前缀识别续玩，不另存操作明细。这个短校验值不用于判奖或身份验证。
+function watchMark(game: Battle, id: string, tick = game.tick, count = game.record.length) {
+  const prefix = JSON.stringify(game.record.slice(0, count))
+  let check = 2166136261
+  for (let i = 0; i < prefix.length; i++) check = Math.imul(check ^ prefix.charCodeAt(i), 16777619)
+  return `${game.level.id}:${id}:${game.seed}:${tick}:${count}:${check >>> 0}`
+}
+
 /** 每个页面只更新自己读到或写入的那一份战斗进度。 */
 export class Checkpoints {
   warning = ''
   watchWarning = ''
   private previous: string | null | undefined = null
   private savedTracking?: string
+  private savedMark: string | null = null
   // 原文用来发现别页改动。即使同关同种子，只有恢复或写入成功的那一局才能清理它。
   private owner?: Battle
 
@@ -137,6 +147,7 @@ export class Checkpoints {
 
   load(allowed?: (level: Level) => boolean): Run | undefined {
     this.owner = undefined
+    this.savedMark = null
     const raw = this.read()
     if (raw === undefined) {
       // 营地没有展示续玩提示，存储恢复后只允许向空栏写入。
@@ -157,11 +168,22 @@ export class Checkpoints {
     if (run) {
       try {
         const rawWatch = this.port.getItem(WATCH_KEY)
-        const prefix = `${run.game.level.id}:`
-        if (rawWatch?.startsWith(prefix)) {
-          const id = rawWatch.slice(prefix.length)
-          if (/^[a-z0-9-]{1,48}$/.test(id)) run.tracking = id
-          else this.watchWarning = '追踪记录无效，可在暂停时重新选择奖章'
+        this.savedMark = rawWatch
+        if (rawWatch?.startsWith(`${run.game.level.id}:`)) {
+          const marker =
+            rawWatch.length <= 160 && /^[-a-z0-9]+:([-a-z0-9]{1,48}):\d+:(\d+):(\d+):\d+$/.exec(rawWatch)
+          if (marker) {
+            const [, id, at, length] = marker
+            const tick = Number(at)
+            const count = Number(length)
+            if (
+              count > 0 &&
+              count <= run.game.record.length &&
+              tick <= run.game.tick &&
+              rawWatch === watchMark(run.game, id, tick, count)
+            )
+              run.tracking = id
+          } else this.watchWarning = '追踪记录无效，可在暂停时重新选择奖章'
         }
       } catch {
         this.watchWarning = '无法读取追踪记录，可在暂停时重新选择奖章'
@@ -181,12 +203,15 @@ export class Checkpoints {
   }
 
   // 旧版会重写档案并严格核对断点字段。追踪只附在本机续局上，写失败不影响战斗恢复。
-  private saveWatch(value?: string) {
+  private saveWatch(value?: string, automatic = false) {
     try {
-      if (this.port.getItem(WATCH_KEY) !== (value ?? null)) {
+      const current = this.port.getItem(WATCH_KEY)
+      if (automatic && current !== this.savedMark) return
+      if (current !== (value ?? null)) {
         if (value) this.port.setItem(WATCH_KEY, value)
         else this.port.removeItem(WATCH_KEY)
       }
+      this.savedMark = value ?? null
       this.watchWarning = ''
     } catch {
       this.watchWarning = '无法保存奖章追踪，续玩时请核对目标'
@@ -210,14 +235,15 @@ export class Checkpoints {
       return
     }
     try {
-      if (raw !== this.previous) this.port.setItem(RUN_KEY, raw)
+      const changed = raw !== this.previous
+      if (changed) this.port.setItem(RUN_KEY, raw)
       const replaceWatch = game !== this.owner || tracking !== this.savedTracking || this.watchWarning
       this.previous = raw
       this.owner = game
       this.warning = ''
       // 其他标签只切换了追踪时，普通自动存档不能把它改回旧选择。
-      if (replaceWatch) {
-        this.saveWatch(tracking && `${level.id}:${tracking}`)
+      if (replaceWatch || (changed && tracking)) {
+        this.saveWatch(tracking && watchMark(game, tracking), !replaceWatch)
         if (!this.watchWarning) this.savedTracking = tracking
       }
     } catch {

@@ -190,6 +190,32 @@ def round_trip(game, folder: Path, url: str, name: str, old: str, new: str):
     assert page.evaluate("() => !localStorage.getItem('project10086.watch')")
     print("新包选普通挑战、回退旧包调音续玩、重新升级保留目标与声音设置通过", flush=True)
 
+    # 旧版结束同关，另开不同战斗后也能正常升级，不复用先前的奖章目标。
+    marker.unlink()
+    switch_bundle(game, url, name, snapshot(page), new, old)
+    game.click(START)
+    game.click("[data-act=pause]")
+    game.click(".menu-row [data-act=retry]")
+    game.ready()
+    game.purchase(0, 90, build="pod")
+    game.click("[data-act=speed]")
+    game.click("#launch")
+    game.advance(6)
+    game.site(0)
+    game.click("[data-act=sell]")
+    game.click("[data-act=sell-now]")
+    game.leave()
+    marker.touch()
+    switch_bundle(game, url, name, snapshot(page), old, new)
+    game.click(START)
+    expect(game.find("#speed")).to_have_text("2×")
+    expect(game.find("#medal-watch")).to_be_hidden()
+    expect(game.find('[data-site="0"]')).to_have_attribute("aria-label", "1 号空塔位")
+    game.click("[data-act=pause]")
+    expect(game.find("#watch-choice")).to_have_value("")
+    game.click(".menu-row [data-act=home]")
+    print("再次回退旧包后同关重开，保留新局且不套用旧目标通过", flush=True)
+
 
 def verify(context: BrowserContext, folder: Path, url: str, old: str, new: str):
     errors = []
