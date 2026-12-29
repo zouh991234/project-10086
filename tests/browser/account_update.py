@@ -1,4 +1,4 @@
-"""账号版离线升级。python -B tests/browser/account_update.py outputs/v0.5.2/Web dist [--server 旧版account.mjs]"""
+"""账号版离线升级。python -B tests/browser/account_update.py outputs/v0.5.3/Web dist --previous-tracking [--server 旧版account.mjs]"""
 
 import argparse
 import os
@@ -156,7 +156,7 @@ def switch_bundle(game, url: str, name: str, before: list[int], old: str, new: s
     check_bundle(page, new)
 
 
-def round_trip(game, folder: Path, url: str, name: str, old: str, new: str):
+def round_trip(game, folder: Path, url: str, name: str, old: str, new: str, previous_tracking: bool):
     # 旧包会改写主档和续局。调音后重新进关，必须能带回塔、2× 和当前追踪，不写入游客区。
     page = game.page
     game.click(START)
@@ -190,11 +190,15 @@ def round_trip(game, folder: Path, url: str, name: str, old: str, new: str):
     assert page.evaluate("() => !localStorage.getItem('project10086.watch')")
     print("新包选普通挑战、回退旧包调音续玩、重新升级保留目标与声音设置通过", flush=True)
 
-    # 旧版结束同关，另开不同战斗后也能正常升级，不复用先前的奖章目标。
+    # 0.5.3 同关重试会把原目标写进新局。0.5.2 无追踪功能，遗留标记不能套给新局。
     marker.unlink()
     switch_bundle(game, url, name, snapshot(page), new, old)
     game.click(START)
     game.click("[data-act=pause]")
+    if previous_tracking:
+        expect(game.find("#watch-choice")).to_have_value("one-variety")
+    else:
+        expect(game.find("#watch-choice")).to_have_count(0)
     game.click(".menu-row [data-act=retry]")
     game.ready()
     game.purchase(0, 90, build="pod")
@@ -209,15 +213,20 @@ def round_trip(game, folder: Path, url: str, name: str, old: str, new: str):
     switch_bundle(game, url, name, snapshot(page), old, new)
     game.click(START)
     expect(game.find("#speed")).to_have_text("2×")
-    expect(game.find("#medal-watch")).to_be_hidden()
+    if previous_tracking:
+        expect(game.find("#medal-watch")).to_be_visible()
+        expect(game.find("#medal-watch")).to_contain_text("一枝成林")
+    else:
+        expect(game.find("#medal-watch")).to_be_hidden()
     expect(game.find('[data-site="0"]')).to_have_attribute("aria-label", "1 号空塔位")
     game.click("[data-act=pause]")
-    expect(game.find("#watch-choice")).to_have_value("")
+    expect(game.find("#watch-choice")).to_have_value("one-variety" if previous_tracking else "")
     game.click(".menu-row [data-act=home]")
-    print("再次回退旧包后同关重开，保留新局且不套用旧目标通过", flush=True)
+    result = "保留同关重试选定的目标" if previous_tracking else "不套用旧局遗留目标"
+    print(f"再次回退旧包后同关重开，保留新局且{result}通过", flush=True)
 
 
-def verify(context: BrowserContext, folder: Path, url: str, old: str, new: str):
+def verify(context: BrowserContext, folder: Path, url: str, old: str, new: str, previous_tracking: bool):
     errors = []
     context.set_default_timeout(15000)
     context.on("weberror", lambda _: errors.append(True))
@@ -260,7 +269,7 @@ def verify(context: BrowserContext, folder: Path, url: str, old: str, new: str):
         page.reload(wait_until="networkidle")
     assert session.value.status == 200 and not session.value.from_service_worker
     resume(game, name, saved)
-    round_trip(game, folder, url, name, old, new)
+    round_trip(game, folder, url, name, old, new, previous_tracking)
     game.account()
     game.click("#panel [data-act=delete]")
     game.fill("password", password)
@@ -283,7 +292,7 @@ def run(folder: Path, args):
         with driver.chromium.launch(headless=True, args=["--disable-background-networking"]) as browser:
             print(f"Chromium {browser.version}，本机回环内存库，桌面受控帧", flush=True)
             with browser.new_context(viewport={"width": 1366, "height": 768}) as context:
-                verify(context, folder, url, old, new)
+                verify(context, folder, url, old, new, args.previous_tracking)
 
 
 if __name__ == "__main__":
@@ -293,6 +302,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("previous", type=Path, help="旧版普通 Web 构建目录")
     parser.add_argument("current", type=Path, help="新版普通 Web 构建目录")
+    parser.add_argument("--previous-tracking", action="store_true", help="旧版支持追踪并在同关重试时保留目标（0.5.3 起）")
     parser.add_argument("--server", type=Path, default=ROOT / "dist-server" / "account.mjs")
     args = parser.parse_args()
     if not __debug__ or os.environ.get("DEBUG") or os.environ.get("PWDEBUG"):

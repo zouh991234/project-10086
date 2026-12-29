@@ -55,6 +55,9 @@ class Trial(SimpleHTTPRequestHandler):
             directory = self.server.version
             self.path = self.path[len(PRIMARY) - 1:]
             self.server.requests.append(self.path.lstrip("/"))
+            # 坏包只发布一次。另一轮自动检查可能已发出，但在 installing 出现前无法察觉。
+            if self.path == "/sw.js" and fault == "wrong-picture" and directory == "two":
+                directory = next(self.server.broken_release, "one")
         elif self.path.startswith(OTHER):
             directory = "one"
             self.path = self.path[len(OTHER) - 1:]
@@ -151,8 +154,8 @@ def check_offline(context: BrowserContext, url: str, folder: Path) -> dict:
     game.click("[data-act=toggle-music]")
     game.click(".middle")
     game.click(START)
-    game.click("[data-kind=pod]")
     game.site(2)
+    game.click("[data-kind=pod]")
     game.click("[data-act=speed]")
     game.click("#launch")
     game.leave()
@@ -168,7 +171,7 @@ def check_offline(context: BrowserContext, url: str, folder: Path) -> dict:
     return saved
 
 
-def reject_broken_update(page: Page):
+def reject_broken_update(page: Page, server):
     page.evaluate("""async () => {
         const registration = await navigator.serviceWorker.ready
         registration.addEventListener('updatefound', () => {
@@ -176,13 +179,19 @@ def reject_broken_update(page: Page):
             worker.onstatechange = () => { window.newState = worker.state }
         }, {once:true})
         window.newState = null
-        await registration.update()
     }""")
+    # 先监听再投放候选，主动和自动检查谁先到达都必须观察到本轮安装失败。
+    server.requests.clear()
+    server.broken_release = iter(("two",))
+    server.fault = "wrong-picture"
+    server.version = "two"
+    page.evaluate("async () => { await (await navigator.serviceWorker.ready).update() }")
     page.wait_for_function("window.newState === 'redundant'")
+    assert server.requests.count("art/thumbs/mill.webp") == 1
 
 
-def switch(page: Page, neighbor: Page, server, url: str, version: str, saved: dict) -> Page:
-    before = cache_names(page)
+def switch(page: Page, neighbor: Page, server, url: str, version: str, saved: dict, before: set[str]) -> Page:
+    assert cache_names(page) == before
     old = page.locator('[name="test-version"]').get_attribute("content")
     # 先记录旧缓存和请求起点，再提供新文件。浏览器主动检查也属于这次升级。
     server.requests.clear()
@@ -194,7 +203,7 @@ def switch(page: Page, neighbor: Page, server, url: str, version: str, saved: di
     page.wait_for_function("window.gameRegistration.waiting?.state === 'installed'")
     status(page, "新版已就绪")
     current = cache_names(page)
-    assert len(current - before) == 1, (before, current, old, version)
+    assert before < current and len(current - before) == 1, (before, current, old, version)
     expect(page.locator('[name="test-version"]')).to_have_attribute("content", old)
     prior = open_game(page.context, url, old)
     assert prior.evaluate("({...localStorage})") == saved
@@ -255,10 +264,8 @@ def verify(folder: Path, server, origin: str):
             neighbor.evaluate("caches.open('unrelated')")
             before = cache_names(page)
             assert len(before) == 3
-            server.fault = "wrong-picture"
-            server.version = "two"
             # 返回 200 和另一张有效 WebP，不能替换旧包。
-            reject_broken_update(page)
+            reject_broken_update(page, server)
             assert cache_names(page) == before
             assert page.evaluate("fetch('sprig.svg').then(r => r.text()).then(s => !s.includes('two'))")
             assert page.evaluate("fetch('sprig.svg?other').then(r => r.text()).then(s => s.includes('two'))")
@@ -278,7 +285,7 @@ def verify(folder: Path, server, origin: str):
                 const response = await cache.match(url)
                 await cache.put(url, new Response(new Uint8Array([0]), {headers: response.headers}))
             }""")
-            page = switch(page, neighbor, server, url, "two", saved)
+            page = switch(page, neighbor, server, url, "two", saved, before)
             art = sorted(p for p in server.requests if p.endswith(".webp"))
             assert art == ["art/thumbs/mill.webp", "art/thumbs/ruins.webp"], art
             files = [p for p in server.requests if p and p != "sw.js" and (folder / "two" / p).is_file()]
