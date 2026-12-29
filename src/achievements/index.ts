@@ -333,46 +333,66 @@ function prism(
   }
 }
 
+const meadowBudget = 720
+const fallsLimit = 3
+const grotto = { clearWave: 1, grade: 2, coverage: 3 }
+const marsh = { clearWave: 3, lit: 5 }
+const ruinsLimit = 6
+const sanctum = { limit: 5, ticks: 12 * HZ }
+
+function investment({ towers }: Combat) {
+  return towers.reduce((sum, tower) => sum + tower.spent, 0)
+}
+
+function lightCommands({ record }: Combat) {
+  const lights: { tick: number; site: number }[] = []
+  for (const { tick, command } of record) {
+    if (command.op === 'light') lights.push({ tick, site: command.site })
+  }
+  return lights
+}
+
 const prisms = [
   prism(
     'meadow',
     '一萤守草甸',
     'coin',
-    '晴风草甸总投入不超过 720 金，只点灯 1 次',
-    (game) => game.stats.lights === 1 && game.towers.reduce((sum, tower) => sum + tower.spent, 0) <= 720,
+    `晴风草甸总投入不超过 ${meadowBudget} 金，只点灯 1 次`,
+    (game) => game.stats.lights === 1 && investment(game) <= meadowBudget,
   ),
   prism(
     'falls',
     '瀑下三响',
     'nut3',
-    '丹枫瀑布只建爆栗炮，最多 3 座，全程不点灯',
+    `丹枫瀑布只建爆栗炮，最多 ${fallsLimit} 座，全程不点灯`,
     (game) =>
-      !game.stats.lights && game.towers.length <= 3 && game.towers.every((tower) => tower.kind === 'nut'),
+      !game.stats.lights && game.towers.length <= fallsLimit && game.towers.every((t) => t.kind === 'nut'),
   ),
   prism(
     'grotto',
     '一风三叶',
     'fan3',
-    '晶芽石窟第 2 波前清完蜜晶，塔最高 2 级，结算时一株风车苔加速 3 座塔',
+    `晶芽石窟第 ${grotto.clearWave + 1} 波前清完蜜晶，塔最高 ${grotto.grade} 级，结算时一株风车苔加速 ${grotto.coverage} 座塔`,
     (game) =>
-      game.stats.clearWave === 1 &&
-      game.towers.every((tower) => tower.grade <= 2) &&
-      windCoverage(game) >= 3,
+      game.stats.clearWave === grotto.clearWave &&
+      game.towers.every((tower) => tower.grade <= grotto.grade) &&
+      windCoverage(game) >= grotto.coverage,
   ),
   prism(
     'marsh',
     '一灯五岸',
     'prism3',
-    '月莲环池第 4 波前清完蜜晶，只点灯 1 次照亮至少 5 座塔',
-    (game) => game.stats.clearWave > 0 && game.stats.clearWave <= 3 && singleLight(game) >= 5,
+    `月莲环池第 ${marsh.clearWave + 1} 波前清完蜜晶，只点灯 1 次照亮至少 ${marsh.lit} 座塔`,
+    (game) =>
+      game.stats.clearWave > 0 && game.stats.clearWave <= marsh.clearWave && singleLight(game) >= marsh.lit,
   ),
   prism(
     'ruins',
     '星晷余刻',
     'flash',
-    '星晷遗迹最多建 6 座塔，只点灯 1 次，点灯后 6 秒内获胜',
+    `星晷遗迹最多建 ${ruinsLimit} 座塔，只点灯 1 次，点灯后 ${LIGHT.ticks / HZ} 秒内获胜`,
     (game) =>
-      game.towers.length <= 6 &&
+      game.towers.length <= ruinsLimit &&
       game.stats.lights === 1 &&
       game.towers.some((tower) => tower.litUntil >= game.tick),
   ),
@@ -380,22 +400,115 @@ const prisms = [
     'sanctum',
     '十二秒接星',
     'moth',
-    '星灯古树最多建 5 座塔，仅在最后 12 秒为不同的塔点灯 2 次，相隔至少 6 秒',
+    `星灯古树最多建 ${sanctum.limit} 座塔，仅在最后 ${sanctum.ticks / HZ} 秒为不同的塔点灯 2 次，相隔至少 ${LIGHT.ticks / HZ} 秒`,
     (game) => {
-      if (game.towers.length > 5) return false
-      const lights = game.record.flatMap(({ tick, command }) =>
-        command.op === 'light' ? [{ tick, site: command.site }] : [],
-      )
+      if (game.towers.length > sanctum.limit) return false
+      const lights = lightCommands(game)
       if (lights.length !== 2) return false
       const [first, last] = lights
       return (
         first.site !== last.site &&
         last.tick - first.tick >= LIGHT.ticks &&
-        game.tick - first.tick <= 12 * HZ
+        game.tick - first.tick <= sanctum.ticks
       )
     },
   ),
 ]
+
+export type PrismStatus = Pick<Achievement, 'id' | 'name' | 'description'> & {
+  summary: string
+  state: 'tracking' | 'adjust' | 'missed' | 'achieved'
+  reason?: string
+}
+
+/** 只读本局战况。布阵可原价重摆，开波后才会失去资格，达成仍由胜局原判据确认。 */
+export function prismStatus(game: Combat): PrismStatus | undefined {
+  const { level, phase, towers, stats, tick } = game
+  if (!LEVELS.includes(level)) return
+  const rule = prisms.find((item) => item.levelId === level.id)
+  if (!rule) return
+  const { id, name, description } = rule
+  const won = phase === 'won'
+  const achieved = won && rule.measure(game)
+  const count = towers.length
+  const lights = stats.lights
+  const oneLight = lights > 1 ? '只能点灯 1 次' : won && !lights ? '本局没有点灯' : undefined
+
+  function report(summary: string, reason?: string): PrismStatus {
+    const info = { id, name, description, summary }
+    if (achieved) return { ...info, state: 'achieved' }
+    if (phase !== 'ready' && !keptTowers(game)) reason = '开战后卖过塔'
+    else if (phase === 'lost') reason = '星灯已熄灭，未能通关'
+    else if (game.hearts < level.hearts) reason = '星灯已受损，无法获得三星'
+    else if (won && game.crystals.length) reason = '蜜晶未清完，无法获得三星'
+    if (reason) return { ...info, state: phase === 'ready' ? 'adjust' : 'missed', reason }
+    return { ...info, state: 'tracking' }
+  }
+
+  switch (level.id) {
+    case 'meadow': {
+      const spent = investment(game)
+      const summary = `投入 ${spent}/${meadowBudget} 金 · 点灯 ${lights}/1`
+      return report(summary, spent > meadowBudget ? `投入超过 ${meadowBudget} 金` : oneLight)
+    }
+    case 'falls': {
+      const nuts = towers.filter((tower) => tower.kind === 'nut').length
+      const summary = `爆栗炮 ${nuts}/${fallsLimit} · 点灯 ${lights} 次`
+      if (nuts !== count) return report(summary, '只能建爆栗炮')
+      if (count > fallsLimit) return report(summary, `爆栗炮超过 ${fallsLimit} 座`)
+      return report(summary, lights ? '本关要求全程不点灯' : undefined)
+    }
+    case 'grotto':
+    case 'marsh': {
+      const cave = level.id === 'grotto'
+      const deadline = cave ? grotto.clearWave : marsh.clearWave
+      // 歇息时仍属刚结束的波次。已经全清的局只看最后一颗蜜晶被打碎的那一波。
+      const late = (stats.clearWave || game.wave) > deadline
+      const crystals = `蜜晶 ${stats.cleared}/${stats.cleared + game.crystals.length}`
+      const missed = late ? `第 ${deadline + 1} 波前未清完蜜晶` : undefined
+      if (cave) {
+        const coverage = windCoverage(game)
+        const grade = Math.max(0, ...towers.map((tower) => tower.grade))
+        const progress = stats.clearWave && !late ? `最高 ${grade} 级` : crystals
+        const summary = `${progress} · 加速 ${coverage}/${grotto.coverage}`
+        if (missed) return report(summary, missed)
+        if (grade > grotto.grade) return report(summary, `有塔超过 ${grotto.grade} 级`)
+        if (won && coverage < grotto.coverage) return report(summary, `单株加速不足 ${grotto.coverage} 座`)
+        return report(summary)
+      }
+      const lit = singleLight(game)
+      const summary = `${stats.clearWave ? `点灯 ${lights}/1` : crystals} · 受光 ${lit}/${marsh.lit}`
+      if (missed || oneLight) return report(summary, missed ?? oneLight)
+      return report(summary, lights && lit < marsh.lit ? `只照亮了 ${lit} 座塔` : undefined)
+    }
+    case 'ruins': {
+      const until = Math.max(0, ...towers.map((tower) => tower.litUntil))
+      const timer = lights === 1 ? ` · 剩${Math.max(0, Math.ceil((until - tick) / HZ))}秒` : ''
+      const summary = `塔 ${count}/${ruinsLimit} · 点灯 ${lights}/1${timer}`
+      if (count > ruinsLimit) return report(summary, `塔数超过 ${ruinsLimit} 座`)
+      return report(summary, lights === 1 && tick > until ? '点亮时间已结束' : oneLight)
+    }
+    case 'sanctum': {
+      const commands = lightCommands(game)
+      const [first, last] = commands
+      const lit = `点灯 ${commands.length}/2`
+      const summary = `塔 ${count}/${sanctum.limit} · ${lit}`
+      if (count > sanctum.limit) return report(summary, `塔数超过 ${sanctum.limit} 座`)
+      if (commands.length > 2) return report(summary, '只能点灯 2 次')
+      if (won && !last) return report(summary, '点灯不足 2 次')
+      if (!first) return report(summary)
+      if (last && first.site === last.site) return report(summary, '两次点灯选了同一座塔')
+      if (last && last.tick - first.tick < LIGHT.ticks)
+        return report(summary, `两次点灯相隔不足 ${LIGHT.ticks / HZ} 秒`)
+      const age = tick - first.tick
+      if (age > sanctum.ticks) return report(summary, `首次点灯已超过 ${sanctum.ticks / HZ} 秒`)
+      const left = `剩 ${Math.ceil((sanctum.ticks - age) / HZ)} 秒`
+      if (last) return report(`${lit} · ${left}`)
+      const wait = Math.ceil((LIGHT.ticks - age) / HZ)
+      return report(`${wait > 0 ? `${wait} 秒后点另一塔` : '可点另一塔'} · ${left}`)
+    }
+  }
+}
 
 const battleRules = [...mastery, ...challenges, ...prisms]
 export const ACHIEVEMENTS: readonly Achievement[] = [...journey, ...battleRules].map(
