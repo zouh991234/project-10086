@@ -8,8 +8,8 @@ import { type Strategy, simulate } from './strategies'
 
 type Queue = Strategy['purchases']
 type Run = ReturnType<typeof simulate>
-const seeds = [10086, 1, 7, 42]
-const routes = ['主动清晶', '波间清晶', '换开局波间清晶'] as const
+export const seeds = [10086, 1, 7, 42]
+export const routes = ['主动清晶', '波间清晶', '换开局波间清晶'] as const
 
 // 每项只建造或升级一次。重玩只调整开局顺序，后续塔位、等级、投入都相同。
 const plans: Record<
@@ -204,17 +204,21 @@ function report(level: Level, run: Run) {
   }
 }
 
-function study(level: Level, seed: number, name: (typeof routes)[number]) {
-  const { front, retry, later, light } = plans[level.id]
+export function pressurePlan(level: Level, name: (typeof routes)[number]): Strategy {
+  const { front, retry, later } = plans[level.id]
   const purchases = [...(name === '换开局波间清晶' ? retry : front), ...later]
-  const plan: Strategy = { name, purchases, clear: name === '主动清晶' ? 'early' : 'break' }
+  return { name, purchases, clear: name === '主动清晶' ? 'early' : 'break' }
+}
+
+function study(level: Level, seed: number, name: (typeof routes)[number]) {
+  const plan = pressurePlan(level, name)
   const full = simulate(level, plan, seed)
   const marks = checkpoints(level, full)
-  const [limit, wave, site, seconds] = light
+  const [limit, wave, site, seconds] = plans[level.id].light
   const lights = []
   const stops = []
   for (const mark of marks) {
-    const cut = { ...plan, purchases: purchases.slice(0, mark.count) }
+    const cut = { ...plan, purchases: plan.purchases.slice(0, mark.count) }
     const run = mark.commands === full.record.length ? full : simulate(level, cut, seed)
     assert.deepEqual(run.record, full.record.slice(0, mark.commands))
     // 停手可能落在波间中途，只计入尚未过去的倒计时。
@@ -254,67 +258,69 @@ function study(level: Level, seed: number, name: (typeof routes)[number]) {
   return { id: level.id, name, seed, record: full.record, stops, lights }
 }
 
-const levels = LEVELS.filter((level) => Object.hasOwn(plans, level.id))
+export const levels = LEVELS.filter((level) => Object.hasOwn(plans, level.id))
 assert.equal(levels.length, Object.keys(plans).length)
-const groups = levels.flatMap((level) =>
-  routes.map((name) => {
-    const runs = seeds.map((seed) => study(level, seed, name))
-    // 逐笔比较，避免把一次通关当成其后所有投资都能通关。
-    const first = (stars: number) =>
-      runs[0].stops.find(({ count }) =>
-        runs.every((r) => r.stops.some((s) => s.count === count && s.stars >= stars)),
-      )?.count
-    return { level: level.name, name, firstWin: first(1), firstPerfect: first(3), runs }
-  }),
-)
-
-if (process.argv.includes('--json')) {
-  console.log(JSON.stringify({ version, hz: HZ, seeds, plans, groups }))
-} else {
-  console.log(`v${version} · 种子 ${seeds.join('/')} · 每秒 ${HZ} 步 · 塔位从 0 数，波次从 1 数`)
-  console.log('全清后逐笔停手，不用英雄或萤火。首胜、三星取同一路线四个种子均达标的最早购买笔数。')
-  console.log(
-    '全清即停与首胜局读数取种子 10086，放手时间含波间。最险波先比扣灯，再比路程占比，同分取最早波。',
-  )
-  console.table(
-    groups.map(({ level, name, firstWin, firstPerfect, runs }) => {
-      const win = runs[0].stops.find((s) => s.count === firstWin)
-      const perfect = runs[0].stops.find((s) => s.count === firstPerfect)
-      const clear = runs[0].stops[0]
-      return {
-        关卡: level,
-        操作: name,
-        全清波: clear.wave,
-        全清即停剩灯: clear.hearts,
-        首胜投入: win?.spent,
-        停手波: win?.wave,
-        放手秒: win && Math.round(win.idleTicks / HZ),
-        其中波间秒: win && Math.round(win.idleBreakTicks / HZ),
-        终局余金: win?.gold,
-        剩灯: win?.hearts,
-        最险波: win?.worst.wave,
-        三星投入: perfect?.spent ?? '—',
-        逐波最远百分比: win?.depth.join('/'),
-      }
+if (import.meta.main) {
+  const groups = levels.flatMap((level) =>
+    routes.map((name) => {
+      const runs = seeds.map((seed) => study(level, seed, name))
+      // 逐笔比较，避免把一次通关当成其后所有投资都能通关。
+      const first = (stars: number) =>
+        runs[0].stops.find(({ count }) =>
+          runs.every((r) => r.stops.some((s) => s.count === count && s.stars >= stars)),
+        )?.count
+      return { level: level.name, name, firstWin: first(1), firstPerfect: first(3), runs }
     }),
   )
-  console.log('主动清晶，本波只差一次点灯。列出四种子的终局灯火，同步指后续购买时刻也相同。')
-  console.table(
-    groups
-      .filter(({ name }) => name === '主动清晶')
-      .map(({ level, runs }) => {
-        const [count, wave, site, seconds] = plans[runs[0].id].light
+
+  if (process.argv.includes('--json')) {
+    console.log(JSON.stringify({ version, hz: HZ, seeds, plans, groups }))
+  } else {
+    console.log(`v${version} · 种子 ${seeds.join('/')} · 每秒 ${HZ} 步 · 塔位从 0 数，波次从 1 数`)
+    console.log('全清后逐笔停手，不用英雄或萤火。首胜、三星取同一路线四个种子均达标的最早购买笔数。')
+    console.log(
+      '全清即停与首胜局读数取种子 10086，放手时间含波间。最险波先比扣灯，再比路程占比，同分取最早波。',
+    )
+    console.table(
+      groups.map(({ level, name, firstWin, firstPerfect, runs }) => {
+        const win = runs[0].stops.find((s) => s.count === firstWin)
+        const perfect = runs[0].stops.find((s) => s.count === firstPerfect)
+        const clear = runs[0].stops[0]
         return {
           关卡: level,
-          投入: runs[0].lights[0].spent,
-          波: wave,
-          塔位: site,
-          择时秒: seconds,
-          不点: runs.map((r) => r.stops.find((s) => s.count === count)?.hearts).join('/'),
-          开波点: runs.map((r) => r.lights[0].hearts).join('/'),
-          择时点: runs.map((r) => r.lights[1].hearts).join('/'),
-          同步: runs.every((r) => r.lights.every((l) => l.sameTicks)),
+          操作: name,
+          全清波: clear.wave,
+          全清即停剩灯: clear.hearts,
+          首胜投入: win?.spent,
+          停手波: win?.wave,
+          放手秒: win && Math.round(win.idleTicks / HZ),
+          其中波间秒: win && Math.round(win.idleBreakTicks / HZ),
+          终局余金: win?.gold,
+          剩灯: win?.hearts,
+          最险波: win?.worst.wave,
+          三星投入: perfect?.spent ?? '—',
+          逐波最远百分比: win?.depth.join('/'),
         }
       }),
-  )
+    )
+    console.log('主动清晶，本波只差一次点灯。列出四种子的终局灯火，同步指后续购买时刻也相同。')
+    console.table(
+      groups
+        .filter(({ name }) => name === '主动清晶')
+        .map(({ level, runs }) => {
+          const [count, wave, site, seconds] = plans[runs[0].id].light
+          return {
+            关卡: level,
+            投入: runs[0].lights[0].spent,
+            波: wave,
+            塔位: site,
+            择时秒: seconds,
+            不点: runs.map((r) => r.stops.find((s) => s.count === count)?.hearts).join('/'),
+            开波点: runs.map((r) => r.lights[0].hearts).join('/'),
+            择时点: runs.map((r) => r.lights[1].hearts).join('/'),
+            同步: runs.every((r) => r.lights.every((l) => l.sameTicks)),
+          }
+        }),
+    )
+  }
 }
