@@ -38,7 +38,7 @@ const files = {
   'game.json': JSON.stringify({ deviceOrientation: 'portrait' }, null, 2),
   'project.config.json': JSON.stringify(
     {
-      projectname: '芽灯小队',
+      projectname: '保卫郭郭',
       compileType: 'game',
       miniprogramRoot: './',
       setting: { es6: false, minified: false },

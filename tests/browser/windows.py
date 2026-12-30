@@ -34,7 +34,7 @@ def game_window(pid: int) -> int:
     find.argtypes = [wintypes.HWND, wintypes.HWND, wintypes.LPCWSTR, wintypes.LPCWSTR]
     find.restype = wintypes.HWND
     previous = None
-    while hwnd := find(None, previous, None, '芽灯小队'):
+    while hwnd := find(None, previous, None, '保卫郭郭'):
         owner = wintypes.DWORD()
         user32.GetWindowThreadProcessId(wintypes.HWND(hwnd), ctypes.byref(owner))
         if owner.value == pid:

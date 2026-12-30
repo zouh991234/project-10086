@@ -191,7 +191,7 @@ export class Panel {
 
   loading(y: number, error: string, retry: () => void) {
     star(this.c, this.center, y - 70, 30, gold, 5)
-    label(this.c, '芽灯小队', this.center, y - 10, 28)
+    label(this.c, '保卫郭郭', this.center, y - 10, 28)
     label(this.c, error || '正在点亮草甸…', this.center, y + 28, 16)
     if (error) this.button('retry', this.center - 60, y + 62, 120, '重新加载', retry, '', true)
   }

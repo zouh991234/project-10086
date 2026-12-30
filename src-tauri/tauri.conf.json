@@ -1,5 +1,5 @@
 {
-  "productName": "芽灯小队",
+  "productName": "保卫郭郭",
   "version": "0.8.0",
   "identifier": "app.project10086.sprout",
   "build": {
@@ -10,7 +10,7 @@
       {
         "label": "main",
         "create": false,
-        "title": "芽灯小队",
+        "title": "保卫郭郭",
         "width": 1280,
         "height": 720,
         "minWidth": 800,

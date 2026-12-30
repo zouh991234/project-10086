@@ -33,5 +33,5 @@ fn main() {
             Ok(())
         })
         .run(tauri::generate_context!())
-        .expect("芽灯小队启动失败");
+        .expect("保卫郭郭启动失败");
 }

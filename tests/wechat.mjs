@@ -17,6 +17,7 @@ test('小游戏成品只包含独立脚本、项目配置和首关资源，发�
   assert.ok(entries.reduce((total, name) => total + statSync(pack(name)).size, 0) < 4_000_000)
   const config = JSON.parse(readFileSync(pack('project.config.json'), 'utf8'))
   assert.equal(config.compileType, 'game')
+  assert.equal(config.projectname, '保卫郭郭')
   assert.equal(config.appid, undefined)
   assert.equal(JSON.parse(readFileSync(pack('game.json'), 'utf8')).deviceOrientation, 'portrait')
   const maps = readdirSync('data/levels')
@@ -293,6 +294,7 @@ async function boot({
 test('无 DOM 启动，图片报错可重试，触摸拖出、取消、多指和重复抬手不扣费', async () => {
   const game = await boot({ failArt: 'art/ranks.png' })
   const { hooks, advance, site, stats, find, tap } = game
+  assert.ok(find('保卫郭郭'))
   assert.ok(find('插画加载失败 · ranks'))
   assert.equal(game.pending(), false)
   tap('重新加载')

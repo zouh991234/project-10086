@@ -1,4 +1,4 @@
-"""为《芽灯小队》Windows 内部验收包收集第三方许可。只使用 Python 标准库。"""
+"""为《保卫郭郭》Windows 内部验收包收集第三方许可。只使用 Python 标准库。"""
 
 import argparse
 import hashlib
@@ -186,7 +186,7 @@ def main() -> int:
     except (OSError, ValueError, subprocess.CalledProcessError) as exc:
         issues.append(f"Rust 标准库声明  {type(exc).__name__}")
 
-    lines = ["《芽灯小队》Windows x64 第三方许可与声明", "",
+    lines = ["《保卫郭郭》Windows x64 第三方许可与声明", "",
              "清单包含本平台的 Cargo 依赖和构建工具。各组件保留原许可条件。",
              "组件下列出对应源码或发行包。可按编号查阅后附文本。", ""]
     numbers = {sha: f"[{i:03d}]" for i, sha in enumerate(texts, 1)}
