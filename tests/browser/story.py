@@ -135,11 +135,11 @@ class Reader(Camp):
         issues = prose.evaluate(READ, True)
         assert not issues, (title, issues)
 
-    def free_offer(self):
+    def free_offer(self, label: str):
         self.copy()
         expect(self.find(".gift-cost")).to_contain_text("无需付款")
         expect(self.find(".gift-cost strong")).to_have_text("¥0.00")
-        expect(self.find(CONFIRM)).to_have_text("确认入队")
+        expect(self.find(CONFIRM)).to_have_text(label)
 
 
 def exercise(game: Reader, out: Path, size: str):
@@ -192,7 +192,7 @@ def exercise(game: Reader, out: Path, size: str):
     game.copy()
     expect(find(".royal-reward button")).to_have_text("免费招募")
     click("#panel [data-act=first-gift]")
-    game.free_offer()
+    game.free_offer("确认入队")
     click("#panel [data-act=charge-cancel]")
     expect(find("#panel [data-act=first-gift]")).to_be_visible()
     assert game.saved() == before
@@ -230,7 +230,7 @@ def exercise(game: Reader, out: Path, size: str):
     game.copy()
     expect(find(".rank-current h3")).to_have_text("成长值 6")
     click('#panel [data-act=noble-pay][data-amount="6"]')
-    game.free_offer()
+    game.free_offer("免费领取")
     expect(find(".royal-prompt h3")).to_contain_text("贵族礼包")
     click(CONFIRM)
     game.saved(firstGift=True, hero="king", points=12, dew=1)

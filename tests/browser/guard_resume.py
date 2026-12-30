@@ -38,7 +38,8 @@ class Visitor(HeroGame):
     def king(self, build: str) -> None:
         self.open(build)
         expect(self.find(START)).to_have_text("开始守护")
-        equip_king(self, cast=False)
+        # 两个历史包的首礼按钮沿用旧文案。三个版本都必须显示零元并能选魔王郭。
+        equip_king(self, cast=False, legacy_gift=build in ("old", "bridge"))
         self.click(CLOSE)
         self.click(START)
         self.field("king")
