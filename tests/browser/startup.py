@@ -1,6 +1,7 @@
 """对照两个普通 Web 构建的首关冷启动。每个样本使用独立的空白游客环境。"""
 
 import argparse
+import gzip
 import hashlib
 import json
 import platform
@@ -81,7 +82,13 @@ def bundle(root: Path) -> tuple[dict[str, bytes], dict[str, str | int]]:
 
 
 @contextmanager
-def serve(files: dict[str, bytes]) -> Iterator[str]:
+def serve(files: dict[str, bytes], *, compressed: bool = False) -> Iterator[str]:
+    # 只压缩线上实际启用 gzip 的入口文件。开始计时前准备好响应体，不把测试机编码时间算给玩家。
+    encoded = {
+        name: gzip.compress(data, compresslevel=1, mtime=0)
+        for name, data in files.items()
+        if compressed and Path(name).suffix in (".html", ".js", ".css")
+    }
     # 分块预约同一个发送时刻表，线程只在分配时隙时持锁，不能让并行请求各自获得 4 Mbps。
     lock = Lock()
     next_send = 0.0
@@ -96,10 +103,14 @@ def serve(files: dict[str, bytes]) -> Iterator[str]:
             if name not in files:
                 self.send_error(404)
                 return
-            data = files[name]
+            use_gzip = name in encoded and "gzip" in self.headers.get("Accept-Encoding", "")
+            data = encoded[name] if use_gzip else files[name]
             time.sleep(LATENCY / 1000)
             self.send_response(200)
             self.send_header("Content-Type", MIME[Path(name).suffix])
+            if use_gzip:
+                self.send_header("Content-Encoding", "gzip")
+                self.send_header("Vary", "Accept-Encoding")
             self.send_header("Content-Length", str(len(data)))
             self.end_headers()
             for start in range(0, len(data), CHUNK):
@@ -120,9 +131,9 @@ def serve(files: dict[str, bytes]) -> Iterator[str]:
             worker.join()
 
 
-def sample(browser: Browser, files: dict[str, bytes], screen: str) -> dict:
+def sample(browser: Browser, files: dict[str, bytes], screen: str, *, compressed: bool = False) -> dict:
     width, height, touch = SCREENS[screen]
-    with serve(files) as url, browser.new_context(
+    with serve(files, compressed=compressed) as url, browser.new_context(
         viewport={"width": width, "height": height}, has_touch=touch, is_mobile=touch,
         device_scale_factor=2 if touch else 1, service_workers="block",
     ) as context:
@@ -152,6 +163,17 @@ def sample(browser: Browser, files: dict[str, bytes], screen: str) -> dict:
         if errors:
             raise ValueError(f"{stage}有异常，{errors[0]}")
         marks = page.evaluate("window.startupSample")
+        if compressed:
+            sizes = page.evaluate(r"""() => [
+              ...performance.getEntriesByType('navigation'), ...performance.getEntriesByType('resource')
+            ].filter(entry => entry.entryType === 'navigation' || /\.(css|js)$/.test(entry.name))
+              .map(entry => [new URL(entry.name).pathname.slice(1) || 'index.html', entry.encodedBodySize,
+                             entry.decodedBodySize])""")
+            if len(sizes) < 3 or any(
+                plain != len(files[name]) or wire != len(gzip.compress(files[name], compresslevel=1, mtime=0))
+                for name, wire, plain in sizes
+            ):
+                raise ValueError("浏览器未收到预期的 gzip 入口内容")
         pictures = page.evaluate("""() => performance.getEntriesByType('resource')
           .filter(r => r.name.endsWith('.webp')).map(r => ({
             name: new URL(r.name).pathname.slice(1), bytes: r.encodedBodySize,
@@ -184,19 +206,20 @@ def main() -> None:
     parser.add_argument("old", type=Path, help="普通 Web 旧包目录")
     parser.add_argument("new", type=Path, help="普通 Web 新包目录")
     parser.add_argument("--runs", type=int, default=3, help="每个版本、每种屏幕的样本数")
+    parser.add_argument("--gzip", action="store_true", help="模拟试玩站对 HTML、脚本、样式使用的 gzip 1 级压缩")
     parser.add_argument("--output", type=Path, default=OUT, help="冷启动对照报告 JSON")
     args = parser.parse_args()
     if args.runs < 1:
         parser.error("--runs 至少为 1")
     builds = {"old": bundle(args.old), "new": bundle(args.new)}
     samples = {screen: {"old": [], "new": []} for screen in SCREENS}
-    with sync_playwright() as pw, pw.chromium.launch(headless=True) as browser:
+    with sync_playwright() as pw, pw.chromium.launch(headless=True, args=["--mute-audio"]) as browser:
         environment = {
             "system": f"{platform.system()} {platform.release()}", "python": platform.python_version(),
             "playwright": version("playwright"), "headlessChromium": browser.version,
             "screens": {key: {"size": [w, h], "touch": touch, "dpr": 2 if touch else 1}
                         for key, (w, h, touch) in SCREENS.items()},
-            "network": {"mode": "local HTTP/1.0, uncompressed", "sharedBodyBytesPerSecond": RATE,
+            "network": {"mode": "local HTTP/1.0, gzip 1" if args.gzip else "local HTTP/1.0, uncompressed", "sharedBodyBytesPerSecond": RATE,
                         "delayBeforeHeadersMs": LATENCY, "chunkBytes": CHUNK},
             "scenario": "每次新游客上下文，原生时钟，点击开始守护，实点第三号木台，确认选塔提示和豆荚按钮命中",
             "timing": "菜单与塔位取首个中心可命中的动画帧，菜单透明度须大于零。点击时间取浏览器可信事件。",
@@ -205,7 +228,7 @@ def main() -> None:
         for i in range(args.runs):
             for j, screen in enumerate(SCREENS):
                 for label in (("old", "new") if (i + j) % 2 == 0 else ("new", "old")):
-                    row = sample(browser, builds[label][0], screen)
+                    row = sample(browser, builds[label][0], screen, compressed=args.gzip)
                     samples[screen][label].append(row)
                     m = row["metrics"]
                     print(f"{screen} {label} {i + 1}/{args.runs}  menu {m['menuReadyMs']} ms  "

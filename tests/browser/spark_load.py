@@ -111,6 +111,19 @@ def drag(browser, state, record, width, height, touch, sample):
         targets = [game.spark.center(f'#targets [data-site="{site}"]') for site in (2, 3)]
         game.spark.down()
         page.evaluate(AIM_TIME)
+        # 从萤火键到战场的路径可能经过其他塔，单独记录这段路。确认停在 3 号下标后，
+        # 再按相同的两端、距离和频率测 24 次往返，不丢弃任何正式采样。
+        game.spark.move(*targets[1], steps=3)
+        expect(game.find("#spark-drag")).to_have_attribute("data-site", "3")
+        expect(game.find("#charge")).to_have_text("1")
+        approach = page.evaluate("""() => new Promise(resolve => observerFrame(() => observerFrame(() => {
+            measurement.interval = []
+            measurement.cost = []
+            measurement.last = 0
+            resolve(aimTimes.splice(0))
+        })))""")
+        assert approach and approach[-1]["site"] == "3", approach
+        assert {e["pointer"] for e in approach} == {"touch" if touch else "mouse"}
         start = time.monotonic()
         for i in range(24):
             game.spark.move(*targets[i % 2], steps=3)
@@ -139,7 +152,7 @@ def drag(browser, state, record, width, height, touch, sample):
                       frameP95=quantile(frames, .95), over33=sum(ms > 1000 / 30 for ms in frames),
                       callbackP95=quantile(data["cost"], .95), inputs=len(delays),
                       nextFrameP50=quantile(delays, .5), nextFrameP95=quantile(delays, .95),
-                      releaseTick=lights[0]["tick"])
+                      approachSites=[e["site"] for e in approach], releaseTick=lights[0]["tick"])
         # 复演统计从断点到真正点灯之间的场上数量，含约半秒准备和取消后短暂的再次瞄准。
         return report, dict(seed=run["seed"], tick=run["tick"], record=run["record"],
                             start=START, end=lights[0]["tick"])
@@ -153,7 +166,7 @@ def main():
     if args.runs < 1:
         ap.error("至少采样一轮")
     results, proof = [], []
-    with sync_playwright() as pw, pw.chromium.launch() as browser:
+    with sync_playwright() as pw, pw.chromium.launch(headless=True, args=["--mute-audio"]) as browser:
         version = browser.version
         info = browser.new_browser_cdp_session().send("SystemInfo.getInfo")["gpu"]
         renderer = info["auxAttributes"].get("glRenderer")
