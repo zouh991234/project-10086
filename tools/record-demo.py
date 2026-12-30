@@ -639,7 +639,7 @@ def festival(rec: Recorder, game: HeroGame, plan: dict) -> None:
     if lamp != {"tick": 5716, "command": {"op": "light", "site": 2}}:
         raise ValueError("草甸末波的双塔点灯记录已变，请重新校准拖放镜头")
 
-    def snipe(index: int, tick: int, damage: int) -> None:
+    def snipe(index: int, tick: int, result: str) -> None:
         game.skill("awm", True, "AWM")
         game.click(BUTTON)
         page.mouse.move(2, 2)
@@ -650,7 +650,7 @@ def festival(rec: Recorder, game: HeroGame, plan: dict) -> None:
                 or run["record"] != events[:index + 1]):
             raise RuntimeError(f"第 {tick} 步 AWM 出招时的断点与双狙及点名记录不一致")
         live(page, 13)
-        game.impact("awm", f"AWM 狙击 · {damage} 伤害")
+        game.impact("awm", result)
 
     coronation(rec, game)
     game.click("#panel [data-act=leader-play]")
@@ -676,7 +676,7 @@ def festival(rec: Recorder, game: HeroGame, plan: dict) -> None:
     seek(game, events, first[1] - 40, start=135)
     with rec.take(page, "AWM 首次狙击"):
         live(page, 40)
-        snipe(*first, 106)
+        snipe(*first, "AWM 击倒岩甲龟 · 打掉最后 106 点血")
         live(page, 49)
 
     # 冷却时点头像只展开守灯范围。小兽进入终点圆后，M14 在 5409、5424、5439 步自动开火。
@@ -695,7 +695,7 @@ def festival(rec: Recorder, game: HeroGame, plan: dict) -> None:
         # 首次拖动的 96 个录制步走 24 个战斗步，松手后恢复正常速度。
         light(game, lamp["command"]["site"], 96, slow=True, count=2)
         live(page, last[1] - lamp["tick"])
-        snipe(*last, 160)
+        snipe(*last, "AWM 命中暮冠兽 · 扣血 160")
         live(page, plan["tick"] - last[1] - 13 - 1)
         expect(game.find(".outcome")).to_have_count(0)
         live(page, 1)
