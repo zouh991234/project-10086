@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#245435" />
+    <title>保卫郭郭 · 风羽试炼</title>
+  </head>
+  <body>
+    <main id="game" aria-label="风羽试炼" hidden>
+      <div id="field"></div>
+      <header id="hud">
+        <div class="wallet timber">
+          <span><canvas data-art="heart" aria-hidden="true"></canvas><span class="sr">灯火</span><b id="hearts"></b></span>
+          <span><canvas data-art="coin" aria-hidden="true"></canvas><span class="sr">金币</span><b id="gold"></b></span>
+        </div>
+        <button type="button" id="wave" class="timber" data-do="forecast">
+          <canvas data-art="pennant" aria-hidden="true"></canvas>
+          <span><strong id="wave-label"></strong><small id="wave-caption"></small></span>
+          <span id="incoming"></span>
+        </button>
+        <div class="playback">
+          <button type="button" class="round" data-do="speed" id="speed" aria-label="切换倍速">1×</button>
+          <button type="button" class="round" data-do="pause" id="pause" aria-label="暂停"><i></i><i></i></button>
+        </div>
+      </header>
+      <fieldset id="picker" aria-label="选择防御塔" hidden></fieldset>
+      <div id="notice" role="status" hidden></div>
+      <footer id="dock">
+        <button type="button" class="timber" id="rule" data-do="rules">
+          <canvas data-art="book" aria-hidden="true"></canvas>
+          <span><strong id="mode-label"></strong><small id="team-label"></small></span>
+        </button>
+        <div id="inspector">
+          <div id="advice" class="leaf"></div>
+          <button type="button" id="mark" class="leaf" data-do="cancel-focus" hidden></button>
+          <fieldset id="manage" class="timber" aria-label="管理防御塔" hidden></fieldset>
+        </div>
+        <button type="button" class="gold" id="action" data-do="action"></button>
+      </footer>
+    </main>
+    <dialog id="sheet" aria-labelledby="heading"></dialog>
+    <div id="splash" role="status">
+      <strong>风羽试炼</strong>
+      <span id="load-message">栗栗正在点亮星灯…</span>
+      <button type="button" class="gold" id="retry" hidden>重试加载</button>
+    </div>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

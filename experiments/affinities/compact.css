@@ -1,0 +1,601 @@
+@media (max-width: 930px), (max-height: 510px) {
+  #hud,
+  #dock {
+    gap: 6px;
+  }
+  #hud {
+    top: max(6px, env(safe-area-inset-top));
+  }
+  #dock {
+    bottom: max(10px, env(safe-area-inset-bottom));
+  }
+  #wave {
+    padding: 3px 10px;
+    min-height: 47px;
+  }
+  #wave strong,
+  #rule strong {
+    font-size: 16px;
+  }
+  #rule small,
+  #wave small {
+    font-size: 13px;
+  }
+  #action {
+    font-size: 18px;
+    height: 50px;
+    min-width: 122px;
+    padding: 0 14px;
+  }
+  #rule {
+    padding: 2px 9px;
+    gap: 3px;
+    min-height: 49px;
+  }
+  #advice {
+    padding: 7px 12px;
+    font-size: 15px;
+  }
+  #manage {
+    padding: 2px 5px 3px 9px;
+    gap: 5px;
+  }
+  #manage button {
+    font-size: 15px;
+    padding: 0 10px;
+  }
+  #manage small {
+    font-size: 13px;
+  }
+  #notice {
+    top: max(66px, calc(env(safe-area-inset-top) + 53px));
+    padding: 7px 14px;
+  }
+  .round {
+    width: 46px;
+    height: 46px;
+    font-size: 18px;
+  }
+  .wallet {
+    gap: 5px;
+    padding: 5px;
+  }
+  .wallet > span {
+    padding-right: 7px;
+    font-size: 18px;
+  }
+  .wallet canvas {
+    width: 32px;
+    height: 32px;
+  }
+  #wave > canvas {
+    display: none;
+  }
+  #rule canvas {
+    width: 42px;
+    height: 42px;
+  }
+  #gold {
+    min-width: 33px;
+  }
+  .playback {
+    gap: 6px;
+  }
+}
+
+@media (max-width: 705px) {
+  #hud,
+  #dock {
+    left: max(6px, env(safe-area-inset-left));
+    right: max(6px, env(safe-area-inset-right));
+  }
+  #wave {
+    padding: 2px 9px;
+  }
+  #incoming,
+  #rule canvas {
+    display: none;
+  }
+  #advice {
+    max-width: 54vw;
+    font-size: 14px;
+    padding: 6px 9px;
+  }
+  #manage {
+    gap: 4px;
+    padding: 2px 5px;
+  }
+  #manage strong {
+    font-size: 14px;
+  }
+  #manage small {
+    font-size: 12px;
+  }
+  #manage button {
+    padding: 0 7px;
+    font-size: 14px;
+  }
+  #rule {
+    min-width: 85px;
+    border-radius: 19px;
+  }
+  #action {
+    min-width: 102px;
+    font-size: 17px;
+    padding: 0 9px;
+  }
+  #action::before {
+    display: none;
+  }
+  #mark {
+    gap: 5px;
+    font-size: 15px;
+  }
+  #mark small {
+    font-size: 13px;
+  }
+}
+
+@media (max-width: 550px), (max-aspect-ratio: 10 / 11) {
+  #hud {
+    grid-template-columns: auto 1fr auto;
+    gap: 4px;
+  }
+  #wave {
+    justify-self: center;
+    min-width: 90px;
+    padding: 2px 6px;
+  }
+  #wave strong {
+    font-size: 15px;
+  }
+  #wave small {
+    font-size: 12px;
+  }
+  .wallet {
+    border-radius: 19px;
+    gap: 3px;
+  }
+  .wallet > span {
+    font-size: 17px;
+    padding: 0 5px 0 0;
+  }
+  .wallet canvas {
+    width: 27px;
+    height: 27px;
+    margin-right: 2px;
+  }
+  .playback {
+    gap: 4px;
+  }
+  .round {
+    width: 44px;
+    height: 44px;
+  }
+  #dock {
+    grid-template-columns: 1fr 1fr;
+    row-gap: 8px;
+  }
+  #rule {
+    grid-area: 2 / 1;
+    padding: 4px 12px;
+  }
+  #rule canvas {
+    display: block;
+  }
+  #inspector {
+    grid-area: 1 / 1 / 2 / 3;
+  }
+  #action {
+    grid-area: 2 / 2;
+    min-width: 123px;
+  }
+  #action::before {
+    display: block;
+  }
+  #advice {
+    padding: 6px 11px;
+    max-width: 100%;
+    line-height: 1.23;
+  }
+  #manage {
+    padding: 2px 6px;
+  }
+  #mark {
+    min-height: 44px;
+    padding: 1px 10px;
+  }
+  #mark canvas {
+    width: 38px;
+    height: 38px;
+  }
+}
+
+@media (max-width: 410px) {
+  .wallet {
+    padding: 3px;
+  }
+  .wallet > span {
+    padding-right: 3px;
+    font-size: 15px;
+  }
+  .wallet canvas {
+    width: 22px;
+    height: 24px;
+  }
+  #gold {
+    min-width: 27px;
+  }
+  .round {
+    width: 40px;
+    min-width: 40px;
+    height: 40px;
+    min-height: 40px;
+  }
+  #wave {
+    min-width: 81px;
+    border-radius: 18px;
+  }
+  #rule canvas {
+    width: 37px;
+    height: 37px;
+  }
+  #manage button {
+    padding: 0 6px;
+    font-size: 14px;
+  }
+  #manage strong {
+    font-size: 13px;
+  }
+  #advice {
+    font-size: 13px;
+  }
+}
+
+@media (max-height: 420px) {
+  #hud {
+    top: max(3px, env(safe-area-inset-top));
+  }
+  #dock {
+    bottom: max(8px, env(safe-area-inset-bottom));
+  }
+  #wave,
+  #rule {
+    min-height: 44px;
+  }
+  #wave strong,
+  #rule strong {
+    font-size: 15px;
+  }
+  #mark {
+    min-height: 44px;
+  }
+  #action {
+    min-height: 44px;
+    height: 44px;
+  }
+  #manage {
+    padding: 0 4px;
+  }
+  #notice {
+    top: 57px;
+    font-size: 14px;
+  }
+}
+@media (max-width: 550px) and (max-height: 420px) {
+  #dock {
+    display: flex;
+    justify-content: space-between;
+    gap: 3px;
+  }
+  #rule canvas,
+  #action::before {
+    display: none;
+  }
+  #action,
+  #rule {
+    min-width: 76px;
+    font-size: 14px;
+    padding: 0 4px;
+  }
+  #rule small {
+    font-size: 12px;
+  }
+  #advice,
+  #mark small {
+    font-size: 12px;
+  }
+  #mark {
+    font-size: 12px;
+  }
+  #mark canvas,
+  #dock.managing #rule,
+  #dock.managing #action {
+    display: none;
+  }
+  #dock.managing {
+    justify-content: center;
+  }
+}
+
+@media (max-width: 470px), (max-height: 570px) {
+  #sheet {
+    padding: 6px 7px 13px;
+    border-radius: 24px;
+  }
+  #sheet h2 {
+    font-size: 21px;
+    padding: 5px 13px;
+  }
+  #sheet .close {
+    top: 4px;
+    right: 5px;
+  }
+  .paper {
+    padding: 18px 9px 10px;
+  }
+  .paper h3 {
+    font-size: 16px;
+  }
+  .paper p {
+    font-size: 15px;
+    margin: 7px 0;
+  }
+  .paper small {
+    font-size: 13px;
+  }
+  .companion {
+    margin: 0 0 7px;
+    gap: 5px;
+  }
+  .companion canvas {
+    width: 50px;
+    height: 50px;
+  }
+  .companion b {
+    padding: 9px 10px;
+    font-size: 14px;
+  }
+  .companion strong,
+  .tabs button {
+    font-size: 16px;
+  }
+  .formations,
+  .parade {
+    gap: 2px;
+  }
+  .formations button {
+    font-size: 14px;
+    min-height: 70px;
+  }
+  .formations small {
+    font-size: 12px;
+  }
+  .parade button {
+    padding: 4px 0;
+    border-radius: 14px;
+  }
+  .parade canvas {
+    width: 40px;
+    height: 40px;
+  }
+  .parade span {
+    font-size: 12px;
+  }
+  .strike {
+    grid-template-columns: 30px 60px 1fr 60px;
+    gap: 3px;
+    font-size: 14px;
+  }
+  .strike canvas {
+    width: 30px;
+    height: 30px;
+  }
+  .strike > span {
+    font-size: 12px;
+  }
+  .actions {
+    padding-top: 9px;
+    gap: 6px;
+  }
+  .actions button {
+    font-size: 16px;
+    min-height: 44px;
+    padding-inline: 8px;
+  }
+}
+@media (max-width: 364px) {
+  .paper {
+    padding-inline: 6px;
+  }
+  .paper h3 {
+    font-size: 15px;
+  }
+  .strike {
+    grid-template-columns: 26px 62px 1fr 55px;
+  }
+  .strike > span {
+    line-height: 1.1;
+  }
+  .companion b {
+    padding-inline: 7px;
+  }
+  .companion canvas {
+    width: 37px;
+    height: 37px;
+  }
+  .parade span {
+    font-size: 11px;
+  }
+  .parade {
+    margin: 4px 0;
+  }
+  .paper .callout {
+    font-size: 13px;
+    margin: 4px 0;
+  }
+  .foe-stats {
+    margin-bottom: 4px;
+  }
+  .paper > small {
+    font-size: 12px;
+  }
+  .strike {
+    min-height: 33px;
+  }
+}
+@media (max-height: 460px) and (min-width: 530px) {
+  #sheet {
+    width: min(95vw, 705px);
+    padding-top: 3px;
+  }
+  #sheet h2 {
+    font-size: 19px;
+    padding-block: 2px;
+  }
+  #sheet .close {
+    top: 2px;
+  }
+  .paper {
+    padding: 15px 9px 6px;
+  }
+  .paper p {
+    margin: 3px 0;
+    font-size: 14px;
+  }
+  .paper h3 {
+    font-size: 15px;
+  }
+  .pause-copy > canvas,
+  .result > canvas {
+    float: left;
+    width: 23%;
+    height: 110px;
+    margin: 4px 4px 0 0;
+  }
+  .comparison {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    margin-top: 3px;
+    padding-top: 3px;
+    font-size: 14px;
+  }
+  .tally {
+    margin-top: 3px;
+    font-size: 17px;
+  }
+  .tally canvas {
+    width: 26px;
+    height: 26px;
+  }
+  #sheet[data-panel="forecast"] .paper,
+  #sheet[data-panel="rules"] .paper {
+    display: grid;
+    grid-template-columns: 42% 1fr;
+    gap: 4px 9px;
+    align-items: center;
+  }
+  .tabs {
+    grid-column: 1;
+  }
+  .tabs button {
+    font-size: 14px;
+  }
+  .parade {
+    grid-area: 2 / 1 / 3 / 2;
+    margin: 0;
+  }
+  .parade button {
+    min-width: 0;
+    gap: 1px;
+  }
+  .parade canvas {
+    width: 34px;
+    height: 34px;
+  }
+  .parade span {
+    white-space: normal;
+    font-size: 11px;
+  }
+  .parade .count {
+    display: block;
+    white-space: nowrap;
+  }
+  .strike-list {
+    grid-area: 1 / 2 / 4 / 3;
+  }
+  .strike {
+    grid-template-columns: 28px 60px 1fr 58px;
+  }
+  .foe-stats {
+    grid-column: 1;
+    margin: 0;
+    font-size: 13px;
+  }
+  .paper .callout {
+    grid-column: 2;
+    margin: 0;
+    font-size: 13px;
+  }
+  #sheet[data-panel="rules"] .paper > p {
+    grid-column: 1;
+    font-size: 13px;
+  }
+  .companion {
+    grid-column: 1;
+    margin: 0;
+  }
+  .companion canvas {
+    width: 36px;
+    height: 36px;
+  }
+  .companion small {
+    font-size: 12px;
+  }
+  .companion b {
+    white-space: nowrap;
+    padding-inline: 7px;
+  }
+  #sheet[data-panel="forecast"] .paper > small {
+    display: none;
+  }
+  #sheet[data-panel="rules"] h3 {
+    grid-area: 1 / 2;
+  }
+  .formations {
+    grid-area: 2 / 2 / 4 / 3;
+    margin: 0;
+  }
+  .formations button {
+    min-width: 0;
+  }
+  .pawn canvas {
+    width: clamp(24px, 4.5vw, 35px);
+  }
+  #sheet[data-panel="rules"] .paper > small {
+    grid-column: 1 / 3;
+  }
+  .text-button {
+    margin: 0;
+  }
+}
+@media (min-width: 530px) and (max-height: 350px) {
+  #sheet[data-panel="rules"] .paper > small {
+    display: none;
+  }
+  .companion {
+    border-bottom: none;
+    padding-bottom: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #sheet[open],
+  .seal {
+    animation: none;
+  }
+  button {
+    transition: none;
+  }
+}
