@@ -96,10 +96,6 @@ export class Panel {
     if (detail) label(c, detail, cx, cy + 12, 14, tap ? '#813f1c' : color)
   }
 
-  card(index: number, id: string, title: string, detail: string, tap: Button['tap'], primary = false) {
-    this.button(id, this.margin + this.slot * index, this.deck, this.slot - 6, title, tap, detail, primary)
-  }
-
   buildMenu(
     art: Pictures,
     slots: ReturnType<typeof pickerLayout>,
@@ -148,17 +144,27 @@ export class Panel {
     }
   }
 
-  resources(art: Pictures, hearts: number, goldAmount: number, sparks: number) {
+  resources(art: Pictures, hearts: number, goldAmount: number, sparks: number, dragging: boolean) {
     const c = this.c
     const w = this.span - 106
     slab(c, this.margin, 2, w, 40, ink)
-    const icons = ['heart', 'coin', 'spark'] as const
-    const values = [hearts, goldAmount, sparks]
-    for (const [i, part] of [0.15, 0.48, 0.84].entries()) {
-      const x = this.margin + w * part
-      drawSprite(c, art, icons[i], x - 11, 22, 22)
-      label(c, String(values[i]), x + (i === 1 ? 19 : 12), 22, 16, i === 1 ? gold : cream)
-    }
+    const heartX = this.margin + w * 0.15
+    drawSprite(c, art, 'heart', heartX - 11, 22, 22)
+    label(c, String(hearts), heartX + 12, 22, 16)
+    drawSprite(c, art, 'coin', this.coinX, 22, 22)
+    label(c, String(goldAmount), this.coinX + 30, 22, 16, gold)
+
+    // 萤火的命中区域和取消区重合，拖出后仍能在原处看到余量。
+    const x = this.margin + w * 0.84
+    const width = Math.min(w * 0.32, 82)
+    const left = x - width / 2
+    this.buttons.push({ id: 'spark', x: left, y: 0, width, height: 44, tap: null })
+    slab(c, left, 0, width, 44, ink)
+    slab(c, left + 2, 2, width - 4, 38, dragging ? '#B63528' : sparks ? gold : '#D1D1D1')
+    const color = dragging ? cream : sparks ? ink : '#505050'
+    drawSprite(c, art, 'spark', x - 11, 14, 21)
+    label(c, String(sparks), x + 11, 14, 16, color)
+    label(c, dragging ? '取消' : sparks ? '拖动' : '萤火', x, 32, 13, color)
   }
 
   hint(text: string, inDeck = false) {

@@ -62,6 +62,7 @@ async function boot({
   const labels = []
   const forecasts = new Set()
   const pictures = []
+  const rings = []
   const stack = []
   let matrix = [1, 0, 0, 1, 0, 0]
   let terrain
@@ -86,7 +87,9 @@ async function boot({
     closePath: nothing,
     fill: nothing,
     stroke: nothing,
-    arc: nothing,
+    arc(x, y, radius) {
+      if (radius === 410) rings.push(at(matrix, x, y))
+    },
     arcTo: nothing,
     moveTo: nothing,
     lineTo: nothing,
@@ -121,6 +124,7 @@ async function boot({
         draws++
         labels.length = 0
         pictures.length = 0
+        rings.length = 0
       }
     },
     fillText(text, x, y) {
@@ -231,13 +235,17 @@ async function boot({
   }
   const find = (text) =>
     labels.findLast((item) => (typeof text === 'string' ? item.text === text : text.test(item.text)))
+  const start = (finger) => hooks.TouchStart({ touches: [finger], changedTouches: [finger] })
+  const move = (finger) => hooks.TouchMove({ touches: [finger], changedTouches: [finger] })
+  const end = (finger) => hooks.TouchEnd({ touches: [], changedTouches: [finger] })
   const tap = (point) => {
     const finger = typeof point === 'string' ? find(point) : point
     assert.ok(finger, `${String(point)} 未显示，屏幕文字 ${labels.map((item) => item.text).join(' / ')}`)
-    hooks.TouchStart({ touches: [finger], changedTouches: [finger] })
-    hooks.TouchEnd({ touches: [], changedTouches: [finger] })
+    start(finger)
+    end(finger)
   }
   const site = (index) => at(terrain, level.sites[index].x, level.sites[index].y)
+  const spark = () => pictures.findLast((img) => img.source === 'art/tokens.png' && img.sx === 831 / 3)
   // 首关一级塔位于 actors 图集第一行，菜单中的三枚图标最后绘制。
   const offers = () => pictures.filter((item) => item.source === 'art/actors.png' && item.sy < 60).slice(-3)
   const stats = () => {
@@ -260,6 +268,11 @@ async function boot({
     stats,
     find,
     tap,
+    start,
+    move,
+    end,
+    spark,
+    rings,
     pictures,
     forecasts,
     storage,
@@ -456,8 +469,8 @@ test('首波预告、蜜晶不可建塔、无萤火提示、触摸移动目标�
     tap('90')
     assert.deepEqual(stats(), [10, 90, 0])
     tap(site(0))
-    assert.ok(find('需 1 萤火'))
-    tap('点灯')
+    assert.ok(!find('点灯'))
+    tap('萤火')
     assert.ok(find('打碎蜜晶可获得萤火'))
     tap('升级')
     assert.ok(find('豆荚连射 2级 · 伤害 25 → 36'))
@@ -499,7 +512,10 @@ test('暂停停止请求和绘制新帧，静态按钮仍能按下和取消，�
 })
 
 test('按 30 步推进清障与点灯，隐藏和主动暂停后均须手动恢复', async () => {
-  const { hooks, advance, site, stats, find, tap } = await boot({ width: 320, height: 568 })
+  const { hooks, advance, site, stats, find, tap, start, move, end, spark } = await boot({
+    width: 320,
+    height: 568,
+  })
   tap(site(2))
   tap('90')
   tap(site(8))
@@ -523,8 +539,16 @@ test('按 30 步推进清障与点灯，隐藏和主动暂停后均须手动恢�
   advance(100)
   assert.deepEqual(stats(), [10, 135, 1])
   tap(site(2))
-  assert.ok(find('1 座塔'))
-  tap('点灯')
+  assert.ok(!find('点灯'))
+  assert.ok(find('升级'))
+  assert.ok(find('出售'))
+  assert.deepEqual(stats(), [10, 135, 1])
+  start(spark())
+  move(site(2))
+  assert.ok(find('松手点亮 1 座塔 · 加速 6 秒'))
+  assert.ok(!find('升级'))
+  assert.deepEqual(stats(), [10, 135, 1])
+  end(site(2))
   assert.deepEqual(stats(), [10, 135, 0])
   assert.ok(find('已点亮 · 加速 6 秒'))
   tap('暂停')
@@ -539,6 +563,140 @@ test('按 30 步推进清障与点灯，隐藏和主动暂停后均须手动恢�
   assert.ok(find('先在弯道建塔，再开波'))
   tap('再来一局')
   assert.deepEqual(stats(), [10, 180, 0])
+})
+
+// 两个回弯各建一座豆荚，先后打碎相邻蜜晶。保留两枚萤火可检出重复扣费。
+async function twoSparks(options) {
+  const game = await boot(options)
+  const { site, tap, advance, stats } = game
+  for (const index of [2, 3]) {
+    tap(site(index))
+    tap('90')
+  }
+  tap(site(8))
+  tap('开波')
+  for (let i = 0; i < 20 && stats()[2] === 0; i++) advance(250)
+  tap(site(9))
+  for (let i = 0; i < 36 && stats()[2] === 1; i++) advance(250)
+  assert.equal(stats()[2], 2)
+  return game
+}
+
+test('从顶部图标拖出萤火，横竖屏跟手预览范围和联动塔数，松手只扣一枚', async () => {
+  for (const [width, height, pixelRatio] of [
+    [320, 568, 2],
+    [390, 844, 3],
+    [568, 290, 2],
+    [844, 390, 3],
+    [1366, 768, 1],
+  ]) {
+    const { site, tap, start, move, end, spark, stats, find, rings, advance } = await twoSparks({
+      width,
+      height,
+      pixelRatio,
+    })
+    const before = stats()
+    const icon = spark()
+    assert.ok(find('拖动'))
+    tap(icon)
+    tap(site(2))
+    assert.ok(find('升级'))
+    assert.ok(!find('点灯'))
+    assert.deepEqual(stats(), before)
+    start(icon)
+    const cancel = find('取消')
+    assert.ok(Math.hypot(cancel.clientX - icon.clientX, cancel.clientY - icon.clientY) < 24)
+    assert.ok(!find('出售'))
+    for (const index of [2, 3]) {
+      const tower = site(index)
+      move({ ...tower, clientX: tower.clientX + 3 })
+      assert.ok(find('松手点亮 2 座塔 · 加速 6 秒'))
+      assert.deepEqual(rings, [tower])
+      assert.deepEqual(stats(), before)
+    }
+    end(site(3))
+    end(site(3))
+    assert.deepEqual(rings, [])
+    assert.ok(!find('取消'))
+    assert.ok(find('已点亮 · 加速 6 秒'))
+    assert.equal(stats()[2], 1)
+    start(spark())
+    move(site(2))
+    assert.ok(find('这里不能点灯，松手取消'))
+    end(site(2))
+    assert.equal(stats()[2], 1)
+    start(spark())
+    move(site(2))
+    advance(40)
+    assert.ok(find('松手点亮 2 座塔 · 加速 6 秒'))
+    end(find('取消'))
+    assert.equal(stats()[2], 1)
+  }
+})
+
+test('拖回红区、松在空地或操作栏、移出屏幕及多指打断都不点灯', async () => {
+  const { site, start, move, end, spark, stats, find, hooks, rings } = await twoSparks()
+  const before = stats()
+  const target = site(2)
+  const other = { ...target, identifier: 12 }
+  for (const interrupt of [
+    () => {
+      move(find('取消'))
+      assert.deepEqual(rings, [])
+      end(find('取消'))
+    },
+    () => end(site(0)),
+    () => {
+      move(site(0))
+      assert.ok(find('这里不能点灯，松手取消'))
+      end(site(0))
+    },
+    () => end(find('暂停')),
+    () => end(find('1×')),
+    () => end(find(/^松手点亮/)),
+    () => end({ ...target, clientX: -1 }),
+    () => {
+      move({ ...target, clientX: -1 })
+      move(target)
+    },
+    () => hooks.TouchStart({ touches: [target, other] }),
+    () => hooks.TouchMove({ touches: [target, other] }),
+    () => move(other),
+    () => end(other),
+    () => hooks.TouchCancel(),
+    () => hooks.WindowResize(),
+  ]) {
+    start(spark())
+    move(target)
+    assert.ok(find(/^松手点亮/))
+    interrupt()
+    end(target)
+    assert.deepEqual(stats(), before)
+    assert.ok(find('1×'))
+    assert.ok(!find('取消'))
+    assert.deepEqual(rings, [])
+  }
+})
+
+test('拖动中切后台会取消，回来继续后不能补交旧手势', async () => {
+  const { site, start, move, end, spark, stats, find, hooks, tap, advance, rings } = await twoSparks()
+  const before = stats()
+  start(spark())
+  move(site(3))
+  assert.ok(find(/^松手点亮/))
+  hooks.Hide()
+  advance(15000)
+  hooks.Show()
+  assert.ok(find('已暂停'))
+  assert.deepEqual(rings, [])
+  tap('继续')
+  end(site(3))
+  assert.deepEqual(stats(), before)
+  assert.ok(!find('取消'))
+  start(find('拖动'))
+  move(site(3))
+  end(site(3))
+  assert.equal(stats()[2], 1)
 })
 
 // 首关默认种子，按“优先清障”策略记录的模拟步号执行真实点按，另一组用例覆盖失败终局。

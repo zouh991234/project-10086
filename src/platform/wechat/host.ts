@@ -101,40 +101,51 @@ export function supportPaths(c: Pen) {
   }
 }
 
-/** 抬手时命中同一按钮才确认。取消、拖动、多指和切走页面都丢弃本次手势。 */
-export function listenForTaps(
+/** 只有从萤火按钮起手才能拖动。普通点按仍要求同指在原按钮内抬手。 */
+export function listenForTouches(
   wx: WeChat,
   hit: (point: Point) => string | null,
   activate: (id: string, point: Point) => void,
   redrawIdle: () => void,
+  previewSpark: (point: Point | null) => boolean,
 ) {
   let start: { id: string; finger: Finger } | null = null
   const cancel = () => {
     if (!start) return
+    const { id } = start
     start = null
-    redrawIdle()
+    if (id === 'spark') previewSpark(null)
+    else redrawIdle()
   }
   const point = (f: Finger) => ({ x: f.clientX, y: f.clientY })
   const matches = (f: Finger) =>
     start &&
-    start.finger.identifier === f.identifier &&
     Math.hypot(start.finger.clientX - f.clientX, start.finger.clientY - f.clientY) < 14 &&
     hit(point(f)) === start.id
   wx.onTouchStart(({ touches }) => {
-    const id = touches.length === 1 ? hit(point(touches[0])) : null
-    if (!id) return cancel()
-    start = { id, finger: touches[0] }
-    redrawIdle()
+    if (start || touches.length !== 1) return cancel()
+    const finger = touches[0]
+    const id = hit(point(finger))
+    if (!id) return
+    start = { id, finger }
+    if (id === 'spark') previewSpark(point(finger))
+    else redrawIdle()
   })
   wx.onTouchMove(({ touches }) => {
-    if (touches.length !== 1 || !matches(touches[0])) cancel()
+    if (!start) return
+    const finger = touches[0]
+    if (touches.length !== 1 || finger.identifier !== start.finger.identifier) return cancel()
+    if (start.id === 'spark') {
+      if (!previewSpark(point(finger))) cancel()
+    } else if (!matches(finger)) cancel()
   })
   wx.onTouchCancel(cancel)
   wx.onTouchEnd(({ touches, changedTouches }) => {
+    if (!start || touches.length || changedTouches.length !== 1) return cancel()
     const finger = changedTouches[0]
-    const id = start?.id
-    const confirmed = id && !touches.length && changedTouches.length === 1 && matches(finger)
-    if (!confirmed) return cancel()
+    const { id } = start
+    if (finger.identifier !== start.finger.identifier || (id !== 'spark' && !matches(finger)))
+      return cancel()
     start = null
     activate(id, point(finger))
   })

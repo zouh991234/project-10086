@@ -8,8 +8,9 @@ import { Board, type Preview, paintTerrain } from '../../rendering/board'
 import { pickerLayout } from '../../rendering/build-positions'
 import { Effects } from '../../rendering/effects'
 import { pickTarget } from '../../rendering/hit'
+import { aimSpark } from '../../rendering/spark-aim'
 import { Progress } from '../../storage/profile'
-import { listenForTaps, loadArt, measure, supportPaths, type WeChat } from './host'
+import { listenForTouches, loadArt, measure, supportPaths, type WeChat } from './host'
 import { label, Panel, slab } from './panel'
 
 declare const wx: WeChat
@@ -75,6 +76,8 @@ function resetClock() {
 
 function select(site: number | null = null) {
   selection.site = site
+  selection.lighting = false
+  selection.spark = undefined
   buildSlots = undefined
   selling = false
   notice = ''
@@ -125,6 +128,13 @@ function mapTap(point: Point) {
 }
 
 function battleHint() {
+  if (selection.lighting) {
+    const aim = selection.spark
+    if (!aim) return '拖到塔上点灯，拖回红区取消'
+    if (aim.state !== 'aim') return '这里不能点灯，松手取消'
+    const count = aim.targets.filter((link) => !link.from).length
+    return `松手点亮 ${count} 座塔 · 加速 ${LIGHT.ticks / HZ} 秒`
+  }
   const focus = game.focus
   if (focus?.type === 'enemy') {
     const enemy = game.enemies.find((item) => item.id === focus.id)
@@ -145,7 +155,7 @@ function controls(sites: Point[]) {
   const { center, span, deck, slot, margin } = panel
   const { site } = selection
   const tower = game.towers.find((item) => item.site === site)
-  panel.resources(art, game.hearts, game.gold, game.sparks)
+  panel.resources(art, game.hearts, game.gold, game.sparks, selection.lighting)
   panel.button('speed', center + span / 2 - 100, 0, 48, `${speed}×`, () => {
     speed = speed === 1 ? 2 : 1
   })
@@ -179,27 +189,28 @@ function controls(sites: Point[]) {
       panel.hint(hint)
       return
     }
-    panel.card(
-      0,
+    const half = slot * 1.5
+    panel.button(
       'upgrade',
+      margin,
+      deck,
+      half - 6,
       next ? '升级' : '已满级',
-      next ? `${next.cost} 金` : '三级',
       next && game.gold >= next.cost ? () => issue({ op: 'upgrade', site: id }) : null,
+      next ? `${next.cost} 金` : '三级',
       true,
     )
-    panel.card(
-      1,
-      'light',
-      '点灯',
-      game.sparks ? `${game.links(id).length} 座塔` : '需 1 萤火',
+    panel.button(
+      'sell',
+      margin + half,
+      deck,
+      half - 6,
+      '出售',
       () => {
-        if (issue({ op: 'light', site: id })) tell(`已点亮 · 加速 ${LIGHT.ticks / HZ} 秒`)
+        selling = true
       },
-      game.sparks > 0,
+      `+${refund}`,
     )
-    panel.card(2, 'sell', '出售', `+${refund}`, () => {
-      selling = true
-    })
   } else if (site !== null) {
     // 换木台和转屏时才重新排布。横屏的投影已扣除上下操作栏。
     if (!buildSlots) {
@@ -222,25 +233,27 @@ function controls(sites: Point[]) {
   } else {
     hint = battleHint()
   }
+  const x = margin + slot * 3
   if (game.phase === 'active') {
-    const x = margin + slot * 3
     slab(c, x, deck, slot - 6, 60, '#412718')
     label(c, `第 ${game.wave} 波`, x + slot / 2 - 3, deck + 19, 15, '#FFD65A')
     label(c, `共 ${level.waves.length} 波`, x + slot / 2 - 3, deck + 41, 14)
   } else {
     const ready = game.phase === 'ready'
-    panel.card(
-      3,
+    panel.button(
       'launch',
+      x,
+      deck,
+      slot - 6,
       ready ? '开波' : '提前开波',
-      ready ? '第 1 波' : `${Math.ceil(game.breakLeft / HZ)} 秒`,
       () => {
         if (issue({ op: 'launch' })) select()
       },
+      ready ? '第 1 波' : `${Math.ceil(game.breakLeft / HZ)} 秒`,
       true,
     )
   }
-  panel.hint(notice && Date.now() < noticeUntil ? notice : hint, !tower)
+  panel.hint(!selection.lighting && notice && Date.now() < noticeUntil ? notice : hint, !tower)
 }
 
 function overlay() {
@@ -251,12 +264,7 @@ function overlay() {
   c.fillRect(-layout.left, -layout.top, layout.windowWidth, layout.windowHeight)
   const best = `最佳 ${progress.profile.stars[level.id] ?? 0} 星`
   if (game.paused) {
-    panel.banner(
-      y,
-      '已暂停',
-      `${level.name} · ${best}`,
-      progress.warning || '点蜜晶集火，点防御塔升级或点灯',
-    )
+    panel.banner(y, '已暂停', `${level.name} · ${best}`, progress.warning || '点蜜晶集火，拖萤火到塔上点灯')
     panel.button('restart', x - 128, y + 30, 116, '重开', restart)
     panel.button('resume', x + 12, y + 30, 116, '继续', () => issue({ op: 'resume' }), '', true)
   } else {
@@ -282,23 +290,56 @@ function blocked() {
 }
 
 const local = (p: Point) => ({ x: p.x - layout.left, y: p.y - layout.top })
-const touch = listenForTaps(
+
+function sparkAt(point: Point) {
+  if (point.x < 0 || point.x >= layout.width || point.y < 44 || point.y >= panel.deck) return
+  return aimSpark(game, layout.view, { x: point.x, y: point.y - layout.mapY })
+}
+
+const touch = listenForTouches(
   wx,
   (p) => {
     if (hidden) return null
     const point = local(p)
     const button = panel.hit(point)
+    if (button?.id === 'spark') return game.sparks && game.towers.length ? 'spark' : 'spark-help'
     if (button) return button.tap ? button.id : null
     if (!board || blocked() || point.y < 44 || point.y >= panel.deck) return null
     return 'map'
   },
   (id, p) => {
-    if (id === 'map') mapTap(local(p))
+    if (id === 'spark') {
+      // 松手点可能和最后一个移动事件不同，不能照着上一帧的塔位扣费。
+      const aim = selection.spark && sparkAt(local(p))
+      select()
+      if (aim?.state === 'aim' && aim.site !== null && issue({ op: 'light', site: aim.site }))
+        tell(`已点亮 · 加速 ${LIGHT.ticks / HZ} 秒`)
+    } else if (id === 'spark-help') {
+      tell(
+        game.sparks ? '先建一座攻击塔' : game.crystals.length ? '打碎蜜晶可获得萤火' : '本关的萤火已用完',
+      )
+    } else if (id === 'map') mapTap(local(p))
     else panel.hit(local(p))?.tap?.()
     draw()
   },
   () => {
     if (!board || blocked()) draw()
+  },
+  (p) => {
+    if (!p) {
+      select()
+      draw()
+      return true
+    }
+    const point = local(p)
+    if (point.x < 0 || point.x >= layout.width || point.y < 0 || point.y >= layout.height) return false
+    if (!selection.lighting) {
+      select()
+      selection.lighting = true
+    }
+    selection.spark = sparkAt(point)
+    draw()
+    return true
   },
 )
 
@@ -344,6 +385,10 @@ function frame() {
     effects.receive(event, time)
     if (event.type === 'clear') tell(`蜜晶 +${event.amount} 金币 · 萤火 +1`)
   }
+  if (blocked()) touch.cancel()
+  // 同一步内不能重复消耗。手指停在塔上时，预览随实际可延长时间更新。
+  else if (selection.spark?.state === 'blocked')
+    selection.spark = aimSpark(game, layout.view, selection.spark.point)
   draw()
 }
 
