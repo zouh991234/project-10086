@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+    <title>保卫郭郭 · 章节策划手册</title>
+    <style>/* styles */</style>
+  </head>
+  <body>
+    <header>
+      <div class="wrap mast">
+        <div class="brand">
+          <svg width="40" height="40" viewBox="0 0 48 48" aria-hidden="true">
+            <path fill="#96d580" d="M24 15Q6 17 6 3Q21 2 24 15M24 15Q25 1 40 2Q39 15 24 15"/>
+            <path fill="#ffd65a" stroke="#ffe9a5" stroke-width="2" stroke-linejoin="round" d="m24 12 5.4 10.5 11.8 1.8-8.5 8.2 2 11.6L24 38.6l-10.7 5.5 2-11.6-8.5-8.2 11.8-1.8z"/>
+          </svg>
+          保卫郭郭 <span>章节策划手册</span>
+        </div>
+        <nav aria-label="手册目录" id="sections">
+          <button type="button" aria-controls="journey" aria-pressed="true">首章实装</button>
+          <button type="button" aria-controls="future" aria-pressed="false">后续提案</button>
+          <button type="button" aria-controls="review" aria-pressed="false">评审题库</button>
+        </nav>
+      </div>
+    </header>
+    <main class="wrap">
+      <noscript>请启用浏览器的 JavaScript，以便切换关卡和筛选问题。</noscript>
+      <section id="journey" aria-labelledby="chapter">
+        <div class="title">
+          <h1 id="chapter" tabindex="-1">第一章</h1>
+          <span id="summary"></span>
+        </div>
+        <fieldset id="stops" aria-label="选择关卡"></fieldset>
+        <article class="spread">
+          <figure>
+            <div class="board">
+              <img id="scene" alt="">
+              <svg id="paths" aria-hidden="true" preserveAspectRatio="none"></svg>
+            </div>
+            <figcaption>
+              <label><input type="checkbox" id="overlay" checked> 本波来路</label>
+              <span class="legend"><i class="gate"></i>入口<i class="gem"></i>蜜晶<i class="lamp">★</i>星灯</span>
+            </figcaption>
+          </figure>
+          <div class="notes">
+            <div class="heading">
+              <h2 id="place" aria-live="polite">关卡</h2>
+              <span id="biome"></span>
+            </div>
+            <p id="stats"></p>
+            <h3 id="headline">守灯策略</h3>
+            <p id="detail"></p>
+            <dl>
+              <dt>可用塔</dt><dd id="towers"></dd>
+              <dt>新敌</dt><dd id="debut"></dd>
+            </dl>
+          </div>
+          <div class="waves">
+            <div class="wave-picker">
+              <h3 id="wave-count">波次</h3>
+              <fieldset id="wave-buttons" aria-label="查看各波编队"></fieldset>
+            </div>
+            <div class="formation" aria-live="polite">
+              <strong id="wave-title"></strong>
+              <span id="wave-groups"></span>
+            </div>
+          </div>
+        </article>
+        <div class="next">
+          <p>路线按实际起点识别入口。编队只统计预排小兽，分裂和召援另算。</p>
+          <button type="button" id="compare" class="primary">查看后续提案</button>
+        </div>
+      </section>
+      <section id="future" aria-labelledby="proposal-title" hidden>
+        <div class="title">
+          <h1 id="proposal-title" tabindex="-1">下一章，让玩家换个决定</h1>
+          <span>三份提案均未实装</span>
+        </div>
+        <fieldset id="plans" aria-label="选择章节提案"></fieldset>
+        <article class="comparison">
+          <div class="reference">
+            <h3 id="reference-title">首章实装</h3>
+            <img id="reference-art" alt="">
+            <p id="baseline"></p>
+            <button type="button" id="back" class="secondary">查看这关的实际编队</button>
+          </div>
+          <div class="pitch">
+            <strong id="proposed"></strong>
+            <h2 id="choice-title" aria-live="polite">候选玩法</h2>
+            <p id="choice"></p>
+            <h3>怎样对照试玩</h3>
+            <p id="trial"></p>
+            <button type="button" id="suggest" class="primary">查看相关问题</button>
+          </div>
+        </article>
+      </section>
+      <section id="review" aria-labelledby="review-title" hidden>
+        <div class="title">
+          <h1 id="review-title" tabindex="-1">评审选题</h1>
+          <span id="inventory"></span>
+        </div>
+        <p class="purpose">按需勾选本轮想讨论的问题。勾选不代表已完成或已立项，关闭或刷新前可导出选题。</p>
+        <div class="filters">
+          <input id="keyword" type="search" aria-label="搜索问题" placeholder="搜索题目、组名或题号">
+          <select id="group" aria-label="按分组或提案筛选">
+            <option value="">全部分组</option>
+          </select>
+          <label><input id="only" type="checkbox"> 仅看已选 <b id="amount">0</b></label>
+          <button type="button" id="download" class="primary" disabled>导出选题</button>
+        </div>
+        <div class="tools">
+          <strong id="matches" role="status"></strong>
+          <button type="button" id="reset" class="secondary">重置筛选</button>
+          <div id="pages"></div>
+        </div>
+        <div id="results"></div>
+        <div id="bottom-pages"></div>
+      </section>
+    </main>
+    <script type="application/json" id="source">"__CHAPTER_DATA__"</script>
+    <script>/* review */</script>
+  </body>
+</html>
