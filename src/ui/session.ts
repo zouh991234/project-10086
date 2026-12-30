@@ -3,7 +3,7 @@ import type { Sound } from '../audio/sound'
 import { Battle } from '../core/battle'
 import { FixedClock } from '../core/clock'
 import { coveredByTower } from '../core/combat'
-import { TOWERS } from '../core/content'
+import { ENEMIES, TOWERS } from '../core/content'
 import {
   AWM_SNIPE,
   CHASE_TICKS,
@@ -12,10 +12,20 @@ import {
   HERO_SKILLS,
   type HeroId,
   type HeroSkill,
+  heroTarget,
   nextHeroSkill,
 } from '../core/hero'
 import { HERO_NAMES } from '../camp/heroes'
-import { type Command, HZ, isBoss, type Level, type Point, type TowerKind, WORLD } from '../core/types'
+import {
+  type Command,
+  type Enemy,
+  HZ,
+  isBoss,
+  type Level,
+  type Point,
+  type TowerKind,
+  WORLD,
+} from '../core/types'
 import { hitsHero } from '../rendering/actors'
 import type { Pictures } from '../rendering/atlas'
 import { Board, type Preview, paintTerrain } from '../rendering/board'
@@ -48,6 +58,21 @@ export function notice(text: string, bad = false, duration = 1800, accent?: Hero
     }, duration)
 }
 let clearAfter = 0
+
+export function snipeResult(
+  target: Pick<Enemy, 'kind' | 'hp' | 'shield' | 'burn' | 'burnNext'>,
+  { tick, damage, shield }: { tick: number; damage: number; shield: number },
+) {
+  const { name, armor } = ENEMIES[target.kind]
+  // 同一步只有到期的灼伤先于大招。用这一枪实扣的血盾核对击倒，不能把随后普攻或塔弹的击杀算进来。
+  const burn = target.burnNext === tick ? (target.burn ?? 0) : 0
+  const down = damage + shield === target.hp + (target.shield ?? 0) - burn
+  const result = `AWM ${down ? '击倒' : '命中'}${name}`
+  if (shield) return `${result} · 削盾 ${shield}，扣血 ${damage}`
+  if (down) return `${result} · 打掉最后 ${damage} 点血`
+  if (armor) return `${result} · 护甲挡 ${armor}，扣血 ${damage}`
+  return `${result} · 扣血 ${damage}`
+}
 
 function context(canvas: HTMLCanvasElement, v: Viewport) {
   const dpr = Math.min(2, window.devicePixelRatio || 1, Math.sqrt(3200000 / (v.width * v.height)))
@@ -235,7 +260,10 @@ export class Session {
     const rest = Math.max(0, Math.ceil((hero.readyAt - tick) / HZ))
     const locked = this.tracking?.startsWith('prism-')
     const ready = !locked && !rest && phase === 'active' && enemies.length > 0
-    const badge = [skill, ready, rest, locked, this.game.hearts].join()
+    // 接近空枪时提示当前瞄准者，依然允许玩家主动补刀。只显示真实余血，不预报下个逻辑步的伤害。
+    const aim = ready && skill === 'awm' && hero.guard ? heroTarget(enemies, this.game.focus) : undefined
+    const low = aim && !aim.shield && aim.hp <= AWM_SNIPE.power / 4 ? aim : undefined
+    const badge = [skill, ready, rest, locked, this.game.hearts, low?.kind, low?.hp].join()
     if (badge === this.lastSkill) return
     this.lastSkill = badge
     const role = skill === 'awm' && hero.guard ? AWM_SNIPE : HERO_SKILLS[skill]
@@ -253,16 +281,19 @@ export class Session {
               ? '出招'
               : '技能'
     if (counter.textContent !== label) counter.textContent = label
+    if (low) button.dataset.lowTarget = String(low.hp)
+    else delete button.dataset.lowTarget
     button.dataset.skill = skill
     button.dataset.ready = String(ready)
     button.dataset.locked = String(!!locked)
     button.toggleAttribute('data-cooling', !locked && rest > 0)
     if (rest) button.style.setProperty('--charged', `${100 - (100 * rest * HZ) / HERO_COOLDOWN}%`)
     const basic = hero.guard ? `${GUARD_ATTACKS[this.leader].name}自动守灯 · ` : ''
-    button.title = locked ? '追踪炫彩时英雄休战' : `${basic}${role.name}（J） · ${role.description}`
+    const hint = low ? `瞄准${ENEMIES[low.kind].name}，仅剩 ${low.hp} 点血，可先点名其他小兽。` : ''
+    button.title = locked ? '追踪炫彩时英雄休战' : `${hint}${basic}${role.name}（J） · ${role.description}`
     button.setAttribute(
       'aria-label',
-      `${HERO_NAMES[this.leader]} · ${role.name}，${locked ? '追踪炫彩，技能禁用' : ready ? '可以出招' : rest ? `冷却 ${rest} 秒` : '等待小兽出现'}，星灯生命 ${this.game.hearts}`,
+      `${HERO_NAMES[this.leader]} · ${role.name}，${locked ? '追踪炫彩，技能禁用' : ready ? '可以出招' : rest ? `冷却 ${rest} 秒` : '等待小兽出现'}，${hint}星灯生命 ${this.game.hearts}`,
     )
   }
 
@@ -304,7 +335,7 @@ export class Session {
     }
   }
 
-  private showImpact(before: number) {
+  private showImpact(before: number, snipe?: Enemy) {
     const last = this.game.hero.last
     if (!last?.impact) return
     // 追击落空不会产生新的伤害记录，跨过预定的追击步时解释一次，避免把首击报成两枪合计。
@@ -328,8 +359,10 @@ export class Session {
     let text = `${HERO_SKILLS[last.skill].name} · ${amount}`
     if (last.skill === 'fish') text = `摸鱼时间 · 减速 ${hits} 只`
     else if (last.skill === 'm14') text = `M14 · 命中 ${hits} 只 · ${amount}`
-    else if (last.skill === 'awm' && this.game.hero.guard) text = `AWM 狙击 · ${amount}`
-    else if (last.skill === 'awm')
+    else if (last.skill === 'awm' && this.game.hero.guard) {
+      if (!snipe) return
+      text = snipeResult(snipe, last.impact)
+    } else if (last.skill === 'awm')
       text = last.followed
         ? `AWM 追击 · 合计 ${amount}`
         : missed
@@ -407,6 +440,13 @@ export class Session {
         return
       }
       const before = game.tick
+      // 一帧可能走多步。只在新局狙击待结算时，按出招锁定的编号保留步前状态。
+      const { guard, last } = game.hero
+      let snipe: Enemy | undefined
+      if (guard && last?.skill === 'awm' && last.tick === before) {
+        const target = game.enemies.find((enemy) => enemy.id === last.targets[0].id)
+        if (target) snipe = { ...target }
+      }
       // 双倍速的一帧可能跨过整个机会。逐步核对，仅在玩家主动预约且没有正在进行的操作时停住。
       const reminder = this.reminder
       const watching = reminder && !this.aiming && reminder.handsFree()
@@ -419,9 +459,8 @@ export class Session {
       if (reminder && (prompt || game.phase !== 'active' || game.wave !== reminder.wave))
         this.reminder = undefined
       this.receive()
-      const guard = game.hero.guard
       if (guard?.last && guard.last.tick > before) this.sound.guard(guard.leader)
-      if (before !== game.tick) this.showImpact(before)
+      if (before !== game.tick) this.showImpact(before, snipe)
       const wasLit = this.guide.running
       if (before !== game.tick) this.guide.clock(game)
       if ((game.phase === 'break' && this.lastPhase !== 'break') || game.tick - this.savedTick >= 300)
@@ -452,6 +491,9 @@ export class Session {
           ? game.towers.map((t) => Number(t.litUntil > game.tick)).join('')
           : '',
       ].join()
+      // 自动瞄准的目标掉血时，金币和点名条可能都没变。只更新就绪的狙击按钮。
+      if (guard?.leader === 'king' && before !== game.tick && game.tick >= game.hero.readyAt && signature === this.lastHud)
+        this.skillButton()
       if (signature !== this.lastHud) {
         this.refresh()
         this.lastHud = signature

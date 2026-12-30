@@ -148,6 +148,23 @@
   background: linear-gradient(#369460, #155638);
   color: #fffddb;
 }
+#hero-skill[data-low-target]::after {
+  content: "目标" attr(data-low-target) "血";
+  position: absolute;
+  top: -12%;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: calc(var(--ability-size) + 8px);
+  padding: 0.1em 0.25em;
+  border: 1px solid #ffeab2;
+  border-radius: 0.8em;
+  background: #812f20;
+  color: #fff4c5;
+  box-shadow: 0 1px 1px #57291d;
+  font-size: clamp(10px, 0.8em, 16px);
+  line-height: 1.15;
+  pointer-events: none;
+}
 #hero-skill[data-locked="true"] .guard-face {
   filter: grayscale(0.82);
 }

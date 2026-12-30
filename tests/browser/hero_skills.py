@@ -6,6 +6,7 @@ python tests/browser/hero_skills.py --dist dist
 
 import argparse
 import json
+import re
 import sys
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -242,15 +243,20 @@ def king_battle(game: HeroGame, plan: dict, *, capture: bool) -> None:
         casts.append((tick, "king"))
         assert game.checkpoint(4, casts) == tick
         game.skill("awm", False, "24s")
+        result = "AWM 击倒岩甲龟 · 打掉最后 106 点血" if first else "AWM 命中暮冠兽 · 扣血 160"
+        # 桌面逐步看结算，短横屏一次推进三步，目标离场后仍要报对名字和实扣。
+        game.until(tick + (1 if capture else 3))
+        game.impact("awm", result)
         if capture:
-            amount = 106 if first else 160
-            game.until(tick + 1)
-            game.impact("awm", f"AWM 狙击 · {amount} 伤害")
             game.until(tick + 3)
             game.shot("awm-first" if first else "awm-boss")
-            # 旧规则会在 12 步后追击，新局始终只射出一发。
-            game.until(tick + 13)
-            game.impact("awm", f"AWM 狙击 · {amount} 伤害")
+        else:
+            assert game.find("#announcements").evaluate("""e =>
+                e.scrollWidth <= e.clientWidth + 1 && e.scrollHeight <= e.clientHeight + 1
+            """), (game.page.viewport_size, result)
+        # 旧规则会在 12 步后追击，新局始终只射出一发。
+        game.until(tick + 13)
+        game.impact("awm", result)
     assert len(casts) == 2
     game.until(plan["tick"] - 1)
     game.until(plan["tick"], result=True)
@@ -265,6 +271,28 @@ def reopen_meadow(game: HeroGame) -> None:
     expect(game.find(HEROES)).to_have_attribute("data-hero", "king")
     game.click(".home [data-act=levels]")
     game.click(play.FIRST)
+
+
+def last_hit(game: HeroGame) -> None:
+    # 同一关重复布阵，用真实豆荚把第一只小兽从 65 血打到 1 血。
+    reopen_meadow(game)
+    game.field("king")
+    game.command({"op": "build", "kind": "pod", "site": 2})
+    game.command({"op": "launch"})
+    game.until(80)
+    expect(game.find(BUTTON + "[data-low-target]")).to_have_count(0)
+    for tick, hp in [(91, 33), (103, 17), (116, 1)]:
+        game.until(tick)
+        expect(game.find(BUTTON)).to_have_attribute("data-low-target", str(hp))
+        game.skill("awm", True, "AWM")
+    expect(game.find(BUTTON)).to_have_attribute("title", re.compile("瞄准紫绒球，仅剩 1 点血"))
+    game.shot("awm-before-last-hit")
+    game.click(BUTTON)
+    game.until(117)
+    expect(game.find(BUTTON + "[data-low-target]")).to_have_count(0)
+    game.impact("awm", "AWM 击倒紫绒球 · 打掉最后 1 点血")
+    game.shot("awm-last-hit")
+    print("AWM 就绪时显示瞄准者 33、17、1 血，仍可主动击倒并核对实扣")
 
 
 def king_no_chase(game: HeroGame) -> None:
@@ -308,7 +336,8 @@ def first_gift(browser: Browser, url: str, plan: dict) -> None:
         game.click("[data-act=festival]")
         game.click("[data-act=first-gift]")
         expect(game.find("#panel")).not_to_contain_text("模拟")
-        expect(game.find("#panel")).to_contain_text("免费领取")
+        expect(game.find("#panel [data-act=charge-confirm]")).to_have_text("确认入队")
+        expect(game.find("#panel #gift-terms")).to_contain_text("无需付款 ¥0.00")
         game.click("[data-act=charge-confirm]")
         game.click("[data-act=king-equip]")
         game.click("#panel [data-act=close]")
@@ -321,12 +350,14 @@ def first_gift(browser: Browser, url: str, plan: dict) -> None:
         expect(game.find(".squad-payout")).to_contain_text("今日首胜 +1")
         expect(game.find(".squad-payout")).to_contain_text("首次亲守 +1")
         game.shot("victory")
+        game.page.set_viewport_size({"width": 568, "height": 320})
         reopen_meadow(game)
         king_battle(game, plan, capture=False)
         again = game.stored("camp")
         assert again and again["dew"] == won["dew"] and again["wins"] == won["wins"], again
         expect(game.find(".squad-payout")).to_have_count(0)
-        print("免费领首礼、两发 AWM 分别实扣 106 和 160，两局草甸三星且星露不重复发放")
+        print("免费确认入队，桌面与短横屏 AWM 击倒剩 106 血的岩甲龟、命中暮冠兽扣血 160，两局三星且星露不重复发放")
+        last_hit(game)
         king_no_chase(game)
 
 
