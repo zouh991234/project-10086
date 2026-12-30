@@ -64,7 +64,8 @@ def snapshot(game: AccountGame) -> dict:
         return {
             revision: camp.revision,
             earned: read('medals')?.medals['pod-pair']?.value === 2,
-            mill: run?.levelId === 'mill' && run.tick === 120 && run.speed === 2 && run.version === 2
+            mill: run?.levelId === 'mill' && run.tick === 120 && run.speed === 2
+                && run.version === 4 && run.guardian === 'guo'
         }
     }""")
 

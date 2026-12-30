@@ -91,7 +91,7 @@ def gesture(game: Meadow, hold: bool, baseline: bool) -> list[dict]:
     # 触摸松开后合成的 focusin 可能发生在预览已取消后，单独记录。
     clears = sum(event["clears"] for event in events[: kinds.index("pointerup")])
     assert (clears >= 2 if baseline else clears == 1), events
-    if hold and game.touch:
+    if hold and (game.touch or not baseline):
         expect(game.find("#tip")).to_contain_text("选一种塔")
         expect(game.find("#cash")).to_have_text("180")
         game.site(2)
@@ -150,7 +150,8 @@ def exercise(game: Meadow, baseline: bool) -> dict:
         assert idle["clears"] <= 1 and idle["frames"] <= 1, idle
     page.evaluate("() => { window.emptyField = document.querySelector('#world').toDataURL() }")
     hold = gesture(game, True, baseline)
-    if game.touch:
+    # 0.7.2 的鼠标长按仍会购买。现在两种指针都要短点一次才能建塔。
+    if game.touch or not baseline:
         click = gesture(game, False, baseline)
     build = settle(page, baseline, sold=False)
     game.site(2)
@@ -168,7 +169,7 @@ def exercise(game: Meadow, baseline: bool) -> dict:
       const field = document.querySelector('#world');
       return field.width === innerWidth * devicePixelRatio && field.height === innerHeight * devicePixelRatio;
     }""", polling=50)
-    if game.touch:
+    if game.touch or not baseline:
         game.site(2)
         game.click(CARD)
     else:
