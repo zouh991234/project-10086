@@ -14,6 +14,9 @@ from playwright.sync_api import Browser, Route, expect, sync_playwright
 KEY = "project10086.camp"
 HEROES = ".home [data-act=heroes]"
 FESTIVAL = ".home [data-act=festival]"
+XU = "#panel [data-act=leader-pick][data-hero=xu]"
+WEI = "#panel [data-act=leader-pick][data-hero=wei]"
+KING = "#panel [data-act=leader-pick][data-hero=king]"
 EQUIP = "#panel [data-act=leader-equip]"
 CLAIM = "#panel [data-act=first-gift]"
 STATUS = "#panel [role=status]"
@@ -73,7 +76,7 @@ def contend(first: Camp, left: str, second: Camp, right: str) -> None:
 
 def choose_xu(game: Camp) -> None:
     game.click(HEROES)
-    game.click("#panel [data-act=leader-pick][data-hero=xu]")
+    game.click(XU)
     expect(game.find(EQUIP)).to_be_enabled()
 
 
@@ -105,6 +108,23 @@ def equip_and_card(browser: Browser, url: str) -> None:
     print("换人和开通月卡同时排队，两项均保留")
 
 
+def competing_heroes(browser: Browser, url: str) -> None:
+    with pair(browser, url) as (a, b):
+        choose_xu(a)
+        b.click(HEROES)
+        b.click(WEI)
+        contend(a, EQUIP, b, EQUIP)
+        expect(b.find(STATUS)).to_have_text("摸鱼伟将守在终点")
+        expect(a.find(HEROES)).to_have_attribute("data-hero", "wei")
+        expect(a.find(WEI)).to_have_attribute("aria-label", "摸鱼伟，出战中")
+        expect(a.find(XU)).to_have_attribute("aria-pressed", "true")
+        expect(a.find(XU)).to_have_attribute("aria-label", "徐教授")
+        expect(a.find(EQUIP)).to_have_text("出战")
+        expect(a.find(STATUS)).not_to_contain_text("徐教授将守在终点")
+        verify_pair(a, b, revision=2, hero="wei", firstGift=False, points=0, dew=0)
+    print("两页依次换人，原页仍查看徐教授，出战标记和操作以最后换入的摸鱼伟为准")
+
+
 def equip_and_gift(browser: Browser, url: str, *, gift_first: bool) -> None:
     with pair(browser, url) as (a, b):
         choose_xu(a)
@@ -116,12 +136,23 @@ def equip_and_gift(browser: Browser, url: str, *, gift_first: bool) -> None:
             expect(b.find(STATUS)).to_contain_text("重新确认")
             expect(b.find(SHOW)).to_have_count(0)
             b.saved(revision=1, hero="xu", firstGift=False, points=0, dew=0)
+            expect(a.find(STATUS)).to_have_text("徐教授将守在终点")
+            expect(a.find(KING)).to_have_attribute("aria-label", "魔王郭，未招募")
             b.click(CLAIM)
             expect(b.find(CONFIRM)).to_have_attribute("data-revision", "1")
             b.click(CONFIRM)
-        expect(a.find(STATUS)).to_contain_text("徐教授将守在终点")
         expect(b.find(SHOW)).to_be_visible()
         expect(b.find(STATUS)).to_contain_text("首礼已领")
+        # 等原页英雄馆显示魔王郭已解锁，再核对换人反馈，避免读到刷新前的旧面板。
+        expect(a.find(KING)).to_have_attribute("aria-label", "魔王郭")
+        expect(a.find(XU)).to_have_attribute("aria-label", "徐教授，出战中")
+        expect(a.find(XU)).to_have_attribute("aria-pressed", "true")
+        expect(a.find("#panel [data-act=leader-play]")).to_have_text("开始守护")
+        expect(a.find(STATUS)).to_have_text("徐教授将守在终点")
+        a.click(KING)
+        expect(a.find(EQUIP)).to_have_text("出战")
+        a.click(XU)
+        expect(a.find(STATUS)).to_have_text("")
         verify_pair(a, b, revision=2, hero="xu", firstGift=True, points=6, dew=1)
     print("首礼后换人，英雄和首礼均保留" if gift_first else "换人后旧首礼需重新确认，确认后两项均保留")
 
@@ -170,6 +201,7 @@ def main() -> None:
         with driver.chromium.launch(headless=True, args=["--disable-background-networking"]) as browser:
             print(f"Chromium {browser.version}，回环站 Web Locks，构建 {dist.name}")
             equip_and_card(browser, url)
+            competing_heroes(browser, url)
             equip_and_gift(browser, url, gift_first=True)
             equip_and_gift(browser, url, gift_first=False)
             duplicate_gift(browser, url)

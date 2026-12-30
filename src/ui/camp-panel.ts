@@ -1,14 +1,14 @@
 import type { Sound } from '../audio/sound'
 import { type CollectionAction, FRAMES, hasFrame } from '../camp/collection'
-import { HERO_NAMES, HEROES } from '../camp/heroes'
-import { isHeroId } from '../core/hero'
+import { HEROES } from '../camp/heroes'
+import { type HeroId, isHeroId } from '../core/hero'
 import { writeCamp } from '../platform/camp-write'
 import type { PlayerHub } from '../player/hub'
 import type { CampBattle } from '../storage/checkpoint'
-import { portraitContents } from './identity'
 import { bulletin, chargeAmount, chargeConfirm, festival, type Pose } from './festival'
-import { type NobleTab, nobles } from './nobles'
 import { storySheet } from './hero-story'
+import { portraitContents } from './identity'
+import { type NobleTab, nobles } from './nobles'
 import { heroes } from './squad'
 
 // 确认页之外的预览、换页不占锁。一次操作只进入一个写入队列。
@@ -52,8 +52,19 @@ export class CampPanel {
     // 换人操作还在排队时保留原按钮，轮到本页写入后会按最新小队重画。
     if (this.saving) return
     if (this.panel.querySelector('.poster')) return this.openFestival(this.players.slot.camp.warning)
-    const chosen = this.panel.querySelector<HTMLButtonElement>('.pick-leader[aria-pressed=true]')
-    if (chosen) this.dispatch('leader-pick', chosen)
+    const chosen = this.panel.querySelector<HTMLElement>('.roster')?.dataset.hero
+    if (isHeroId(chosen)) this.showHeroes(chosen, 'refresh')
+  }
+
+  private showHeroes(chosen: HeroId, source: 'heroes' | 'leader-pick' | 'refresh') {
+    const { camp } = this.players.slot
+    // 别页领首礼也会刷新英雄馆。只有自动刷新才延续本页刚刚换人的反馈。
+    const equipped = source === 'refresh' && !!this.panel.querySelector('.squad-note[data-equipped]')
+    this.show(heroes(camp.state, chosen, this.resume(), camp.warning, equipped), 'heroes')
+    if (source !== 'heroes')
+      this.panel
+        .querySelector<HTMLButtonElement>('.pick-leader[aria-pressed=true]')
+        ?.focus({ preventScroll: true })
   }
 
   handle(act: string, button: HTMLButtonElement) {
@@ -130,22 +141,15 @@ export class CampPanel {
       case 'leader-pick': {
         camp.refresh()
         const chosen = isHeroId(data.hero) ? data.hero : camp.state.hero
-        show(heroes(camp.state, chosen, this.resume(), camp.warning), 'heroes')
-        if (act === 'leader-pick')
-          this.panel
-            .querySelector<HTMLButtonElement>('.pick-leader[aria-pressed=true]')
-            ?.focus({ preventScroll: true })
+        this.showHeroes(chosen, act)
         break
       }
       case 'leader-equip':
       case 'king-equip': {
         const hero = act === 'king-equip' ? 'king' : button.closest<HTMLElement>('.roster')?.dataset.hero
         if (!isHeroId(hero)) break
-        const result = apply({ type: 'hero', hero })
-        const run = this.resume()
-        const guard = run?.hero.id
-        const success = guard && guard !== hero ? '' : `${HERO_NAMES[hero]}将守在终点`
-        show(heroes(result.state, hero, run, result.ok ? success : result.message), 'heroes')
+        const { state, ok, message } = apply({ type: 'hero', hero })
+        show(heroes(state, hero, this.resume(), ok ? '' : message, ok), 'heroes')
         break
       }
       case 'bulletin': {

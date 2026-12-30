@@ -1,4 +1,4 @@
-import { cardStatus, type Collection, hasHero, nobleLevel } from '../camp/collection'
+import { type Collection, cardStatus, hasHero, nobleLevel } from '../camp/collection'
 import { HERO_NAMES, HEROES } from '../camp/heroes'
 import { LEVELS } from '../core/content'
 import {
@@ -60,7 +60,7 @@ export function storyButton(id: HeroId) {
   return `<button data-act="hero-story" data-hero="${id}" class="story-button">${pic('book')}英雄传记</button>`
 }
 
-export function heroes(s: Collection, chosen: HeroId, run?: CampBattle, message = '') {
+export function heroes(s: Collection, chosen: HeroId, run?: CampBattle, message = '', equipped = false) {
   const selected = s.hero === chosen
   const locked = !hasHero(s, chosen)
   const detail = HEROES[chosen]
@@ -69,10 +69,13 @@ export function heroes(s: Collection, chosen: HeroId, run?: CampBattle, message 
   const later = !!guard && guard !== chosen
   const play = changed ? '选关开局' : run ? '继续本局' : '开始守护'
   const equip = later ? '下局出战' : '出战'
+  const confirmed = equipped && selected && !changed && !message
   const note =
     changed && selected
       ? `本局${HERO_NAMES[guard]}${run?.hero.casts ? '已出招' : '已普攻'}，${HERO_NAMES[s.hero]}下局出战`
-      : ''
+      : confirmed
+        ? `${HERO_NAMES[chosen]}将守在终点`
+        : ''
   const special = chosen === 'king' ? AWM_SNIPE : HERO_SKILLS[detail.skill]
   const legacy = run && !run.hero.guard && !later
   return `<section class="squad-shell roster" data-hero="${chosen}">
@@ -99,6 +102,6 @@ export function heroes(s: Collection, chosen: HeroId, run?: CampBattle, message 
       ).join('')}
       <button class="squad-primary" data-act="${locked ? 'festival' : selected ? 'leader-play' : 'leader-equip'}">${locked ? '看首礼' : selected ? play : equip}</button>
     </footer>
-    <div class="squad-note" role="status">${message || note}</div>
+    <div class="squad-note" role="status"${confirmed ? ' data-equipped' : ''}>${message || note}</div>
   </section>`
 }
