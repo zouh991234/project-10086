@@ -78,6 +78,7 @@ let { progress, checkpoints } = players.slot
 const accounts = new AccountPanel(players, panel, show, paintCamp)
 const campPanel = new CampPanel(players, panel, sound, show, paintCamp)
 let victory: Victory | undefined
+let settlingGame: Session['game'] | undefined
 let awards: MedalView[] = []
 let shelf: GalleryState = { filter: 'all', openLevels: [] }
 let shelfScroll = 0
@@ -232,7 +233,7 @@ function banner() {
 }
 
 function reset() {
-  if (victory?.canRetry) void victory.save(true)
+  if (victory?.canRetry) void saveVictory(victory, true)
   victory = undefined
   awards = []
   clearModal()
@@ -249,7 +250,15 @@ function paintCamp() {
   progress = slot.progress
   checkpoints = slot.checkpoints
   slot.refresh()
-  saved = checkpoints.load((level) => unlocked(LEVELS.indexOf(level), progress.profile))
+  // 换局弹窗显示的是打开时的旧局。另一页更新小队时，不能把确认对象悄悄换成新断点。
+  const stale = modal === 'switch' && (!saved || !checkpoints.isCurrent(saved.game))
+  if (modal !== 'switch' || stale) {
+    // 星露还在排队时先保留战报对本局的清理权，到账或失败后再更新营地入口。
+    saved =
+      settlingGame && checkpoints.isCurrent(settlingGame)
+        ? undefined
+        : checkpoints.load((level) => unlocked(LEVELS.indexOf(level), progress.profile))
+  }
   sound.configure(progress.profile.settings)
   ui.innerHTML = titleScreen(
     progress.profile,
@@ -259,15 +268,24 @@ function paintCamp() {
     squadDoors(slot.camp.state),
     bulletinButton(slot.camp.state),
   )
+  if (stale) clearModal()
   const issue = slot.warning || players.message || slot.syncWarning || slot.camp.warning
   if (issue) notice(issue, true, 4500)
+  else if (stale) notice('续局已在其他页面更新，请重新选择')
   else if (saved?.restartedFinale) notice('蛾王抵达古树将落败，旧续局已回到第 10 波开头', false, 5800)
   players.message = ''
 }
 
 async function saveVictory(result: Victory, retry = false) {
+  const slot = players.slot
+  const run = session?.game
+  settlingGame = run
   await result.save(retry)
-  if (result !== victory || !session) return
+  if (settlingGame === run) settlingGame = undefined
+  if (result !== victory || !session) {
+    if (slot === players.slot && !session && !loading) paintCamp()
+    return
+  }
   sound.configure(progress.profile.settings)
   if (modal !== 'result') return
   // 不替换战报和已聚焦的按钮，避免重播摘星动画或移动下一关的触点。
@@ -615,6 +633,7 @@ game.addEventListener('click', (event) => {
     case 'stage':
       return startSelected(Number(control.dataset.index))
     case 'fresh':
+      if (!saved || !checkpoints.isCurrent(saved.game)) return paintCamp()
       return void play(Number(control.dataset.index), undefined, control.dataset.track)
     case 'settings':
       return show(audioPanel(progress.profile.settings, false), 'settings')
@@ -829,7 +848,11 @@ function checkAccount() {
 
 window.addEventListener('storage', (event) => {
   if (event.key === lastPlayer || event.key === null) checkAccount()
-  if (!loading && !session && (event.key === players.slot.campKey || event.key === null)) paintCamp()
+  if (!loading && !session && (event.key === players.slot.campKey || event.key === null)) {
+    const previousHero = players.slot.camp.state.hero
+    paintCamp()
+    if (modal === 'heroes' && previousHero !== players.slot.camp.state.hero) campPanel.refreshHeroes()
+  }
 })
 window.addEventListener('pageshow', checkAccount)
 document.addEventListener('visibilitychange', () => {

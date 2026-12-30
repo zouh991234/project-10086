@@ -43,6 +43,13 @@ export class CampPanel {
     this.panel.querySelector<HTMLButtonElement>('.story-button')?.focus()
   }
 
+  refreshHeroes() {
+    // 换人操作还在排队时保留原按钮，轮到本页写入后会按最新小队重画。
+    if (this.saving) return
+    const chosen = this.panel.querySelector<HTMLButtonElement>('.pick-leader[aria-pressed=true]')
+    if (chosen) this.dispatch('leader-pick', chosen)
+  }
+
   handle(act: string, button: HTMLButtonElement) {
     if (!writing.has(act)) return this.dispatch(act, button)
     if (this.saving) return true
@@ -88,6 +95,12 @@ export class CampPanel {
     }
     const data = button.dataset
     switch (act) {
+      case 'leader-play':
+        // 别页的换人通知可能还没送达。先让玩家看到当前出战者，再选择是否出发。
+        camp.refresh()
+        if (button.closest<HTMLElement>('.roster')?.dataset.hero === camp.state.hero) return false
+        this.refreshHeroes()
+        break
       case 'hero-story':
       case 'story-page': {
         if (!isHeroId(data.hero)) break

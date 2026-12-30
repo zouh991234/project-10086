@@ -1,0 +1,165 @@
+"""游客营地多页续玩、换人与战报回营。python -B tests/browser/continuity.py [--dist dist]"""
+
+import argparse
+import sys
+from pathlib import Path
+from unittest.mock import patch
+
+import play
+from camp_race import EQUIP, HEROES, KEY, Camp, choose_xu, pair
+from playwright.sync_api import Browser, expect, sync_playwright
+
+START = ".home [data-act=start]"
+FRESH = "#panel [data-act=fresh]"
+HOME = "#panel .menu-row [data-act=home]"
+LEAD = "#panel [data-act=leader-play]"
+
+
+def checkpoint(game: Camp) -> dict | None:
+    return game.page.evaluate("JSON.parse(localStorage.getItem('project10086.run'))")
+
+
+def switch_prompt(game: Camp, stage: int) -> None:
+    game.click(".home [data-act=levels]")
+    game.click(f'[data-act=stage][data-index="{stage}"]')
+    expect(game.find("#panel-title")).to_have_text("还有一局在进行")
+    expect(game.find("#panel .paper")).to_contain_text("已保留「晴风草甸」")
+
+
+def stale_hero(browser: Browser, url: str) -> None:
+    with pair(browser, url) as (a, b):
+        a.click(HEROES)
+        expect(a.find(LEAD)).to_be_visible()
+        choose_xu(b)
+        b.click(EQUIP)
+        b.saved(hero="xu")
+        a.page.bring_to_front()
+        expect(a.find(HEROES)).to_have_attribute("data-hero", "xu")
+        expect(a.find("#panel .roster")).to_have_attribute("data-hero", "guo")
+        expect(a.find("#panel [data-hero=xu]")).to_have_attribute("aria-label", "徐教授，出战中")
+        expect(a.find(EQUIP)).to_have_text("出战")
+        a.click("#panel [data-act=leader-pick][data-hero=xu]")
+        a.click(LEAD)
+        expect(a.find("#hero-skill")).to_have_attribute("data-hero", "xu")
+    print("英雄馆保留查看对象，另一页换人后更新出战标记和按钮，开战人选一致")
+
+
+def delayed_payout(game: Camp) -> None:
+    # 实战两星。小队写入在真实浏览器锁上排队，玩家在星级到账后立即回营。
+    game.click(START)
+    game.ready()
+    game.purchase(2, 90, 80, build="pod")
+    game.click("#launch")
+    game.click("[data-act=speed]")
+    game.purchase(2, 125)
+    game.purchase(3, 135, 110, 165, build="nut")
+    game.purchase(1, 135, 110, 165, build="nut")
+    game.purchase(4, 90, 80, 125, build="pod")
+    game.page.evaluate("""key => new Promise(ready => {
+        navigator.locks.request(key, () => new Promise(release => {
+            window.releasePayout = release
+            ready()
+        }))
+    })""", KEY)
+    try:
+        game.win(2)
+        assert checkpoint(game) and not game.saved()
+        game.click(HOME)
+        expect(game.find(START)).to_have_text("继续守护")
+        assert checkpoint(game), "星露未到账前不能删除原断点"
+    finally:
+        game.page.evaluate("() => { window.releasePayout(); delete window.releasePayout }")
+    game.page.wait_for_function("localStorage.getItem('project10086.run') === null", polling=25)
+    game.saved(dew=2)
+    game.page.reload(wait_until="networkidle")
+    expect(game.find(START)).to_have_text("继续守护")
+    expect(game.find(".camp-stars")).to_contain_text("2/30")
+    assert checkpoint(game) is None
+    print("星露排队时回营，到账后清理已胜局，刷新保留两星和两份星露")
+
+
+def cross_level(browser: Browser, url: str) -> None:
+    with pair(browser, url) as (a, b):
+        a.page.evaluate(play.FRAMES)
+        delayed_payout(a)
+        a.page.evaluate(play.FRAMES)
+        a.select(2)
+        a.click("#launch")
+        a.leave()
+        switch_prompt(a, 0)
+        b.page.reload(wait_until="networkidle")
+        b.page.evaluate(play.FRAMES)
+        switch_prompt(b, 1)
+        b.click(FRESH)
+        expect(b.find("#location")).to_have_text("风车麦丘")
+        b.click("#launch")
+        b.advance(5)
+        b.click("#hero-skill")
+        b.leave()
+        current = checkpoint(b)
+        assert current and current["levelId"] == "mill" and current["version"] == 2
+        choose_xu(b)
+        b.click(EQUIP)
+        b.saved(hero="xu")
+        a.page.bring_to_front()
+        expect(a.find(HEROES)).to_have_attribute("data-hero", "xu")
+        expect(a.find("#panel")).to_be_hidden()
+        expect(a.find(START)).to_contain_text("风车麦丘")
+        assert checkpoint(a) == current, "旧换局弹窗不得接管另一页的新断点"
+        a.click(START)
+        expect(a.find("#location")).to_have_text("风车麦丘")
+        expect(a.find("#hero-skill")).to_have_attribute("data-hero", "guo")
+        expect(a.find("#launch")).to_be_hidden()
+    print("换关后再换英雄，旧确认失效，第二关断点与局内出招英雄均保留")
+
+
+def same_level(browser: Browser, url: str) -> None:
+    with pair(browser, url) as (a, b):
+        a.page.evaluate(play.FRAMES)
+        a.click(START)
+        a.click("#launch")
+        a.leave()
+        switch_prompt(a, 0)
+        b.page.reload(wait_until="networkidle")
+        b.page.evaluate(play.FRAMES)
+        b.click(START)
+        b.click("[data-act=speed]")
+        b.advance(5)
+        b.leave()
+        current = checkpoint(b)
+        assert current and current["tick"] > 0 and current["speed"] == 2
+        a.page.bring_to_front()
+        # 没有小队变动触发重画，按确认时仍要发现旧断点已变。
+        a.click(FRESH)
+        expect(a.find("#panel")).to_be_hidden()
+        expect(a.find(START)).to_be_visible()
+        assert checkpoint(a) == current
+        switch_prompt(a, 0)
+        a.click(FRESH)
+        a.ready()
+        assert checkpoint(a) == current
+        a.click("#launch")
+        assert checkpoint(a)["tick"] == 0
+        a.click("[data-act=pause]")
+        a.click("[data-act=retry]")
+        a.ready()
+        assert checkpoint(a) is None
+    print("同关进度变化时拒绝过期确认，重新选关后开波才替换，暂停重试仅清理自己的断点")
+
+
+def main() -> None:
+    if sys.platform == "win32" and not sys.stdout.isatty():
+        sys.stdout.reconfigure(encoding="utf-8", line_buffering=True)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--dist", type=Path, default=play.DIST, help="普通 Web 构建目录")
+    dist = parser.parse_args().dist.resolve()
+    with patch.object(play, "DIST", dist), play.serve_build() as url, sync_playwright() as driver:
+        with driver.chromium.launch(headless=True, args=["--disable-background-networking"]) as browser:
+            print(f"Chromium {browser.version}，回环站空游客，双页实操，战斗使用受控帧")
+            stale_hero(browser, url)
+            same_level(browser, url)
+            cross_level(browser, url)
+
+
+if __name__ == "__main__":
+    main()

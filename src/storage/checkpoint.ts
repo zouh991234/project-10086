@@ -214,6 +214,11 @@ export class Checkpoints {
     return false
   }
 
+  /** 营地确认更换旧局和战报清理断点时，都要核对玩家看到的那一局。 */
+  isCurrent(game: Battle) {
+    return this.owner === game && this.unchanged()
+  }
+
   // 旧版会重写档案并严格核对断点字段。追踪只附在本机续局上，写失败不影响战斗恢复。
   private saveWatch(value?: string, automatic = false) {
     try {
@@ -268,7 +273,7 @@ export class Checkpoints {
   }
 
   clear(game: Battle): void {
-    if (this.owner !== game || !this.unchanged()) return
+    if (!this.isCurrent(game)) return
     try {
       this.port.removeItem(RUN_KEY)
       this.previous = null
