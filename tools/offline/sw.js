@@ -63,12 +63,26 @@ async function install() {
     if (/\.(?:webp|png|svg)$/.test(url)) images.push(request)
     else shell.push(request)
   }
-  // 页面、脚本、样式与安装清单始终取自新发布包，避免复用过时的响应策略。
+  // 第一次安装时，带内容指纹的 JS 和 CSS 刚由页面加载过。沿用请求上的完整性校验；
+  // 页面、注册脚本、清单以及版本升级始终访问服务器，保留当前响应策略。
   const names = await caches.keys()
   const previous = names.filter((name) => name.startsWith(prefix) && name !== cacheName).at(-1)
   const cache = await caches.open(cacheName)
   try {
-    await cache.addAll(shell)
+    if (previous) await cache.addAll(shell)
+    else {
+      const initial = shell.map((request) =>
+        /\/assets\/index-[\w-]+\.(js|css)$/.test(request.url)
+          ? new Request(request, { cache: 'force-cache' })
+          : request,
+      )
+      try {
+        await cache.addAll(initial)
+      } catch {
+        // addAll 整批提交。浏览器缓存里有损坏的同名资源时，用联网原文重试一次。
+        await cache.addAll(shell)
+      }
+    }
     await prepareImages(cache, previous, images)
   } catch (error) {
     if (!names.includes(cacheName)) await caches.delete(cacheName)

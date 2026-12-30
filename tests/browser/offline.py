@@ -55,6 +55,15 @@ class Trial(SimpleHTTPRequestHandler):
             directory = self.server.version
             self.path = self.path[len(PRIMARY) - 1:]
             self.server.requests.append(self.path.lstrip("/"))
+            # 模拟已缓存的同名旧样式。第一次页面加载能拿到它，安装离线包时必须重新校验。
+            if fault == "stale-style" and self.path.endswith(".css"):
+                self.server.fault = None
+                self.send_response(200)
+                self.send_header("Content-Type", "text/css")
+                self.send_header("Cache-Control", "max-age=300")
+                super().end_headers()
+                self.wfile.write(b":root{--old-style:1}")
+                return
             # 坏包只发布一次。另一轮自动检查可能已发出，但在 installing 出现前无法察觉。
             if self.path == "/sw.js" and fault == "wrong-picture" and directory == "two":
                 directory = next(self.server.broken_release, "one")
@@ -234,6 +243,24 @@ def verify(folder: Path, server, origin: str):
             context.on("weberror", lambda error: errors.append(str(error.error)))
             context.set_default_timeout(12000)
             return context
+
+        with p.chromium.launch(headless=True) as browser, browser.new_context() as context:
+            server.fault = "stale-style"
+            page = context.new_page()
+            page.set_default_timeout(12000)
+            page.goto(url, wait_until="networkidle")
+            assert page.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--old-style')") == "1"
+            page.wait_for_function("!!navigator.serviceWorker.controller")
+            css = next((folder / "one" / "assets").glob("index-*.css"))
+            assert server.requests.count("assets/" + css.name) == 2
+            context.set_offline(True)
+            response = page.reload(wait_until="networkidle")
+            assert response and response.from_service_worker
+            expect(page.locator(START)).to_be_visible()
+            actual = page.evaluate("file => fetch(file).then(r => r.text())", "assets/" + css.name)
+            assert actual.encode("utf-8") == css.read_bytes()
+            print("首次安装拒绝同名旧样式，恢复联网原文，断网重开与样式成品逐字节一致")
+        server.requests.clear()
 
         with launch() as context:
             print("Chromium", context.browser.version)
