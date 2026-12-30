@@ -48,7 +48,7 @@ test('小游戏成品只包含独立脚本、项目配置和首关资源，发�
 const nothing = () => {}
 const settle = () => new Promise((resolve) => setImmediate(resolve))
 
-// 仅从屏幕文字、图片和存储观察结果。通过实际地形绘制矩阵定位塔位，不读取游戏内部状态。
+// 仅从画布绘制和存储观察结果。通过实际地形绘制矩阵定位塔位，不读取游戏内部状态。
 async function boot({
   failArt,
   storage = new Map(),
@@ -63,6 +63,7 @@ async function boot({
   const forecasts = new Set()
   const pictures = []
   const rings = []
+  const colors = new Set()
   const stack = []
   let matrix = [1, 0, 0, 1, 0, 0]
   let terrain
@@ -85,8 +86,12 @@ async function boot({
   const pen = {
     beginPath: nothing,
     closePath: nothing,
-    fill: nothing,
-    stroke: nothing,
+    fill() {
+      colors.add(this.fillStyle)
+    },
+    stroke() {
+      colors.add(this.strokeStyle)
+    },
     arc(x, y, radius) {
       if (radius === 410) rings.push(at(matrix, x, y))
     },
@@ -125,10 +130,11 @@ async function boot({
         labels.length = 0
         pictures.length = 0
         rings.length = 0
+        colors.clear()
       }
     },
-    fillText(text, x, y) {
-      labels.push({ text, color: this.fillStyle, ...at(matrix, x, y) })
+    fillText(text, x, y, maxWidth) {
+      labels.push({ text, color: this.fillStyle, maxWidth, ...at(matrix, x, y) })
       if (text.startsWith('下波 ')) forecasts.add(text)
     },
     drawImage(img, ...args) {
@@ -273,6 +279,7 @@ async function boot({
     end,
     spark,
     rings,
+    colors,
     pictures,
     forecasts,
     storage,
@@ -488,6 +495,96 @@ test('首波预告、蜜晶不可建塔、无萤火提示、触摸移动目标�
   }
 })
 
+// 从开波起按 1× 推进，每次回调不超过宿主的 250 毫秒上限。
+function battleClock(advance) {
+  let elapsed = 0
+  return (tick) => {
+    const deadline = Math.ceil((tick * 1000) / 30)
+    while (elapsed < deadline) {
+      const delta = Math.min(250, deadline - elapsed)
+      advance(delta)
+      elapsed += delta
+    }
+  }
+}
+
+const waitingArc = '#ffdc51'
+const reticle = '#c2381c'
+const podShot = '#6bff4c'
+
+test('提前点名紫绒球，进射程自动从金弧改为红准星，首发命中后可取消', async () => {
+  for (const [width, height] of [
+    [320, 568],
+    [320, 320],
+    [568, 290],
+    [844, 390],
+  ]) {
+    const { site, tap, advance, find, pictures, colors, stats } = await boot({ width, height })
+    const until = battleClock(advance)
+    // 点名的小兽绘在同伴前面，移动后要从新一帧取得它的触点。
+    const puff = () => pictures.findLast((image) => image.source === 'art/stride.png')
+    tap(site(2))
+    tap('90')
+    tap('开波')
+    until(22)
+    tap(puff())
+    const waiting = find('紫绒球 65/65 · 等入射程')
+    assert.ok(waiting)
+    assert.ok(waiting.clientX - waiting.maxWidth / 2 > 0)
+    assert.ok(waiting.clientX + waiting.maxWidth / 2 < find('第 1 波').clientX - 35)
+    until(72)
+    assert.ok(find(waiting.text))
+    assert.ok(colors.has(waitingArc))
+    assert.ok(!colors.has(reticle))
+    // 本步先开火再移动。第 73 步走进射程，第 74 步发射，第 80 步命中。
+    until(73)
+    assert.ok(find('集火紫绒球 · 65/65'))
+    assert.ok(!colors.has(waitingArc))
+    assert.ok(colors.has(reticle))
+    assert.ok(!colors.has(podShot))
+    until(74)
+    assert.ok(colors.has(podShot))
+    until(79)
+    assert.ok(find('集火紫绒球 · 65/65'))
+    until(80)
+    assert.ok(find('集火紫绒球 · 49/65'))
+    tap(puff())
+    assert.ok(find('已取消集火'))
+    assert.ok(!colors.has(reticle))
+    assert.ok(!colors.has(waitingArc))
+    assert.deepEqual(stats(), [10, 90, 0])
+  }
+})
+
+test('无塔可提前点名和取消，补塔后接手原目标，蜜晶仍需有塔覆盖', async () => {
+  const { tap, advance, site, find, pictures, colors, stats } = await boot({ width: 320, height: 568 })
+  const until = battleClock(advance)
+  tap('开波')
+  until(22)
+  tap(site(8))
+  assert.ok(find('没有塔能打到这里'))
+  const puff = pictures.find((image) => image.source === 'art/stride.png')
+  tap(puff)
+  assert.ok(find('紫绒球 65/65 · 等入射程'))
+  tap(puff)
+  assert.ok(find('已取消集火'))
+  assert.ok(!colors.has(waitingArc))
+  tap(puff)
+  until(80)
+  assert.ok(find('紫绒球 65/65 · 等入射程'))
+  assert.ok(colors.has(waitingArc))
+  assert.ok(!colors.has(reticle))
+  assert.ok(!colors.has(podShot))
+  assert.deepEqual(stats(), [10, 180, 0])
+  tap(site(2))
+  tap('90')
+  assert.ok(find('集火紫绒球 · 65/65'))
+  assert.ok(colors.has(reticle))
+  until(87)
+  assert.ok(find('集火紫绒球 · 49/65'))
+  assert.deepEqual(stats(), [10, 90, 0])
+})
+
 test('暂停停止请求和绘制新帧，静态按钮仍能按下和取消，继续后仅有一条帧循环', async () => {
   const { tap, advance, hooks, find, pending, draws } = await boot()
   tap('开波')
@@ -701,15 +798,7 @@ test('拖动中切后台会取消，回来继续后不能补交旧手势', async
 
 // 首关默认种子，按“优先清障”策略记录的模拟步号执行真实点按，另一组用例覆盖失败终局。
 function playToVictory({ tap, site, advance, find, pictures }) {
-  let elapsed = 0
-  function until(tick) {
-    const deadline = Math.ceil((tick * 1000) / 30)
-    while (elapsed < deadline) {
-      const delta = Math.min(250, deadline - elapsed)
-      advance(delta)
-      elapsed += delta
-    }
-  }
+  const until = battleClock(advance)
   function build(tick, id, price) {
     until(tick)
     tap(site(id))

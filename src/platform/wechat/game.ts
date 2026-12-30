@@ -140,8 +140,9 @@ function battleHint() {
   if (focus?.type === 'enemy') {
     const enemy = game.enemies.find((item) => item.id === focus.id)
     if (enemy) {
-      const state = coveredByTower(game, enemy) ? '集火' : '已锁定 · 等入射程'
-      return `${state} ${ENEMIES[enemy.kind].name} · ${enemy.hp}/${enemy.maxHp}`
+      const name = ENEMIES[enemy.kind].name
+      const hp = `${enemy.hp}/${enemy.maxHp}`
+      return coveredByTower(game, enemy) ? `集火${name} · ${hp}` : `${name} ${hp} · 等入射程`
     }
   } else if (focus?.type === 'crystal') {
     const crystal = game.crystals.find((item) => item.site === focus.site)
