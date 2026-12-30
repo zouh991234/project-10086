@@ -102,7 +102,7 @@ export const paused = `<h2 id="title">暂时靠岸</h2>
 
 export type RecordCard = { choice: Choice; score: TrialReport }
 
-function heroReport({ choice, score }: RecordCard) {
+function heroReport({ choice, score }: RecordCard, without: TrialReport) {
   const guard = score.guardShots
     ? `${HERO_NAMES[choice.hero]}普攻 ${score.guardShots} 次，造成 ${score.guardDamage} 点伤害。`
     : '守灯人没有触发普攻。'
@@ -112,12 +112,11 @@ function heroReport({ choice, score }: RecordCard) {
       ? `命中 ${score.skillHits} 次，打掉 ${score.skillDamage} 点生命`
       : `施加减速 ${score.skillHits} 次`
   const when = score.casts.map((tick) => (tick / HZ).toFixed(1)).join('、')
-  const without = replay(choice)
   const note =
     without.hearts === score.hearts
       ? '不出招，剩余灯火也一样。'
       : without.hearts
-        ? `同阵不出招，能剩 ${without.hearts} 灯。`
+        ? `同阵不出招，拦住 ${without.kills} 只，余 ${without.hearts} 灯。`
         : '同阵不出招，这封信会被退回。'
   return `<p class="hero-result"><b>${skill(choice).name}</b> · 第 ${when} 秒，${actual}。${guard}</p><p class="contrast">${note}</p>`
 }
@@ -132,7 +131,8 @@ export function result(record: RecordCard, last: RecordCard | undefined, wins: S
   const { choice, score } = record
   const won = score.phase === 'won'
   const next = choice.bridge === 'long' ? 'short' : 'long'
-  const lead = choice.scenario === 'escort' ? '暮冠兽' : '岩甲龟'
+  const without = score.casts.length ? replay(choice) : score
+  const betterWithout = without.hearts > score.hearts
   let tip: string
   const both = wins.has('relay-short') && wins.has('relay-long')
   const complete = both && wins.has('surge') && wins.has('escort')
@@ -141,31 +141,38 @@ export function result(record: RecordCard, last: RecordCard | undefined, wins: S
   const wrongBridge =
     (choice.scenario === 'surge' && choice.bridge === 'long') ||
     (choice.scenario === 'escort' && choice.bridge === 'short')
-  if (won) {
+  if (betterWithout) {
+    const moles = score.leaksByEnemy.filter(({ kind }) => kind === 'mole').length
+    tip =
+      choice.hero === 'wei' && moles
+        ? `先不出招试试。这次漏了 ${moles} 只掘根鼹，想减速就等它们冲到前排。`
+        : '保留这座桥和塔阵，先不出招试试。'
+  } else if (won) {
     if (complete) tip = '三封信都送到了，两岸也都通航了。邮差在岸边升起了回信的小旗。'
     else if (cross) tip = '另一条航道也能满灯。换桥后，想想哪座炮要先接到队伍。'
     else if (nextLetter(wins) === 'escort')
       tip = '下一封信要经过暮冠兽的地盘。小心半血冲刺，它越线一次就会扣光 5 灯。'
     else if (nextLetter(wins) === 'surge') tip = '潮群赶渡还没送达。留意露珠医给同伴回血的时机。'
     else tip = '试试两岸急件。两条航道都能送达，换阵能让炮火追上队伍。'
-  } else if (choice.scenario === 'surge' && choice.bridge === 'long') {
-    tip = '远湾给了露珠医时间。换短渠，把两座爆栗炮留在同一条路上。'
-  } else if (choice.scenario === 'escort' && choice.bridge === 'short') {
-    tip = '小兽掩护了暮冠兽。让它走浅滩，调分岸哨阵从两面夹击。'
-  } else if (choice.bridge === 'short') {
-    tip = '试试桥头炮阵，或在领队离开第一段炮火前让唐王郭弹退它。'
-  } else if (choice.scenario === 'relay') {
-    tip = '换分岸哨阵，或者等小兽挤到一起时让摸鱼伟出招。'
+  } else if (wrongBridge) {
+    tip =
+      choice.scenario === 'surge'
+        ? '换短渠试试，让露珠医和岩甲龟挤在同一座桥上。'
+        : '换长渠试试，让暮冠兽单走浅滩，和小兽分开。'
   } else {
-    tip = score.leaked[2]
-      ? `等${lead}走进两座塔的射程再出招，或换分岸哨阵。`
-      : '远湾的队伍冲过去了。换分岸哨阵试试。'
+    const other = choice.preset === 'battery' ? 'watch' : 'battery'
+    const focus = other === 'battery' ? '让两座爆栗炮一起守桥' : '让豆荚夹击浅滩，炮守汇口'
+    tip = `留在${bridges[choice.bridge].name}，试试${presets[other].name}，${focus}。`
   }
-  const changeBridge = wrongBridge || cross
-  const reverse = `<button data-act="reverse" class="${changeBridge ? 'gold' : ''}">${sign('swap')}换${bridges[next].name}</button>`
-  const choose = `<button data-act="choose" class="${changeBridge ? '' : 'gold'}">${won && complete ? '收下回信' : '再布阵'}</button>`
+  // 前两封在可守住的桥上不再引导换回另一岸。两岸急件保留双向切换。
+  const changeBridge = wrongBridge || (cross && !betterWithout)
+  const reverse =
+    wrongBridge || choice.scenario === 'relay'
+      ? `<button data-act="reverse" class="${changeBridge ? 'gold' : ''}">${sign('swap')}换${bridges[next].name}</button>`
+      : ''
+  const choose = `<button data-act="choose" class="${changeBridge || advance ? '' : 'gold'}">${won && complete ? '收下回信' : '再布阵'}</button>`
   const actions = advance
-    ? `${reverse}<button data-act="advance" class="gold">下一封信</button>`
+    ? `${reverse || choose}<button data-act="advance" class="gold">下一封信</button>`
     : changeBridge
       ? choose + reverse
       : reverse + choose
@@ -177,7 +184,7 @@ export function result(record: RecordCard, last: RecordCard | undefined, wins: S
     last.choice.preset === choice.preset
   return `<h2 id="title">${won ? '信件送达' : '信件被退回'}</h2>
    <div class="stamp">${icon(won ? 'star' : choice.hero)}<span>${scenarios[choice.scenario].name} · ${bridges[choice.bridge].name}<strong>余 ${score.hearts} 灯 · 拦住 ${score.kills} 只</strong></span></div>
-   ${heroReport(record)}
+   ${heroReport(record, without)}
    ${compare ? `<p class="compare">上次同阵守${bridges[last.choice.bridge].name}，余 ${last.score.hearts} 灯，出招 ${last.score.casts.length} 次。</p>` : ''}
    <p class="tip">${tip}</p>
    <div class="actions">${actions}</div>`

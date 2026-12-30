@@ -133,7 +133,7 @@ class Crossing:
         self.p.touchscreen.tap(box["x"]+box["width"]*(1-340/941), box["y"]+box["height"]*470/1672)
         expect(self.p.locator("#note")).to_contain_text("射程")
 
-    def run(self, scenario: str, bridge: str, preset: str, hero: str, cast: int,
+    def run(self, scenario: str, bridge: str, preset: str, hero: str, cast: float,
             win: bool, *, rotate: bool = False, compare: bool = False):
         self.click(scenario)
         self.click(bridge)
@@ -164,8 +164,8 @@ class Crossing:
             self.advance(1)
             expect(self.p.locator("#time")).to_have_text("3.0")
         if cast:
-            self.advance(cast * 30)
-            expect(self.p.locator("#time")).to_have_text(f"{cast}.0")
+            self.advance(round(cast * 30))
+            expect(self.p.locator("#time")).to_have_text(f"{cast:.1f}")
             self.click("cast")
             expect(self.control("cast")).to_be_disabled()
             self.advance(3)
@@ -189,7 +189,17 @@ class Crossing:
         print(scenario, bridge, preset, hero, cast, "送达" if win else "退回", stamp)
         self.shot(f"end-{scenario}-{bridge}-{cast}")
         assert not self.errors, self.errors
-        self.click("reverse" if win else "choose")
+        if scenario == "surge" and hero == "摸鱼伟":
+            if cast == 7.3:
+                expect(self.p.locator(".contrast")).to_contain_text("同阵不出招，拦住 23 只，余 5 灯")
+                expect(self.p.locator("#paper .tip")).to_contain_text("先不出招")
+                expect(self.p.locator("#paper")).not_to_contain_text("试试桥头炮阵")
+                assert "余 0 灯 · 拦住 8 只" in stamp
+            elif cast == 12.7:
+                expect(self.p.locator("#paper .tip")).to_contain_text("暮冠兽")
+                expect(self.p.locator("#paper .gold")).to_have_attribute("data-act", "advance")
+                assert "余 5 灯 · 拦住 23 只" in stamp
+        self.click("reverse" if win and scenario == "relay" else "choose")
         expect(self.control("launch")).to_be_visible()
         assert self.p.evaluate("localStorage.length === 0 && sessionStorage.length === 0")
 
@@ -211,6 +221,11 @@ def verify(dist: Path, out: Path):
                 trial.open(index)
                 if touch:
                     trial.menu()
+                    # 同一玩家在短横屏两次都提前减速。已选对阵型时应提示时机，别再推荐同一阵。
+                    trial.resize(844, 390)
+                    trial.run("surge", "short", "桥头炮阵", "摸鱼伟", 7.3, False)
+                    trial.run("surge", "short", "桥头炮阵", "摸鱼伟", 12.7, True)
+                    trial.resize(390, 844)
                     trial.run("surge", "short", "桥头炮阵", "唐王郭", 0, True, rotate=True)
                     trial.run("surge", "long", "桥头炮阵", "唐王郭", 0, False, compare=True)
                     trial.resize(390, 844)
@@ -223,7 +238,7 @@ def verify(dist: Path, out: Path):
                     trial.run("relay", "short", "分岸哨阵", "唐王郭", 8, False)
                     trial.run("relay", "short", "分岸哨阵", "唐王郭", 5, True)
                     trial.run("relay", "long", "分岸哨阵", "唐王郭", 0, True, compare=True)
-        print("11 个视口、选桥与换阵、换英雄、暂停转屏、两倍速和 10 局真实战斗完成，未联网，无存档变化")
+        print("11 个视口、选桥与换阵、换英雄、暂停转屏、两倍速和 12 局真实战斗完成，未联网，无存档变化")
 
 
 if __name__ == "__main__":
