@@ -27,8 +27,8 @@ afterEach(() => vi.unstubAllGlobals())
 
 it('同目录重新打开、带查询或锚点仍是原局，键名不记录路径', () => {
   const items = sharedStorage()
-  portableFiles(home + 'index.html').port.setItem(run, '草甸')
-  const other = portableFiles(encodeURI(home) + 'index.html?from=camp#route')
+  portableFiles(`${home}index.html`).port.setItem(run, '草甸')
+  const other = portableFiles(`${encodeURI(home)}index.html?from=camp#route`)
   expect(other.port.getItem(run)).toBe('草甸')
   expect(Object.keys(items)).toEqual([expect.stringMatching(/^portable\.[0-9a-f]{16}\.project10086\.run$/)])
 })
@@ -37,7 +37,7 @@ it('在同一存储区只列举和删除本副本的待发记录，保留旧网�
   sharedStorage()
   localStorage.setItem(run, '普通档')
   const a = portableFiles(home).port
-  const b = portableFiles(home + '副本/').port
+  const b = portableFiles(`${home}副本/`).port
   expect(a.getItem(run)).toBeNull()
   a.setItem(run, '草甸')
   a.setItem(pending, '甲')
@@ -52,7 +52,7 @@ it('在同一存储区只列举和删除本副本的待发记录，保留旧网�
 it('只响应同一份解压目录的变更，保留浏览器清空通知', () => {
   const items = sharedStorage()
   const a = portableFiles(home)
-  const b = portableFiles(home + '副本/')
+  const b = portableFiles(`${home}副本/`)
   a.port.setItem(run, '草甸')
   const [key] = Object.keys(items)
   expect(a.change({ key }).key).toBe(run)

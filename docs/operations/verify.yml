@@ -24,7 +24,7 @@ jobs:
   verify:
     if: inputs.confirm_free_budget
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 40
     env:
       PYTHONUTF8: '1'
       PYTHONDONTWRITEBYTECODE: '1'
@@ -77,6 +77,10 @@ jobs:
           npm run test:camp-accounts
           npm run test:shortcuts
           npm run test:journey
+          npm run test:camp
+          npm run test:focus
+          npm run test:guard-resume
+          npm run test:hive
           npm run test:audio
           npm run test:campaign
           npm run test:finale
@@ -87,6 +91,9 @@ jobs:
         run: |
           npm run test:editor
           npm run test:offline
+          npm run test:lab
+          npm run test:tide
+          npm run test:portable
           npm run test:wechat
       - name: 归档通过检查的候选包
         if: inputs.archive
