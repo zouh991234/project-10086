@@ -1,6 +1,6 @@
 ---
-scope: "《芽灯小队》本地调试、扩展塔和敌人、关卡接入、平衡验证及主题资源维护"
-keywords: ["开发手册", "调试", "防御塔", "怪物", "关卡", "平衡", "图集", "存档升级", "续玩", "主线回归"]
+scope: "《芽灯小队》0.6.2 本地调试、战场输入、小队续玩、关卡接入、平衡验证及主题资源维护"
+keywords: ["开发手册", "调试", "防御塔", "怪物", "关卡", "平衡", "图集", "存档升级", "续玩", "主线回归", "萤火拖放", "键盘", "英雄", "星露"]
 module: "开发与内容制作"
 triggers: "首次接手、复现战斗问题、增加内容、调整主题或准备候选验证时"
 last_updated: "2026-12-30"
@@ -8,9 +8,9 @@ last_updated: "2026-12-30"
 
 # 《芽灯小队》开发手册
 
-> 版本: v1.3 | 状态: 候选 | 维护人: Project 10086 制作组 | 最后更新: 2026/12/30
+> 版本: v1.4 | 状态: 0.6.2 | 维护人: Project 10086 制作组 | 最后更新: 2026/12/30
 
-本手册对应 0.5.0。命令从仓库根运行。先用[晴风草甸](../../data/levels/01-meadow.json)复现一局，再用问题所在关卡对照。涉及多个平台时先看[架构总览](../architecture/overview.md)。游戏规则见 [GDD](../game-design/GDD.md)，画面和操作见 [DESIGN.md](../../DESIGN.md)。
+命令从仓库根运行。先用[晴风草甸](../../data/levels/01-meadow.json)复现一局，再用问题所在关卡对照。涉及多个平台时先看[架构总览](../architecture/overview.md)。游戏规则见 [GDD](../game-design/GDD.md)，画面和操作见 [DESIGN.md](../../DESIGN.md)。
 
 ## 启动与调试
 
@@ -23,17 +23,20 @@ npm run dev
 
 打开终端给出的本地地址。根路径进入营地，`/editor.html` 打开独立工坊。开发结束后在该终端按 Ctrl+C 停止服务。要复查玩家构建，先执行 `npm run build`，再执行 `npm run preview`，确认访问预览地址。
 
-**最短复现路径**是在晴风草甸找到世界坐标 (636, 521) 的木台，建造一级豆荚连射，再点 (652, 314) 的蜜晶，最后开始战斗。下表中的塔位从 0 编号。
+**复现首枚萤火。** 在晴风草甸的木台 (636, 521) 建一级豆荚连射，点 (652, 314) 的蜜晶，开始战斗。破晶后按住萤火拖到豆荚上，先拖回红圈松手，核对仍有 1 枚。再拖到豆荚上松手，核对余量归零、射速翻倍 6 秒。下表塔位从 0 编号。
 
 | 要查的现象 | 建议断点与预期 |
 | --- | --- |
-| 点击无效或指错对象 | [main.ts](../../src/main.ts) 的 `pointerup` → [Session.hit](../../src/ui/session.ts) → [pickTarget](../../src/rendering/hit.ts)。主指针起止距离超过 16 CSS 像素会被忽略。核对画布局部坐标、旋转方向、角色重心与当前建造或点灯模式 |
+| 点战场无效或指错对象 | [main.ts](../../src/main.ts) 的 `pointerup` → [Session.hit](../../src/ui/session.ts) → [pickTarget](../../src/rendering/hit.ts)。画布点按起止距离超过 16 CSS 像素会被忽略。核对画布局部坐标、旋转方向、角色重心和建造状态 |
+| 萤火预览与落点不符 | 从 `#wings` 按下，移动超过 8 CSS 像素后查 [SparkDrag.move](../../src/ui/spark-drag.ts) 和 [aimSpark](../../src/rendering/spark-aim.ts)。松手时 `Session.releaseSpark` 按最终落点复算，只有有效攻击塔才提交一次 `light`。空地、风车苔、操作栏、转屏和第二指打断均不扣萤火 |
 | 金币、集火或射程异常 | [Battle.command](../../src/core/battle.ts) 查看 `input`、`tick`、返回原因和 `record`。首关 `site: 2` 建 `pod` 后 180 金变 90 金，可点名 `site: 8` 的蜜晶。布阵阶段不射击 |
-| 键盘与触摸选择不同 | 查 `Session.navigate` 的屏幕方向、[nextTarget](../../src/rendering/hit.ts) 的可攻击目标排序和弹窗焦点。Q 与准星按钮使用同一规则，C 取消集火，Esc 优先退出选塔或点灯模式 |
-| 同一步越线、漏怪或奖励异常 | 在 `Battle.step` 依次比较 `updateStatuses`、`fire`、`impacts`、`enemySkills`、`moveEnemies` 前后的生命、盾量、剩余路程和 `stats`。用[战斗测试](../../tests/battle.test.ts)与[技能测试](../../tests/abilities.test.ts)固定临界步复现 |
-| 读档后局面不同 | 分别查 [Checkpoints.load](../../src/storage/checkpoint.ts) 的关卡许可与命令顺序、[openingOf](../../src/core/opening.ts) 的首次开波边界。前者恢复进行中的战斗和倍速，后者只在失败后重建布阵 |
+| 键盘与触摸选择不同 | 玩家端按 L 拿起萤火，方向键按屏幕方位换攻击塔，回车、空格或再按 L 确认，Esc 或 Tab 取消。查 `Session.aimKey` 和 `SparkDrag.navigate`。普通塔位移动查 `Session.navigate`，Q 与准星共用 [nextTarget](../../src/rendering/hit.ts)，C 取消集火 |
+| 同一步越线、漏怪或奖励异常 | 在 `Battle.step` 依次比较 `updateStatuses`、[stepHero](../../src/core/hero.ts)、`fire`、`impacts`、`enemySkills`、`moveEnemies` 前后的生命、盾量、剩余路程和 `stats`。用[战斗](../../tests/battle.test.ts)、[技能](../../tests/abilities.test.ts)和[英雄测试](../../tests/hero.test.ts)固定临界步复现 |
+| 读档后局面不同 | [Checkpoints.load](../../src/storage/checkpoint.ts) 按解锁状态与指令顺序恢复战斗和倍速。换局确认前用 `isCurrent` 核对原断点。战败或挑战失效后选择「沿用开局」，查 [openingOf](../../src/core/opening.ts) 如何还原首次开波前的布阵 |
 | 局面已变，画面或提示未变 | 查 `Session.receive` 收到的事件、`frame` 的刷新条件、[Hud.update](../../src/ui/hud.ts) 的缓存键和 [Board.draw](../../src/rendering/board.ts)。调试时不要额外调用 `drain()`，它会取走待消费事件 |
 | 图像空白或声音缺失 | 在网络面板检查包内资源路径和加载结果。核对 [ArtLibrary.load](../../src/platform/images.ts) 的名称、图集裁片和 [Sound.unlock](../../src/audio/sound.ts) 触发手势，分别排查音量、开关和后台暂停 |
+
+首关提示查 [nextLesson](../../src/ui/lesson.ts) 和 [FieldGuide](../../src/ui/field-guide.ts)。尚未学会点灯、未追踪奖章且进攻中有小兽或集火目标时，首次拖动或键盘瞄准按当前倍速的四分之一推进，最多 8 秒前台时间。松手或取消即结束慢放。第八波的龟群建议另查 [meadowAdvice](../../src/ui/waves.ts) 和[首关平衡模型](../balancing/model.md)。
 
 复现时保留关卡 ID、规则版本、配置、种子、步号和同一步的操作顺序。参考[策略测试中的 replay](../../tests/strategies.test.ts)，每步先按原顺序提交该步全部命令，再 `step()`。比较最早出现差异的操作、逐波统计与终局。界面拒绝的操作不会写入 `record`，要另记原始操作和失败提示。
 
@@ -136,11 +139,12 @@ expect(trial.record[0]?.command).toEqual({ op: 'build', site: 2, kind: 'pod' })
 | `visitors` | 其余八种小兽静态图和入口萤火虫 |
 | `stride`、`springs`、`wings` | 每张四种小兽，每种四帧。绒芽菇用 `springs`，月冠蛾王用 `wings`，召援时两张都要加载 |
 | `lili` | 栗栗待机、警觉、受伤和欢呼各四帧 |
+| `thumbs/guardians`、`guardians-cast`、`guardians-hurt` | 四位英雄的头像与站姿、出招、受伤。魔王郭另用 `thumbs/king` 和 `thumbs/king-awm`。按 [battleLayers](../../src/platform/images.ts) 分开核对开局必需图与后续动作图 |
 | `medals` | 收藏室、名片和结算使用的专用奖章，映射见[收藏室视图](../../src/collection/gallery.ts) |
 
 ## 账号、成绩与收藏
 
-- 本机成绩和续玩查[存档说明](saves.md)。[玩家档案](../../src/player/slot.ts)将游客与各账号分开。账号同步最高星、奖章和佩戴项，局中续玩与声音设置只留在本机。登录后需主动确认才合并游客进度。
+- 本机成绩和续玩查[存档说明](saves.md)。[玩家档案](../../src/player/slot.ts)将游客与各账号分开。账号同步最高星、奖章和佩戴的奖章。局中续玩、声音设置及[英雄、首礼、星露与名片框](../game-design/first-festival.md)只留在本机。登录后需主动确认才合并游客成绩。
 - 成就条件见[第一章成就](../game-design/achievements.md)，界面见[收藏室](../game-design/gallery.md)。战斗规则或成就调整后，同步检查[成绩合并](../../tools/validate-save.ts)和[炫彩复算](../../tools/verify-medal.ts)，重新构建带校验器的账号服务。
 - 普通离线构建可用游客游玩。联调前阅读[账号与存档服务](../architecture/accounts.md)、[账号服务构建](account-server.md)和[隐私请求处理](privacy.md)，使用隔离的合成账号和临时库。
 
@@ -158,8 +162,10 @@ python -m playwright install chromium
 | 通用检查 | `npm run check` 依次做类型检查、代码规范、内容和素材校验、Vitest。失败时先修复首个报错，再执行剩余检查 |
 | 战斗、地图或经济 | 另跑 `npm run balance` 和受影响关卡的专项回归。首关看点灯时机，主线看两种开局与空场对照 |
 | 玩家构建与交互 | 先 `npm run build`，再运行 `npm run test:e2e`、`npm run test:campaign` 和 `npm run test:quality`。分别检查[首关](../../tests/browser/play.py)、[第一章十关连续通关](../../tests/browser/campaign.py)、[预览与集火等专项](../../tests/browser/quality.py)。主线命令会重新生成策略文件。无头 Chromium 中的鼠标与模拟触控、受控帧回调不能证明真机体验 |
+| 首关教学与萤火 | Web 构建后运行 `npm run test:lesson`、`npm run test:first`、`npm run test:spark`。检查手套示范、慢放结束、转屏取消、[触控和键盘点灯](../../tests/browser/spark_drag.py)。另在生成战役方案后运行 [spark_load.py](../../tests/browser/spark_load.py)，单独观察末波换塔延迟。改落点或龟群提示时另查[瞄准测试](../../tests/spark-aim.test.ts)和[战术提示测试](../../tests/swarm-advice.test.ts) |
+| 英雄与小队 | Web 构建后运行 `npm run test:heroes`、`npm run test:festival` 和 `npm run test:continuity`。核对头像与生命数字分开、首礼确认和换框入口，再查[跨页换人、换局、公告已读和星露延迟到账](../../tests/browser/continuity.py) |
 | 成就与账号 | 在 Web 构建完成后，运行 `npm run test:medals` 复核挑战及收藏室，运行 `npm run test:accounts` 复核本机账号服务与浏览器流程。外部部署和原生账号入口另测 |
-| 跨浏览器和离线 | 安装匹配的 WebKit 和 Firefox 后，用 `python -B tests/browser/compatibility.py` 检查首关。PWA 在普通构建外[单独打包](../platforms/offline.md)，用 `python -B tests/browser/offline.py` 检查断网重开、更新和回退 |
+| 跨浏览器和离线 | Web 构建后安装匹配的 WebKit 和 Firefox，用 `npm run test:compat` 检查首关。运行 `npm run test:offline`，由[脚本](../../tests/browser/offline.py)在临时目录生成两份[离线包](../platforms/offline.md)，检查缓存校验、断网重开、更新和回退 |
 | 工坊、声音与性能 | `npm run test:editor` 先构建再验证[工坊](editor.md)。`npm run test:audio` 检查[声音](../art/audio.md)波形和通道释放，另做设备试听。`npm run test:perf` 检查首关冷启动、帧间隔与重开，密集波次另见[负载复现](../testing/load.md) |
 | 独立宿主 | `npm run test:wechat` 构建首关实验包并运行宿主替身测试。[微信](../platforms/wechat.md)、[Windows](../platforms/windows.md)和[移动端](../platforms/mobile.md)分别按实际宿主检查 |
 | 存档改动 | 按[存档兼容与升级](saves.md)使用合成档复核旧档、未知版本、跨标签冲突、失败恢复和续玩。战斗规则、配置或命令语义变动时先判断旧记录能否复原，无法兼容需提升续玩版本并保留原档 |
@@ -170,6 +176,7 @@ python -m playwright install chromium
 
 | 日期 | 版本 | 修改内容 |
 | --- | --- | --- |
+| 2026/12/30 | v1.4 | 对齐 0.6.2 萤火拖放、键盘瞄准、首关提示、英雄与小队回归入口。 |
 | 2026/12/30 | v1.3 | 说明关卡结算短句与新塔预告的显示顺序。 |
 | 2026/12/29 | v1.2 | 说明第一章横竖屏地图点位、地貌和节点等级，补充账号、隐私、收藏与成绩复算入口。 |
 | 2026/12/29 | v1.1 | 对齐主线内容登记、战斗技能、章节图集与配乐、续玩排查及分端回归命令。 |
