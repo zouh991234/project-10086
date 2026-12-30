@@ -84,7 +84,7 @@ export function bulletin(s: Collection) {
         <p>徐教授的粉笔还没落下，歪歪的纸王冠就亮了。玫瑰从星灯里开出来，唐王郭把披风一甩。</p>
         <blockquote>“这回，谁也别把魔字改成唐！”</blockquote>
         <h4>首充 6 元礼 · 本期免费领取</h4>
-        <p>金色英雄魔王郭，每个小队限领一次。点左上英雄头像，先用 M14，再用 AWM，交替出招。</p>
+        <p>金色英雄魔王郭，每个小队限领一次。点底部英雄头像，先用 M14，再用 AWM，交替出招。</p>
         <p><b>M14 跳射</b> ${HERO_SKILLS.m14.description}<br><b>AWM 架镜</b> ${HERO_SKILLS.awm.description}</p>
         <p>贵族兑换不占用首礼名额。${import.meta.env.MODE === 'guest' ? '关闭页面后访客进度将清空。' : '小队仅保存在本机，游客和账号各自领取。'}</p>
       </div>

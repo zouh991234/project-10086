@@ -7,7 +7,7 @@ import { pic } from './icons'
 export function showPicker(menu: HTMLElement, view: Viewport, level: Level, site: number) {
   // 位置只在换台或转屏时求一次。按住期间开波、入账和提示切换都不挪动按钮。
   const occupied = document.querySelectorAll<HTMLElement>(
-    '.hud .resource-bar, .hud .controls, .hud .wave-plaque, .hud .wave-actions, #wings, #threat, #target-card, #tip, #medal-watch, #announcements.bad',
+    '.hud .resource-bar, .hud .controls, .hud .wave-plaque, .hud .wave-actions, #wings, #hero-skill, #threat, #target-card, #tip, #medal-watch, #announcements.bad',
   )
   const controls = Array.from(occupied)
     .filter((node) => !node.hidden)

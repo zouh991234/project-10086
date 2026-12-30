@@ -2,9 +2,12 @@ import { purchaseRule, tracksLevel } from '../achievements'
 import type { Sound } from '../audio/sound'
 import { Battle } from '../core/battle'
 import { FixedClock } from '../core/clock'
+import { coveredByTower } from '../core/combat'
 import { TOWERS } from '../core/content'
 import {
+  AWM_SNIPE,
   CHASE_TICKS,
+  GUARD_ATTACKS,
   HERO_COOLDOWN,
   HERO_SKILLS,
   type HeroId,
@@ -84,6 +87,7 @@ export class Session {
   private cash = { x: 0, y: 0 }
   private lastHud = ''
   private lastSkill = ''
+  private rangeTimer?: number
   private ended = false
   private savedTick = 0
   private deferredRun = false
@@ -107,6 +111,10 @@ export class Session {
   ) {
     this.game = resume?.game ?? new Battle(level)
     if (tracking && tracksLevel(tracking, level)) this.watched = tracking
+    // 普攻和技能都未发动的局仍允许回营地换人。所有英雄的首次选敌边界完全一致。
+    const { guard, id } = this.game.hero
+    if (guard && !id) guard.leader = leader
+    this.syncGuard()
     this.speed = resume?.speed ?? 1
     this.savedTick = this.game.tick
     this.board = new Board(level, art, leader)
@@ -130,9 +138,16 @@ export class Session {
     return this.watched
   }
 
+  private syncGuard() {
+    const guard = this.game.hero.guard
+    const resting = !!this.tracking?.startsWith('prism-')
+    if (guard && guard.resting !== resting) this.game.command({ op: 'guard', resting })
+  }
+
   trackMedal(id: string) {
     if (id && !tracksLevel(id, this.game.level)) return
     this.watched = id || undefined
+    this.syncGuard()
     if (this.watched) this.reminder = undefined
     this.saveRun()
     this.resize()
@@ -201,6 +216,7 @@ export class Session {
 
   dispose() {
     this.cancelWait()
+    window.clearTimeout(this.rangeTimer)
     this.hud.dispose()
     this.drag.close()
     this.guide.cancelTap()
@@ -215,14 +231,14 @@ export class Session {
 
   private skillButton() {
     const { hero, phase, tick, enemies } = this.game
-    const skill = nextHeroSkill(this.leader, hero.casts)
+    const skill = nextHeroSkill(this.leader, hero.casts, hero.guard)
     const rest = Math.max(0, Math.ceil((hero.readyAt - tick) / HZ))
     const locked = this.tracking?.startsWith('prism-')
     const ready = !locked && !rest && phase === 'active' && enemies.length > 0
     const badge = [skill, ready, rest, locked, this.game.hearts].join()
     if (badge === this.lastSkill) return
     this.lastSkill = badge
-    const role = HERO_SKILLS[skill]
+    const role = skill === 'awm' && hero.guard ? AWM_SNIPE : HERO_SKILLS[skill]
     const button = document.getElementById('hero-skill') as HTMLButtonElement
     const counter = document.getElementById('skill-charge') as HTMLElement
     const label = locked
@@ -242,7 +258,8 @@ export class Session {
     button.dataset.locked = String(!!locked)
     button.toggleAttribute('data-cooling', !locked && rest > 0)
     if (rest) button.style.setProperty('--charged', `${100 - (100 * rest * HZ) / HERO_COOLDOWN}%`)
-    button.title = locked ? '追踪炫彩时禁用英雄技能' : `${role.name}（J） · ${role.description}`
+    const basic = hero.guard ? `${GUARD_ATTACKS[this.leader].name}自动守灯 · ` : ''
+    button.title = locked ? '追踪炫彩时英雄休战' : `${basic}${role.name}（J） · ${role.description}`
     button.setAttribute(
       'aria-label',
       `${HERO_NAMES[this.leader]} · ${role.name}，${locked ? '追踪炫彩，技能禁用' : ready ? '可以出招' : rest ? `冷却 ${rest} 秒` : '等待小兽出现'}，星灯生命 ${this.game.hearts}`,
@@ -251,14 +268,30 @@ export class Session {
 
   private useSkill() {
     const { game } = this
-    if (this.tracking?.startsWith('prism-')) return notice('追踪炫彩时禁用英雄技能')
-    const skill = nextHeroSkill(this.leader, game.hero.casts)
-    if (game.phase !== 'active' || !game.enemies.length)
-      return notice(`${HERO_NAMES[this.leader]} · ${HERO_SKILLS[skill].name}，等小兽出现再点`, false, 2400)
-    if (game.tick < game.hero.readyAt) return
+    if (this.tracking?.startsWith('prism-')) return notice('追踪炫彩时英雄休战')
+    const { guard, casts, readyAt } = game.hero
+    const skill = nextHeroSkill(this.leader, casts, guard)
+    const role = skill === 'awm' && guard ? AWM_SNIPE : HERO_SKILLS[skill]
+    if (game.phase !== 'active' || !game.enemies.length || game.tick < readyAt) {
+      if (guard) {
+        this.deselect()
+        this.selection.guard = true
+        window.clearTimeout(this.rangeTimer)
+        this.rangeTimer = window.setTimeout(() => {
+          if (!this.selection.guard) return
+          delete this.selection.guard
+          this.invalidate()
+        }, 2400)
+        this.invalidate()
+      }
+      // 刚出招时，保留这次实际命中的反馈。
+      if (game.tick < readyAt) return
+      const intro = guard ? `${GUARD_ATTACKS[this.leader].name}自动守灯` : HERO_NAMES[this.leader]
+      return notice(`${intro} · ${role.name}，等小兽出现再点`, false, 2400)
+    }
     if (this.send({ op: 'hero', hero: this.leader })) {
-      this.sound.hero(skill, this.speed)
-      notice(`${HERO_NAMES[this.leader]} · ${HERO_SKILLS[skill].name}`, false, 1450, skill)
+      this.sound.hero(skill, this.speed, !!guard)
+      notice(`${HERO_NAMES[this.leader]} · ${role.name}`, false, 1450, skill)
       if (!reduced.matches)
         document
           .querySelector('.skill-portrait')
@@ -276,7 +309,12 @@ export class Session {
     if (!last?.impact) return
     // 追击落空不会产生新的伤害记录，跨过预定的追击步时解释一次，避免把首击报成两枪合计。
     const chaseAt = last.tick + 1 + CHASE_TICKS
-    const missed = last.skill === 'awm' && !last.followed && before < chaseAt && this.game.tick >= chaseAt
+    const missed =
+      !this.game.hero.guard &&
+      last.skill === 'awm' &&
+      !last.followed &&
+      before < chaseAt &&
+      this.game.tick >= chaseAt
     if (last.impact.tick <= before && !missed) return
     // 结算可能晚于清障、波次预警或另一项操作，只更新仍在显示的这次出招。
     const active = document.getElementById('announcements') as HTMLElement
@@ -290,6 +328,7 @@ export class Session {
     let text = `${HERO_SKILLS[last.skill].name} · ${amount}`
     if (last.skill === 'fish') text = `摸鱼时间 · 减速 ${hits} 只`
     else if (last.skill === 'm14') text = `M14 · 命中 ${hits} 只 · ${amount}`
+    else if (last.skill === 'awm' && this.game.hero.guard) text = `AWM 狙击 · ${amount}`
     else if (last.skill === 'awm')
       text = last.followed
         ? `AWM 追击 · 合计 ${amount}`
@@ -380,6 +419,8 @@ export class Session {
       if (reminder && (prompt || game.phase !== 'active' || game.wave !== reminder.wave))
         this.reminder = undefined
       this.receive()
+      const guard = game.hero.guard
+      if (guard?.last && guard.last.tick > before) this.sound.guard(guard.leader)
       if (before !== game.tick) this.showImpact(before)
       const wasLit = this.guide.running
       if (before !== game.tick) this.guide.clock(game)
@@ -404,6 +445,7 @@ export class Session {
         enemy?.id ?? crystal?.site,
         enemy?.hp ?? crystal?.hp,
         enemy?.shield,
+        enemy && coveredByTower(game, enemy),
         Math.ceil(game.breakLeft / 30),
         game.enemies.find((e) => isBoss(e.kind))?.enraged,
         wasLit || this.selection.hover === 'prism'
@@ -708,6 +750,13 @@ export class Session {
     this.refresh()
   }
 
+  private focusEnemy(id: number) {
+    if (this.send({ op: 'focus', target: { type: 'enemy', id } })) {
+      this.sound.cue('focus')
+      this.deselect()
+    }
+  }
+
   hit(p: Point) {
     const game = this.game
     if (game.paused || this.ended || this.aiming) return
@@ -721,10 +770,7 @@ export class Session {
     )
     if (blocked >= 0) return this.site(blocked)
     if (enemy >= 0) {
-      if (this.send({ op: 'focus', target: { type: 'enemy', id: enemy } })) {
-        this.sound.cue('focus')
-        this.deselect()
-      }
+      this.focusEnemy(enemy)
     } else if (site >= 0) this.site(site)
     else {
       if (!this.hasSelection() && hitsHero(game, this.v, p)) return this.useSkill()
@@ -817,15 +863,15 @@ export class Session {
     }
     if (name === 'cycle') {
       const target = nextTarget(this.game)
-      if (!target) return notice('等小兽进入炮塔射程再集火')
+      if (!target) return notice('等小兽出场后就能点名')
       if (this.game.focus?.type === 'enemy' && this.game.focus.id === target.id)
-        return notice('射程里只有这一只')
-      if (this.send({ op: 'focus', target: { type: 'enemy', id: target.id } })) this.deselect()
+        return notice('场上只有这一只，已锁定')
+      this.focusEnemy(target.id)
       return
     }
     if (name === 'boss') {
       const boss = this.game.enemies.find((e) => isBoss(e.kind))
-      if (boss && this.send({ op: 'focus', target: { type: 'enemy', id: boss.id } })) this.deselect()
+      if (boss) this.focusEnemy(boss.id)
       return
     }
     if (name === 'unfocus') {

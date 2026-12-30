@@ -13,6 +13,7 @@ import './ui/hero-story.css'
 import './ui/field-guide.css'
 import './ui/spark-drag.css'
 import './ui/spark-school.css'
+import './ui/target.css'
 import { meadowRetryWave, medalStatus, tracksLevel } from './achievements'
 import { Sound } from './audio/sound'
 import { type GalleryState, gallery, type MedalView, trackAt } from './collection/gallery'
@@ -712,7 +713,7 @@ let fieldPress: { id?: number; at: number; x: number; y: number } | undefined
 let ignorePointerClick = false
 game.addEventListener('pointerdown', (event) => {
   if (!event.isPrimary || event.button !== 0) return
-  // 触屏可能把落在灯火数字上的点击吸附到邻近头像。出招必须始于头像触点内。
+  // 防止触屏把萤火边缘的点击吸附到技能。出招必须始于头像触点内。
   const button = (event.target as Element).closest('button')
   const outside =
     button?.id === 'hero-skill' && !button.contains(document.elementFromPoint(event.clientX, event.clientY))
@@ -893,6 +894,8 @@ game.addEventListener('click', (event) => {
         return
       }
       // 先保存完整的合法前缀再离开战报，不先清档。其他页面换了战斗或写入失败时停留在原页。
+      // 若玩家在最后两波才开启炫彩追踪，重打前缀可能尚未休战。
+      if (prefix.hero.guard && !prefix.hero.guard.resting) prefix.command({ op: 'guard', resting: true })
       checkpoints.save(prefix, 1, tracking)
       if (!checkpoints.isCurrent(prefix)) return saveFeedback()
       return void play(index, { game: prefix, speed: 1, tracking })

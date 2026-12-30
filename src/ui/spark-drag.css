@@ -198,15 +198,6 @@
   border: 0;
   box-shadow: none;
 }
-@media (max-aspect-ratio: 10 / 11), (max-width: 550px) {
-  #spark-drag[data-state="held"] > i {
-    translate: 0 34px;
-  }
-  .hud #spark-drag[data-state="held"] > i .pic {
-    top: 100%;
-    bottom: auto;
-  }
-}
 /* 窄屏拖动时借用开波、切换目标所在的位置，保留当前波次、集火对象和首领血条。 */
 @media (max-aspect-ratio: 10 / 11), (max-width: 960px) {
   .hud:has(#spark-drag:not([hidden])) .wave-actions {
@@ -214,34 +205,52 @@
   }
 }
 @media (max-aspect-ratio: 10 / 11), (max-width: 550px) {
+  /* 瞄准说明占右列。左边的两枚按钮与间距共 114px，中列留给波次和下波摘要。 */
+  .hud {
+    --aim-width: min(270px, 100vw - var(--left) - var(--right) - 114px - var(--wave-space, 198px));
+  }
+  .hud:has(#spark-drag:not([hidden])) .wave-actions {
+    width: var(--aim-width);
+  }
   .hud #spark-drag .spark-tag {
     left: auto;
     right: var(--right);
     bottom: max(10px, var(--bottom));
     transform: none;
-    height: 42px;
+    max-width: var(--aim-width);
+    min-height: 42px;
     padding: 2px 0.68em;
     font-size: 14px;
+    line-height: 1.12;
+    text-wrap: balance;
+    word-break: keep-all;
   }
   .hud #spark-drag .spark-tag .pic {
     width: 30px;
   }
 }
-@media (max-width: 470px) {
-  .hud:has(#spark-drag:not([hidden])) #mini-wave {
-    display: none;
-  }
-}
-@media (max-width: 429px) {
-  .hud #spark-drag .spark-tag {
-    padding-inline: 0.42em;
-    font-size: 13px;
-  }
+@media (max-width: 550px) {
   .hud #spark-drag .spark-tag .pic {
     display: none;
   }
+  .hud #spark-drag .spark-tag {
+    padding-inline: 0.27em;
+    font-size: clamp(11px, 3.38vw, 13px);
+  }
   .hud #spark-drag small {
     font-size: 11px;
+    word-spacing: -0.12em;
+  }
+}
+@media (max-width: 470px) {
+  .hud:has(#spark-drag:not([hidden])) :is(#mini-wave, .wave-plaque > .pic) {
+    display: none;
+  }
+  .hud:has(#spark-drag:not([hidden])) .wave-plaque {
+    padding-inline: 0.35em;
+  }
+  .hud {
+    --wave-space: 22vw;
   }
 }
 @media (max-height: 380px), (max-width: 365px) {

@@ -1,4 +1,5 @@
 import { lampLimit, medalStatus, purchaseRule } from '../achievements'
+import { coveredByTower } from '../core/combat'
 import type { HeroId } from '../core/hero'
 import { ENEMIES, TOWERS } from '../core/content'
 import { within } from '../core/path'
@@ -44,13 +45,7 @@ const upgradeArrow =
 export function hud(levelName: string, night = false, leader: HeroId = 'guo') {
   return `<div class="hud enter">
     <div class="resource-bar">
-      <div class="resource life">
-        <button id="hero-skill" data-act="hero" data-hero="${leader}" aria-keyshortcuts="J">
-          <span class="skill-portrait">${pic(leader, 'guard-face', true)}<b id="skill-charge"></b></span>
-          ${glove}
-        </button>
-        <span class="lamp-count" title="星灯生命">${pic('heart')}<strong id="life"></strong></span>
-      </div>
+      <div class="resource life lamp-count" title="星灯生命">${pic('heart')}<strong id="life"></strong></div>
       <div class="resource cash" aria-label="金币">${pic('coin')}<strong id="cash"></strong></div>
       <button id="crystal-goal" class="resource" data-act="locate" title="清光蜜晶，通关多一星">
         ${pic(night ? 'moonCrystal' : 'crystal')}<strong id="crystal-count"></strong>${pic('star', 'bonus-star')}
@@ -59,21 +54,27 @@ export function hud(levelName: string, night = false, leader: HeroId = 'guo') {
     <div id="medal-watch" hidden>${pic('star')}<span id="medal-text"></span>
       <button id="retry-goal" data-act="retry-goal" aria-label="重试挑战" aria-describedby="medal-text" aria-haspopup="dialog" hidden><span>重试</span></button>
     </div>
-    <button class="wave-plaque wood" data-act="forecast" aria-label="查看来袭预告" aria-describedby="wave">
-      ${pic('pennant')}<span id="wave"></span><span id="mini-wave"></span><span class="wave-track"><i id="wave-progress"></i></span>
-    </button>
     <div class="controls">
       <button class="medallion" data-act="speed" aria-label="切换倍速"><strong id="speed">1×</strong></button>
       <button class="medallion" data-act="pause" aria-label="暂停">${icon('pause')}</button>
     </div>
     <button id="threat" data-act="boss" hidden>${icon('crosshair')}<span></span></button>
-    <button id="target-card" data-act="unfocus" aria-label="取消集火" hidden><span></span>${icon('close')}</button>
+    <button id="target-card" data-act="unfocus" aria-label="取消集火" hidden><span><b class="aim-state" hidden></b><small></small></span>${icon('close')}</button>
     <div id="build-picker" role="group" hidden></div>
     <div class="dock">
-      <button id="wings" class="spark-action wood" data-act="spark" aria-label="拖动萤火点灯" aria-keyshortcuts="L" title="拖到攻击塔上松手，射速翻倍 6 秒。拖回红圈取消。" aria-pressed="false">
-        ${pic('spark')}<b id="charge"></b><span class="spark-label">萤火</span><span class="drag-label">拖萤火</span>
-        <span id="spark-cancel" hidden aria-hidden="true">${icon('close')}<span>取消</span></span>
-        <small id="light-time" hidden></small>
+      <div class="abilities" role="group" aria-label="英雄与萤火">
+        <button id="hero-skill" data-act="hero" data-hero="${leader}" aria-keyshortcuts="J">
+          <span class="skill-portrait">${pic(leader, 'guard-face', true)}<b id="skill-charge"></b></span>
+          ${glove}
+        </button>
+        <button id="wings" class="spark-action wood" data-act="spark" aria-label="拖动萤火点灯" aria-keyshortcuts="L" title="拖到攻击塔上松手，射速翻倍 6 秒。拖回红圈取消。" aria-pressed="false">
+          ${pic('spark')}<b id="charge"></b><span class="spark-label">萤火</span><span class="drag-label">拖萤火</span>
+          <span id="spark-cancel" hidden aria-hidden="true">${icon('close')}<span>取消</span></span>
+          <small id="light-time" hidden></small>
+        </button>
+      </div>
+      <button class="wave-plaque wood" data-act="forecast" aria-label="查看来袭预告" aria-describedby="wave">
+        ${pic('pennant')}<span id="wave"></span><span id="mini-wave"></span><span class="wave-track"><i id="wave-progress"></i></span>
       </button>
       <div id="shop-wrap"><div id="tip" hidden></div><div id="shop"></div></div>
       <div class="wave-actions">
@@ -140,7 +141,7 @@ const firstSkill: Record<HeroId, string> = {
   guo: '金蛋弹退领头小兽',
   xu: '标记领头小兽，让炮塔打得更疼',
   wei: '给一群小兽减速',
-  king: 'M14 跳射最多命中 4 只',
+  king: 'AWM 一枪狙击点名目标',
 }
 
 export function hint(
@@ -216,8 +217,10 @@ export function hint(
     return game.phase === 'ready' ? '开波后开始清障' : '正在清障 · 再点一次取消'
   if (game.focus) {
     const id = game.focus.id
+    const enemy = game.enemies.find((unit) => unit.id === id)
+    if (enemy && !coveredByTower(game, enemy)) return '塔会照常拦敌 · 再点取消'
     // 蛾王牌已高亮，另有可取消的目标卡，避免下路再叠一层重复提示。
-    return game.enemies.some((e) => e.id === id && e.kind === 'moth') ? '' : '已集火 · 再点一次取消'
+    return enemy?.kind === 'moth' ? '' : '已集火 · 再点一次取消'
   }
   if (game.phase === 'ready' && tracking === 'bridge-watch') return '两路汇合前，找能打到两颗蜜晶的木台'
   if (game.phase === 'ready' && game.level.id !== 'meadow' && !game.towers.length)
@@ -234,7 +237,10 @@ export function hint(
     return '下波绕外圈，两队在红桥前会合'
   if (game.phase === 'break' && game.wave === game.level.waves.length - 1 && game.crystals.length)
     return `还剩 ${game.crystals.length} 颗蜜晶，点左上角蜜晶找位置`
-  if (offerSkill(game, tracking)) return `点左上头像 · ${firstSkill[leader]}`
+  if (offerSkill(game, tracking)) {
+    const skill = leader === 'king' && !game.hero?.guard ? 'M14 跳射最多命中 4 只' : firstSkill[leader]
+    return `点底部头像 · ${skill}`
+  }
   if (!tracking && !game.lastRush && game.canRush) return '点「提前迎战」看预告，确认后两波一起守'
   if (taught || tracking) return ''
   if (game.phase === 'ready') return '准备好了就开始战斗'
@@ -504,17 +510,27 @@ export class Hud {
         this.targets.querySelector(`[data-site="${selection.site}"]`)?.setAttribute('aria-expanded', 'true')
     }
     const card = element('target-card')
-    const caption = card.querySelector('span') as HTMLElement
+    const label = card.querySelector('.aim-state') as HTMLElement
+    const caption = card.querySelector('small') as HTMLElement
     const focus = game.focus
     const enemy = focus?.type === 'enemy' && game.enemies.find((e) => e.id === focus.id)
     const crystal = focus?.type === 'crystal' && game.crystals.find((e) => e.site === focus.site)
     card.hidden = !enemy && !crystal
-    if (enemy)
-      setText(
-        caption,
-        `${ENEMIES[enemy.kind].name} ${enemy.hp}/${enemy.maxHp}${enemy.shield ? `  盾 ${enemy.shield}` : ''}`,
-      )
-    if (crystal) setText(caption, `蜜晶 · ${crystal.hp}/${crystal.maxHp}　+${crystal.gold} 金`)
+    label.hidden = !enemy
+    if (enemy) {
+      const active = coveredByTower(game, enemy)
+      const name = ENEMIES[enemy.kind].name
+      const state = active ? '集火中' : '已锁定 · 等入射程'
+      const aim = active ? 'active' : 'waiting'
+      if (card.dataset.aim !== aim) card.dataset.aim = aim
+      setText(label, state)
+      setText(caption, `${name} ${enemy.hp}/${enemy.maxHp}${enemy.shield ? `  盾 ${enemy.shield}` : ''}`)
+      card.setAttribute('aria-label', `${name}，${state}，取消集火`)
+    } else {
+      delete card.dataset.aim
+      card.setAttribute('aria-label', '取消集火')
+      if (crystal) setText(caption, `蜜晶 · ${crystal.hp}/${crystal.maxHp}　+${crystal.gold} 金`)
+    }
 
     if (selection.site !== null && !tower) {
       if (movePicker) showPicker(picker, v, game.level, selection.site)

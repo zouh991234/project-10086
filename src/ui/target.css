@@ -1,0 +1,34 @@
+/* 竖屏有时会隐藏下方提示。锁定状态直接跟着血量卡，入射程时颜色和文字一起切换。 */
+#target-card small {
+  display: block;
+  font-size: inherit;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#target-card[data-aim] {
+  padding-block: 0.24em;
+  gap: 0.55em;
+  background: #244531ed;
+  border-color: #a8ea99;
+  line-height: 1.15;
+}
+#target-card[data-aim] .aim-state {
+  display: block;
+  color: #bcffae;
+  font-size: max(11px, 0.86em);
+  letter-spacing: 0.045em;
+}
+#target-card[data-aim="waiting"] {
+  background: #5b3518f5;
+  border-color: #f6cf6b;
+}
+#target-card[data-aim="waiting"] .aim-state {
+  color: #ffdf83;
+}
+@media (max-width: 550px), (max-height: 450px) {
+  #target-card[data-aim] {
+    padding-inline: 0.66em;
+    line-height: 1.08;
+    gap: 0.38em;
+  }
+}

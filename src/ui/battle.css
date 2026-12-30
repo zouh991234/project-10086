@@ -1,6 +1,7 @@
 .hud {
   --unit: min(1vw, 1.73vh);
   --hud-font: clamp(18px, calc(2 * var(--unit)), 34px);
+  --location-font: clamp(14px, 1.5vw, 21px);
   color: var(--cream);
 }
 #mini-wave {
@@ -8,7 +9,6 @@
 }
 .resource-bar,
 .controls,
-.wave-plaque,
 .dock,
 .location {
   position: absolute;
@@ -49,6 +49,9 @@
   color: #ffdf60;
   min-width: 4.82em;
 }
+.resource.life {
+  pointer-events: auto;
+}
 .resource .pic {
   position: absolute;
   left: -0.81em;
@@ -59,7 +62,8 @@
   margin-left: 0.77em;
 }
 .wave-plaque {
-  /* 转屏会同步更换锚点与偏移，横向偏移不能单独执行按钮过渡。 */
+  /* 横屏锚在战场顶部，窄屏回到底栏中间。切换方向时触点和木牌同时到位。 */
+  position: fixed;
   transition-property: filter, box-shadow;
   left: 50%;
   top: var(--top);
@@ -142,7 +146,7 @@
   left: var(--left);
   bottom: var(--bottom);
   color: var(--cream);
-  font-size: clamp(14px, 1.5vw, 21px);
+  font-size: var(--location-font);
   background: #4f2d17ba;
   border-radius: 20px;
   padding: 4px 12px;
@@ -158,6 +162,13 @@
   align-items: flex-end;
   gap: calc(1.7 * var(--unit));
   padding: 0 var(--right) 4px var(--left);
+}
+/* 显示关名时，左端为四字木牌留位，右端对称收拢以保持底栏居中。 */
+@media (width > 1080px) and (height > 660px) and (aspect-ratio > 10 / 11) {
+  .dock {
+    --side: calc(4 * var(--location-font) + 36px);
+    padding-inline: calc(var(--left) + var(--side)) calc(var(--right) + var(--side));
+  }
 }
 #shop-wrap {
   position: relative;
@@ -192,14 +203,21 @@
 .manage :where(small) .pic {
   width: 1.18em;
 }
+.abilities {
+  --ability-size: 5.32em;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: max(9px, 0.8em);
+  font-size: clamp(15px, calc(1.42 * var(--unit)), 23px);
+}
 .spark-action {
   flex-direction: column;
   gap: 0;
   padding: 0.2em 0.55em 0.25em;
   min-width: 4.55em;
-  font-size: clamp(15px, calc(1.42 * var(--unit)), 23px);
   border-radius: 1.4em;
-  height: 5.32em;
+  height: var(--ability-size);
 }
 .spark-action .pic {
   width: 3.8em;
@@ -443,7 +461,7 @@
   }
   #shop-wrap,
   .wave-actions,
-  .spark-action {
+  .abilities {
     font-size: clamp(12px, 1.56vw, 16px);
   }
 }
@@ -466,7 +484,6 @@
   }
   .wave-plaque {
     font-size: 15px;
-    min-height: 38px;
   }
   .controls .medallion {
     width: 44px;
@@ -474,7 +491,7 @@
   }
   #shop-wrap,
   .wave-actions,
-  .spark-action {
+  .abilities {
     font-size: 12px;
   }
   .wave-actions {
@@ -489,9 +506,11 @@
     gap: 0.24em;
     border-radius: 1em;
   }
+  .abilities {
+    --ability-size: 4.96em;
+  }
   .spark-action {
     min-width: 4.4em;
-    height: 4.96em;
   }
   .spark-action .pic {
     width: 3.3em;
@@ -560,9 +579,6 @@
   }
 }
 @media (max-width: 640px) and (orientation: landscape) {
-  .wave-plaque {
-    min-height: 40px;
-  }
   .wave-actions {
     min-width: 96px;
   }
@@ -581,12 +597,19 @@
     margin-right: 0;
   }
 }
-@media (max-width: 640px) and (min-aspect-ratio: 10 / 11) {
-  .tower-name .pic {
+@media (min-width: 551px) and (max-width: 640px) and (aspect-ratio > 10 / 11) {
+  .dock {
+    padding-left: max(10px, env(safe-area-inset-left));
+    padding-right: max(10px, env(safe-area-inset-right));
+  }
+  .manage .mini .icon {
     display: none;
   }
 }
 @media (max-aspect-ratio: 10 / 11), (max-width: 550px) {
+  .location {
+    display: none;
+  }
   #mini-wave {
     display: flex;
     align-items: center;
@@ -611,13 +634,14 @@
   .resource-bar {
     gap: 12px;
   }
-  .wave-plaque {
+  .dock .wave-plaque {
+    position: relative;
     top: auto;
-    left: var(--left);
+    left: auto;
     transform: none;
-    bottom: calc(var(--bottom) + 83px);
+    justify-self: center;
     font-size: 14px;
-    min-height: 41px;
+    height: 44px;
   }
   .wave-plaque:not(:disabled):active {
     transform: translateY(2px);
@@ -627,25 +651,28 @@
     bottom: max(13px, var(--bottom));
     left: var(--left);
     right: var(--right);
-    display: block;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 6px;
+  }
+  .dock #shop-wrap {
+    position: absolute;
+    bottom: 0;
+    width: 100%;
   }
   .wave-actions {
-    position: absolute;
-    bottom: 83px;
-    right: 0;
+    height: auto;
+    min-width: 0;
     gap: 8px;
     flex-direction: row;
   }
-  .spark-action {
-    position: absolute;
-    right: calc(6px + 100px);
-    top: calc(-100dvh + var(--bottom) + 77px + var(--top));
-    height: 44px;
-    min-width: 44px;
-    padding: 2px;
+  .abilities {
+    --ability-size: 44px;
+    gap: 8px;
   }
-  .spark-action > span:where(:last-child) {
-    display: none;
+  .spark-action {
+    min-width: var(--ability-size);
+    padding: 2px;
   }
   .spark-action .pic {
     width: 35px;
@@ -653,7 +680,7 @@
   }
   .spark-action b {
     top: -0.18em;
-    right: -0.46em;
+    right: -0.26em;
     min-width: 1.5em;
     height: 1.5em;
   }
@@ -690,15 +717,19 @@
   .sell-prompt > span {
     flex: 1;
   }
-  #launch {
-    min-height: 42px;
-  }
   .foe-hint {
     display: none;
   }
-  .foe-hint.solo {
+  .wave-actions .foe-hint.solo {
     display: flex;
+    min-height: 44px;
     margin: 0;
+    gap: 0.22em;
+    padding: 0.1em 0.45em;
+  }
+  .foe-hint.solo .pic {
+    position: static;
+    width: 2.35em;
   }
   #cycle {
     width: 44px;
@@ -773,9 +804,6 @@
   .controls {
     gap: 6px;
   }
-  .spark-action {
-    right: 101px;
-  }
   .sell-prompt .primary {
     padding: 0.5em;
   }
@@ -784,32 +812,12 @@
   }
 }
 @media (max-width: 370px) {
-  .foe-hint.solo {
-    padding: 0.1em 0.5em 0.1em 0.15em;
-    gap: 0.2em;
-    min-height: 38px;
-  }
-  .foe-hint:where(.solo) .pic {
-    position: static;
-    width: 1.9em;
-  }
-  .foe-hint:where(.solo) .icon {
-    display: none;
-  }
   .resource {
     font-size: 13px;
   }
   .resource-bar {
     gap: 6px;
     left: 6px;
-  }
-  .controls .medallion {
-    width: 40px;
-    height: 40px;
-    min-height: 40px;
-  }
-  .spark-action {
-    right: 93px;
   }
   .tower-name .pic {
     display: none;
@@ -983,28 +991,6 @@
     padding: 0.2em;
     border-radius: 0.9em;
   }
-  .hud .spark-action {
-    top: calc(-100dvh + var(--bottom) + 55px + var(--top));
-  }
-  .hud .wave-actions {
-    bottom: 58px;
-    height: 40px;
-    min-width: 0;
-    gap: 4px;
-  }
-  .hud .wave-plaque {
-    left: calc(var(--left) + 4px);
-    bottom: calc(var(--bottom) + 58px);
-    font-size: clamp(11px, 3.2vw, 14px);
-    min-height: 38px;
-    padding-right: 0.64em;
-  }
-  .hud #launch,
-  .hud #cycle,
-  .hud #forecast.solo {
-    min-height: 39px;
-    height: 39px;
-  }
   .hud #tip {
     bottom: 103px;
     font-size: 12px;
@@ -1030,10 +1016,60 @@
     bottom: calc(var(--threat-bottom) + 44px);
   }
 }
-@media (max-width: 370px) {
-  .hud .wave-plaque {
-    font-size: clamp(11px, 3.25vw, 12px);
-    padding-right: 0.64em;
+/* 小屏把下波摘要放到波号下面，左右仍留给独立的技能、点灯和开波触点。 */
+@media (max-width: 470px) {
+  .dock .wave-plaque {
+    flex-direction: column;
+    gap: 0;
+    padding: 1px 0.56em 5px 1.78em;
+    font-size: clamp(11px, 3.3vw, 14px);
+    line-height: 1.06;
+  }
+  .wave-plaque > .pic {
+    width: 1.92em;
+    top: 0.4em;
+    left: 0;
+  }
+  .wave-plaque .wave-track {
+    height: 3px;
+    bottom: 6%;
+  }
+  .wave-plaque :where(#mini-wave) .pic {
+    width: 1.42em;
+  }
+  .foe-hint.solo .icon {
+    display: none;
+  }
+  .foe-hint.solo .pic {
+    width: 1.96em;
+  }
+  .foe-hint.solo > span:not(.pic) {
+    max-width: 5.1em;
+    white-space: normal;
+    text-wrap: balance;
+  }
+}
+@media (max-width: 409px) {
+  .dock .wave-plaque {
+    padding-inline: 0.35em;
+  }
+  .wave-plaque > .pic {
+    display: none;
+  }
+  .wave-plaque .wave-track {
+    left: 10%;
+  }
+  .wave-actions .foe-hint.solo {
+    font-size: 11px;
+    padding-inline: 0.28em;
+  }
+  #launch {
+    padding-inline: 6px;
+  }
+}
+@media (max-width: 359px) {
+  .foe-hint.solo .pic {
+    display: none;
   }
 }
 @media (max-width: 345px) {
@@ -1049,8 +1085,5 @@
   }
   .hud .controls {
     gap: 4px;
-  }
-  .hud .spark-action {
-    right: 89px;
   }
 }
