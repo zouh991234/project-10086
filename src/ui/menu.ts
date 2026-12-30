@@ -145,7 +145,7 @@ export function guide(section: string) {
       .join('')
   } else {
     body = `<article class="catalog">${pic('stump')}<div><h3>在弯道建塔</h3><p>第一章每关可选三种塔，阵容会轮换。点木台上的加号选塔。开波前卖塔全额退还，开波后退回总投入的 75%，向下取整。</p></div></article>
-      <article class="catalog">${pic('crystal')}<div><h3>点蜜晶，换金币和新塔位</h3><p>开波后，附近的塔会优先打你点的目标。再点一次取消，也可以点敌人集火。</p></div></article>
+      <article class="catalog">${pic('crystal')}<div><h3>点蜜晶，换金币和新塔位</h3><p>开波后，附近的塔优先打你点的蜜晶。再点取消。点名小兽会停下清障。</p></div></article>
       <article class="catalog">${pic('spark')}<div><h3>用萤火点灯</h3><p>打碎蜜晶得 1 枚萤火。按住萤火，拖到塔上再松手。金圈内最多 3 座攻击塔射速翻倍 6 秒。花 1 枚萤火算点灯 1 次，拖回红圈取消。</p></div></article>
       <article class="catalog">${pic('hero')}<div><h3>守住栗栗的星灯</h3><p>栗栗带路，英雄在终点守灯。通过所有波次得一星，星灯无伤、清光蜜晶各加一星。</p></div></article>`
     body += `<article class="catalog">${pic('pennant')}<div><h3>清光蜜晶后可以合波</h3><p>点波次牌看预告，可选「能合波时提醒我」。清光蜜晶且小兽出齐 1 秒后，场上还有小兽就会暂停等你选。确认「提前迎战」才会两波一起守，守完才能再合。追踪奖章时不能合波。合波仍可摘星，本局不计炫彩。</p></div></article>

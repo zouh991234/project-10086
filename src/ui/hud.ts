@@ -218,7 +218,10 @@ export function hint(
   if (game.focus) {
     const id = game.focus.id
     const enemy = game.enemies.find((unit) => unit.id === id)
-    if (enemy && !coveredByTower(game, enemy)) return '塔会照常拦敌 · 再点取消'
+    if (enemy && !coveredByTower(game, enemy))
+      return game.towers.some((t) => t.kind !== 'fan')
+        ? '塔会照常拦敌 · 再点取消'
+        : '还没有攻击塔 · 再点取消'
     // 蛾王牌已高亮，另有可取消的目标卡，避免下路再叠一层重复提示。
     return enemy?.kind === 'moth' ? '' : '已集火 · 再点一次取消'
   }
