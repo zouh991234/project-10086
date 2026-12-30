@@ -1,6 +1,7 @@
 import meadow from '../../../data/levels/01-meadow.json'
 import { Battle } from '../../core/battle'
 import { FixedClock } from '../../core/clock'
+import { coveredByTower } from '../../core/combat'
 import { ENEMIES, TOWERS } from '../../core/content'
 import { type Command, type EnemyKind, HZ, isBoss, type Level, LIGHT, type Point } from '../../core/types'
 import type { Pictures } from '../../rendering/atlas'
@@ -138,7 +139,10 @@ function battleHint() {
   const focus = game.focus
   if (focus?.type === 'enemy') {
     const enemy = game.enemies.find((item) => item.id === focus.id)
-    if (enemy) return `集火${ENEMIES[enemy.kind].name} · ${enemy.hp}/${enemy.maxHp}`
+    if (enemy) {
+      const state = coveredByTower(game, enemy) ? '集火' : '已锁定 · 等入射程'
+      return `${state} ${ENEMIES[enemy.kind].name} · ${enemy.hp}/${enemy.maxHp}`
+    }
   } else if (focus?.type === 'crystal') {
     const crystal = game.crystals.find((item) => item.site === focus.site)
     if (crystal) return `蜜晶 ${crystal.hp}/${crystal.maxHp} · +${crystal.gold} 金币`

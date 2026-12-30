@@ -18,7 +18,7 @@ export function verifyMedal(
   let cursor = 0
   for (let frame = 0; frame < tick; frame++) {
     while (record[cursor]?.tick === frame) {
-      if (!game.command(record[cursor++].command).ok) return false
+      if (!game.command(record[cursor++].command).ok || game.preselected) return false
     }
     game.step()
     // 布阵、暂停或提前结算时步号不会前进。不能以这些状态补足声明的时长。

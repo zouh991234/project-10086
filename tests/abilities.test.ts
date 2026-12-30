@@ -175,12 +175,15 @@ describe('灼伤、硬壳与护盾', () => {
 })
 
 describe('风车加速和逐光盏接力', () => {
-  it('风车苔不能点名、清障或单独消耗萤火', () => {
+  it('只有风车苔时可预选小兽，风车自身不能射击、清障或单独消耗萤火', () => {
     const b = arena(['puff'], [point(10), crystal(5), point(20)])
     accept(b, build('fan'), launch)
     b.step()
     expect(b.command(clear(1)).ok).toBe(false)
-    expect(b.command({ op: 'focus', target: { type: 'enemy', id: b.enemies[0].id } }).ok).toBe(false)
+    const target = { type: 'enemy', id: b.enemies[0].id } as const
+    accept(b, { op: 'focus', target })
+    expect(b.focus).toEqual(target)
+    expect(b.preselected).toBe(true)
     expect(b.stats.shots).toBe(0)
     accept(b, build('pod', 2), clear(1))
     b.step()

@@ -2,7 +2,7 @@ import { ACHIEVEMENTS, evaluateAchievements } from '../achievements'
 import type { MedalView } from '../collection/gallery'
 import { LEVELS } from '../core/content'
 import type { Combat } from '../core/types'
-import { readMedalProof } from './proof'
+import { readMedalProof, towerRecord } from './proof'
 import type { StoragePort } from '../storage/profile'
 import { isPlayerSave, type MedalEntry, type PlayerSave, type Proof, object } from './schema'
 
@@ -168,7 +168,7 @@ export class Album {
           levelId: game.level.id,
           seed: game.seed,
           tick: game.tick,
-          record: game.record,
+          record: towerRecord(game),
         }
         if (isProof(item.id, proof)) this.data.proofs[item.id] = proof
       }

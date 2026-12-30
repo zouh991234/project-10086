@@ -1,4 +1,3 @@
-import { inRange } from '../core/combat'
 import { ENEMIES } from '../core/content'
 import { type Combat, isBoss, type Point } from '../core/types'
 import { enemyAnchor } from './actors'
@@ -42,6 +41,7 @@ export function pickTarget(
   if (!selection.kind && !selection.lighting) {
     let front = -1
     for (const e of game.enemies) {
+      if (e.hp <= 0) continue
       const spot = board.position(view, e, fraction)
       const center = enemyAnchor(e, game.tick, spot, u)
       const d = Math.hypot(center.x - p.x, center.y - p.y)
@@ -66,11 +66,11 @@ export function pickTarget(
   return { site: occupied ? -1 : site, enemy, blocked: occupied ? site : -1 }
 }
 
-/** 按钮和快捷键只在当前确实能打到的目标中循环，先给出容易被大群挡住的治疗者。 */
+/** 按钮和快捷键轮选全场活敌。治疗者优先，其余按离终点的路程排序，不受塔的射程限制。 */
 export function nextTarget(game: Combat) {
   const current = game.focus?.type === 'enemy' ? game.focus.id : -1
   const candidates = game.enemies
-    .filter((e) => e.hp > 0 && game.towers.some((t) => inRange(t, e)))
+    .filter((e) => e.hp > 0)
     .sort(
       (a, b) =>
         Number(b.kind === 'medic') - Number(a.kind === 'medic') || a.remaining - b.remaining || a.id - b.id,

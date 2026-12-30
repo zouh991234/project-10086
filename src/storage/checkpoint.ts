@@ -12,13 +12,15 @@ const VERSION = 1
 const HERO_VERSION = 2
 // 只有主动提前迎战的局使用 v3，可同时包含英雄指令。旧档与炫彩凭证不接受合波。
 const RUSH_VERSION = 3
+// 守灯对局按出战英雄从头模拟，普攻不逐枪写入。旧局首次提前点名用空 guardian 保持旧出招规则。
+const GUARD_VERSION = 4
 const MAX_TICKS = 30 * 60 * HZ
 const MAX_COMMANDS = 4096
 const MAX_CHARS = 256 * 1024
 
 type Run = { game: Battle; speed: 1 | 2; restartedFinale?: boolean; tracking?: string }
 export type CampBattle = Readonly<Pick<Battle, 'level' | 'wave' | 'phase' | 'hearts'>> & {
-  readonly hero: Readonly<Pick<Battle['hero'], 'id'>>
+  readonly hero: Readonly<Pick<Battle['hero'], 'id' | 'guard' | 'casts'>>
 }
 type RunStorage = StoragePort & { removeItem(key: string): void }
 
@@ -40,11 +42,14 @@ export function isCommand(
   level: Level,
   withHero = false,
   withRush = false,
+  withGuard = false,
 ): value is Command {
   if (!object(value)) return false
   const fields = Object.keys(value).length
   const last = level.sites.length - 1
   switch (value.op) {
+    case 'guard':
+      return withGuard && fields === 2 && typeof value.resting === 'boolean'
     case 'hero':
       return withHero && fields === 2 && isHeroId(value.hero)
     case 'rush':
@@ -88,9 +93,18 @@ function replay(game: Battle, record: unknown[], tick: number, version = VERSION
   for (const entry of record) {
     if (!object(entry) || Object.keys(entry).length !== 2) return false
     if (!integer(entry.tick, tick) || entry.tick < game.tick) return false
-    if (!isCommand(entry.command, game.level, version >= HERO_VERSION, version === RUSH_VERSION))
+    if (
+      !isCommand(
+        entry.command,
+        game.level,
+        version >= HERO_VERSION,
+        version >= RUSH_VERSION,
+        !!game.hero.guard,
+      )
+    )
       return false
     if (!advanceTo(game, entry.tick) || !game.command(entry.command).ok) return false
+    if (version < GUARD_VERSION && game.preselected) return false
   }
   if (!advanceTo(game, tick) || !inProgress(game)) return false
   if (game.paused) game.command({ op: 'resume' })
@@ -106,9 +120,18 @@ function restore(raw: string, allowed?: (level: Level) => boolean): Run | 'locke
   } catch {
     return
   }
-  if (!object(data) || Object.keys(data).length !== 6) return
+  if (!object(data)) return
   const { version } = data
-  if (version !== VERSION && version !== HERO_VERSION && version !== RUSH_VERSION) return
+  if (
+    version !== VERSION &&
+    version !== HERO_VERSION &&
+    version !== RUSH_VERSION &&
+    version !== GUARD_VERSION
+  )
+    return
+  if (Object.keys(data).length !== (version === GUARD_VERSION ? 7 : 6)) return
+  const guardian = version === GUARD_VERSION ? data.guardian : null
+  if (guardian !== null && !isHeroId(guardian)) return
   const { levelId, seed, tick, speed, record } = data
   const level = LEVELS.find((item) => item.id === levelId)
   if (!level || !integer(seed, 0xffffffff) || !integer(tick, MAX_TICKS)) return
@@ -116,8 +139,9 @@ function restore(raw: string, allowed?: (level: Level) => boolean): Run | 'locke
   if (!Array.isArray(record) || !record.length || record.length > MAX_COMMANDS) return
   if (allowed && !allowed(level)) return 'locked'
 
-  const game = new Battle(level, seed)
+  const game = new Battle(level, seed, 'current', guardian ?? undefined)
   if (replay(game, record, tick, version)) {
+    if (version === GUARD_VERSION && !guardian && !game.preselected) return
     if (version === HERO_VERSION && !game.hero.casts) return
     if (version === RUSH_VERSION && !game.lastRush) return
     return { game, speed }
@@ -232,6 +256,12 @@ export class Checkpoints {
         this.watchWarning = '无法读取追踪记录，可在暂停时重新选择奖章'
       }
     }
+    // 炫彩休战会改变守灯伤害，判断以同一份战斗断点为准。追踪副本丢失或落后一页时，
+    // 不能在续玩的第一步替玩家放出普攻，也不能把已经取消的休战重新打开。
+    if (run?.game.hero.guard) {
+      if (run.game.hero.guard.resting) run.tracking = `prism-${run.game.level.id}`
+      else if (run.tracking?.startsWith('prism-')) run.tracking = undefined
+    }
     this.savedTracking = run?.tracking
     return run
   }
@@ -285,8 +315,16 @@ export class Checkpoints {
       this.warning = '战斗记录过长，本次进度未保存'
       return
     }
-    const version = game.lastRush ? RUSH_VERSION : game.hero.casts ? HERO_VERSION : VERSION
-    const raw = JSON.stringify({ version, levelId: level.id, seed, tick, speed, record })
+    const modern = game.hero.guard || game.preselected
+    const version = modern
+      ? GUARD_VERSION
+      : game.lastRush
+        ? RUSH_VERSION
+        : game.hero.casts
+          ? HERO_VERSION
+          : VERSION
+    const guardian = modern ? (game.hero.guard?.leader ?? null) : undefined
+    const raw = JSON.stringify({ version, levelId: level.id, seed, tick, speed, record, guardian })
     if (raw.length > MAX_CHARS) {
       this.warning = '战斗记录过长，本次进度未保存'
       return

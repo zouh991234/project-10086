@@ -1,11 +1,40 @@
-import { ENEMIES } from './content'
+import { ENEMIES, TOWERS } from './content'
 import { distance, type Path, within } from './path'
 import { type Combat, type Enemy, HZ, isBoss, type Point, type Target } from './types'
 
 export const HERO_IDS = ['guo', 'xu', 'wei', 'king'] as const
 export type HeroId = (typeof HERO_IDS)[number]
-export type HeroCommand = { op: 'hero'; hero: HeroId }
+export type HeroCommand = { op: 'hero'; hero: HeroId } | { op: 'guard'; resting: boolean }
 export const HERO_COOLDOWN = 24 * HZ
+
+/** 全队共用终点圆形射程。步枪攻速快，单次伤害低，更怕护甲。 */
+export const GUARD_RANGE = 200
+export const GUARD_ATTACKS = {
+  guo: { name: '蛋壳弹', power: 16, interval: 30 },
+  xu: { name: '粉笔头', power: 13, interval: 24 },
+  wei: { name: '咸鱼拍', power: 18, interval: 36 },
+  king: { name: 'M14 步枪', power: 8, interval: 15 },
+} as const
+const finishingPower = Math.max(...HERO_IDS.map((id) => GUARD_ATTACKS[id].power))
+const sniperPower = 160
+export const AWM_SNIPE = {
+  name: 'AWM 破晓狙击',
+  power: sniperPower,
+  description: `全场单发 ${sniperPower} 点伤害，优先狙击点名的小兽。`,
+} as const
+
+export function guardDescription(id: HeroId) {
+  const attack = GUARD_ATTACKS[id]
+  return `自动攻击终点附近的小兽，每 ${attack.interval / HZ} 秒打出 ${attack.power} 点伤害。`
+}
+
+export type Guard = {
+  leader: HeroId
+  resting: boolean
+  shots: number
+  damage: number
+  last?: Point & { id: number; tick: number; damage: number }
+}
 
 const groupRadius = 150
 const groupLimit = 4
@@ -43,6 +72,7 @@ export const HERO_SKILLS = {
 export type HeroSkill = keyof typeof HERO_SKILLS
 export type HeroState = {
   id?: HeroId
+  guard?: Guard
   casts: number
   readyAt: number
   bonusLeft: number
@@ -55,15 +85,17 @@ export type HeroState = {
   }
 }
 
-export function createHeroState(): HeroState {
-  return { casts: 0, readyAt: 0, bonusLeft: 0 }
+export function createHeroState(leader?: HeroId): HeroState {
+  const state: HeroState = { casts: 0, readyAt: 0, bonusLeft: 0 }
+  if (leader) state.guard = { leader, resting: false, shots: 0, damage: 0 }
+  return state
 }
 
 export function isHeroId(value: unknown): value is HeroId {
   return HERO_IDS.some((id) => id === value)
 }
 
-export function nextHeroSkill(id: HeroId, casts: number): HeroSkill {
+export function nextHeroSkill(id: HeroId, casts: number, guard?: Guard): HeroSkill {
   switch (id) {
     case 'guo':
       return 'egg'
@@ -72,19 +104,60 @@ export function nextHeroSkill(id: HeroId, casts: number): HeroSkill {
     case 'wei':
       return 'fish'
     case 'king':
-      return casts % 2 === 0 ? 'm14' : 'awm'
+      // 已开始的旧局仍按原来顺序轮流出招。
+      return !guard && casts % 2 === 0 ? 'm14' : 'awm'
   }
 }
 
 /** 点名蜜晶不打断清障，英雄另找最接近星灯的小兽。等距优先先出场者。 */
-export function heroTarget(enemies: readonly Enemy[], focus: Target | null) {
+export function heroTarget(enemies: readonly Enemy[], focus: Target | null, origin?: Point) {
   let first: Enemy | undefined
   for (const enemy of enemies) {
-    if (enemy.hp <= 0) continue
+    if (enemy.hp <= 0 || (origin && !within(origin, enemy, GUARD_RANGE))) continue
     if (focus?.type === 'enemy' && focus.id === enemy.id) return enemy
     if (!first || enemy.remaining < first.remaining) first = enemy
   }
   return first
+}
+
+/** 保住飞行中的范围弹。最后 24 单位仍需抢救越线，单独的小兽也不必等。
+ * 首次开火前可回营换人，全队用同一条残血线，换人续玩不会改变之前的选敌结果。 */
+function waitForSplash(game: Pick<Combat, 'enemies' | 'shots'>, enemy: Enemy) {
+  if (enemy.remaining <= 24 || game.enemies.length < 2) return false
+  const armor = ENEMIES[enemy.kind].armor ?? 0
+  if (enemy.hp + (enemy.shield ?? 0) > Math.max(1, finishingPower - armor)) return false
+  for (const shot of game.shots) {
+    if (shot.target.type !== 'enemy' || shot.target.id !== enemy.id) continue
+    const radius = TOWERS[shot.kind].ranks[shot.grade - 1].radius
+    if (
+      radius &&
+      game.enemies.some((other) => other !== enemy && other.hp > 0 && within(other, enemy, radius))
+    )
+      return true
+  }
+  return false
+}
+
+/** 开火前不锁出战人选。守灯普攻只拦截活敌，不消耗大招、金币和萤火，也不替塔清障。 */
+export function defend(
+  state: HeroState,
+  guard: Guard,
+  game: Pick<Combat, 'tick' | 'level' | 'enemies' | 'shots' | 'focus'>,
+  hit: (enemy: Enemy, damage: number) => void,
+) {
+  const { leader, last } = guard
+  const attack = GUARD_ATTACKS[leader]
+  if (guard.resting || (last && game.tick - last.tick < attack.interval)) return
+  const path = game.level.paths[0]
+  const enemy = heroTarget(game.enemies, game.focus, path[path.length - 1])
+  if (!enemy || waitForSplash(game, enemy)) return
+  const { id, x, y, hp, shield = 0 } = enemy
+  hit(enemy, Math.max(1, attack.power - (ENEMIES[enemy.kind].armor ?? 0)))
+  const dealt = hp - enemy.hp + shield - (enemy.shield ?? 0)
+  state.id = leader
+  guard.shots++
+  guard.damage += dealt
+  guard.last = { id, x, y, tick: game.tick, damage: dealt }
 }
 
 /** 仅成功出手才锁定本局英雄和名单。施放瞬间的坐标供画面使用，后续按编号认目标。 */
@@ -96,12 +169,13 @@ export function castHero(
   if (game.paused) return '请先继续游戏'
   if (game.phase !== 'active') return '小兽来袭时才能使用英雄技能'
   if (!isHeroId(id)) return '没有这位英雄'
-  if (state.id && state.id !== id) return '本局不能更换英雄'
+  if (state.guard?.resting) return '追踪炫彩时英雄休战'
+  if ((state.id && state.id !== id) || (state.guard && state.guard.leader !== id)) return '本局不能更换英雄'
   if (game.tick < state.readyAt) return '英雄技能还在蓄力'
   const target = heroTarget(game.enemies, game.focus)
   if (!target) return '等待小兽出场'
 
-  const skill = nextHeroSkill(id, state.casts)
+  const skill = nextHeroSkill(id, state.casts, state.guard)
   const targets = [target]
   if (skill === 'fish' || skill === 'm14') {
     const nearby = game.enemies
@@ -127,7 +201,7 @@ export function stepHero(
   if (!last) return
   const age = tick - last.tick
   if (state.bonusLeft && age > chalkTicks) state.bonusLeft = 0
-  const chase = last.skill === 'awm' && age === 1 + CHASE_TICKS
+  const chase = !state.guard && last.skill === 'awm' && age === 1 + CHASE_TICKS
   if (age !== 1 && !chase) return
 
   // 只记本招实际扣除的生命和护盾。追击累加首发，已被其他攻击拦下的目标不补算。
@@ -149,7 +223,8 @@ export function stepHero(
     if (last.skill === 'chalk') state.bonusLeft = chalkLimit
     // 同一步的灼伤可能先拦下目标。画面只在红弹实际追击后保留第二发的落点。
     if (chase) last.followed = true
-    const power = chase ? chaseDamage : damage[last.skill]
+    const power =
+      state.guard && last.skill === 'awm' ? AWM_SNIPE.power : chase ? chaseDamage : damage[last.skill]
     const hp = enemy.hp
     const shield = enemy.shield ?? 0
     hit(enemy, Math.max(1, power - (ENEMIES[enemy.kind].armor ?? 0)))

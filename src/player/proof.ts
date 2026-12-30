@@ -1,7 +1,56 @@
+import { Battle } from '../core/battle'
+import { coveredByTower } from '../core/combat'
 import { LEVELS } from '../core/content'
-import type { Level, RecordEntry } from '../core/types'
+import { type Combat, HZ, type Level, type RecordEntry } from '../core/types'
 import { isCommand } from '../storage/checkpoint'
 import { object } from './schema'
+
+/** 炫彩只证明实际影响塔的指令。旧服务不认识休战切换，也不能在塔射程外点名。
+ * 仅对曾预选的纯塔胜局复演一次，换目标时先解除原集火，第一步能打时才发出新集火。
+ * 原局的断点仍按玩家实际点击保存。不得把英雄参与的胜局转换为纯塔凭证。 */
+export function towerRecord(game: Combat) {
+  if (game.hero?.casts || game.hero?.guard?.shots || game.lastRush) return
+  const orders = game.record.filter(({ command }) => command.op !== 'guard')
+  if (!game.preselected) return orders
+  const replay = new Battle(game.level, game.seed)
+  let cursor = 0
+  let pending: number | undefined
+  for (let tick = 0; tick < game.tick; tick++) {
+    while (orders[cursor]?.tick === tick) {
+      const { command } = orders[cursor++]
+      if (command.op === 'focus') {
+        const id = command.target?.type === 'enemy' ? command.target.id : undefined
+        const cancel = pending !== undefined && pending === id
+        pending = undefined
+        if (cancel) continue
+        if (id !== undefined) {
+          const enemy = replay.enemies.find((unit) => unit.id === id)
+          if (!enemy) return
+          if (!coveredByTower(replay, enemy)) {
+            const same = replay.focus?.type === 'enemy' && replay.focus.id === id
+            if (replay.focus && !replay.command({ op: 'focus', target: null }).ok) return
+            if (!same) pending = id
+            continue
+          }
+        }
+      }
+      if (!replay.command(command).ok) return
+    }
+    if (pending !== undefined) {
+      const enemy = replay.enemies.find((unit) => unit.id === pending)
+      if (!enemy) pending = undefined
+      else if (coveredByTower(replay, enemy)) {
+        if (!replay.command({ op: 'focus', target: { type: 'enemy', id: pending } }).ok) return
+        pending = undefined
+      }
+    }
+    replay.step()
+    if (replay.tick !== tick + 1) return
+    if (replay.tick % HZ === 0) replay.drain()
+  }
+  if (replay.phase !== 'won' || replay.preselected || replay.stars !== game.stars) return
+  return replay.record
+}
 
 // 先完整检查输入，末尾一条无效指令也不应触发整局复算。
 function validRecord(record: unknown, level: Level, end: number): record is RecordEntry[] {

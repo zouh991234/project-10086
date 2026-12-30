@@ -298,7 +298,7 @@ const challenges: Rule<Combat>[] = [
   {
     id: 'bridge-watch',
     name: '三哨守双桥',
-    description: `莓溪双桥最多建 ${bridgeLimit} 座塔，开战后不卖塔、不点灯，三星通关。英雄可以出招。`,
+    description: `莓溪双桥最多建 ${bridgeLimit} 座塔，开战后不卖塔，不用萤火点灯，三星通关。英雄可以出招。`,
     category: 'challenge',
     tier: 'moon',
     target: 1,
@@ -332,7 +332,7 @@ function prism(
   return {
     id: `prism-${levelId}`,
     name,
-    description: `${condition}，开战后不卖塔，不用英雄技能或提前迎战，三星通关。`,
+    description: `${condition}，开战后不卖塔，英雄不参战，不提前迎战，三星通关。`,
     category: 'prism',
     tier: 'prism',
     target: 1,
@@ -340,7 +340,12 @@ function prism(
     levelId,
     icon,
     measure: (game) =>
-      !game.lastRush && !game.hero?.casts && game.stars === 3 && keptTowers(game) && meets(game),
+      !game.lastRush &&
+      !game.hero?.casts &&
+      !game.hero?.guard?.shots &&
+      game.stars === 3 &&
+      keptTowers(game) &&
+      meets(game),
   }
 }
 
@@ -434,6 +439,7 @@ export function meadowRetryWave(game: Combat, tracking?: string) {
     game.stats.firstLeakWave < wave ||
     game.lastRush ||
     game.hero?.casts ||
+    game.hero?.guard?.shots ||
     game.stats.lights > 1 ||
     investment(game) > meadowBudget ||
     !keptTowers(game)
@@ -462,7 +468,7 @@ const prisms = [
     'falls',
     '瀑下三响',
     'nut3',
-    `丹枫瀑布只建爆栗炮，最多 ${fallsLimit} 座，全程不点灯`,
+    `丹枫瀑布只建爆栗炮，最多 ${fallsLimit} 座，全程不用萤火点灯`,
     (game) =>
       !game.stats.lights && game.towers.length <= fallsLimit && game.towers.every((t) => t.kind === 'nut'),
   ),
@@ -579,6 +585,7 @@ export function medalStatus(game: Combat, id: string): PrismStatus | undefined {
     if (achieved) return { ...info, state: 'achieved' }
     if (category === 'prism' && game.lastRush) reason = '已提前迎战'
     else if (category === 'prism' && game.hero?.casts) reason = '已使用英雄技能'
+    else if (category === 'prism' && game.hero?.guard?.shots) reason = '英雄已普攻，开局追踪可让英雄休战'
     else if (noSales && phase !== 'ready' && !keptTowers(game)) reason = '开战后卖过塔'
     else if (phase === 'lost') reason = '星灯已熄灭，未能通关'
     else if (threeStars && game.hearts < level.hearts) reason = '星灯已受损，无法获得三星'

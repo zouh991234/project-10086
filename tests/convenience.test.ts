@@ -62,7 +62,7 @@ describe('手机与键盘辅助操作', () => {
     ).toEqual({ site: -1, enemy: -1, blocked: site })
   })
 
-  it('切换集火优先选射程内的医生，再按剩余路程轮换', () => {
+  it('可以提前点名远处的医生，再按剩余路程轮换', () => {
     const sample = LEVELS[0]
     const groups = (['puff', 'medic', 'fox'] as const).map((kind) => ({
       kind,
@@ -76,7 +76,7 @@ describe('手机与键盘辅助操作', () => {
     g.command({ op: 'build', kind: 'pod', site: 0 })
     g.command({ op: 'launch' })
     g.step()
-    expect(nextTarget(g)).toBeUndefined()
+    expect(nextTarget(g)?.kind).toBe('medic')
     for (let i = 0; i < 9; i++) g.step()
     const medic = nextTarget(g)
     expect(medic?.kind).toBe('medic')

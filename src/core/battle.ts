@@ -2,14 +2,14 @@ import { enemySkills, fanBoost, lightTargets } from './abilities'
 import {
   advanceShot,
   chainTargets,
-  inRange,
+  coveredByTower,
   pierceTargets,
   selectTarget,
   targetOf,
   type Unit,
 } from './combat'
 import { ENEMIES, TOWERS } from './content'
-import { castHero, createHeroState, heroBonus, stepHero } from './hero'
+import { castHero, createHeroState, defend, heroBonus, type HeroId, type HeroState, stepHero } from './hero'
 import { Path, within } from './path'
 import {
   type ActionResult,
@@ -37,7 +37,7 @@ const RAGE_SPEED = 1.5
 type Spawn = Pick<Group, 'at' | 'kind' | 'path'>
 
 export class Battle implements Combat {
-  readonly hero = createHeroState()
+  readonly hero: HeroState
   tick = 0
   phase: Phase = 'ready'
   paused = false
@@ -49,6 +49,8 @@ export class Battle implements Combat {
   sparks = 0
   stars = 0
   focus: Target | null = null
+  // 旧断点和纯塔凭证只能含当时已进入塔射程的集火指令。
+  preselected = false
   towers: Tower[] = []
   enemies: Enemy[] = []
   crystals: Crystal[] = []
@@ -82,7 +84,9 @@ export class Battle implements Combat {
     readonly level: Level,
     readonly seed = 10086,
     private readonly rules: 'current' | '0.4.0' = 'current',
+    leader?: HeroId,
   ) {
+    this.hero = createHeroState(leader)
     this.paths = level.paths.map((points) => new Path(points))
     this.gold = level.gold
     this.hearts = level.hearts
@@ -124,6 +128,13 @@ export class Battle implements Combat {
       this.paused = false
       return
     }
+    // 在暂停页切换追踪也要写入回放。只改变下一步是否普攻，不结算任何伤害。
+    if (input.op === 'guard') {
+      const { guard } = this.hero
+      if (!guard || guard.resting === input.resting) return '守灯状态未改变'
+      guard.resting = input.resting
+      return
+    }
     if (this.paused) return '请先继续游戏'
     switch (input.op) {
       case 'hero':
@@ -153,7 +164,11 @@ export class Battle implements Combat {
           this.focus = null
           return
         }
-        if (!this.towers.some((tower) => inRange(tower, unit))) return '没有塔能打到这里'
+        if (!coveredByTower(this, unit)) {
+          // 移动中的目标可以预先指定。每座塔仍独立判断能否射到它，固定蜜晶则提示补塔。
+          if (target.type === 'crystal') return '没有塔能打到这里'
+          this.preselected = true
+        }
         this.focus = { ...target }
         return
       }
@@ -205,7 +220,7 @@ export class Battle implements Combat {
           this.towers.splice(this.towers.indexOf(tower), 1)
           if (this.focus?.type === 'crystal') {
             const crystal = this.resolve(this.focus)
-            if (!crystal || !this.towers.some((ally) => inRange(ally, crystal))) this.focus = null
+            if (!crystal || !coveredByTower(this, crystal)) this.focus = null
           }
           this.events.push({ type: 'sell', x, y, site, tower: kind, amount })
         } else {
@@ -538,6 +553,8 @@ export class Battle implements Combat {
     this.updateStatuses()
     if (this.hero.last)
       stepHero(this.hero, this.tick, this.enemies, this.paths, (enemy, power) => this.hit(enemy, power))
+    if (this.hero.guard && this.enemies.length)
+      defend(this.hero, this.hero.guard, this, (enemy, power) => this.hit(enemy, power))
     // 先命中再移动。即使最后一只正好抵达终点，已被拦下就不扣灯火。
     this.fire()
     const crystals = this.crystals.length

@@ -207,6 +207,7 @@ export interface Combat {
   readonly canRush: boolean
   /** 最近一次被提前唤来的波次，0 表示全程按普通节奏开波。 */
   readonly lastRush: number
+  readonly preselected?: boolean
   breakLeft: number
   gold: number
   hearts: number

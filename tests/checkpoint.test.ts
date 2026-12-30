@@ -592,6 +592,24 @@ test('0.4 漏王后仍在进行的有效断点只重打末波，原档等下一�
   expect(current.phase).toBe('lost')
   expect(current.hearts).toBe(0)
 
+  // 原版不支持提前点名。漏王之前或之后混入新规则都不能借末波回退跳过验证。
+  for (const [tick, id] of [
+    [1, 1],
+    [6540, 253],
+  ]) {
+    const modified = JSON.parse(raw ?? '')
+    modified.record.push(
+      { tick, command: { op: 'focus', target: { type: 'enemy', id } } },
+      { tick, command: { op: 'focus', target: null } },
+    )
+    modified.record.sort((a: { tick: number }, b: { tick: number }) => a.tick - b.tick)
+    const unsupported = storage(JSON.stringify(modified))
+    const reader = new Checkpoints(unsupported)
+    expect(reader.load()).toBeUndefined()
+    expect(reader.warning).toContain('已保留原档')
+    expect(unsupported.setItem).not.toHaveBeenCalled()
+  }
+
   // 最后一条指令损坏时，不得只取合法的前九波而忽略损坏。
   const broken = JSON.parse(raw ?? '')
   broken.record.push({ tick: 6560, command: { op: 'launch' } })

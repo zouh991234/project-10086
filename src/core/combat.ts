@@ -1,6 +1,15 @@
 import { TOWERS } from './content'
 import { distance, within } from './path'
-import { type Crystal, type Enemy, HZ, type Point, type Shot, type Target, type Tower } from './types'
+import {
+  type Combat,
+  type Crystal,
+  type Enemy,
+  HZ,
+  type Point,
+  type Shot,
+  type Target,
+  type Tower,
+} from './types'
 
 export type Unit = Enemy | Crystal
 
@@ -10,6 +19,11 @@ export function targetOf(unit: Unit): Target {
 
 export function inRange(tower: Tower, target: Unit): boolean {
   return tower.kind !== 'fan' && within(tower, target, TOWERS[tower.kind].ranks[tower.grade - 1].range)
+}
+
+/** 目标是否处于任一攻击塔的火力范围。风车、在途炮弹和英雄都不算塔。 */
+export function coveredByTower(game: Pick<Combat, 'towers'>, target: Unit) {
+  return game.towers.some((tower) => inRange(tower, target))
 }
 
 /** 蜜蜡炉优先灼烧未着火的高血量敌人，其他塔优先拦前排。 */
