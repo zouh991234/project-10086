@@ -38,7 +38,7 @@
     "balance:heroes": "tsx tools/hero-balance.ts",
     "balance:lesson": "tsx tools/lesson-balance.ts",
     "test:lesson": "python tests/browser/lesson.py",
-    "test:spark": "python tests/browser/spark_drag.py && python tests/browser/spark_tap.py",
+    "test:spark": "python tests/browser/spark_drag.py && python tests/browser/spark_tap.py && python tests/browser/spark_practice.py",
     "test:continuity": "python tests/browser/continuity.py",
     "test:story": "python tests/browser/story.py",
     "test:festival": "python tests/browser/festival.py",

@@ -122,6 +122,8 @@ def exercise(browser: Browser, plan: dict, action: str) -> None:
         elif action in ("lesson", "lesson-cancel"):
             game.click("[data-act=pause]")
             game.click("[data-act=replay-guide]")
+            expect(find(".spark-school")).to_be_visible()
+            game.click("[data-act=practice-follow]")
             expect(find("#lesson")).to_have_attribute("data-step", "spark")
             expect(find(ARMED)).to_be_visible()
             game.click(PLAQUE)

@@ -12,6 +12,7 @@ import './ui/festival.css'
 import './ui/hero-story.css'
 import './ui/field-guide.css'
 import './ui/spark-drag.css'
+import './ui/spark-school.css'
 import { meadowRetryWave, medalStatus, tracksLevel } from './achievements'
 import { Sound } from './audio/sound'
 import { type GalleryState, gallery, type MedalView, trackAt } from './collection/gallery'
@@ -41,6 +42,7 @@ import {
   unlocked,
 } from './ui/menu'
 import { notice, Session } from './ui/session'
+import { mountPractice, practicePanel } from './ui/spark-school'
 
 const game = document.querySelector('#game') as HTMLElement
 const field = document.querySelector('#field') as HTMLDivElement
@@ -100,6 +102,7 @@ let windowFocused = true
 let modal = ''
 let beforeDialog: HTMLElement | null = null
 let forecastScroll = 0
+let resetPractice: (() => void) | undefined
 
 // 旧战报的星露还在写入时，新的战斗仍可重试。只等当前胜局的星级、奖章和小队结算。
 function waitingForResult() {
@@ -214,6 +217,7 @@ function openForecast() {
 }
 
 function clearModal() {
+  resetPractice = undefined
   fieldPress = undefined
   ignorePointerClick = false
   pressCard = undefined
@@ -236,6 +240,12 @@ function clearModal() {
 function close() {
   if (accounts.busy) return
   if (modal === 'hero-story') return campPanel.closeStory()
+  if (modal === 'practice') {
+    resetPractice = undefined
+    show(pausePanel(), 'pause')
+    panel.querySelector<HTMLButtonElement>('[data-act=replay-guide]')?.focus({ preventScroll: true })
+    return
+  }
   if (modal === 'chapter-trials') {
     show(stageSelect(progress.profile), 'levels')
     panel.querySelector<HTMLButtonElement>('.trials-link')?.focus({ preventScroll: true })
@@ -581,6 +591,13 @@ let previewOnly = false
 game.addEventListener(
   'pointerdown',
   (event) => {
+    if (modal === 'practice' && !event.isPrimary) {
+      resetPractice?.()
+      ignorePointerClick = true
+      event.preventDefault()
+      event.stopImmediatePropagation()
+      return
+    }
     if (!session?.aiming) return
     const held = session.dragging
     session.cancelSpark()
@@ -900,11 +917,19 @@ game.addEventListener('click', (event) => {
     case 'next':
       return void play(index + 1)
     case 'replay-guide':
-      if (modal === 'pause' && session) {
+      if (modal !== 'pause' || !session || session.tracking) return
+      if (session.game.phase === 'ready' && session.game.level.id === 'meadow') {
         close()
-        session.replayGuide()
+        return session.replayGuide()
       }
+      show(practicePanel(), 'practice')
+      resetPractice = mountPractice(panel, () => sound.cue('focus'))
       return
+    case 'practice-follow':
+      if (modal !== 'practice' || !session) return
+      clearModal()
+      session.resume()
+      return session.replayGuide()
     case 'pause':
       return pause()
     case 'reload':
@@ -1124,6 +1149,7 @@ window.addEventListener('pageshow', checkAccount)
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden) checkAccount()
   if (document.hidden) {
+    resetPractice?.()
     pointer = undefined
     pause()
     sound.suspend()
@@ -1138,11 +1164,13 @@ window.addEventListener('focus', () => {
 })
 window.addEventListener('blur', () => {
   windowFocused = false
+  resetPractice?.()
   pointer = undefined
   if (session?.game.phase === 'active' || session?.game.phase === 'break') pause()
   else session?.cancelWait()
 })
 window.addEventListener('resize', () => {
+  resetPractice?.()
   if (session) {
     session.resize()
     if (modal === 'forecast') openForecast()
