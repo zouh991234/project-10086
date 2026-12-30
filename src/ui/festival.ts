@@ -1,8 +1,8 @@
 import { CHARGE_AMOUNTS, type Collection, nobleLevel } from '../camp/collection'
-import { AWM_SNIPE, GUARD_ATTACKS, guardDescription, HERO_COOLDOWN } from '../core/hero'
+import { AWM_SNIPE, GUARD_ATTACKS, HERO_COOLDOWN } from '../core/hero'
 import { HZ } from '../core/types'
 import { icon, pic } from './icons'
-import { closePanel, crown, storyButton } from './squad'
+import { closePanel, crown } from './squad'
 
 export type Pose = 'm14' | 'awm'
 
@@ -69,33 +69,6 @@ export function festival(s: Collection, pose: Pose, nextGame: boolean, claimed: 
   `,
     `poster pose-${pose} ${claimed ? 'coronated' : ''}`,
     claimed ? '魔王郭加入小队' : '星冠降临 · 魔王郭',
-  )
-}
-
-export function bulletin(s: Collection) {
-  return royalScene(
-    `
-    <div class="royal-brow"><span>营地公告</span>第一期</div>
-    ${poseArt('awm')}
-    <div class="letter">
-      <div class="letter-seal">${crown}超级活动第一期</div>
-      <h3>星冠降临</h3>
-      <div class="letter-text" tabindex="0">
-        <p class="read-only-letter" role="status"></p>
-        <p>徐教授的粉笔还没落下，歪歪的纸王冠就亮了。玫瑰从星灯里开出来，唐王郭把披风一甩。</p>
-        <blockquote>“这回，谁也别把魔字改成唐！”</blockquote>
-        <h4>首充 6 元礼 · 本期免费领取</h4>
-        <p>金色英雄魔王郭，每个小队限领一次。M14 自动守灯，点底部英雄头像释放 AWM 大招。</p>
-        <p><b>M14 步枪</b> ${guardDescription('king')}<br><b>AWM 狙击</b> ${AWM_SNIPE.description}冷却 ${HERO_COOLDOWN / HZ} 秒。</p>
-        <p>贵族兑换不占用首礼名额。${import.meta.env.MODE === 'guest' ? '关闭页面后访客进度将清空。' : '小队仅保存在本机，游客和账号各自领取。'}</p>
-      </div>
-      <div class="letter-actions">
-        ${storyButton('king')}
-        <button data-act="festival" class="royal-action">${s.firstGift ? '回看活动' : '查看首礼'}${icon('arrow')}</button>
-      </div>
-    </div>`,
-    'bulletin pose-awm',
-    '活动公告 · 星冠降临',
   )
 }
 

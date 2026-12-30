@@ -5,9 +5,10 @@ import { type HeroId, isHeroId } from '../core/hero'
 import { writeCamp } from '../platform/camp-write'
 import type { PlayerHub } from '../player/hub'
 import type { CampBattle } from '../storage/checkpoint'
-import { bulletin, chargeAmount, chargeConfirm, festival, type Pose } from './festival'
+import { chargeAmount, chargeConfirm, festival, type Pose } from './festival'
 import { storySheet } from './hero-story'
 import { portraitContents } from './identity'
+import { Letters } from './letters'
 import { type NobleTab, nobles } from './nobles'
 import { heroes } from './squad'
 
@@ -33,19 +34,63 @@ export class CampPanel {
     private readonly show: (content: string, kind: string) => void,
     private readonly resume: () => CampBattle | undefined,
     private readonly paint: () => void,
-  ) {}
-
-  private storyFrom: 'heroes' | 'bulletin' = 'heroes'
-
-  closeStory() {
-    const hero = this.panel.querySelector<HTMLElement>('.hero-story')?.dataset.hero
-    if (!isHeroId(hero)) return
-    const { state } = this.players.slot.camp
-    this.show(
-      this.storyFrom === 'heroes' ? heroes(state, hero, this.resume()) : bulletin(state),
-      this.storyFrom,
+    private readonly account: () => void,
+  ) {
+    this.letters = new Letters(
+      panel,
+      show,
+      (id) => this.players.slot.hasRead(id),
+      (id) => this.readLetter(id),
+      () => this.players.slot.camp.state,
     )
-    this.panel.querySelector<HTMLButtonElement>('.story-button')?.focus()
+  }
+
+  readonly letters: Letters
+  private parents: Array<{ page: string; restore: () => void }> = []
+
+  resetNavigation() {
+    this.parents.length = 0
+  }
+
+  back(kind: string) {
+    if (kind === 'letters' && this.letters.back()) return true
+    if (kind === 'frame-confirm') {
+      const cancel = this.panel.querySelector<HTMLButtonElement>('.buy [data-act=noble-frames]')
+      if (cancel) return this.dispatch('noble-frames', cancel)
+    }
+    const parent = this.parents.pop()
+    if (!parent) return false
+    parent.restore()
+    return true
+  }
+
+  /** 只记页面内的位置。装备、关卡和奖励在返回时从当前玩家重新取。 */
+  rememberHero(action: string) {
+    const hero = this.panel.querySelector<HTMLElement>('.roster')?.dataset.hero
+    if (!isHeroId(hero)) return
+    const top = this.panel.querySelector('.dossier')?.scrollTop ?? 0
+    this.parents.push({
+      page: 'heroes',
+      restore: () => {
+        this.showHeroes(hero, 'heroes')
+        const page = this.panel.querySelector('.dossier')
+        if (page) page.scrollTop = top
+        const control = this.panel.querySelector<HTMLElement>(`[data-act="${action}"]`)
+          ?? this.panel.querySelector<HTMLElement>('.pick-leader[aria-pressed=true]')
+        control?.focus({ preventScroll: true })
+      },
+    })
+  }
+
+  private async readLetter(id: string) {
+    const owner = this.players.slot
+    let read = false
+    await writeCamp(() => {
+      if (owner === this.players.slot) read = owner.readLetter(id)
+    })
+    if (owner !== this.players.slot) return false
+    if (read) this.paint()
+    return read
   }
 
   refreshHeroes() {
@@ -68,6 +113,7 @@ export class CampPanel {
   }
 
   handle(act: string, button: HTMLButtonElement) {
+    if (this.letters.handle(act, button)) return true
     if (!writing.has(act)) return this.dispatch(act, button)
     if (this.saving) return true
     const owner = this.players.slot
@@ -132,7 +178,11 @@ export class CampPanel {
         const story = HEROES[data.hero].story
         const page = Number(data.page ?? 0)
         if (!story?.pages[page]) break
-        if (act === 'hero-story') this.storyFrom = button.closest('.bulletin') ? 'bulletin' : 'heroes'
+        if (act === 'hero-story') {
+          if (button.closest('.letters'))
+            this.parents.push({ page: 'letters', restore: () => this.letters.restore() })
+          else this.rememberHero('hero-story')
+        }
         this.show(storySheet(data.hero, story, page), 'hero-story')
         this.panel.querySelector<HTMLElement>('.story-prose')?.focus({ preventScroll: true })
         break
@@ -141,6 +191,7 @@ export class CampPanel {
       case 'leader-pick': {
         camp.refresh()
         const chosen = isHeroId(data.hero) ? data.hero : camp.state.hero
+        if (act === 'heroes' && button.closest('.royal')) this.resetNavigation()
         this.showHeroes(chosen, act)
         break
       }
@@ -148,32 +199,37 @@ export class CampPanel {
       case 'king-equip': {
         const hero = act === 'king-equip' ? 'king' : button.closest<HTMLElement>('.roster')?.dataset.hero
         if (!isHeroId(hero)) break
+        if (act === 'king-equip') this.resetNavigation()
         const { state, ok, message } = apply({ type: 'hero', hero })
         show(heroes(state, hero, this.resume(), ok ? '' : message, ok), 'heroes')
         break
       }
       case 'bulletin': {
-        // 阅读不依赖存储权限。标记未能持久化时不清红点，也不打断正文。
-        show(bulletin(camp.state), 'bulletin')
-        if (camp.state.noticeRead) break
-        const paper = this.panel.querySelector<HTMLElement>('.letter')
-        const unavailable = () => {
-          const status = paper?.querySelector<HTMLElement>('[role=status]')
-          if (status) status.textContent = '本次已读状态未保存'
+        const fromPoster = button.classList.contains('event-letter')
+        if (fromPoster && this.parents.at(-1)?.page === 'letters') {
+          this.parents.pop()?.restore()
+          break
         }
-        this.panel.setAttribute('aria-busy', 'true')
-        void writeCamp(() => {
-          if (slot !== this.players.slot) return
-          const result = apply({ type: 'readNotice' })
-          if (!result.state.noticeRead) unavailable()
-        })
-          .catch(unavailable)
-          .finally(() => {
-            if (!this.saving) this.panel.removeAttribute('aria-busy')
+        if (fromPoster) {
+          this.parents.push({
+            page: 'festival',
+            restore: () => {
+              this.openFestival()
+              this.panel.querySelector<HTMLElement>('.event-letter')?.focus()
+            },
           })
+        }
+        this.letters.open(fromPoster ? 'star-crown' : undefined)
         break
       }
       case 'festival':
+        if (button.closest('.letters')) {
+          if (this.parents.at(-1)?.page === 'festival') {
+            this.parents.pop()?.restore()
+            break
+          }
+          this.parents.push({ page: 'letters', restore: () => this.letters.restore() })
+        } else this.rememberHero(act)
         camp.refresh()
         this.pose = 'm14'
         this.sound.cue('king-poster')
@@ -193,38 +249,74 @@ export class CampPanel {
         const amount = act === 'first-gift' ? 6 : chargeAmount(data.amount)
         if (!amount) break
         camp.refresh()
-        if (!camp.state.firstGift && act === 'noble-pay') {
-          this.pose = 'm14'
-          this.sound.cue('king-poster')
-          this.openFestival()
-        } else if (camp.state.firstGift && act === 'first-gift') {
+        if (act === 'noble-pay') {
+          const top = this.panel.querySelector('.rank-list')?.scrollTop ?? 0
+          this.parents.push({
+            page: 'nobles',
+            restore: () => {
+              openNobles('nobles')
+              const ranks = this.panel.querySelector('.rank-list')
+              if (ranks) ranks.scrollTop = top
+              this.panel.querySelector<HTMLElement>(`[data-act=noble-pay][data-amount="${amount}"]`)?.focus({ preventScroll: true })
+            },
+          })
+          if (!camp.state.firstGift) {
+            this.pose = 'm14'
+            this.sound.cue('king-poster')
+            this.openFestival()
+            break
+          }
+        } else if (camp.state.firstGift) {
           this.openFestival('已在另一页领过首礼')
-        } else show(chargeConfirm(camp.state, amount, camp.warning), 'charge-confirm')
+          break
+        } else {
+          this.parents.push({
+            page: 'festival',
+            restore: () => {
+              this.openFestival()
+              this.panel.querySelector<HTMLElement>('.royal-reward .royal-action')?.focus()
+            },
+          })
+        }
+        show(chargeConfirm(camp.state, amount, camp.warning), 'charge-confirm')
         break
       }
       case 'charge-cancel':
-        if (camp.state.firstGift) openNobles('nobles')
-        else this.openFestival()
+        this.back('charge-confirm')
         break
       case 'charge-confirm': {
         const amount = chargeAmount(data.amount)
         if (!amount) break
+        // 确认后将用包含最新余额的页面取代弹窗来源。
+        const fromPoster = this.parents.pop()?.page === 'festival'
         const first = !camp.state.firstGift
         const result = apply({ type: 'charge', amount, revision: Number(data.revision) })
         if (result.ok && first) {
           this.sound.cue('king-crown')
           this.openFestival(result.dew ? `星露 +${result.dew} · 首礼已领` : '首礼已领', true)
-        } else if (first) this.openFestival(result.message)
+        } else if (fromPoster) this.openFestival(result.message)
         else openNobles('nobles', result.message)
         break
       }
       case 'nobles':
       case 'noble-card':
       case 'noble-code':
-      case 'noble-frames':
+      case 'noble-frames': {
+        if (button.closest('.account-sheet')) {
+          this.parents.push({
+            page: 'account',
+            restore: () => {
+              this.account()
+              this.panel.querySelector<HTMLElement>(`[data-act="${act}"]`)?.focus()
+            },
+          })
+        } else if (button.closest('.roster')) this.rememberHero(act)
         camp.refresh()
+        const frame = button.closest<HTMLElement>('.buy')?.dataset.frame
         openNobles(act)
+        if (frame) this.panel.querySelector<HTMLElement>(`.frame-card[data-frame="${frame}"]`)?.focus()
         break
+      }
       case 'code-apply': {
         const code = this.panel.querySelector<HTMLInputElement>('#noble-code')?.value ?? ''
         const result = apply({ type: 'redeem', code })

@@ -1,10 +1,10 @@
 import { ACHIEVEMENTS, meadowRetryWave, medalStatus, tracksLevel } from '../achievements'
-import type { Collection } from '../camp/collection'
+import { cardStatus, type Collection } from '../camp/collection'
 import { HERO_NAMES } from '../camp/heroes'
 import type { HeroId } from '../core/hero'
 import { ENEMIES, LEVELS, TOWERS } from '../core/content'
 import { openingOf } from '../core/opening'
-import { type Combat, type EnemyKind, HZ, type Level, type TowerKind } from '../core/types'
+import type { Combat, EnemyKind, Level, TowerKind } from '../core/types'
 import { towerArt } from '../rendering/atlas'
 import { artUrl } from '../platform/images'
 import type { Payout } from '../player/victory'
@@ -12,7 +12,7 @@ import type { CampBattle } from '../storage/checkpoint'
 import type { Profile, Settings } from '../storage/profile'
 import { icon, pic, stars } from './icons'
 import { stageInfo } from './route'
-import { bulletinButton, squadDoors } from './squad'
+import { bulletinButton } from './squad'
 import { waveActions, waveRoster } from './waves'
 
 export function unlocked(index: number, profile: Profile) {
@@ -37,37 +37,48 @@ export function titleScreen(
   identity: string,
   medals: string,
   camp: Collection,
+  unread: number,
 ) {
-  const stage = stageInfo(run?.level.id ?? LEVELS[nextLevel(profile)].id)
+  const level = run?.level ?? LEVELS[nextLevel(profile)]
+  const stage = stageInfo(level.id)
   const ribbon = `${stage.title} · 第 ${stage.order} 关`
   const guard = run?.hero.id
   const changed = !!guard && guard !== camp.hero
-  const detail =
-    run &&
-    (changed
-      ? `${run.level.name} · ${HERO_NAMES[guard]} · 灯火 ${run.hearts}`
-      : `${run.level.name} · 剩余 ${run.hearts} 点灯火`)
-  const returning = LEVELS.some((level) => profile.stars[level.id])
-  const medal = LEVELS.reduce((total, level) => total + (profile.stars[level.id] ?? 0), 0)
+  const detail = run && (changed
+    ? `${level.name} · ${HERO_NAMES[guard]} · 灯火 ${run.hearts}`
+    : `${level.name} · 剩余 ${run.hearts} 点灯火`)
+  const medal = LEVELS.reduce((total, item) => total + (profile.stars[item.id] ?? 0), 0)
+  const returning = medal > 0
+  const finished = !!profile.stars[LEVELS.at(-1)?.id ?? '']
+  const label = medal === 3 * LEVELS.length ? '再战首领' : returning ? '继续守护' : '开始守护'
   return `<div class="home enter">
     ${identity}
-    ${squadDoors(camp, changed)}
     <div class="home-options">
-      ${bulletinButton(camp)}
-      ${profile.stars[LEVELS.at(-1)?.id ?? ''] ? `<button class="medallion memory" data-act="ending" aria-label="纪念画 · 星灯归林">${pic('star')}</button>` : ''}
+      ${bulletinButton(unread)}
+      ${finished ? `<button class="medallion memory" data-act="ending" aria-label="纪念画 · 星灯归林">${pic('star')}</button>` : ''}
       <button class="medallion" data-act="settings" aria-label="声音设置">${pic('gear')}</button>
     </div>
-    <div class="title-group">
+    <div class="trailhead">
       <h1><img src="${artUrl('title')}" alt="保卫郭郭" draggable="false" /></h1>
-      <nav class="main-actions" aria-label="营地">
-        <button class="primary start" data-act="start" ${run ? '' : `data-route="${ribbon}"`} aria-description="${ribbon}">${icon('play')}<span>${run ? `继续第 ${resumeWave(run)} 波<small>${detail}</small>` : medal === 3 * LEVELS.length ? '再战首领' : returning ? '继续守护' : '开始守护'}</span></button>
-        <div class="home-links">
-          <button data-act="levels" class="wood">${pic('map')}<span>选关</span>${returning ? `<b class="camp-stars">${pic('star')}${medal}/${3 * LEVELS.length}</b>` : ''}</button>
-          <button data-act="guide" class="wood">${pic('book')}<span>图鉴</span></button>
-          ${medals}
-        </div>
-      </nav>
+      <div class="trail-choice">
+        <div class="trail-banner"><span>${stage.title}</span><b>${stage.chapter.name}</b></div>
+        <button class="primary start" data-act="start" ${run ? '' : `data-route="${ribbon}"`} aria-description="${ribbon} · ${level.name}">
+          ${icon('play')}<span>${run ? `继续第 ${resumeWave(run)} 波<small>${detail}</small>` : label}</span>
+        </button>
+        ${run ? '' : `<span class="trail-stop">第 ${stage.order} 关<span>${level.name}</span></span>`}
+      </div>
     </div>
+    <nav class="camp-paths" aria-label="营地">
+      <button data-act="levels" class="wood">${pic('map')}<span>选关</span>${returning ? `<b class="camp-stars">${pic('star')}${medal}/${3 * LEVELS.length}</b>` : ''}</button>
+      <button data-act="heroes" class="wood door-leader" data-hero="${camp.hero}" aria-label="英雄与成长，${changed ? '下局' : '当前'}出战${HERO_NAMES[camp.hero]}">
+        ${pic(camp.hero, '', true)}<span>小队</span>${cardStatus(camp, Date.now()).available ? '<i class="unread"></i>' : ''}
+      </button>
+      <button data-act="guide" class="wood">${pic('book')}<span>图鉴</span></button>
+      ${medals}
+    </nav>
+    <button class="star-invite" data-act="festival" aria-label="星冠降临，魔王郭，${camp.firstGift ? '已加入小队' : '金色英雄，免费领取'}">
+      ${pic('king', '', true)}<span>${camp.firstGift ? '星冠降临' : '免费领取'}</span>
+    </button>
     <div class="glints" aria-hidden="true">${Array.from(
       { length: 16 },
       (_, i) => `<i style="--i:${i};left:${(i * 47 + 9) % 97}%;top:${((i * 31 + 40) % 87) + 6}%"></i>`,
@@ -98,63 +109,6 @@ export function homecoming(profile: Profile) {
     </div>
     <button class="close medallion" data-act="close" aria-label="关闭">${icon('close')}</button>
   </section>`
-}
-
-const ability: Record<TowerKind, string> = {
-  pod: '守路口补漏，攻击最接近终点的敌人。',
-  nut: '在两支队伍相遇的弯道引爆。离目标越近，能一起击中的小兽越多。',
-  bell: '群体减速 1.5 秒。重复命中取最强效果。',
-  quill: '朝前排射出一箭，沿直线穿过 3、4、5 只小兽。尽量沿长路排开射线。',
-  volt: '命中后跳到附近的目标，共 3、4、5 次。每跳保留 75% 威力。',
-  wax: '优先给未着火的大个子挂蜡。灼烧持续 3 秒，每秒造成 15、26、40 点伤害，穿过硬甲。',
-  fan: '不攻击。圈内友塔提速 12%、18%、25%。同一座塔只受最强风车影响。',
-  prism: '被点亮时，将余光传向最远一座未点亮的攻击塔，持续 2、3、4 秒。',
-}
-
-export function guide(section: string) {
-  const pages = [
-    ['how', '玩法'],
-    ['towers', '防御塔'],
-    ['enemies', '小兽'],
-  ]
-  const header = `<nav class="tabs" aria-label="图鉴分类">${pages.map(([id, name]) => `<button class="tab" data-act="guide" data-tab="${id}" aria-pressed="${section === id}">${name}</button>`).join('')}</nav>`
-  let body = ''
-  if (section === 'towers') {
-    body = (Object.keys(TOWERS) as TowerKind[])
-      .map((kind) => {
-        const tower = TOWERS[kind]
-        const stages = LEVELS.flatMap((level, i) => (level.available.includes(kind) ? [i + 1] : []))
-        const range = tower.ranks.map((r) => r.range).join('/')
-        const damage = tower.ranks.map((r) => r.damage).join('/')
-        return `<article class="catalog"><div class="evolution">${([1, 2, 3] as const).map((grade) => pic(towerArt(kind, grade))).join('')}</div>
-        <div><h3>${tower.name} <em>${tower.role}</em></h3>
-        <p>${ability[kind]}</p>
-        <p class="tower-stages">出战关卡 ${stages.join('、')}</p>
-        <p class="tower-costs"><span>${pic('coin')} 建造 ${tower.ranks[0].cost}</span> · <span>升二级 ${tower.ranks[1].cost}</span> · <span>升三级 ${tower.ranks[2].cost}</span></p>
-        <p class="tower-stats">${kind === 'fan' ? `范围 ${range}` : `<span>伤害 ${damage}</span> · <span>射程 ${range}</span>`}</p>
-        ${kind === 'fan' ? '' : `<p>间隔 ${tower.ranks.map((r) => +(r.interval / HZ).toFixed(2)).join(' / ')} 秒</p>`}</div></article>`
-      })
-      .join('')
-  } else if (section === 'enemies') {
-    body = (Object.keys(ENEMIES) as EnemyKind[])
-      .map((kind) => {
-        const enemy = ENEMIES[kind]
-        return `<article class="catalog">${pic(kind)}<div><h3>${enemy.name} <em>${enemy.trait}</em></h3>
-        <p>基础生命 ${enemy.hp}，拦住得 ${enemy.gold} 金，漏过扣 ${enemy.leak} 点。</p></div></article>`
-      })
-      .join('')
-  } else {
-    body = `<article class="catalog">${pic('stump')}<div><h3>在弯道建塔</h3><p>第一章每关可选三种塔，阵容会轮换。点木台上的加号选塔。开波前卖塔全额退还，开波后退回总投入的 75%，向下取整。</p></div></article>
-      <article class="catalog">${pic('crystal')}<div><h3>点蜜晶，换金币和新塔位</h3><p>开波后，附近的塔优先打你点的蜜晶。再点取消。点名小兽会停下清障。</p></div></article>
-      <article class="catalog">${pic('spark')}<div><h3>用萤火点灯</h3><p>打碎蜜晶得 1 枚萤火。按住萤火，拖到塔上再松手。金圈内最多 3 座攻击塔射速翻倍 6 秒。花 1 枚萤火算点灯 1 次，拖回红圈取消。</p></div></article>
-      <article class="catalog">${pic('hero')}<div><h3>守住栗栗的星灯</h3><p>栗栗带路，英雄在终点守灯。通过所有波次得一星，星灯无伤、清光蜜晶各加一星。</p></div></article>`
-    body += `<article class="catalog">${pic('pennant')}<div><h3>清光蜜晶后可以合波</h3><p>点波次牌看预告，可选「能合波时提醒我」。清光蜜晶且小兽出齐 1 秒后，场上还有小兽就会暂停等你选。确认「提前迎战」才会两波一起守，守完才能再合。追踪奖章时不能合波。合波仍可摘星，本局不计炫彩。</p></div></article>
-      <article class="catalog">${pic('crown')}<div><h3>瞄准拥挤的路口</h3><p>点小兽或首领牌可提前锁定。各塔先照常打，目标进射程就优先打它。准星键优先找露珠医，再点切换。点血量旁的叉取消。</p></div></article>
-      <article class="catalog">${pic('guo', '', true)}<div><h3>英雄守住终点</h3><p>英雄会自动拦截终点附近的小兽。点底部头像或按 J 放大招，优先攻击点名的小兽，冷却 24 秒。布阵时点头像看普攻范围。</p></div></article>
-      <article class="catalog">${pic('medalLamp', '', true)}<div><h3>挑战炫彩奖章</h3><p>从「成就」追踪炫彩再开局，英雄会休战。全程不靠英雄、开战后不卖塔、不提前迎战，完成专属目标并拿下三星。</p></div></article>
-      <article class="catalog keyboard-help">${pic('pennant')}<div><h3>键盘操作</h3><p>方向键找塔位，回车选中，数字 1 至 3 选塔，Shift + 回车开波。J 英雄技能，U 升级，L 拿起萤火，方向键换塔，回车点灯，B 集火精英或首领，Q 切换目标，C 取消集火。V 看预告，X 调倍速，Esc 取消或暂停。</p></div></article>`
-  }
-  return frame('森林图鉴', header + body, 'close', 'guide wide')
 }
 
 function audioRow(s: Settings, id: 'music' | 'sfx', label: string) {

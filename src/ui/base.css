@@ -74,7 +74,7 @@ button:not(:disabled):active {
   button:not(:disabled):hover {
     filter: brightness(1.115) saturate(1.08);
   }
-  .home-links button:not(:disabled):hover,
+  .camp-paths button:not(:disabled):hover,
   .primary:not(:disabled):hover {
     transform: translateY(-3px);
   }
@@ -295,16 +295,6 @@ button:not(:disabled):active {
 .home-options .memory {
   background: linear-gradient(#69c6dd, #2975a4);
 }
-.title-group {
-  position: absolute;
-  width: min(48vw, 88vh, 960px);
-  left: 3.25%;
-  top: 17%;
-  text-align: center;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-}
 h1 {
   margin: 0;
   width: 100%;
@@ -313,14 +303,6 @@ h1 img {
   width: 100%;
   display: block;
   filter: drop-shadow(0 5px 0 #fffaec) drop-shadow(0 8px 10px #3952244a);
-}
-.main-actions {
-  display: flex;
-  align-items: center;
-  flex-direction: column;
-  width: 100%;
-  gap: clamp(22px, 3.7vh, 44px);
-  margin-top: 7.7vh;
 }
 .start {
   width: 57%;
@@ -355,11 +337,6 @@ h1 img {
   margin-top: 0.15em;
   color: #703610;
 }
-.home-links {
-  display: flex;
-  justify-content: center;
-  gap: clamp(14px, 1.6vw, 28px);
-}
 .camp-stars {
   display: flex;
   align-items: center;
@@ -374,23 +351,6 @@ h1 img {
   box-shadow: 0 2px 1px #39180388;
   font-size: clamp(12px, 0.63em, 18px);
   font-variant-numeric: tabular-nums;
-}
-.home-links .wood {
-  font-size: clamp(18px, min(1.8vw, 3.2vh), 32px);
-  padding: 0 1.1em 0 0.56em;
-  height: clamp(48px, 7.6vh, 84px);
-  min-width: 6.3em;
-  -webkit-text-stroke: 0.023em;
-}
-.home-links .pic {
-  width: 2.1em;
-  margin-top: -0.23em;
-  transform: rotate(-8deg);
-  filter: drop-shadow(0 2px #813f18);
-}
-.home-links .camp-stars .pic {
-  width: 1.3em;
-  margin: 0;
 }
 #announcements:not(:empty) {
   position: absolute;
@@ -490,45 +450,12 @@ h1 img {
   #cover {
     background-position: 55% 50%;
   }
-  .title-group {
-    width: 51%;
-    left: 1.7%;
-    top: 23%;
-  }
-  .main-actions {
-    margin-top: 5vh;
-  }
 }
 @media (max-aspect-ratio: 10 / 11) {
   :root {
     --left: max(10px, env(safe-area-inset-left));
     --right: max(10px, env(safe-area-inset-right));
     --top: max(10px, env(safe-area-inset-top));
-  }
-  .title-group {
-    inset: 0;
-    width: 100%;
-    height: 100%;
-  }
-  .title-group h1 {
-    position: absolute;
-    top: 12.5%;
-    width: min(86vw, 43vh);
-  }
-  .main-actions {
-    position: absolute;
-    bottom: max(7.2%, var(--bottom));
-    gap: clamp(19px, 3.3vh, 39px);
-    margin: 0;
-  }
-  .start {
-    width: min(67vw, 36vh);
-    height: clamp(56px, 8.1vh, 100px);
-    font-size: clamp(24px, 3.7vh, 44px);
-  }
-  .home-links .wood {
-    height: clamp(44px, 6.35vh, 78px);
-    font-size: clamp(16px, 2.4vh, 28px);
   }
   .home-options {
     top: var(--top);
@@ -547,23 +474,6 @@ h1 img {
     --top: max(7px, env(safe-area-inset-top));
     --left: max(10px, env(safe-area-inset-left));
     --right: max(10px, env(safe-area-inset-right));
-  }
-  .start {
-    min-height: 44px;
-    height: 13vh;
-    font-size: clamp(20px, 6vh, 28px);
-    width: 63%;
-  }
-  .main-actions {
-    margin-top: 5vh;
-    gap: max(16px, 4.6vh);
-  }
-  .title-group {
-    top: 12%;
-  }
-  .home-links .wood {
-    height: 44px;
-    font-size: clamp(13px, 3.7vh, 18px);
   }
 }
 @media (prefers-reduced-motion: reduce) {

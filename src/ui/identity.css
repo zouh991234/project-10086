@@ -51,9 +51,6 @@
   color: #ffdf84;
   margin-top: 0.19em;
 }
-.home-links .medal-door {
-  isolation: isolate;
-}
 .medal-total {
   position: absolute;
   top: -0.92em;
@@ -297,19 +294,6 @@
   .player-card .player-name small {
     display: none;
   }
-  .title-group {
-    top: 18%;
-  }
-  .home-links {
-    gap: 8px;
-  }
-  .home-links .wood {
-    padding: 0 0.53em;
-    min-width: 5.55em;
-  }
-  .home-links .pic {
-    width: 1.75em;
-  }
   .prize-strip {
     min-height: 42px;
     margin-bottom: 0.7em;
@@ -323,22 +307,6 @@
     font-size: clamp(13px, 3.5vw, 18px);
     top: var(--top);
     left: var(--left);
-  }
-  .home-links {
-    width: 100%;
-    gap: clamp(6px, 2.4vw, 15px);
-  }
-  .home-links .wood {
-    min-width: 0;
-    width: min(28vw, 155px);
-    padding: 0 0.32em;
-    font-size: clamp(15px, 4vw, 22px);
-  }
-  .home-links .pic {
-    width: clamp(1.68em, 8vw, 2.1em);
-  }
-  .title-group h1 {
-    top: max(13.2%, calc(var(--top) + 64px));
   }
 }
 @media (max-width: 390px) {

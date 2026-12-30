@@ -1,26 +1,20 @@
 import {
-  campDay,
-  cardStatus,
   CHARGE_AMOUNTS,
   type Collection,
+  campDay,
+  cardStatus,
   dailyDew,
   FRAMES,
   type FrameId,
   hasFrame,
-  nobleLevel,
   NOBLE_THRESHOLDS,
+  nobleLevel,
 } from '../camp/collection'
+import { artUrl } from '../platform/images'
 import { icon, pic } from './icons'
-import { closePanel, crown } from './squad'
+import { crown, hallHeader } from './squad'
 
 export type NobleTab = 'nobles' | 'noble-card' | 'noble-frames' | 'noble-code'
-
-const tabs = [
-  ['nobles', '贵族'],
-  ['noble-card', '月卡'],
-  ['noble-frames', '名片框'],
-  ['noble-code', '兑换码'],
-] as const
 
 function levelBenefits(i: number) {
   const gift = FRAMES.find((f) => i > 0 && !f.cost && f.level === i)
@@ -33,44 +27,43 @@ function ranks(s: Collection, n: number) {
   const total = next ? Math.floor((100 * s.points) / next) : 100
   return `<div class="rank-columns">
     <div class="rank-current">
-      <h3>${n === 10 ? '星冠满阶' : `成长值 ${s.points}`}</h3>
+      <h3>${crown}${n === 10 ? '星冠满阶' : `成长值 ${s.points}`}</h3>
       <div class="rank-track"><i style="width:${total}%"></i></div>
-      <p>${next ? `V${n + 1} · ${next} 成长值解锁` : s.redeemed ? 'V10 · 兑换已生效' : 'V10 · 已达最高等级'}</p>
+      <p>${next ? `再得 ${next - s.points} 点成长值升至 V${n + 1}` : s.redeemed ? 'V10 · 兑换已生效' : 'V10 · 已达最高等级'}</p>
       <p>每升一级得 1 星露。${s.firstGift ? '魔王郭已入队。' : '首礼免费送魔王郭。'}</p>
       <div class="sim-options">${CHARGE_AMOUNTS.filter((a) => (s.firstGift ? !!next : a === 6))
         .map(
           (amount) =>
-            `<button class="squad-primary" data-act="noble-pay" data-amount="${amount}">${s.firstGift ? `+${amount}` : '免费领首礼'}</button>`,
+            `<button class="squad-primary" data-act="noble-pay" data-amount="${amount}">${s.firstGift ? `+${amount} 成长值` : '免费领首礼'}</button>`,
         )
         .join('')}</div>
-      <small>${s.firstGift ? (next ? '领取礼包，积攒贵族成长值' : '星冠名片框已解锁') : '首礼每支小队限领一次'}</small>
+      <small>${s.firstGift ? (next ? '成长礼包可免费领取' : '星冠名片框已解锁') : '首礼每支小队限领一次'}</small>
     </div>
-    <div class="rank-list" tabindex="0" aria-label="贵族等级与权益">
-      ${NOBLE_THRESHOLDS.map(
-        (cost, i) => `<div class="rank-line ${n === i ? 'here' : ''}">
-        <b>V${i}</b><span>${i ? `${cost} 点` : '起点'}</span><span>${levelBenefits(i)}</span>${i <= n ? icon('check') : icon('lock')}</div>`,
-      ).join('')}
+    <div class="rank-list" role="list" tabindex="0" aria-label="贵族等级与权益">
+      ${NOBLE_THRESHOLDS.map((cost, i) => {
+        const current = n === i
+        return `<div class="rank-line${current ? ' here' : ''}" role="listitem" aria-current="${current}">
+          <b>V${i}</b><span>${i ? `${cost} 点` : '起点'}</span><span>${levelBenefits(i)}</span>${i <= n ? icon('check') : icon('lock')}
+        </div>`
+      }).join('')}
     </div>
   </div>`
 }
 
-function month(s: Collection, n: number) {
-  const now = Date.now()
-  const c = cardStatus(s, now)
+function month(s: Collection, n: number, now: number, c: ReturnType<typeof cardStatus>) {
   const today = s.lastWin === Math.max(campDay(now), s.lastDay)
   return `<div class="moon-columns">
     <article class="moon-card">
       <div class="moon-emblem">${pic('star')}</div>
       <h3>星露月卡</h3>
-      <p>${c.active ? `还剩 ${c.remaining} 天 · 已领 ${c.claimed} / 30 份` : s.card ? '本期已结束' : '每日 1 星露 · 30 天'}</p>
+      <p>${s.card ? `${c.active ? `还剩 ${c.remaining} 天` : '本期已结束'} · 已领 ${c.claimed} / 30 份` : '每日 1 星露 · 30 天'}</p>
       ${c.available ? `<button data-act="card-claim" class="squad-primary">领取 ${c.available} 星露</button>` : ''}
       ${c.active ? (!c.available ? '<button class="squad-primary" disabled>今日已领</button>' : '') : `<button data-act="card-open" class="squad-primary">${s.card ? '免费再开一期' : '免费开通'}</button>`}
     </article>
     <div class="moon-guide">
       <h3>攒星露，换名片框</h3>
       <p>${today ? '今日首胜已领取' : `今天首次胜利得 ${dailyDew(n)} 星露`}。每位英雄第一次守住每一关，另得 1 星露。</p>
-      <p>月卡从开通当天算起，每天 1 星露。可以补领，过期保留，再开时自动补发。按北京时间零点换日。</p>
-      <p>到期后需手动开通下一期。</p>
+      <p>月卡从开通当天起，每天可领 1 星露，北京时间零点更新。漏领可补，到期后手动再开会自动补发。</p>
       <button class="squad-link" data-act="noble-frames">看看名片框 ${icon('arrow')}</button>
     </div>
   </div>`
@@ -96,7 +89,7 @@ function voucher(s: Collection) {
     <label for="noble-code">贵族兑换码</label>
     <div><input id="noble-code" type="text" autocomplete="off" spellcheck="false" maxlength="48" autocapitalize="characters" placeholder="请输入兑换码" ${max ? 'disabled' : ''}>
       <button data-act="code-apply" class="squad-primary" ${max ? 'disabled' : ''}>${max ? '已满阶' : '兑换'}</button></div>
-    <p>${s.redeemed ? '兑换成功，贵族 V10 已生效。' : '使用星冠兑换码可直升 V10。'}兑换不计首充，不影响魔王郭首礼。</p>
+    <p>${s.redeemed ? '兑换成功，贵族 V10 已生效。' : '使用星冠兑换码可直升 V10。'}兑换不影响魔王郭首礼。</p>
   </div>`
 }
 
@@ -114,20 +107,37 @@ function buyFrame(s: Collection, id: FrameId, portrait: string) {
 
 export function nobles(s: Collection, tab: NobleTab, portrait: string, message = '', frame?: FrameId) {
   const n = nobleLevel(s)
+  const now = Date.now()
+  const card = cardStatus(s, now)
+  const tabs = [
+    ['nobles', '贵族', crown],
+    ['noble-card', '月卡', pic('star')],
+    ['noble-frames', '名片框', `<span class="hall-frame">${pic(s.hero, '', true)}</span>`],
+    ['noble-code', '兑换码', pic('map')],
+  ] as const
   const content =
     tab === 'nobles'
       ? ranks(s, n)
       : tab === 'noble-card'
-        ? month(s, n)
+        ? month(s, n, now, card)
         : tab === 'noble-code'
           ? voucher(s)
           : frame
             ? buyFrame(s, frame, portrait)
             : frames(s, portrait)
-  return `<section class="squad-shell nobles">
-    <header><h2 id="panel-title">${crown}贵族 V${n}</h2><span class="dew">星露 <b>${s.dew}</b></span>${closePanel}</header>
-    <nav class="noble-tabs" aria-label="贵族权益">${tabs.map(([key, name]) => `<button data-act="${key}" aria-pressed="${tab === key}">${name}</button>`).join('')}</nav>
-    <div class="noble-content">${content}</div>
+  return `<section class="squad-shell guardhall nobles" data-tab="${tab}" style="background-image:url('${artUrl('lodge')}')">
+    ${hallHeader(`<span class="hall-title">小队成长</span>${crown}贵族 V${n}`, `<span class="dew">星露 <b>${s.dew}</b></span>`)}
+    <nav class="noble-tabs" aria-label="小队成长">${tabs
+      .map(([key, name, mark]) => {
+        const claim = key === 'noble-card' && card.available
+        return `<button data-act="${key}" aria-pressed="${tab === key}"${claim ? ` aria-label="月卡，可领 ${card.available} 星露"` : ''}>
+          ${mark}${name}${claim ? '<i class="unread" aria-hidden="true"></i>' : ''}
+        </button>`
+      })
+      .join('')}</nav>
+    <div class="hall-book">
+      <div class="noble-content" tabindex="0" role="region" aria-label="${tabs.find(([key]) => key === tab)?.[1]}">${content}</div>
+    </div>
     <div class="squad-note" role="status">${message}</div>
   </section>`
 }

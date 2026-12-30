@@ -14,6 +14,9 @@ import './ui/field-guide.css'
 import './ui/spark-drag.css'
 import './ui/spark-school.css'
 import './ui/target.css'
+import './ui/guardhall.css'
+import './ui/camp-home.css'
+import { LETTERS } from './camp/bulletins'
 import { meadowRetryWave, medalStatus, tracksLevel } from './achievements'
 import { Sound } from './audio/sound'
 import { type GalleryState, gallery, type MedalView, trackAt } from './collection/gallery'
@@ -27,13 +30,14 @@ import { Victory } from './player/victory'
 import type { Checkpoints } from './storage/checkpoint'
 import { AccountPanel } from './ui/account-panel'
 import { CampPanel } from './ui/camp-panel'
+import { loadBook } from './ui/load-book'
 import { campIdentity, collectionButton, prizeStrip } from './ui/identity'
 import { chapterTrials, stageSelect } from './ui/journey'
 import {
   audioPanel,
   challengeRetry,
   forecast,
-  guide,
+  frame,
   homecoming,
   newBattlePrompt,
   nextLevel,
@@ -89,6 +93,7 @@ const campPanel = new CampPanel(
     // 玩家读完公告可以立即开战。排队的已读记录落盘后，不能再用营地替换战场。
     if (!session && !loading) paintCamp()
   },
+  () => accounts.handle('account'),
 )
 let victory: Victory | undefined
 let settlingGame: Session['game'] | undefined
@@ -165,8 +170,36 @@ function showOfflineStatus() {
 }
 document.addEventListener('offline-status', showOfflineStatus)
 
+// 同一时刻只显示一个场景。营地各页共用键盘焦点范围，战斗确认和设置仍按轻弹窗处理。
+function campPage(kind: string) {
+  if (kind === 'levels' || kind === 'chapter-trials') return kind
+  if (kind === 'nobles' || kind.startsWith('noble-') || kind === 'frame-confirm') return 'nobles'
+  if (kind === 'heroes' || kind === 'letters' || kind === 'guide') return kind
+}
+
+let fieldBook: import('./ui/fieldbook').FieldBook | undefined
+
+async function openGuide(tab?: string) {
+  if (fieldBook) return fieldBook.open(tab)
+  show('<section class="book-loading"><h2 id="panel-title" role="status">正在翻开森林图鉴…</h2><button class="wood close" data-act="close">返回</button></section>', 'guide')
+  const waiting = panel.firstElementChild
+  const book = await loadBook().catch(() => undefined)
+  // 加载期间可能已返回或切换档案。旧请求只服务发起它的那次打开。
+  if (!waiting?.isConnected) return
+  if (!book) {
+    show(frame('图鉴未能打开', '<button class="primary middle" data-act="guide">重新打开</button>'), 'book-error')
+    return
+  }
+  fieldBook = new book.FieldBook(panel, show)
+  fieldBook.open(tab)
+}
+
 function show(content: string, kind: string) {
-  if (!panel.open) beforeDialog = document.activeElement as HTMLElement
+  // 连续返回可由原生弹层先关闭再重开。即使营地在写档后重绘，也要保留最初入口的动作。
+  if (!panel.open && !beforeDialog) beforeDialog = document.activeElement as HTMLElement
+  const page = campPage(kind)
+  if (page) panel.dataset.page = page
+  else delete panel.dataset.page
   modal = kind
   panel.innerHTML = content
   if (['result', 'settings', 'pause', 'medals', 'retry-goal'].includes(kind)) saveFeedback()
@@ -225,6 +258,8 @@ function clearModal() {
   previewOnly = false
   accounts.dispose()
   if (panel.open) panel.close()
+  delete panel.dataset.page
+  campPanel.resetNavigation()
   panel.replaceChildren()
   modal = ''
   // 更换英雄会重画营地，关闭弹窗时把焦点交给对应的新按钮。
@@ -240,7 +275,7 @@ function clearModal() {
 
 function close() {
   if (accounts.busy) return
-  if (modal === 'hero-story') return campPanel.closeStory()
+  if (modal === 'guide' && fieldBook?.back()) return
   if (modal === 'practice') {
     resetPractice = undefined
     show(pausePanel(), 'pause')
@@ -261,6 +296,8 @@ function close() {
     return
   }
   if (modal === 'error') return
+  if (!session && modal === 'switch') return show(stageSelect(progress.profile), 'levels')
+  if (!session && campPanel.back(modal)) return
   clearModal()
   session?.resume()
 }
@@ -372,13 +409,18 @@ function paintCamp() {
         : checkpoints.preview((level) => unlocked(LEVELS.indexOf(level), progress.profile))
   }
   sound.configure(progress.profile.settings)
+  const previousFocus = document.activeElement
+  const trigger = previousFocus instanceof HTMLElement && ui.contains(previousFocus) ? previousFocus.dataset.act : null
   ui.innerHTML = titleScreen(
     progress.profile,
     saved?.game,
     campIdentity(slot, !!players.accounts),
     collectionButton(slot),
     slot.camp.state,
+    LETTERS.filter(({ id }) => !slot.hasRead(id)).length,
   )
+  if (trigger && !panel.open) ui.querySelector<HTMLElement>(`[data-act="${trigger}"]`)?.focus({ preventScroll: true })
+  if (modal === 'letters') campPanel.letters.refresh()
   if (stale) clearModal()
   else if (modal === 'switch') {
     // 仅小队换人时保留选中的关卡和挑战，让确认页显示最新出战者。
@@ -387,7 +429,8 @@ function paintCamp() {
       startSelected(Number(next.dataset.index), next.dataset.track)
   } else if (
     (modal === 'heroes' || modal === 'festival') &&
-    (previousCamp.hero !== slot.camp.state.hero ||
+    ((modal === 'heroes' && previousCamp.revision !== slot.camp.state.revision) ||
+      previousCamp.hero !== slot.camp.state.hero ||
       previousCamp.firstGift !== slot.camp.state.firstGift ||
       !!previousRun !== !!saved ||
       previousRun?.hero.id !== saved?.game.hero.id)
@@ -753,6 +796,8 @@ game.addEventListener('click', (event) => {
   if (!act) return
   sound.unlock()
   if (!session || panel.open) sound.cue('tap')
+  if (!session && !panel.open && control.closest('.home')) beforeDialog = control
+  if (modal === 'guide' && fieldBook?.handle(act, control)) return
   if (!session && accounts.handle(act, kind)) return
   if (!session && campPanel.handle(act, control)) return
   switch (act) {
@@ -831,6 +876,7 @@ game.addEventListener('click', (event) => {
       if (act === 'leader-play' && current.game.hero.id && current.game.hero.id !== leader) {
         // load 已复演出新的战斗对象。选关时保留这份已核对的断点，供换局确认继续比对。
         saved = current
+        campPanel.rememberHero(act)
         return show(stageSelect(progress.profile), 'levels')
       }
       return void play(LEVELS.indexOf(current.game.level), current)
@@ -842,7 +888,7 @@ game.addEventListener('click', (event) => {
       panel.querySelector<HTMLButtonElement>('.trial [data-act=medal-play]')?.focus({ preventScroll: true })
       return
     case 'guide':
-      return show(guide(tab ?? 'how'), 'guide')
+      return void openGuide(tab)
     case 'stage':
       return startSelected(Number(control.dataset.index))
     case 'fresh':
@@ -1029,7 +1075,7 @@ panel.addEventListener('close', () => {
   close()
 })
 panel.addEventListener('click', (event) => {
-  if (event.target === panel && modal !== 'result') close()
+  if (event.target === panel && modal !== 'result' && !panel.dataset.page) close()
 })
 
 let pointer: { id: number; x: number; y: number } | undefined
@@ -1151,7 +1197,8 @@ window.addEventListener('storage', (event) => {
   // 只改状态和提示，保留玩家正在调节的音量与键盘焦点。
   if (session && modal === 'pause' && (event.key === players.slot.runKey || event.key === null))
     updatePauseSave()
-  if (!loading && !session && (event.key === players.slot.campKey || event.key === null)) paintCamp()
+  if (!loading && !session && (event.key === players.slot.campKey || event.key === players.slot.noticesKey || event.key === null))
+    paintCamp()
 })
 window.addEventListener('pageshow', checkAccount)
 document.addEventListener('visibilitychange', () => {
