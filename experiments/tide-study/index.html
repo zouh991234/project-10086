@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#075260" />
+    <title>潮汐邮港 · 试航｜保卫郭郭</title>
+    <link rel="icon" href="data:," />
+  </head>
+  <body>
+    <main id="port" data-mode="loading">
+      <canvas id="water" aria-hidden="true"></canvas>
+      <canvas id="field" role="img" aria-label="潮汐邮港战场"></canvas>
+      <header id="head"></header>
+      <div id="ribbon"></div>
+      <div id="dock"></div>
+      <output id="note" aria-live="polite"></output>
+      <div id="loader">正在升起浮桥…</div>
+      <dialog id="paper" aria-labelledby="title"></dialog>
+    </main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
