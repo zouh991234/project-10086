@@ -162,6 +162,15 @@ def status(page: Page, message: str) -> None:
     page.locator(".middle").click()
 
 
+def fetch_bytes(page: Page, path: str) -> bytes:
+    # Chromium 调试接口会按文本重编码部分 CSS，直接比较页面从缓存取得的原始字节。
+    return bytes(page.evaluate("""async path => {
+        const response = await fetch(path)
+        if (!response.ok) throw Error(path)
+        return Array.from(new Uint8Array(await response.arrayBuffer()))
+    }""", path))
+
+
 def check_offline(context: BrowserContext, url: str, folder: Path) -> dict:
     context.set_offline(True)
     page = open_game(context, url, "one", offline=True)
@@ -176,10 +185,10 @@ def check_offline(context: BrowserContext, url: str, folder: Path) -> dict:
     for path in ("art/haven.webp", "art/haven.webp?retry=1", "art/thumbs/mill.webp?retry=12",
                  *(name + "?retry=2" for name in book)):
         with page.expect_response(url + path) as pending:
-            page.evaluate("async path => { await (await fetch(path)).arrayBuffer() }", path)
+            raw = fetch_bytes(page, path)
         image = pending.value
         assert image.ok and image.from_service_worker, path
-        assert image.body() == (folder / "one" / path.partition("?")[0]).read_bytes(), path
+        assert raw == (folder / "one" / path.partition("?")[0]).read_bytes(), path
     for path in (
         "art/haven.webp?other=1", "art/haven.webp?retry=0", "art/haven.webp?retry=01",
         "art/haven.webp?retry=-1", "art/haven.webp?retry=1&x=2", "sprig.svg?retry=1",
@@ -246,7 +255,8 @@ def check_book(page: Page, url: str, package: Path, saved: dict) -> None:
         page.locator(fieldbook.GUIDE).click()
     for pending, file in ((js, script), (css, style)):
         response = pending.value
-        assert response.ok and response.from_service_worker and response.body() == file.read_bytes(), file.name
+        assert response.ok and response.from_service_worker, file.name
+        assert fetch_bytes(page, response.url) == file.read_bytes(), file.name
     expect(page.locator(fieldbook.BOOK + " .fb-top")).to_have_css("display", "grid")
     page.locator(fieldbook.tab("enemies")).click()
     page.locator(fieldbook.entry("enemies", "moth")).click()

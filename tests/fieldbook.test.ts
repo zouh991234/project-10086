@@ -1,13 +1,16 @@
 import { existsSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { Battle } from '../src/core/battle'
+import { inRange } from '../src/core/combat'
 import { ENEMIES, LEVELS, TOWERS } from '../src/core/content'
 import { AWM_SNIPE, GUARD_ATTACKS, HERO_IDS } from '../src/core/hero'
-import { ENEMY_IDS, type Level, TOWER_IDS } from '../src/core/types'
+import { ENEMY_IDS, HZ, type Level, TOWER_IDS } from '../src/core/types'
+import { battlefield } from '../src/ui/fieldbook/battlefield'
 import { grades, readEntry, topicIds } from '../src/ui/fieldbook/book'
 import { counters, enemyNotes, heroNotes, heroTargets, towerNotes } from '../src/ui/fieldbook/counters'
 import { detail } from '../src/ui/fieldbook/details'
 import { firstHit } from '../src/ui/fieldbook/hits'
+import { hiveTimings } from '../src/ui/fieldbook/hive'
 import { guide, special } from '../src/ui/fieldbook/pages'
 import { encounters, enemyHealth, sharedStages, stageTip } from '../src/ui/fieldbook/stages'
 
@@ -221,6 +224,9 @@ describe('实际翻页内容', () => {
     for (const { id, available, waves } of LEVELS) {
       for (const [i, wave] of waves.entries()) {
         const page = detail({ section: 'stages', id, wave: i + 1 })
+        const lesson = page.match(/<button\b[^>]*data-act="fb-hive"[^>]*>[\s\S]*?<\/button>/g) ?? []
+        expect(lesson, id).toHaveLength(id === 'hive' ? 1 : 0)
+        if (id === 'hive') expect(lesson[0]).toContain('一枚萤火')
         expect(page).toContain(`第 ${i + 1} 波 · ${wave.title}`)
         expect(page).toContain(`编队 ${wave.groups.reduce((sum, g) => sum + g.count, 0)} 只`)
         expect(page).not.toContain('本关可用')
@@ -310,5 +316,92 @@ describe('首击对照与战斗内核逐项核对', () => {
     expect(firstHit('snail', 160)).toEqual({ armor: 7, shield: 0, damage: 153 })
     expect(firstHit('crab', 160)).toEqual({ armor: 0, shield: 80, damage: 80 })
     expect(firstHit('puff', 160).damage).toBe(ENEMIES.puff.hp)
+  })
+})
+
+it('蜂蜜回廊在原关卡页试选，先不揭晓答案，查波与反制入口仍可用', () => {
+  const entry = { section: 'stages', id: 'hive', wave: 7 } as const
+  const closed = detail(entry)
+  expect(closed).toContain('data-act="fb-hive" aria-expanded="false"')
+  expect(closed).not.toContain('data-act="fb-timing"')
+  const open = battlefield(entry, { top: 0 })
+  expect(open).not.toContain('fb-hive-turtle')
+  expect(open).not.toContain('失守')
+  expect(open).not.toContain('满灯三星')
+  expect(open.match(/data-act="fb-timing"/g)).toHaveLength(2)
+  expect(open).toContain('670 金')
+  expect(open).toContain('不扣资源')
+  for (const pick of hiveTimings) {
+    const result = battlefield(entry, { top: 0, pick })
+    expect(result).toContain(`data-choice="${pick.second}" aria-pressed="true"`)
+    expect(result).toContain(pick.second === 10 ? '下方直道' : '右上弯道')
+    expect(result.includes('竖屏战场的右下弯')).toBe(pick.second === 20)
+    expect(result).toContain(pick.hearts ? '满灯三星 · 10 灯' : '失守 · 0 灯')
+    expect(result).toContain(`5 号 ${pick.shots[0]} 发 · 9 号 ${pick.shots[1]} 发`)
+    expect(result).toContain(`9 号炮有 ${pick.targets[1]} 只`)
+    expect(result).toContain('data-gun="5"')
+    expect(result).toContain('data-gun="9"')
+    expect(result).toContain('data-section="towers" data-id="nut"')
+    expect(result).toContain('data-act="fb-wave" data-choice="7"')
+    expect(result).not.toMatch(/<dialog|data-act="(?:light|rush|launch)"/)
+  }
+})
+
+// 蜂蜜回廊研究中种子 10086 的共同指令。只改变第八波点灯时刻，木台下标从 0 开始。
+it.each([10, 20])('蜂蜜回廊合波后第 %i 秒点灯，首龟、双炮和结算与图鉴一致', (second) => {
+  const opening = [
+    [0, { op: 'build', site: 0, kind: 'wax' }],
+    [0, { op: 'build', site: 2, kind: 'pod' }],
+    [0, { op: 'launch' }],
+    [916, { op: 'focus', target: { type: 'crystal', site: 6 } }],
+    [1246, { op: 'upgrade', site: 2 }],
+    [2120, { op: 'focus', target: { type: 'crystal', site: 7 } }],
+    [2540, { op: 'build', site: 4, kind: 'nut' }],
+    [2810, { op: 'upgrade', site: 0 }],
+    [3240, { op: 'focus', target: { type: 'crystal', site: 8 } }],
+    [3350, { op: 'focus', target: { type: 'crystal', site: 9 } }],
+    [3540, { op: 'build', site: 8, kind: 'nut' }],
+  ] as const
+  const game = new Battle(LEVELS[3], 10086, 'current', 'guo')
+  function step() {
+    game.step()
+    return game.drain()
+  }
+  for (const [tick, command] of opening) {
+    for (let i = game.tick; i < tick; i++) step()
+    expect(game.command(command)).toEqual({ ok: true })
+  }
+  for (let i = game.tick; i <= 6309 && !(game.wave === 7 && game.canRush); i++) step()
+  expect([game.tick, game.wave, game.enemies.length, game.sparks]).toEqual([6309, 7, 26, 4])
+  expect(game.towers.reduce((total, tower) => total + tower.spent, 0)).toBe(670)
+  expect(game.command({ op: 'rush' })).toEqual({ ok: true })
+  expect(game.lastRush).toBe(8)
+  for (let i = 0; i < second * HZ; i++) step()
+  const first = game.enemies.find((e) => e.kind === 'turtle' && e.born === game.launchedAt + 1)
+  const turtle = first && { x: Math.round(first.x), y: Math.round(first.y) }
+  const guns = game.towers.filter((tower) => tower.kind === 'nut')
+  expect(guns.map((gun) => gun.site)).toEqual([4, 8])
+  const targets = guns.map((gun) => game.enemies.filter((e) => e.hp > 0 && inRange(gun, e)).length)
+  expect(game.links(4)).toEqual([4, 8])
+  expect(game.command({ op: 'light', site: 4 })).toEqual({ ok: true })
+  expect(guns.map((gun) => gun.litUntil - game.tick)).toEqual([6 * HZ, 6 * HZ])
+  const shots = [0, 0]
+  for (let i = 0; i < 6 * HZ; i++) {
+    for (const event of step()) {
+      if (event.type === 'fire' && event.site === 4) shots[0]++
+      if (event.type === 'fire' && event.site === 8) shots[1]++
+    }
+  }
+  for (let i = game.tick; i < 8000 && game.phase === 'active'; i++) step()
+  expect(game.phase).toBe(second === 10 ? 'lost' : 'won')
+  expect(game.stats.lights).toBe(1)
+  const { hearts, stars } = game
+  expect(hiveTimings.find((row) => row.second === second)).toEqual({
+    second,
+    turtle,
+    targets,
+    shots,
+    hearts,
+    stars,
   })
 })

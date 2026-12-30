@@ -21,6 +21,8 @@
     "chapters": "tsx tools/chapter-review/build.ts",
     "balance:chapters": "tsx tools/chapter-study.ts",
     "balance:relay": "tsx tools/relay-study.ts",
+    "balance:hive": "tsx tools/hive-study.ts",
+    "test:hive": "python -B tests/browser/hive_window.py",
     "test:relay": "npm run balance:relay && python tests/browser/relay.py",
     "test:finale": "python tests/browser/finale.py",
     "test:journey": "python tests/browser/journey.py",

@@ -20,6 +20,8 @@ PAPER = BOOK + " .paper"
 BACK = BOOK + " [data-act=fb-back]"
 CLOSE = BOOK + " [data-act=close]"
 TABS = BOOK + " [data-act=fb-tab]"
+HIVE = BOOK + " [data-act=fb-hive]"
+TIMING = BOOK + " [data-act=fb-timing]"
 SIZES = ((1366, 768), (390, 844), (844, 390), (320, 320), (320, 568), (568, 320),
          (375, 667), (768, 1024), (760, 530), (550, 320))
 
@@ -102,6 +104,46 @@ def legacy_towers(page: Page) -> None:
         stages.scroll_into_view_if_needed()
         numbers = "、".join(str(i) for i, lineup in enumerate(lineups, 1) if kind in lineup)
         check_lineup_text(stages, "出战关卡" + numbers)
+
+
+def check_hive(page: Page, second: int) -> None:
+    # 按缩略图实际内容框量锚点，避免整页看似没越界，标注却跑到了另一段路上。
+    lead = (828, 676) if second == 10 else (1408, 289)
+    issues = page.locator(PAPER).evaluate("""(paper, turtle) => {
+        const bad = []
+        const box = paper.getBoundingClientRect()
+        const image = paper.querySelector('.fb-hive-map img').getBoundingClientRect()
+        const check = (selector,x,y) => {
+            const r = paper.querySelector(selector).getBoundingClientRect()
+            if (!r.width || !r.height ||
+                Math.abs(r.x+r.width/2 - (image.x+image.width*x/1672)) > 1 ||
+                Math.abs(r.y+r.height/2 - (image.y+image.height*y/941)) > 1) bad.push([selector,'坐标'])
+        }
+        check('[data-gun="5"]',1223,500)
+        check('[data-gun="9"]',844,367)
+        check('.fb-hive-turtle',...turtle)
+        for (const gun of paper.querySelectorAll('.fb-hive-gun')) {
+            const box=gun.getBoundingClientRect(), badge=gun.querySelector('b').getBoundingClientRect()
+            const x=box.x+box.width/2, y=box.y+box.height/2
+            if (badge.left<=x && x<=badge.right && badge.top<=y && y<=badge.bottom)
+                bad.push([gun.dataset.gun,'编号挡住炮台'])
+        }
+        for (const el of paper.querySelectorAll('.fb-hive-map,.fb-hive-result,[data-act=fb-timing]')) {
+            const r = el.getBoundingClientRect()
+            if (r.top < box.top-1 || r.bottom > box.bottom+1 || r.left < box.left-1 ||
+                r.right > box.right+1) bad.push([el.className,'图、结果与时机应同屏',r.top,r.bottom])
+        }
+        return bad
+    }""", list(lead))
+    assert not issues, (page.viewport_size, second, issues)
+    result = page.locator(".fb-hive-result")
+    expect(result).to_have_attribute("data-second", str(second))
+    early = second == 10
+    expect(result).to_contain_text("失守 · 0 灯" if early else "满灯三星 · 10 灯")
+    expect(result).to_contain_text("下方直道" if early else "右上弯道")
+    expect(result).to_contain_text("5 号 10 发 · 9 号 2 发" if early else "5 号 10 发 · 9 号 10 发")
+    expect(page.locator(".fb-hive-why")).to_contain_text("9 号炮有 0 只" if early else "9 号炮有 5 只")
+    expect(page.locator(f"{TIMING}[aria-pressed=true]")).to_have_attribute("data-choice", str(second))
 
 
 def exercise(page: Page, touch: bool, size: tuple[int, int], output: Path, capture: bool) -> None:
@@ -211,7 +253,54 @@ def exercise(page: Page, touch: bool, size: tuple[int, int], output: Path, captu
     press(tab("stages"))
     expect(find(".fb-station")).to_have_count(10)
     inspect("stages")
+    hive = entry("stages", "hive")
+    find(hive).evaluate("el=>el.scrollIntoView({block:'center'})")
+    stages_top = find(PAPER).evaluate("p=>p.scrollTop")
+    press(hive)
+    press("[data-act=fb-wave][data-choice='7']")
+    find(HIVE).evaluate("el=>el.scrollIntoView({block:'center'})")
+    lesson_top = find(PAPER).evaluate("p=>p.scrollTop")
+    press(HIVE)
+    expect(find(HIVE)).to_have_attribute("aria-expanded", "true")
+    expect(find(".fb-hive-result")).to_contain_text("670 金")
+    expect(find(".fb-hive-lesson")).to_contain_text("不扣资源")
+    expect(find(".fb-hive-turtle")).to_have_count(0)
+    expect(find(f"{TIMING}[aria-pressed=true]")).to_have_count(0)
+    inspect("hive-question")
+    if touch:
+        press(f"{TIMING}[data-choice='10']")
+    else:
+        page.keyboard.press("Tab")
+        expect(find(f"{TIMING}[data-choice='10']")).to_be_focused()
+        page.keyboard.press("Enter")
+    check_hive(page, 10)
+    inspect("hive-10")
+    if touch:
+        press(f"{TIMING}[data-choice='20']")
+    else:
+        page.keyboard.press("ArrowRight")
+    check_hive(page, 20)
+    inspect("hive-20")
+    expect(find(f"{TIMING}[data-choice='20']")).to_be_focused()
+    press(entry("towers", "nut"))
+    press(BACK)
+    expect(find(entry("towers", "nut"))).to_be_focused()
+    expect(find(".fb-hive-result")).to_have_attribute("data-second", "20")
+    press(f"{TIMING}[data-choice='10']")
+    check_hive(page, 10)
+    press(HIVE)
+    expect(find(HIVE)).to_be_focused()
+    expect(find(HIVE)).to_have_attribute("aria-expanded", "false")
+    expect(find("[data-act=fb-wave][aria-pressed=true]")).to_have_text("7")
+    assert abs(find(PAPER).evaluate("p=>p.scrollTop") - lesson_top) < 2
+    press(HIVE)
+    press("[data-act=fb-wave][data-choice='8']")
+    expect(find("[data-act=fb-wave][aria-pressed=true]")).to_be_focused()
+    expect(find("[data-act=fb-wave][aria-pressed=true]")).to_have_text("8")
+    expect(find(HIVE)).to_have_attribute("aria-expanded", "false")
+    restore(hive, stages_top, not touch)
     press(entry("stages", "meadow"))
+    expect(find(HIVE)).to_have_count(0)
     expect(find(entry("enemies", "puff"))).to_contain_text("本关推荐爆栗炮")
     expect(find(".fb-links button")).to_have_count(3)
     press(tab("heroes"))

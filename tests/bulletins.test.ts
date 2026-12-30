@@ -65,6 +65,10 @@ describe('森林邮局的版本与历史', () => {
       'version-0.8.0',
       'version-0.7.2',
     ])
+    const update = message(letter('update', rows), 'device', false, false)
+    expect(update).toContain(LEVELS[3].name)
+    expect(update).toContain('不消耗你的萤火')
+    expect(update).toContain('AWM')
     const guard = message(letter('guard', rows), 'device', false, false)
     expect(guard).toContain('守灯候选版')
     expect(guard).toContain('点名小兽会停下清障')

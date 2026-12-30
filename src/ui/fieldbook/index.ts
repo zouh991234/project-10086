@@ -1,18 +1,22 @@
 import './fieldbook.css'
 import { LEVELS } from '../../core/content'
+import { battlefield } from './battlefield'
 import { grades, type Page, readEntry, type Section, sectionFor } from './book'
 import { detail } from './details'
+import { hiveTimings, type HiveTrial } from './hive'
 import { guide } from './pages'
 
 interface Bookmark {
   page: Page
   top: number
   button: number
+  trial?: HiveTrial
 }
 
 /** 分类是同一层目录。只有翻入词条才留书签，换波或换塔级不增加返回层数。 */
 export class FieldBook {
   private page: Page = 'how'
+  private trial?: HiveTrial
   private trail: Bookmark[] = []
   private positions = new Map<Section, number>()
 
@@ -49,6 +53,20 @@ export class FieldBook {
       case 'fb-back':
         this.back()
         break
+      case 'fb-hive':
+      case 'fb-timing': {
+        const page = this.page
+        if (typeof page === 'string' || page.section !== 'stages' || page.id !== 'hive') return false
+        const mark = this.mark(button)
+        if (act === 'fb-hive') {
+          // 收起时回到原波次和翻阅位置。试选本身不增加返回层数。
+          this.render(page, this.trial?.top ?? 0, mark.button, this.trial ? undefined : { top: mark.top })
+        } else {
+          const pick = hiveTimings.find((item) => item.second === Number(choice))
+          if (this.trial && pick) this.render(page, 0, mark.button, { ...this.trial, pick })
+        }
+        break
+      }
       case 'fb-wave':
       case 'fb-grade': {
         const page = this.page
@@ -57,7 +75,15 @@ export class FieldBook {
         if (act === 'fb-wave' && page.section === 'stages') {
           const wave = Number(choice)
           const level = LEVELS.find((l) => l.id === page.id)
-          if (level?.waves[wave - 1]) this.render({ ...page, wave }, top, index)
+          if (level?.waves[wave - 1]) {
+            if (this.trial) {
+              // 查别的波次要还原来路图，收起题目后按钮序号会变化。
+              this.render({ ...page, wave })
+              this.panel
+                .querySelector<HTMLButtonElement>('[data-act="fb-wave"][aria-pressed="true"]')
+                ?.focus()
+            } else this.render({ ...page, wave }, top, index)
+          }
         } else if (act === 'fb-grade' && page.section === 'hits') {
           const grade = grades.find((n) => n === Number(choice))
           if (grade) this.render({ ...page, grade }, top, index)
@@ -73,24 +99,33 @@ export class FieldBook {
   back(): boolean {
     const mark = this.trail.pop()
     if (!mark) return false
-    this.render(mark.page, mark.top, mark.button)
+    this.render(mark.page, mark.top, mark.button, mark.trial)
     return true
   }
 
   private mark(button: HTMLButtonElement): Bookmark {
     const paper = this.panel.querySelector<HTMLElement>('.fieldbook .paper')
     const controls = paper?.querySelectorAll('button') ?? []
-    return { page: this.page, top: paper?.scrollTop ?? 0, button: [...controls].indexOf(button) }
+    return {
+      page: this.page,
+      top: paper?.scrollTop ?? 0,
+      button: [...controls].indexOf(button),
+      trial: this.trial,
+    }
   }
 
-  private render(next: Page, top = 0, index?: number) {
+  private render(next: Page, top = 0, index?: number, trial?: HiveTrial) {
     if (typeof this.page === 'string') {
       const current = this.panel.querySelector('.fieldbook .paper')
       if (current) this.positions.set(this.page, current.scrollTop)
     }
     this.page = next
+    this.trial = trial
     const root = typeof next === 'string'
-    this.show(root ? guide(next) : detail(next), 'guide')
+    this.show(
+      root ? guide(next) : trial && next.section === 'stages' ? battlefield(next, trial) : detail(next),
+      'guide',
+    )
     const paper = this.panel.querySelector<HTMLElement>('.fieldbook .paper')
     if (!paper) return
     paper.scrollTop = top

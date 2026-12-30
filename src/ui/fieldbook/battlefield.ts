@@ -4,6 +4,7 @@ import { icon, pic } from '../icons'
 import { waveRoster, waveSummary } from '../waves'
 import { type Entry, face, heading, link, order, spread, thumb, to } from './book'
 import { counters } from './counters'
+import { hiveFace, hiveLesson, type HiveTrial } from './hive'
 import { enemyHealth, stageTip } from './stages'
 
 function plan(level: Level, wave: Wave) {
@@ -55,27 +56,30 @@ function roster(level: Level, wave: Wave) {
   return rows.join('')
 }
 
-export function battlefield(entry: Extract<Entry, { section: 'stages' }>) {
+export function battlefield(entry: Extract<Entry, { section: 'stages' }>, trial?: HiveTrial) {
   const level = LEVELS.find((l) => l.id === entry.id)
   if (!level) throw new Error('图鉴中没有这个关卡')
   const wave = level.waves[entry.wave - 1]
   const crystals = level.sites.filter((s) => s.crystal).length
-  const cover = face(
-    plan(level, wave),
-    `第 ${order(level)} 关 · ${level.name}`,
-    level.objective,
-    `<div class="fb-supplies">
+  const cover =
+    level.id === 'hive' && trial
+      ? hiveFace(level, trial)
+      : face(
+          plan(level, wave),
+          `第 ${order(level)} 关 · ${level.name}`,
+          level.objective,
+          `<div class="fb-supplies">
        <span>${pic('coin')}${level.gold} 金</span><span>${pic('heart')}${level.hearts} 灯火</span><span>${pic('crystal')}${crystals} 颗</span>
      </div>
      <p class="fb-legend">红线是第 ${entry.wave} 波来路，圆点是初始空台，菱形是蜜晶。</p>`,
-  )
+        )
   const buttons = level.waves
     .map(
       ({ title }, i) => `<button type="button" data-act="fb-wave" data-choice="${i + 1}"
     aria-label="第 ${i + 1} 波，${title}" aria-pressed="${entry.wave === i + 1}">${i + 1}</button>`,
     )
     .join('')
-  const body = `${heading('本关防御塔')}
+  const body = `${level.id === 'hive' ? hiveLesson(trial) : ''}${heading('本关防御塔')}
     <div class="fb-links">${level.available.map((kind) => link('towers', kind)).join('')}</div>
     <p class="fb-tip">${stageTip(level)}</p>
     ${heading('逐波看来路')}

@@ -18,7 +18,7 @@ last_updated: "2026-12-30"
 
 | 来信 | 内容与适用范围 | 核对出处 |
 |---|---|---|
-| 本期版本公告 | 营地显示本次旅程，换人和成长进入小队。图鉴可从小兽找到应对的塔和可用关卡。岩甲龟靠生命扛打，铆钉螺有护甲 | [营地](../../src/ui/menu.ts)、[守灯小队](../../src/ui/squad.ts)、[图鉴详情](../../src/ui/fieldbook/details.ts)、[小兽配置](../../data/enemies.json) |
+| 本期版本公告 | 营地显示本次旅程，换人和成长进入小队。图鉴可从小兽找到应对的塔和可用关卡。岩甲龟靠生命扛打，铆钉螺有护甲。新增[回廊的点灯时机](chapters/hive.md)、塔升级比较与 AWM 残血提示 | [营地](../../src/ui/menu.ts)、[守灯小队](../../src/ui/squad.ts)、[图鉴详情](../../src/ui/fieldbook/details.ts)、[小兽配置](../../data/enemies.json) |
 | 星冠降临 | 首期首礼免费，每支小队限领一次。未招募也能读《纸冠上的星》。海报上的领取确认与出战选择彼此独立 | [首礼规则](first-festival.md)、[活动海报](../../src/ui/festival.ts)、[英雄传记](../../src/camp/heroes.ts) |
 | 星灯归林试玩指南 | 第一章 10 关、87 波、最多 30 星，说明木台建塔、清障和拖动点灯。保存说明按当前运行包显示 | [章节](../../data/chapters.json)、[关卡配置](../../src/core/content.ts)、[点灯](../../src/core/abilities.ts) |
 | 英雄自动守灯 | 0.8.0 守灯候选版。新局终点普攻、手动大招、提前点名与炫彩休战。旧局按原招式继续 | [守灯规则](first-festival.md)、[守灯对照](../balancing/guardians.md)、[验收条件](../testing/acceptance.md) |
