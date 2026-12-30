@@ -1,4 +1,4 @@
-"""营地背景的预载边界、加载中转屏和回营。python -B tests/browser/camp_load.py [--dist dist]"""
+"""营地背景的预载边界、加载中转屏和回营。python -B tests/browser/camp_load.py [--dist dist] [--engine chromium]"""
 
 import argparse
 import sys
@@ -25,7 +25,7 @@ FIRST_CAMP = """
     if (start?.getClientRects().length && +getComputedStyle(start.closest('.home')).opacity > 0) {
       const cover = getComputedStyle(document.querySelector('#cover')).backgroundImage
       const loaded = performance.getEntriesByType('resource')
-        .some(entry => entry.responseEnd && entry.decodedBodySize && cover.includes(entry.name))
+        .some(entry => entry.responseEnd && entry.decodedBodySize && cover === 'url("' + entry.name + '")')
       window.firstCamp = {cover, loaded}
       return
     }
@@ -58,7 +58,10 @@ def check(browser: Browser, url: str, size: tuple[int, int], expected: str, mode
         if request.method != "GET" or not request.url.startswith(url):
             errors.append("出现非本机构建请求")
             return route.abort()
-        name = backgrounds.get(request.url)
+        address, _, query = request.url.partition("?")
+        name = backgrounds.get(address)
+        if name and query and (mode != "原地重取" or query != "retry=1"):
+            errors.append(f"意外背景参数 {query}")
         if name:
             requests.append(name)
             if delayed and name == original and not held:
@@ -106,7 +109,8 @@ def check(browser: Browser, url: str, size: tuple[int, int], expected: str, mode
 
         first = page.wait_for_function("window.firstCamp").json_value()
         assert not first.get("error"), first.get("error")
-        assert first["cover"] == f'url("{url}art/{expected}.webp")' and first["loaded"], (
+        suffix = "?retry=1" if mode == "原地重取" else ""
+        assert first["cover"] == f'url("{url}art/{expected}.webp{suffix}")' and first["loaded"], (
             f"主按钮出现时应已载入 {expected}，实测 {first}"
         )
         expect(page.locator(START)).to_be_visible()
@@ -114,6 +118,11 @@ def check(browser: Browser, url: str, size: tuple[int, int], expected: str, mode
         wanted = [original, expected] if delayed and mode != "继续等图" else [expected]
         assert requests == wanted, f"实际背景请求 {requests}"
 
+        if mode == "原地重取":
+            rotate(page, TALL)
+            expect(page.locator("#cover")).to_have_css("background-image", f'url("{url}art/portrait.webp")')
+            rotate(page, WIDE)
+            expect(page.locator("#cover")).to_have_css("background-image", f'url("{url}art/haven.webp?retry=1")')
         if mode == "回营":
             game = play.Meadow(page, False)
             rotate(page, TALL)
@@ -196,10 +205,13 @@ def main() -> None:
         raise SystemExit("请开启 Python 断言")
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dist", type=Path, default=play.DIST, help="普通 Web 构建目录")
-    dist = parser.parse_args().dist.resolve()
+    parser.add_argument("--engine", choices=("chromium", "firefox", "webkit"), default="chromium")
+    args = parser.parse_args()
+    dist = args.dist.resolve()
     with patch.object(play, "DIST", dist), play.serve_build() as url, sync_playwright() as driver:
-        with driver.chromium.launch(headless=True, args=["--disable-background-networking", "--mute-audio"]) as browser:
-            print(f"Chromium {browser.version}，本机隔离游客，原生帧")
+        options = {"args": ["--disable-background-networking", "--mute-audio"]} if args.engine == "chromium" else {}
+        with getattr(driver, args.engine).launch(headless=True, **options) as browser:
+            print(f"{args.engine} {browser.version}，本机隔离游客，原生帧")
             run(browser, url)
 
 

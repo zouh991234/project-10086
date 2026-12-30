@@ -1,4 +1,4 @@
-"""升级图迟到时的首塔、开战和续局。python -B tests/browser/first_art.py [--dist dist]"""
+"""升级图迟到时的首塔、开战和续局。python -B tests/browser/first_art.py [--dist dist] [--engine chromium]"""
 
 import argparse
 import sys
@@ -28,7 +28,7 @@ class Opening(play.Meadow):
             if request.method != "GET" or not request.url.startswith(url):
                 self.errors.append("出现非本机构建请求")
                 route.abort()
-            elif request.url == url + "art/ranks.webp":
+            elif request.url.partition("?")[0] == url + "art/ranks.webp":
                 self.ranks.append(route)
             else:
                 route.continue_()
@@ -158,11 +158,17 @@ def retry(game: Opening, button: str, reason: str) -> None:
         assert len(game.ranks) == 1, "重试前已到达的升级图应直接复用"
     else:
         # 挂起时始终不放行第一张图，只有玩家再次点击才能触发新的网络请求。
-        with game.page.expect_request("**/art/ranks.webp"):
+        suffix = "?retry=1" if reason == "挂起" else ""
+        with game.page.expect_request("**/art/ranks.webp" + suffix):
             game.click(button)
         expect(game.find(button)).to_have_attribute("aria-busy", "true")
         game.before_action()
-        game.deliver(2)
+        if reason == "挂起":
+            assert len(game.ranks) == 2
+            game.ranks[1].continue_()
+            expect(game.find(BUSY)).to_have_count(0)
+        else:
+            game.deliver(2)
     game.launched_once(button == UPGRADE)
     if reason == "挂起":
         game.ranks[0].abort()
@@ -175,9 +181,21 @@ def wait_for_restore(game: Opening) -> None:
     expect(game.find(START)).to_contain_text("继续第 1 波")
     game.click(START)
     # 等其他静态图均已返回，确认拦住的是升级图，不是更早的请求。
-    game.page.wait_for_function("""() => ['actors', 'tokens', 'thumbs/guardians', 'meadow'].every(
-      name => performance.getEntriesByName(new URL('art/' + name + '.webp', document.baseURI).href)
-        .some(entry => entry.decodedBodySize > 0))""", polling=25)
+    # WebKit 复用预载图时可能上报零字节。先确认真实请求已结束，再对这类图逐个解码。
+    game.page.wait_for_function("""async () => {
+      const urls = ['actors', 'tokens', 'thumbs/guardians', 'meadow']
+        .map(name => new URL('art/' + name + '.webp', document.baseURI).href)
+      const loaded = urls.map(url => performance.getEntriesByName(url).find(entry => entry.responseEnd))
+      if (!loaded.every(Boolean)) return false
+      for (const entry of loaded) {
+        if (entry.decodedBodySize > 0) continue
+        const image = new Image()
+        image.src = entry.name
+        await image.decode()
+        if (!image.naturalWidth) return false
+      }
+      return true
+    }""", polling=25)
     expect(game.find("#ui .loading[role=status]")).to_be_visible()
     expect(game.find("#field")).to_be_hidden()
 
@@ -190,14 +208,18 @@ def restore_retry(game: Opening) -> None:
     assert checkpoint(game) == previous and len(game.ranks) == 3
     issued = []
     game.page.on("request", lambda request: issued.append(request.url.split("/")[-1]))
-    with game.page.expect_request("**/art/ranks.webp"):
+    with game.page.expect_request("**/art/ranks.webp?retry=1"):
         game.click("[data-act=retry-art]")
-    assert issued == ["ranks.webp"], "续玩只需重取尚未到达的升级图"
+    assert issued == ["ranks.webp?retry=1"], "续玩只需重取尚未到达的升级图"
     expect(game.find("#field")).to_be_hidden()
     assert checkpoint(game) == previous
-    game.deliver(4)
-    game.ranks[2].abort()
+    # 旧请求仍被拦截，WebKit 不会到达 networkidle。先确认重取的图已能独立恢复战场。
+    assert len(game.ranks) == 4
+    game.ranks[3].continue_()
     expect(game.find(THIRD)).to_have_attribute("aria-label", "3 号豆荚连射 2 级")
+    game.ranks[2].abort()
+    game.advance(1)
+    assert not game.errors, game.errors
     expect(game.find("#cash")).to_have_text("10")
     expect(game.find(LAUNCH)).to_be_hidden()
     assert checkpoint(game) == previous, "补图不能改变原有战斗记录"
@@ -296,10 +318,13 @@ def main() -> None:
         raise SystemExit("请开启 Python 断言")
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dist", type=Path, default=play.DIST, help="普通 Web 构建目录")
-    dist = parser.parse_args().dist.resolve()
+    parser.add_argument("--engine", choices=("chromium", "firefox", "webkit"), default="chromium")
+    args = parser.parse_args()
+    dist = args.dist.resolve()
     with patch.object(play, "DIST", dist), play.serve_build() as url, sync_playwright() as driver:
-        with driver.chromium.launch(headless=True, args=["--disable-background-networking", "--mute-audio"]) as browser:
-            print(f"Chromium {browser.version}，本机隔离游客，受控战斗帧，真实请求与超时")
+        options = {"args": ["--disable-background-networking", "--mute-audio"]} if args.engine == "chromium" else {}
+        with getattr(driver, args.engine).launch(headless=True, **options) as browser:
+            print(f"{args.engine} {browser.version}，本机隔离游客，受控战斗帧，真实请求与超时")
             run(browser, url)
 
 
