@@ -124,7 +124,7 @@ export function nextLesson(
       id: 'spark',
       anchor: '#wings',
       tower: best.site,
-      action: '按住萤火，拖到塔上',
+      action: '按住萤火，拖到塔上松手',
       benefit: `最多 ${LIGHT.limit} 座塔 · 双倍射速 ${seconds} 秒`,
     }
   }

@@ -5,7 +5,7 @@ import { icon, pic } from './icons'
 import { type LessonMode, type LessonStep, nextLesson, reserveSpark } from './lesson'
 
 // 只在真实手势区域旁画手套，不替玩家点击，不占画布命中区。
-const glove = `<svg class="lesson-glove" viewBox="0 0 80 90" aria-hidden="true">
+export const glove = `<svg class="lesson-glove" viewBox="0 0 80 90" aria-hidden="true">
   <path fill="#fffbe1" stroke="#612f16" stroke-width="4" stroke-linejoin="round" d="M41 66C32 61 27 57 21 53L9 46Q2 41 7 35Q10 31 17 33L26 37 10 15Q6 8 12 5Q19 1 24 8L37 26Q38 18 47 21L51 24Q54 18 61 23L65 28Q71 26 75 33Q80 43 72 55L66 65Z"/>
   <path fill="#f2bf70" d="M68 34Q74 42 60 50Q43 60 27 50L40 64 63 63 73 47Q77 35 68 34"/>
   <path stroke="#b37139" stroke-width="3.3" fill="none" stroke-linecap="round" d="M36 26L42 35M51 25L55 32M64 29L66 33M26 37Q35 39 33 48"/>
@@ -79,12 +79,13 @@ function place(
   }
   const controls = Array.from(
     document.querySelectorAll(
-      '.hud button:not([data-act=skip-lesson]), .resource-bar, .wave-plaque, #medal-watch, #announcements.bad',
+      '.hud button:not([data-act=skip-lesson]), .resource-bar, .wave-plaque, #medal-watch, #announcements:not([hidden]):not(:empty)',
     ),
   )
     .map(rect)
     .filter((r) => r.width && r.height)
-  const captions = Array.from(document.querySelectorAll('#tip,#announcements:not(:empty),#shop'))
+  // 奖励条与点灯指引在同一帧出现。入场时透明度为零也必须预留它的位置。
+  const captions = Array.from(document.querySelectorAll('#tip,#shop'))
     .filter((el) => getComputedStyle(el).opacity !== '0')
     .map(rect)
     .filter((r) => r.width && r.height)

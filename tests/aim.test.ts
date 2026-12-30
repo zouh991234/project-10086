@@ -4,6 +4,7 @@ import { inRange } from '../src/core/combat'
 import { ENEMIES, LEVELS } from '../src/core/content'
 import type { Command, Enemy, Point } from '../src/core/types'
 import { Board } from '../src/rendering/board'
+import { hitsHero } from '../src/rendering/actors'
 import { Viewport } from '../src/rendering/viewport'
 import { campaign } from '../tools/campaign-plans'
 import { simulate } from '../tools/strategies'
@@ -17,6 +18,23 @@ function crownReticle(enemy: Enemy, tick: number, feet: Point, scale: number) {
 }
 
 afterEach(() => vi.unstubAllGlobals())
+
+test.each([[320, 568], [390, 844], [844, 390], [1366, 768], [1024, 1024]])(
+  '全章 %i × %i 终点英雄按画面朝向响应头部、胸口和脚下，身后空地不出招',
+  (width, height) => {
+    const v = new Viewport(width, height)
+    for (const level of LEVELS) {
+      const path = level.paths[0]
+      const goal = v.project(path[path.length - 1])
+      const game = new Battle(level)
+      for (const y of [-119, -42, 0, 38])
+        expect(hitsHero(game, v, { x: goal.x, y: goal.y + y * v.scale })).toBe(true)
+      for (const side of [-1, 1])
+        expect(hitsHero(game, v, { x: goal.x + side * 120 * v.scale, y: goal.y })).toBe(false)
+      expect(hitsHero(game, v, { x: goal.x, y: goal.y + 104 * v.scale })).toBe(false)
+    }
+  },
+)
 
 test.each([
   [390, 844],

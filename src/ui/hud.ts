@@ -7,13 +7,14 @@ import type { Preview } from '../rendering/board'
 import { previewLinks } from '../rendering/link-preview'
 import type { Viewport } from '../rendering/viewport'
 import { showPicker } from './build-picker'
-import { lessonLayer } from './field-guide'
+import { glove, lessonLayer } from './field-guide'
 import { icon, pic } from './icons'
 import { canClear, firstUpgrade } from './lesson'
 import { meadowAdvice, nextSwarm, waveSummary } from './waves'
 
 type Field =
   | 'life'
+  | 'hero-skill'
   | 'cash'
   | 'charge'
   | 'medal-watch'
@@ -45,6 +46,7 @@ export function hud(levelName: string, night = false, leader: HeroId = 'guo') {
       <div class="resource life">
         <button id="hero-skill" data-act="hero" data-hero="${leader}" aria-keyshortcuts="J">
           <span class="skill-portrait">${pic(leader, 'guard-face', true)}<b id="skill-charge"></b></span>
+          ${glove}
         </button>
         <span class="lamp-count" title="星灯生命">${pic('heart')}<strong id="life"></strong></span>
       </div>
@@ -205,22 +207,25 @@ export function hint(game: Combat, selection: Preview, taught: boolean, sell: bo
     return '下波绕外圈，两队在红桥前会合'
   if (game.phase === 'break' && game.wave === game.level.waves.length - 1 && game.crystals.length)
     return `还剩 ${game.crystals.length} 颗蜜晶，点左上角蜜晶找位置`
-  if (
-    game.level.id === 'meadow' &&
-    game.phase === 'active' &&
-    game.wave === 3 &&
-    game.enemies.length &&
-    !game.hero?.casts &&
-    !tracking?.startsWith('prism-') &&
-    (taught || !game.sparks || game.stats.lights)
-  )
-    return '点左上英雄头像出招 · 冷却 24 秒'
+  if (offerSkill(game, tracking)) return '点左上头像或终点英雄出招 · 冷却 24 秒'
   if (taught || tracking) return ''
   if (game.phase === 'ready') return '准备好了就开始战斗'
   if (game.sparks && !game.stats.lights && game.wave <= 3) return '拖萤火到塔上，松手加速'
   if (!game.stats.cleared && game.towers.length && game.wave <= 2 && canClear(game))
     return '点蜜晶得金币和萤火 · 清光多一星'
   return ''
+}
+
+// 首轮点灯示范结束后再教另一种操作。主动保留萤火的玩家也能发现英雄技能。
+function offerSkill(game: Combat, tracking?: string) {
+  return (
+    game.level.id === 'meadow' &&
+    game.phase === 'active' &&
+    game.wave === 3 &&
+    game.enemies.length > 0 &&
+    !game.hero?.casts &&
+    !tracking
+  )
 }
 
 export class Hud {
@@ -324,6 +329,14 @@ export class Hud {
     const upgrade = element('shop').querySelector<HTMLButtonElement>('[data-act="upgrade"][data-cost]')
     if (upgrade) upgrade.disabled = game.gold < Number(upgrade.dataset.cost)
     const tip = hint(game, selection, taught || !!tracking, sell, tracking)
+    element('hero-skill').toggleAttribute(
+      'data-invite',
+      offerSkill(game, tracking) &&
+        !game.focus &&
+        selection.site === null &&
+        !selection.kind &&
+        !selection.lighting,
+    )
     element('tip').hidden = !tip
     setText(element('tip'), tip)
 

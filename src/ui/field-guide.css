@@ -42,6 +42,19 @@
   scale: var(--flip-x) var(--flip-y);
   filter: drop-shadow(1px 3px 1px #67360c75);
 }
+#hero-skill .lesson-glove {
+  display: none;
+  --hand: clamp(28px, 5.3vmin, 46px);
+  --flip-x: 1;
+  --flip-y: 1;
+  top: 83%;
+  left: 61%;
+  pointer-events: none;
+  animation-iteration-count: 3;
+}
+:where(.hud:not(:has(#lesson[data-step]))) #hero-skill:where([data-invite][data-ready="true"]) .lesson-glove {
+  display: block;
+}
 .spark-trail,
 .spark-tour {
   display: none;
@@ -315,7 +328,7 @@
   text-shadow: 0 1px #17352a;
 }
 /* 短暂让出战场给出招和密集波预告，避免与手套气泡重叠。 */
-#game:has(#announcements:is([data-skill], .swarm-note):not([hidden])) #lesson,
+#game:has(#announcements:is([data-skill], .swarm-note, .bad):not([hidden])) #lesson,
 #game:has(#announcements.swarm-note:not([hidden])) #tip {
   visibility: hidden;
 }

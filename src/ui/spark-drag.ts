@@ -113,12 +113,12 @@ export class SparkDrag {
   private show(point: Point, aim?: SparkAim) {
     if (!this.preview) return
     this.preview.spark = aim
-    const state = aim?.state ?? 'cancel'
+    const state = aim?.state ?? (this.away ? 'cancel' : 'held')
     const links = aim?.targets ?? []
     const count = links.filter((link) => !link.from).length
     const relay = links.length - count
     const waiting = this.game.phase === 'break' && !this.game.focus
-    const key = [state, aim?.site, count, relay, this.away, waiting].join('/')
+    const key = [state, aim?.site, count, relay, waiting].join('/')
     if (this.lastKey !== key) {
       this.lastKey = key
       this.tip.dataset.state = state
@@ -126,7 +126,7 @@ export class SparkDrag {
       this.tip.dataset.relay = String(relay)
       if (aim?.site != null) this.tip.dataset.site = String(aim.site)
       else delete this.tip.dataset.site
-      this.cancel.classList.toggle('over', state === 'cancel' && this.away)
+      this.cancel.classList.toggle('over', state === 'cancel')
       if (state === 'aim') {
         const release = this.keyboard ? `${(aim?.site ?? 0) + 1} 号塔 · 回车点灯` : '松手点灯'
         this.title.textContent = waiting ? `${release} · 记得开波` : release
@@ -134,9 +134,12 @@ export class SparkDrag {
       } else if (state === 'blocked') {
         this.title.textContent = links.length ? '这些塔已点亮' : '风车苔无需点灯'
         this.effect.textContent = '换一座攻击塔'
-      } else if (state === 'cancel' && this.away) {
+      } else if (state === 'cancel') {
         this.title.textContent = '松手取消'
         this.effect.textContent = '保留这枚萤火'
+      } else if (state === 'held') {
+        this.title.textContent = '拖到发光的塔上'
+        this.effect.textContent = '松手后射速翻倍'
       } else {
         this.title.textContent = '拖到攻击塔上'
         this.effect.textContent = '拖回红圈取消'

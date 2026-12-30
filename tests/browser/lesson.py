@@ -7,7 +7,7 @@ import play
 from campaign import FRAMES
 from first_run import check_controls
 
-SIZES = [(1366,768),(390,844),(568,320),(320,568),(844,390),(768,1024),(412,412),(375,667),
+SIZES = [(1366,768),(390,844),(568,320),(320,568),(844,390),(768,1024),(412,412),(375,667),(390,640),
          (320,320),(480,320),(360,640),(640,480),(551,320),(852,393),(1024,768),(1600,900),(360,780)]
 CHECK = """() => {
   const guide=document.querySelector('#lesson')
@@ -16,6 +16,12 @@ CHECK = """() => {
   const skip=note.querySelector('button')
   const s=skip.getBoundingClientRect()
   const result=[]
+  const toast=document.querySelector('#announcements')
+  if (toast.textContent && +getComputedStyle(toast).opacity && getComputedStyle(toast).visibility==='visible') {
+    const r=toast.getBoundingClientRect()
+    if (r.height&&r.width&&r.left<b.right&&r.right>b.left&&r.bottom>b.top&&r.top<b.bottom)
+      result.push('通知挡住指引 '+toast.textContent)
+  }
   if (b.left<0 || b.top<0 || b.right>innerWidth+.5 || b.bottom>innerHeight+.5) result.push('屏外')
   if (s.width<43.95 || s.height<43.95 || !skip.contains(document.elementFromPoint(s.x+s.width/2,s.y+s.height/2))) result.push('无法跳过')
   for (const el of document.querySelectorAll('.hud button:not([data-act=skip-lesson]),#targets button,.resource-bar')) {
@@ -380,7 +386,15 @@ def skill_during_guide(browser,url,root,w,h):
         page.evaluate("renderStart()")
         page.evaluate("playUntil([68,0,0,0])")
         expect(find("#lesson")).to_have_attribute("data-step","spark")
-        game.click("#hero-skill")
+        if (w,h)==(320,568):
+            # 竖屏只转地形。点终点唐王郭的头部与脚下，冷却期间只出招一次。
+            page.touchscreen.tap(135,419)
+            expect(find("#hero-skill")).to_have_attribute("data-cooling","")
+            page.touchscreen.tap(135,446)
+            record=page.evaluate("JSON.parse(localStorage.getItem('project10086.run')).record")
+            assert len([r for r in record if r["command"]["op"]=="hero"])==1
+        else:
+            game.click("#hero-skill")
         expect(find("#announcements")).to_contain_text("金蛋弹退")
         expect(find("#announcements")).to_have_css("opacity","1")
         expect(find("#lesson")).to_be_hidden()

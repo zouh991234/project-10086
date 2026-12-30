@@ -217,6 +217,19 @@ export function drawEnemy(
   if (focus && !scoped) reticle(c, x, centerY, width * 0.59, time)
 }
 
+// 英雄贴图一直正立。落脚点、胸口和触点共用同一组战场尺寸，不能随竖屏地形一起转动。
+const guardian = { width: 180, feet: 47, chest: 42 }
+
+export function hitsHero(game: Combat, v: Viewport, point: Point) {
+  const path = game.level.paths[0]
+  const goal = v.project(path[path.length - 1])
+  const dx = point.x - goal.x
+  const dy = point.y - goal.y + guardian.chest * v.scale
+  const rx = Math.max(22, (guardian.width / 2) * v.scale)
+  const ry = Math.max(22, (guardian.feet + guardian.chest + 15) * v.scale)
+  return Math.hypot(dx / rx, dy / ry) <= 1
+}
+
 export function drawHero(
   c: Pen,
   art: Pictures,
@@ -251,29 +264,29 @@ export function drawHero(
     const leap = cast && !scoped && time > 0 ? Math.sin(Math.min(1, age / 14) * Math.PI) * 17 : 0
     const tilt = hurt > 0 ? -hurt * 0.13 : bounce * (alarm ? 0.046 : 0.021)
     const facing = x < v.width / 3 ? -1 : 1
-    origin.y -= 42 * u
+    origin.y -= guardian.chest * u
     if (special && !flinch) {
       const extent = (scoped ? 222 : 189) * u
       const height = (extent * special.height) / special.width
       const sinceShot = follow && age >= CHASE_TICKS ? age - CHASE_TICKS : age
       const recoil = time && scoped ? Math.max(0, 1 - sinceShot / 5) * 9 : 0
       c.save()
-      c.translate(x, y + (47 - leap) * u)
+      c.translate(x, y + (guardian.feet - leap) * u)
       c.scale(facing, 1)
       const offset = -extent * (scoped ? 0.64 : 0.5) + recoil * u
       c.drawImage(special, offset, -height, extent, height)
       c.restore()
       // 两幅立绘的枪口与持枪高度不同。发射点与动作使用相同的翻转、抬腿和后坐位移。
       origin.x += facing * (offset + (scoped ? 0.034 : 0.078) * extent)
-      origin.y = y + (47 - leap) * u - height * (scoped ? 0.47 : 0.46)
+      origin.y = y + (guardian.feet - leap) * u - height * (scoped ? 0.47 : 0.46)
     } else {
       drawSprite(
         c,
         art,
         sprite,
         x + Math.sin(time / 27) * hurt * u * 5,
-        y + (47 - bounce * 4 - leap) * u,
-        (cast ? 191 : 180) * u,
+        y + (guardian.feet - bounce * 4 - leap) * u,
+        (cast ? 191 : guardian.width) * u,
         0.98,
         x < v.width / 3,
         tilt,

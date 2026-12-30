@@ -6,6 +6,7 @@ import { TOWERS } from '../core/content'
 import { HERO_COOLDOWN, HERO_SKILLS, type HeroId, type HeroSkill, nextHeroSkill } from '../core/hero'
 import { HERO_NAMES } from '../camp/heroes'
 import { type Command, HZ, isBoss, type Level, type Point, type TowerKind, WORLD } from '../core/types'
+import { hitsHero } from '../rendering/actors'
 import type { Pictures } from '../rendering/atlas'
 import { Board, type Preview, paintTerrain } from '../rendering/board'
 import { Effects } from '../rendering/effects'
@@ -599,11 +600,7 @@ export class Session {
       }
     } else if (site >= 0) this.site(site)
     else {
-      const target = this.v.unproject(p)
-      const path = game.level.paths[0]
-      const goal = path[path.length - 1]
-      if (Math.hypot(goal.x - target.x, goal.y - target.y) < 96 && !this.hasSelection())
-        return this.useSkill()
+      if (!this.hasSelection() && hitsHero(game, this.v, p)) return this.useSkill()
       this.deselect()
     }
   }

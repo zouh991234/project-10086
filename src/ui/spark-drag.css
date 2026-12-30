@@ -152,7 +152,8 @@
     0 0 0 1.5px #71380f,
     0 0 10px 3px #ffe229;
 }
-#spark-drag[data-state="cancel"] > i {
+#spark-drag[data-state="cancel"] > i,
+.hud:has(#spark-drag:not([hidden])) .spark-flight {
   display: none;
 }
 .hud #spark-drag .spark-tag {
@@ -168,6 +169,22 @@
   width: clamp(30px, 6.5vmin, 62px);
   transform: translateX(-50%) rotate(-9deg);
   filter: drop-shadow(0 1px 2px #ffe68a) drop-shadow(0 0 5px #fff8b4);
+}
+/* 刚拿起时把萤火举向战场，避免挡住原位取消圈。移出后再跟随指尖。 */
+#spark-drag[data-state="held"] > i {
+  translate: 0 -30px;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+@media (max-aspect-ratio: 10 / 11), (max-width: 550px) {
+  #spark-drag[data-state="held"] > i {
+    translate: 0 34px;
+  }
+  .hud #spark-drag[data-state="held"] > i .pic {
+    top: 100%;
+    bottom: auto;
+  }
 }
 /* 窄屏拖动时借用开波、切换目标所在的位置，保留当前波次、集火对象和首领血条。 */
 @media (max-aspect-ratio: 10 / 11), (max-width: 960px) {
