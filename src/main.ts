@@ -165,7 +165,10 @@ function openForecast() {
   session.pause()
   const state = session.game
   const first = state.phase === 'active' ? state.wave - 1 : state.wave
-  show(forecast(state.level, Math.max(0, first), banner() === 'portrait'), 'forecast')
+  show(
+    forecast(state.level, Math.max(0, first), banner() === 'portrait', session.offerRush ? state : undefined),
+    'forecast',
+  )
   const paper = panel.querySelector('.paper')
   if (!paper) return
   // resize 发生时旧容器也已经重排，必须在滚动时保留阅读位置。
@@ -586,7 +589,8 @@ game.addEventListener('click', (event) => {
   // 点画布已在 pointerup 结算。触屏的合成 click 可能被投到刚显示的取消集火按钮。
   if (ignorePointerClick && event.detail > 0) return
   if (
-    modal === 'result' &&
+    (modal === 'result' ||
+      (modal === 'forecast' && (event.target as Element).closest('[data-act="rush"]'))) &&
     event.detail > 0 &&
     fieldPress &&
     event.timeStamp - fieldPress.at < 420 &&
@@ -755,6 +759,10 @@ game.addEventListener('click', (event) => {
       return location.reload()
     case 'forecast':
       return openForecast()
+    case 'rush':
+      if (modal !== 'forecast' || !session?.offerRush) return
+      clearModal()
+      return session.rush()
     case 'site':
       return session?.site(Number(site))
     case 'spark':

@@ -1,6 +1,7 @@
-import { medalStatus } from '../achievements'
+import { medalStatus, prismStatus } from '../achievements'
 import { ENEMIES, TOWERS } from '../core/content'
 import { type Combat, type EnemyKind, isBoss, type Level, type Wave } from '../core/types'
+import { icon, pic } from './icons'
 import { canClear } from './lesson'
 
 // 区分有不同入口的道路和同一个入口的多条分支。竖屏顺时针旋转，上方入口移动到右侧。
@@ -70,6 +71,38 @@ export function meadowAdvice(game: Combat, tracking?: string): string {
   }
   if (canClear(game)) return '波间打碎蜜晶，攒萤火拦龟群'
   return hasCannon ? '下波集火龟群中间那只' : '下波优先集火快到终点的岩甲龟'
+}
+
+/** 预告期间战斗冻结，按屏幕方向告知玩家接下来从哪里来、要同时守多少只。 */
+export function rushOffer(game: Combat, vertical: boolean) {
+  if (!game.canRush) return ''
+  const { level, wave, enemies } = game
+  const next = level.waves[wave]
+  const { count, kind } = waveSummary(next)
+  const front = enemies.reduce((a, b) => (a.remaining <= b.remaining ? a : b))
+  const prism = prismStatus(game)
+  const stars = game.hearts === level.hearts ? '仍可拿三星' : '星级照常结算'
+  const rules =
+    prism?.state === 'tracking'
+      ? `${stars}，本局将无法获得炫彩奖章「${prism.name}」`
+      : `${stars}，普通奖章照常计算`
+  let risk = ''
+  if (level.id === 'marsh' && wave === 5) risk = '四路会在红桥挤成一团，留好萤火'
+  else if (kind === 'moth') risk = '蛾王半血召援，漏过就会失守'
+  else if (front.remaining < 350) risk = '有小兽快到终点了'
+  else if (isBoss(kind)) risk = '暮冠兽半血后加速'
+  else if (level.id === 'mill' && wave === 4) risk = `${vertical ? '左路' : '下路'}的第二扇门也会开`
+  else if (nextSwarm(game)) risk = '龟群将至，留一枚萤火给爆栗炮'
+  return `<section class="rush-box${risk ? ' risky' : ''}" aria-label="两波同守">
+    <div class="rush-line">${pic(front.kind)}<b>场上 ${enemies.length} 只</b>${icon('speed')}${pic(kind)}<b>第 ${wave + 1} 波 · ${count} 只</b></div>
+    <p id="rush-rule">下一波立即入场，两波一起守</p>
+    ${risk ? `<strong class="rush-risk">${risk}</strong>` : ''}
+    <div class="rush-choices">
+      <button class="wood" data-act="keep-playing">先守本波</button>
+      <button class="primary" data-act="rush" aria-describedby="rush-rule rush-stars">提前迎战</button>
+    </div>
+    <small id="rush-stars">${rules}</small>
+  </section>`
 }
 
 export function waveSummary(wave: Wave) {

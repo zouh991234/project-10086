@@ -273,6 +273,7 @@ export class Session {
       this.progress.profile.taught,
       this.sell,
       this.tracking,
+      this.leader,
     )
     if (this.tracking) this.hud.watch(this.game, this.tracking)
     this.guide.update(this.game, choice, this.v, this.sell, this.tracking)
@@ -324,6 +325,7 @@ export class Session {
         game.hearts,
         game.sparks,
         game.enemies.length > 0,
+        game.canRush,
         Math.max(0, Math.ceil((game.hero.readyAt - game.tick) / HZ)),
         focus?.type,
         enemy?.id ?? crystal?.site,
@@ -390,7 +392,10 @@ export class Session {
         const wave = this.game.level.waves[e.amount - 1]
         const swarm = nextSwarm(this.game)
         if (swarm) notice(`第 ${e.amount} 波　${swarm}`, false, 2700, 'swarm')
-        else notice(`第 ${e.amount} 波　${waveCue(this.game.level, wave, this.v.vertical)}`, false, 1600)
+        else {
+          const title = this.game.lastRush === e.amount ? `提前迎战第 ${e.amount} 波` : `第 ${e.amount} 波`
+          notice(`${title}　${waveCue(this.game.level, wave, this.v.vertical)}`, false, 1600)
+        }
       }
       if (e.type === 'light') {
         this.guide.light(this.game)
@@ -447,6 +452,17 @@ export class Session {
     this.animation = requestAnimationFrame(this.frame)
     this.sound.music(this.game.enemies.some((e) => isBoss(e.kind)) ? 'boss' : 'battle')
     this.refresh()
+  }
+
+  get offerRush() {
+    return this.game.canRush && !this.tracking
+  }
+
+  // 只接受预告内的明确确认。先恢复冻结的同一战斗步，尚未推进世界就接入下一波。
+  rush() {
+    if (this.ended || !this.game.paused || !this.offerRush) return
+    this.resume()
+    if (this.send({ op: 'rush' })) this.refresh()
   }
 
   get aiming() {

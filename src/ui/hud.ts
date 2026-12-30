@@ -134,7 +134,21 @@ function offer(game: Combat, selection: Preview, sell: boolean) {
   return ''
 }
 
-export function hint(game: Combat, selection: Preview, taught: boolean, sell: boolean, tracking?: string) {
+const firstSkill: Record<HeroId, string> = {
+  guo: '金蛋弹退领头小兽',
+  xu: '标记领头小兽，让炮塔打得更疼',
+  wei: '给一群小兽减速',
+  king: 'M14 跳射最多命中 4 只',
+}
+
+export function hint(
+  game: Combat,
+  selection: Preview,
+  taught: boolean,
+  sell: boolean,
+  tracking?: string,
+  leader: HeroId = 'guo',
+) {
   if (sell || selection.lighting) return ''
   const tower = game.towers.find((t) => t.site === selection.site)
   if (tower) {
@@ -207,7 +221,9 @@ export function hint(game: Combat, selection: Preview, taught: boolean, sell: bo
     return '下波绕外圈，两队在红桥前会合'
   if (game.phase === 'break' && game.wave === game.level.waves.length - 1 && game.crystals.length)
     return `还剩 ${game.crystals.length} 颗蜜晶，点左上角蜜晶找位置`
-  if (offerSkill(game, tracking)) return '点左上头像或终点英雄出招 · 冷却 24 秒'
+  if (offerSkill(game, tracking)) return `点左上头像 · ${firstSkill[leader]}`
+  if (!tracking && !game.lastRush && game.canRush)
+    return '点「提前迎战」看预告，确认后两波一起守'
   if (taught || tracking) return ''
   if (game.phase === 'ready') return '准备好了就开始战斗'
   if (game.sparks && !game.stats.lights && game.wave <= 3) return '拖萤火到塔上，松手加速'
@@ -269,6 +285,7 @@ export class Hud {
     taught: boolean,
     sell: boolean,
     tracking?: string,
+    leader?: HeroId,
   ) {
     setText(element('life'), game.hearts)
     setText(element('cash'), game.gold)
@@ -288,11 +305,15 @@ export class Hud {
     }
     setText(element('speed'), `${speed}×`)
     const total = game.level.waves.length
+    const together = game.phase === 'active' && game.lastRush === game.wave
+    const canRush = game.canRush && !tracking
     setText(
       element('wave'),
       game.phase === 'break'
         ? `下波 ${game.wave + 1} / ${total}`
-        : `第 ${Math.max(1, game.wave)} / ${total} 波`,
+        : together
+          ? `${game.wave - 1}＋${game.wave} / ${total} 波`
+          : `第 ${Math.max(1, game.wave)} / ${total} 波`,
     )
     element('wave-progress').style.width = `${(100 * game.wave) / game.level.waves.length}%`
     element('wings').classList.toggle('bright', game.sparks > 0)
@@ -323,7 +344,7 @@ export class Hud {
     }
     const upgrade = element('shop').querySelector<HTMLButtonElement>('[data-act="upgrade"][data-cost]')
     if (upgrade) upgrade.disabled = game.gold < Number(upgrade.dataset.cost)
-    const tip = hint(game, selection, taught || !!tracking, sell, tracking)
+    const tip = hint(game, selection, taught || !!tracking, sell, tracking, leader)
     element('hero-skill').toggleAttribute(
       'data-invite',
       offerSkill(game, tracking) &&
@@ -348,7 +369,7 @@ export class Hud {
     }
     const index = Math.min(game.wave, game.level.waves.length - 1)
     const preview = element('forecast')
-    const previewKey = index + game.phase + (game.wave === game.level.waves.length ? 'last' : '')
+    const previewKey = index + game.phase + (game.wave === game.level.waves.length ? 'last' : '') + canRush
     if (previewKey !== this.previewKey) {
       this.previewKey = previewKey
       const { kind, mixed, count } = waveSummary(game.level.waves[index])
@@ -357,9 +378,15 @@ export class Hud {
       const mini = element('mini-wave')
       mini.hidden = active
       mini.innerHTML = mixed ? `共 ${count} 只` : `${pic(kind)}×${count}`
-      preview.innerHTML = `${pic(kind)}<span>${label} · ${mixed ? '共' : ''}${count} 只</span>${icon('arrow')}`
+      const plaque = element('wave').parentElement as HTMLButtonElement
+      plaque.classList.toggle('rush-ready', canRush)
+      plaque.setAttribute('aria-label', canRush ? '查看预告，可提前迎战下一波' : '查看来袭预告')
+      preview.classList.toggle('rush-ready', canRush)
+      const text = canRush ? `提前迎战<small>下波 ${count} 只</small>` : `${label} · ${mixed ? '共' : ''}${count} 只`
+      preview.innerHTML = `${pic(kind)}<span>${text}</span>${icon(canRush ? 'speed' : 'arrow')}`
       const swarm = nextSwarm(game)
-      preview.setAttribute('aria-label', `${swarm ?? `${label} ${count} 只`}，查看预告`)
+      const offer = canRush ? '，可提前迎战' : ''
+      preview.setAttribute('aria-label', `${swarm ?? `${label} ${count} 只`}，查看预告${offer}`)
       preview.classList.toggle('solo', active)
       preview.classList.toggle('wave-danger', !!swarm)
     }

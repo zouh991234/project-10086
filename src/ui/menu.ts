@@ -8,7 +8,7 @@ import type { Payout } from '../player/victory'
 import type { Profile, Settings } from '../storage/profile'
 import { icon, pic, stars } from './icons'
 import { stageInfo } from './route'
-import { waveRoster } from './waves'
+import { rushOffer, waveRoster } from './waves'
 
 export function unlocked(index: number, profile: Profile) {
   return index === 0 || (profile.stars[LEVELS[index - 1].id] ?? 0) > 0
@@ -127,8 +127,9 @@ export function guide(section: string) {
     body = `<article class="catalog">${pic('stump')}<div><h3>在弯道建塔</h3><p>点加号再选塔。开波前卖塔全额退还，开波后退回总投入的 75%，向下取整。</p></div></article>
       <article class="catalog">${pic('crystal')}<div><h3>点蜜晶，换金币和新塔位</h3><p>开波后，附近的塔会优先打你点的目标。再点一次取消，也可以点敌人集火。</p></div></article>
       <article class="catalog">${pic('spark')}<div><h3>用萤火点亮一片塔</h3><p>点蜜晶，打碎后得 1 枚萤火。按住萤火拖到攻击塔上，金圈内亮起的塔最多 3 座。松手让它们射速翻倍 6 秒，拖回红圈取消。</p></div></article>
-      <article class="catalog">${pic('hero')}<div><h3>守住栗栗的星灯</h3><p>通过所有波次得一星，星灯无伤、清光蜜晶各加一星。通关就能往前走。</p></div></article>`
-    body += `<article class="catalog">${pic('crown')}<div><h3>瞄准拥挤的路口</h3><p>点精英或首领的提示牌集火。准星按钮优先找出露珠医，再点可切换目标。点血量旁的叉取消。按住塔卡可先看射程。</p></div></article>
+      <article class="catalog">${pic('hero')}<div><h3>守住栗栗的星灯</h3><p>栗栗带路，英雄在终点守灯。通过所有波次得一星，星灯无伤、清光蜜晶各加一星。</p></div></article>`
+    body += `<article class="catalog">${pic('pennant')}<div><h3>清光蜜晶后可以合波</h3><p>清光蜜晶且本波小兽出齐，再等 1 秒。趁场上还有小兽，点波次牌看预告。确认「提前迎战」后两波一起守，守完才能再合。追踪奖章时不开启。合波仍可摘星，本局不计炫彩。</p></div></article>
+      <article class="catalog">${pic('crown')}<div><h3>瞄准拥挤的路口</h3><p>点精英或首领的提示牌集火。准星按钮优先找出露珠医，再点可切换目标。点血量旁的叉取消。按住塔卡可先看射程。</p></div></article>
       <article class="catalog">${pic('guo', '', true)}<div><h3>英雄守住终点</h3><p>进攻时点左上头像或终点英雄，优先攻击点名的小兽。技能每 24 秒能用一次。出招仍可拿三星，本局不计炫彩。</p></div></article>
       <article class="catalog keyboard-help">${pic('pennant')}<div><h3>键盘操作</h3><p>方向键找塔位，回车选中，数字 1 至 3 选塔，Shift + 回车开波。J 英雄技能，U 升级，L 拿起萤火，方向键换塔，回车点灯，B 集火精英或首领，Q 切换目标，C 取消集火。V 看预告，X 调倍速，Esc 取消或暂停。</p></div></article>`
   }
@@ -225,10 +226,10 @@ export function audioPanel(
   )
 }
 
-export function forecast(level: Level, first: number, vertical = false) {
+export function forecast(level: Level, first: number, vertical = false, rush?: Combat) {
   return frame(
     '来袭预告',
-    `<div class="forecasts">${level.waves
+    `${rush ? rushOffer(rush, vertical) : ''}<div class="forecasts">${level.waves
       .slice(first)
       .map((wave, i) => {
         const enemies = waveRoster(level, wave, vertical)
@@ -254,12 +255,18 @@ export function payoutText(reward?: Payout) {
 function nextButton(index: number) {
   const next = LEVELS[index + 1]
   if (!next) return `<button class="primary" data-act="ending">点亮古树${icon('arrow')}</button>`
-  const fresh = next.available.find(
-    (kind) => !LEVELS.slice(0, index + 1).some((level) => level.available.includes(kind)),
-  )
-  const surprise = fresh ? `新塔 · ${TOWERS[fresh].name}` : stageInfo(next.id).point.teaser
+  const previous = LEVELS.slice(0, index + 1)
+  const fresh = next.available.find((kind) => !previous.some((level) => level.available.includes(kind)))
+  const stage = stageInfo(next.id).point
+  let arrival: EnemyKind | undefined
+  if (!fresh && stage.rank === 'normal') {
+    const kinds = (level: Level) => level.waves.flatMap((wave) => wave.groups.map((group) => group.kind))
+    const seen = new Set(previous.flatMap(kinds))
+    arrival = kinds(next).find((kind) => !seen.has(kind))
+  }
+  const surprise = fresh ? `新塔 · ${TOWERS[fresh].name}` : arrival ? `新敌 · ${ENEMIES[arrival].name}` : stage.teaser
   return `<button class="primary next-stage" data-act="next" aria-label="下一关，${next.name}${surprise ? `，${surprise}` : ''}">
-    ${fresh ? pic(towerArt(fresh, 1)) : ''}
+    ${fresh ? pic(towerArt(fresh, 1)) : arrival ? pic(arrival) : ''}
     <span>下一关<small>${surprise ?? next.name}</small></span>
     ${icon('arrow')}
   </button>`
@@ -278,8 +285,9 @@ export function settlement(
   const reuse = !win && !!openingOf(game)
   const total = game.level.sites.filter((site) => site.crystal).length
   const missed = game.stats.lastLeak
+  const pairs = game.lastRush ? game.record.filter(({ command }) => command.op === 'rush').length : 0
   const conditions = [
-    [win, '完成全部波次'],
+    [win, pairs ? `守完 ${game.wave} 波 · 合波 ${pairs} 次` : '完成全部波次'],
     [game.hearts === game.level.hearts, '星灯无伤'],
     [game.crystals.length === 0, '清光蜜晶'],
   ] as const
@@ -331,6 +339,8 @@ export function settlement(
 
 function advice(game: Combat, missed: EnemyKind | null, tracking?: string) {
   const { level } = game
+  if (game.lastRush && game.wave === game.lastRush)
+    return `先守完第 ${game.wave - 1} 波再开下一波，给塔留出清场时间。`
   if (tracking === 'one-variety') {
     if (!game.towers.length) return '选一种能攻击的塔，守住两段弯道。'
     if (missed === 'turtle') return '只用一种塔也能过。提前升满弯道的塔，龟群靠近再点灯。'

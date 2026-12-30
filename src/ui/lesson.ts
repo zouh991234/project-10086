@@ -105,7 +105,7 @@ export function nextLesson(
       id: 'site',
       anchor: at(open),
       action: '点木台上的加号',
-      benefit: level.id === 'meadow' && open === 2 ? '守住弯道，保护星灯' : '选一座攻击塔守住路口',
+      benefit: level.id === 'meadow' && open === 2 ? '栗栗带路，英雄守住星灯' : '选一座攻击塔守住路口',
     }
   }
 

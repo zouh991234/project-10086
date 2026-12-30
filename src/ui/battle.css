@@ -286,6 +286,36 @@
   font-size: 1.23em;
   font-weight: 950;
 }
+#forecast.rush-ready:not(.wave-danger) {
+  color: #fff9c5;
+  background: linear-gradient(#258c61, #145543);
+  border-color: #fff1a2;
+  box-shadow: 0 0 0 2px #784919, 0 3px 0 2px #784919;
+  text-shadow: 0 1px 1px #124d37;
+}
+:where(#forecast).rush-ready small {
+  display: block;
+  font-size: max(11px, 0.75em);
+  color: #fff4c0;
+  line-height: 1.1;
+}
+@media (min-width: 551px) and (max-height: 470px) and (orientation: landscape) {
+  .wave-plaque.rush-ready::after {
+    content: "提前迎战";
+    position: absolute;
+    left: calc(100% - 3px);
+    min-height: 36px;
+    display: grid;
+    place-items: center;
+    color: #fff9c5;
+    background: #196648;
+    border: 2px solid #ffdc68;
+    padding: 0.3em 0.42em;
+    border-radius: 99px;
+    font-size: 12px;
+    text-shadow: 0 1px #124d37;
+  }
+}
 #game.playing #announcements.swarm-note,
 #forecast.wave-danger {
   background: #96391d;
@@ -890,8 +920,8 @@
   }
 }
 @media (min-width: 551px) and (max-height: 390px) {
-  #game.playing:not(:has(#medal-watch:not([hidden]))) #announcements.swarm-note {
-    top: 62px;
+  #game.playing:not(:has(#medal-watch:not([hidden]))) #announcements:not(:empty) {
+    top: 68px;
     font-size: 13px;
     padding: 0.31em 0.84em;
   }

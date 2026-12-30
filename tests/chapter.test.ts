@@ -26,8 +26,8 @@ describe('第一章世界地图与章末条件', () => {
     expect(stageInfo('nocturne')).toMatchObject({ order: 6, title: '第一章' })
   })
 
-  it('战报优先预告新塔，没有新塔时透露下一关的战术目标', () => {
-    const clues = ['新塔', '双桥分兵', '新塔', '迎战暮冠兽', '新塔', '新塔', '新塔', '双路拦冲刺', '决战蛾王']
+  it('战报优先预告新塔，再介绍初次登场的小兽或战术目标', () => {
+    const clues = ['新塔', '新敌 · 铆钉螺', '新塔', '迎战暮冠兽', '新塔', '新塔', '新塔', '双路拦冲刺', '决战蛾王']
     for (const [i, clue] of clues.entries()) {
       const game = new Battle(LEVELS[i])
       game.phase = 'won'
