@@ -1,3 +1,4 @@
+import { NoticeBook, NOTICES_KEY } from '../camp/notice-book'
 import { CAMP_KEY, CampStore } from '../camp/store'
 import { Checkpoints, RUN_KEY } from '../storage/checkpoint'
 import { Progress, type StoragePort } from '../storage/profile'
@@ -42,6 +43,7 @@ export class PlayerSlot {
   readonly checkpoints: Checkpoints
   readonly album: Album
   readonly camp: CampStore
+  readonly notices: NoticeBook
   private readonly port: LocalPort
   private pending?: Promise<void>
   private changed = false
@@ -56,6 +58,7 @@ export class PlayerSlot {
   ) {
     this.port = user ? personalStore(local, user.id) : local
     this.camp = new CampStore(this.port)
+    this.notices = new NoticeBook(this.port)
     this.progress = new Progress(this.port)
     this.checkpoints = new Checkpoints(this.port)
     this.album = new Album(this.port, this.progress.profile.stars)
@@ -64,6 +67,22 @@ export class PlayerSlot {
 
   get campKey() {
     return this.user ? `project10086.player.${this.user.id}.camp` : CAMP_KEY
+  }
+
+  get noticesKey() {
+    return this.user ? `project10086.player.${this.user.id}.notices` : NOTICES_KEY
+  }
+
+  hasRead(id: string) {
+    return id === 'star-crown' ? this.camp.state.noticeRead : this.notices.has(id)
+  }
+
+  // 由 writeCamp 串行提交。首期活动仍读写原标记，旧客户端不需要认识信箱格式。
+  readLetter(id: string) {
+    if (this.closed) return false
+    if (id !== 'star-crown') return this.notices.mark(id)
+    this.camp.refresh()
+    return this.camp.state.noticeRead || this.camp.apply({ type: 'readNotice' }).ok
   }
 
   get runKey() {
@@ -94,6 +113,7 @@ export class PlayerSlot {
 
   refresh() {
     this.camp.refresh()
+    this.notices.refresh()
     this.progress.refreshScores()
     this.album.refresh(this.progress.profile.stars)
   }
@@ -195,8 +215,10 @@ export class PlayerSlot {
   close(remove = false) {
     this.closed = true
     this.camp.close()
+    this.notices.close()
     if (remove && this.user) {
       this.port.removeItem(CAMP_KEY)
+      this.port.removeItem(NOTICES_KEY)
       for (const suffix of ['profile', 'run', 'medals', 'watch'])
         this.port.removeItem(`project10086.${suffix}`)
     }
