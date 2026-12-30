@@ -272,6 +272,16 @@ def spark_trial(page: Page, touch: bool) -> None:
     page.evaluate("advanceFrames([1])")
     expect(tip).to_have_attribute("data-relay", "1")
     expect(tip).to_contain_text("余光 +1")
+    boosts = tip.locator("[data-boost-site]")
+    expect(boosts).to_have_count(3)
+    expect(tip.locator(".spark-boosts .relay")).to_have_count(1)
+    box = page.locator("#map").bounding_box()
+    for marker in boosts.all():
+        expect(marker).to_have_text("×2")
+        mark = marker.bounding_box()
+        assert box and mark
+        assert box["x"] <= mark["x"] < box["x"] + box["width"] - mark["width"]
+        assert box["y"] <= mark["y"] < box["y"] + box["height"] - mark["height"]
     expect(tip.locator(".spark-tag")).to_be_in_viewport(ratio=1)
     x, y = drag.center("#spark-drag > i")
     assert abs(x - drag.position[0]) < 2 and abs(y - drag.position[1]) < 2
@@ -279,6 +289,7 @@ def spark_trial(page: Page, touch: bool) -> None:
     page.screenshot(path=OUTPUT / f"{page.viewport_size['width']}-spark.png")
     drag.up()
     drag.closed()
+    expect(boosts).to_have_count(0)
     page.evaluate("advanceFrames([1])")
     expect(sparks).to_have_text("1")
 
@@ -403,7 +414,7 @@ def main() -> None:
     OUTPUT.mkdir(parents=True, exist_ok=True)
     handler = partial(StaticFiles, directory=str(dist))
     with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright() as playwright:
-        browser = playwright.chromium.launch(headless=True)
+        browser = playwright.chromium.launch(headless=True, args=["--mute-audio"])
         worker = Thread(target=server.serve_forever)
         worker.start()
         try:

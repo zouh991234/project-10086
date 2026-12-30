@@ -105,7 +105,9 @@ export class Trial {
     label.setAttribute('aria-atomic', 'true')
     this.tip.id = 'spark-drag'
     this.tip.hidden = true
-    this.tip.append(element('div', 'spark-tag', label), element('i', '', sprite('spark')))
+    const boosts = element('div', 'spark-boosts')
+    boosts.setAttribute('aria-hidden', 'true')
+    this.tip.append(boosts, element('div', 'spark-tag', label), element('i', '', sprite('spark')))
     const cancel = element('span', '', element('span', '', '取消'))
     cancel.id = 'spark-cancel'
     cancel.hidden = true

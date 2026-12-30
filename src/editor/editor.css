@@ -293,6 +293,7 @@ button.issue:hover:not(:disabled) { background: transparent; text-decoration: un
   text-align: center;
 }
 .stats #spark-drag b { color: inherit; font-size: inherit; }
+.stats #spark-drag .spark-boosts,
 .stats #spark-drag > i {
   position: fixed;
   left: var(--map-left);
