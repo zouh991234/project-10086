@@ -25,7 +25,6 @@ import { Victory } from './player/victory'
 import type { Checkpoints } from './storage/checkpoint'
 import { AccountPanel } from './ui/account-panel'
 import { CampPanel } from './ui/camp-panel'
-import { bulletinButton, squadDoors } from './ui/squad'
 import { campIdentity, collectionButton, prizeStrip } from './ui/identity'
 import { chapterTrials, stageSelect } from './ui/journey'
 import {
@@ -77,10 +76,17 @@ function loadPlayers() {
 const players = loadPlayers()
 let { progress, checkpoints } = players.slot
 const accounts = new AccountPanel(players, panel, show, paintCamp)
-const campPanel = new CampPanel(players, panel, sound, show, () => {
-  // 玩家读完公告可以立即开战。排队的已读记录落盘后，不能再用营地替换战场。
-  if (!session && !loading) paintCamp()
-})
+const campPanel = new CampPanel(
+  players,
+  panel,
+  sound,
+  show,
+  () => saved?.game,
+  () => {
+    // 玩家读完公告可以立即开战。排队的已读记录落盘后，不能再用营地替换战场。
+    if (!session && !loading) paintCamp()
+  },
+)
 let victory: Victory | undefined
 let settlingGame: Session['game'] | undefined
 let awards: MedalView[] = []
@@ -290,6 +296,8 @@ function paintCamp() {
   const slot = players.slot
   progress = slot.progress
   checkpoints = slot.checkpoints
+  const previousRun = saved?.game
+  const previousCamp = slot.camp.state
   slot.refresh()
   // 换局弹窗显示的是打开时的旧局。另一页更新小队时，不能把确认对象悄悄换成新断点。
   const stale = modal === 'switch' && (!saved || !checkpoints.isCurrent(saved.game))
@@ -306,10 +314,24 @@ function paintCamp() {
     saved?.game,
     campIdentity(slot, !!players.accounts),
     collectionButton(slot),
-    squadDoors(slot.camp.state),
-    bulletinButton(slot.camp.state),
+    slot.camp.state,
   )
   if (stale) clearModal()
+  else if (modal === 'switch') {
+    // 仅小队换人时保留选中的关卡和挑战，让确认页显示最新出战者。
+    const next = panel.querySelector<HTMLButtonElement>('[data-act=fresh]')
+    if (next && next.dataset.hero !== slot.camp.state.hero)
+      startSelected(Number(next.dataset.index), next.dataset.track)
+  } else if (
+    (modal === 'heroes' || modal === 'festival') &&
+    (previousCamp.hero !== slot.camp.state.hero ||
+      previousCamp.firstGift !== slot.camp.state.firstGift ||
+      !!previousRun !== !!saved ||
+      previousRun?.hero.id !== saved?.game.hero.id)
+  ) {
+    // 同一英雄也可能换了一局。所选角色、旧局守灯人和操作文案须与继续入口同时更新。
+    campPanel.refreshHeroes()
+  }
   const issue = slot.warning || players.message || slot.syncWarning || slot.camp.warning
   if (issue) notice(issue, true, 4500)
   else if (stale) notice('续局已在其他页面更新，请重新选择')
@@ -368,7 +390,7 @@ function showGallery(selected?: string) {
 function startSelected(i: number, track?: string) {
   if (!LEVELS[i] || !unlocked(i, progress.profile)) return
   if (track && !tracksLevel(track, LEVELS[i])) return
-  if (saved) return show(newBattlePrompt(saved.game, i, track), 'switch')
+  if (saved) return show(newBattlePrompt(saved.game, i, players.slot.camp.state.hero, track), 'switch')
   return void play(i, undefined, track)
 }
 
@@ -697,17 +719,18 @@ game.addEventListener('click', (event) => {
       if (!saved) return void play(nextLevel(progress.profile))
       // 营地可能已经打开很久。另一页只换奖章时，旧版兼容的战斗断点原文甚至不会改变。
       const current = checkpoints.load((level) => unlocked(LEVELS.indexOf(level), progress.profile))
-      if (!current || current.game.level !== saved.game.level) {
+      const leader = players.slot.camp.state.hero
+      if (
+        !current ||
+        current.game.level !== saved.game.level ||
+        (current.game.hero.id ?? leader) !== (saved.game.hero.id ?? leader)
+      ) {
         clearModal()
         paintCamp()
         if (!players.slot.warning) notice('续局已在其他页面更新，请重新选择')
         return
       }
-      if (
-        act === 'leader-play' &&
-        current.game.hero.id &&
-        current.game.hero.id !== players.slot.camp.state.hero
-      ) {
+      if (act === 'leader-play' && current.game.hero.id && current.game.hero.id !== leader) {
         // load 已复演出新的战斗对象。选关时保留这份已核对的断点，供换局确认继续比对。
         saved = current
         return show(stageSelect(progress.profile), 'levels')
@@ -725,7 +748,13 @@ game.addEventListener('click', (event) => {
     case 'stage':
       return startSelected(Number(control.dataset.index))
     case 'fresh':
-      if (!saved || !checkpoints.isCurrent(saved.game)) return paintCamp()
+      players.slot.camp.refresh()
+      if (
+        !saved ||
+        !checkpoints.isCurrent(saved.game) ||
+        control.dataset.hero !== players.slot.camp.state.hero
+      )
+        return paintCamp()
       return void play(Number(control.dataset.index), undefined, control.dataset.track)
     case 'settings':
       return show(audioPanel(progress.profile.settings, false), 'settings')
@@ -998,11 +1027,7 @@ window.addEventListener('storage', (event) => {
     if (label) label.textContent = '回营地'
     saveFeedback()
   }
-  if (!loading && !session && (event.key === players.slot.campKey || event.key === null)) {
-    const previousHero = players.slot.camp.state.hero
-    paintCamp()
-    if (modal === 'heroes' && previousHero !== players.slot.camp.state.hero) campPanel.refreshHeroes()
-  }
+  if (!loading && !session && (event.key === players.slot.campKey || event.key === null)) paintCamp()
 })
 window.addEventListener('pageshow', checkAccount)
 document.addEventListener('visibilitychange', () => {

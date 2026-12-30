@@ -17,7 +17,9 @@ const MAX_COMMANDS = 4096
 const MAX_CHARS = 256 * 1024
 
 type Run = { game: Battle; speed: 1 | 2; restartedFinale?: boolean; tracking?: string }
-type CampBattle = Readonly<Pick<Battle, 'level' | 'wave' | 'phase' | 'hearts'>>
+export type CampBattle = Readonly<Pick<Battle, 'level' | 'wave' | 'phase' | 'hearts'>> & {
+  readonly hero: Readonly<Pick<Battle['hero'], 'id'>>
+}
 type RunStorage = StoragePort & { removeItem(key: string): void }
 
 function inProgress(game: Battle) {
@@ -170,7 +172,7 @@ export class Checkpoints {
     }
   }
 
-  // 营地按阶段展示下一波或正在守的波次、关卡和灯火。读档时已复演过的战斗，可交给下一次续玩使用一次。
+  // 营地展示波次、关卡、灯火与已经出招的英雄。读档时已复演过的战斗，可交给下一次续玩使用一次。
   preview(
     allowed?: (level: Level) => boolean,
   ): { game: CampBattle; restartedFinale?: boolean } | undefined {

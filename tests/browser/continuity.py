@@ -8,12 +8,10 @@ from unittest.mock import patch
 
 import play
 from camp_race import EQUIP, HEROES, KEY, Camp, choose_xu, pair
+from leader_resume import FRESH, LEAD, NOTE, START, leader_resume
 from playwright.sync_api import Browser, expect, sync_playwright
 
-START = ".home [data-act=start]"
-FRESH = "#panel [data-act=fresh]"
 HOME = "#panel .menu-row [data-act=home]"
-LEAD = "#panel [data-act=leader-play]"
 
 
 def checkpoint(game: Camp) -> dict | None:
@@ -109,6 +107,7 @@ def stale_hero(browser: Browser, url: str) -> None:
     with pair(browser, url) as (a, b):
         a.click(HEROES)
         expect(a.find(LEAD)).to_be_visible()
+        expect(a.find(LEAD)).to_have_text("开始守护")
         choose_xu(b)
         b.click(EQUIP)
         b.saved(hero="xu")
@@ -137,7 +136,10 @@ def change_active_hero(browser: Browser, url: str) -> None:
         before = checkpoint(game)
         assert before and any(c["command"]["op"] == "hero" for c in before["record"])
         choose_xu(game)
+        expect(game.find(EQUIP)).to_have_text("下局出战")
         game.click(EQUIP)
+        expect(game.find(NOTE)).to_contain_text("本局唐王郭已出招，徐教授下局出战")
+        expect(game.find(LEAD)).to_have_text("选关开局")
         game.click(LEAD)
         game.click('[data-act=stage][data-index="0"]')
         game.click(FRESH)
@@ -239,12 +241,98 @@ def cross_level(browser: Browser, url: str) -> None:
         expect(a.find(HEROES)).to_have_attribute("data-hero", "xu")
         expect(a.find("#panel")).to_be_hidden()
         expect(a.find(START)).to_contain_text("风车麦丘")
+        expect(a.find(START)).to_contain_text("唐王郭")
         assert checkpoint(a) == current, "旧换局弹窗不得接管另一页的新断点"
         a.click(START)
         expect(a.find("#location")).to_have_text("风车麦丘")
         expect(a.find("#hero-skill")).to_have_attribute("data-hero", "guo")
         expect(a.find("#launch")).to_be_hidden()
     print("换关后再换英雄，旧确认失效，第二关断点与局内出招英雄均保留")
+
+
+def swap_during_prompt(browser: Browser, url: str) -> None:
+    with pair(browser, url) as (a, b):
+        a.page.evaluate(play.FRAMES)
+        a.click(START)
+        a.click("#launch")
+        cast_and_pause(a)
+        a.click(HOME)
+        current = checkpoint(a)
+        switch_prompt(a, 0)
+        choose_xu(b)
+        b.click(EQUIP)
+        b.saved(hero="xu")
+        expect(a.find("#panel .paper")).to_contain_text("旧局由唐王郭守灯，新局由徐教授出战")
+        expect(a.find(FRESH)).to_have_attribute("data-index", "0")
+        assert checkpoint(a) == current
+        a.click(FRESH)
+        expect(a.find("#hero-skill")).to_have_attribute("data-hero", "xu")
+        expect(a.find("#launch")).to_be_visible()
+        assert checkpoint(a) == current
+    print("确认页打开时另一页换人，原地更新新局人选，布阵保留旧局")
+
+
+def same_level_different_guard(browser: Browser, url: str) -> None:
+    with pair(browser, url) as (a, b):
+        a.page.evaluate(play.FRAMES)
+        a.click(START)
+        a.click("#launch")
+        cast_and_pause(a)
+        a.click(HOME)
+        b.page.reload(wait_until="networkidle")
+        b.page.evaluate(play.FRAMES)
+        choose_xu(b)
+        b.click(EQUIP)
+        b.saved(hero="xu")
+        expect(a.find(START)).to_contain_text("唐王郭")
+        b.click(LEAD)
+        b.click(play.FIRST)
+        b.click(FRESH)
+        b.click("#launch")
+        current = cast_and_pause(b)
+        assert [entry["command"]["hero"] for entry in current["record"] if entry["command"]["op"] == "hero"] == ["xu"]
+        a.click(START)
+        expect(a.find("#field")).to_be_hidden()
+        expect(a.find("#announcements")).to_contain_text("续局已在其他页面更新")
+        expect(a.find(START)).not_to_contain_text("唐王郭")
+        assert checkpoint(a) == current
+        a.click(START)
+        expect(a.find("#hero-skill")).to_have_attribute("data-hero", "xu")
+        expect(a.find("#speed")).to_have_text("2×")
+        assert checkpoint(a) == current
+    print("同关换局后守灯人不同，旧营地先更新，再次续玩沿用新人选与原断点")
+
+
+def replaced_guard_panel(browser: Browser, url: str) -> None:
+    with pair(browser, url) as (a, b):
+        a.page.evaluate(play.FRAMES)
+        a.click(START)
+        a.click("#launch")
+        cast_and_pause(a)
+        a.click(HOME)
+        choose_xu(a)
+        a.click(EQUIP)
+        expect(a.find(LEAD)).to_have_text("选关开局")
+        b.page.reload(wait_until="networkidle")
+        b.page.evaluate(play.FRAMES)
+        switch_prompt(b, 0)
+        b.click(FRESH)
+        b.click("#launch")
+        b.advance(2)
+        b.leave()
+        current = checkpoint(b)
+        assert current and current["version"] == 1
+        # 小队只写公告已读，默认英雄还是徐教授，续局已不再锁定唐王郭。
+        b.click("[data-act=bulletin]")
+        b.saved(noticeRead=True)
+        expect(a.find("#panel .roster")).to_have_attribute("data-hero", "xu")
+        expect(a.find(LEAD)).to_have_text("继续本局")
+        expect(a.find(NOTE)).not_to_contain_text("已出招")
+        a.click(LEAD)
+        expect(a.find("#hero-skill")).to_have_attribute("data-hero", "xu")
+        expect(a.find("#launch")).to_be_hidden()
+        assert checkpoint(a) == current
+    print("另页换局后写入公告已读，英雄馆同步新进度的操作和守灯人")
 
 
 def same_level(browser: Browser, url: str) -> None:
@@ -288,11 +376,15 @@ def main() -> None:
     parser.add_argument("--dist", type=Path, default=play.DIST, help="普通 Web 构建目录")
     dist = parser.parse_args().dist.resolve()
     with patch.object(play, "DIST", dist), play.serve_build() as url, sync_playwright() as driver:
-        with driver.chromium.launch(headless=True, args=["--disable-background-networking"]) as browser:
+        with driver.chromium.launch(headless=True, args=["--disable-background-networking", "--mute-audio"]) as browser:
             print(f"Chromium {browser.version}，回环站空游客，双页实操，战斗使用受控帧")
             stale_hero(browser, url)
             change_active_hero(browser, url)
+            leader_resume(browser, url)
             delayed_notice(browser, url)
+            swap_during_prompt(browser, url)
+            same_level_different_guard(browser, url)
+            replaced_guard_panel(browser, url)
             same_level(browser, url)
             cross_level(browser, url)
             stale_camp(browser, url, "", START)

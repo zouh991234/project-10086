@@ -2,6 +2,7 @@ import { cardStatus, type Collection, hasHero, nobleLevel } from '../camp/collec
 import { HERO_NAMES, HEROES } from '../camp/heroes'
 import { LEVELS } from '../core/content'
 import { HERO_IDS, HERO_SKILLS, type HeroId } from '../core/hero'
+import type { CampBattle } from '../storage/checkpoint'
 import { icon, pic } from './icons'
 
 export const crown = `<svg class="royal-gem" viewBox="0 0 88 75" aria-hidden="true">
@@ -17,10 +18,10 @@ export const crown = `<svg class="royal-gem" viewBox="0 0 88 75" aria-hidden="tr
   <path d="M43 41 51 46 52 52 43 48Z" fill="#ff8279"/>
 </svg>`
 
-export function squadDoors(s: Collection) {
+export function squadDoors(s: Collection, changed: boolean) {
   const card = cardStatus(s, Date.now())
   return `<nav class="squad-doors" aria-label="小队与活动">
-    <button class="door-leader" data-act="heroes" data-hero="${s.hero}" aria-label="英雄，当前出战${HERO_NAMES[s.hero]}">
+    <button class="door-leader" data-act="heroes" data-hero="${s.hero}" aria-label="英雄，${changed ? '下局' : '当前'}出战${HERO_NAMES[s.hero]}">
       ${pic(s.hero, '', true)}<span>英雄</span>
     </button>
     <button class="door-noble" data-act="nobles" aria-label="贵族 V${nobleLevel(s)}" aria-description="星露 ${s.dew}，可兑换名片框">
@@ -50,10 +51,16 @@ export function storyButton(id: HeroId) {
   return `<button data-act="hero-story" data-hero="${id}" class="story-button">${pic('book')}英雄传记</button>`
 }
 
-export function heroes(s: Collection, chosen: HeroId, result = '') {
+export function heroes(s: Collection, chosen: HeroId, run?: CampBattle, message = '') {
   const selected = s.hero === chosen
   const locked = !hasHero(s, chosen)
   const detail = HEROES[chosen]
+  const guard = run?.hero.id
+  const changed = !!guard && guard !== s.hero
+  const later = !!guard && guard !== chosen
+  const play = changed ? '选关开局' : run ? '继续本局' : '开始守护'
+  const equip = later ? '下局出战' : '出战'
+  const note = changed && selected ? `本局${HERO_NAMES[guard]}已出招，${HERO_NAMES[s.hero]}下局出战` : ''
   return `<section class="squad-shell roster" data-hero="${chosen}">
     <header><h2 id="panel-title">守灯英雄</h2>${detail.story ? storyButton(chosen) : ''}${closePanel}</header>
     <div class="roster-body">
@@ -70,12 +77,12 @@ export function heroes(s: Collection, chosen: HeroId, result = '') {
       ${HERO_IDS.map(
         (
           id,
-        ) => `<button class="pick-leader" data-act="leader-pick" data-hero="${id}" aria-pressed="${id === chosen}" aria-label="${HERO_NAMES[id]}${id === s.hero ? '，出战中' : !hasHero(s, id) ? '，未招募' : ''}">
+        ) => `<button class="pick-leader" data-act="leader-pick" data-hero="${id}" aria-pressed="${id === chosen}" aria-label="${HERO_NAMES[id]}${id === s.hero ? (changed ? '，下局出战' : '，出战中') : !hasHero(s, id) ? '，未招募' : ''}">
         ${pic(id, '', true)}${id === s.hero ? icon('check') : !hasHero(s, id) ? icon('lock') : ''}
         <span>${HERO_NAMES[id]}</span></button>`,
       ).join('')}
-      <button class="squad-primary" data-act="${locked ? 'festival' : selected ? 'leader-play' : 'leader-equip'}">${locked ? '看首礼' : selected ? '开始守护' : '出战'}</button>
+      <button class="squad-primary" data-act="${locked ? 'festival' : selected ? 'leader-play' : 'leader-equip'}">${locked ? '看首礼' : selected ? play : equip}</button>
     </footer>
-    <div class="squad-note" role="status">${result}</div>
+    <div class="squad-note" role="status">${message || note}</div>
   </section>`
 }

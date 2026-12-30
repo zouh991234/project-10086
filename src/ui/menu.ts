@@ -1,13 +1,17 @@
 import { ACHIEVEMENTS, meadowRetryWave, medalStatus, tracksLevel } from '../achievements'
+import type { Collection } from '../camp/collection'
+import { HERO_NAMES } from '../camp/heroes'
 import type { HeroId } from '../core/hero'
 import { ENEMIES, LEVELS, TOWERS } from '../core/content'
 import { openingOf } from '../core/opening'
 import { type Combat, type EnemyKind, HZ, type Level, type TowerKind } from '../core/types'
 import { towerArt } from '../rendering/atlas'
 import type { Payout } from '../player/victory'
+import type { CampBattle } from '../storage/checkpoint'
 import type { Profile, Settings } from '../storage/profile'
 import { icon, pic, stars } from './icons'
 import { stageInfo } from './route'
+import { bulletinButton, squadDoors } from './squad'
 import { waveActions, waveRoster } from './waves'
 
 export function unlocked(index: number, profile: Profile) {
@@ -28,28 +32,34 @@ function resumeWave(run: Pick<Combat, 'phase' | 'wave'>) {
 
 export function titleScreen(
   profile: Profile,
-  run?: Pick<Combat, 'level' | 'wave' | 'phase' | 'hearts'>,
-  identity = '',
-  medals = '',
-  doors = '',
-  news = '',
+  run: CampBattle | undefined,
+  identity: string,
+  medals: string,
+  camp: Collection,
 ) {
   const stage = stageInfo(run?.level.id ?? LEVELS[nextLevel(profile)].id)
   const ribbon = `${stage.title} · 第 ${stage.order} 关`
+  const guard = run?.hero.id
+  const changed = !!guard && guard !== camp.hero
+  const detail =
+    run &&
+    (changed
+      ? `${run.level.name} · ${HERO_NAMES[guard]} · 灯火 ${run.hearts}`
+      : `${run.level.name} · 剩余 ${run.hearts} 点灯火`)
   const returning = LEVELS.some((level) => profile.stars[level.id])
   const medal = LEVELS.reduce((total, level) => total + (profile.stars[level.id] ?? 0), 0)
   return `<div class="home enter">
     ${identity}
-    ${doors}
+    ${squadDoors(camp, changed)}
     <div class="home-options">
-      ${news}
+      ${bulletinButton(camp)}
       ${profile.stars[LEVELS.at(-1)?.id ?? ''] ? `<button class="medallion memory" data-act="ending" aria-label="纪念画 · 星灯归林">${pic('star')}</button>` : ''}
       <button class="medallion" data-act="settings" aria-label="声音设置">${pic('gear')}</button>
     </div>
     <div class="title-group">
       <h1><img src="./art/title.webp" alt="芽灯小队" draggable="false" /></h1>
       <nav class="main-actions" aria-label="营地">
-        <button class="primary start" data-act="start" ${run ? '' : `data-route="${ribbon}"`} aria-description="${ribbon}">${icon('play')}<span>${run ? `继续第 ${resumeWave(run)} 波<small>${run.level.name} · 剩余 ${run.hearts} 点灯火</small>` : medal === 3 * LEVELS.length ? '再战首领' : returning ? '继续守护' : '开始守护'}</span></button>
+        <button class="primary start" data-act="start" ${run ? '' : `data-route="${ribbon}"`} aria-description="${ribbon}">${icon('play')}<span>${run ? `继续第 ${resumeWave(run)} 波<small>${detail}</small>` : medal === 3 * LEVELS.length ? '再战首领' : returning ? '继续守护' : '开始守护'}</span></button>
         <div class="home-links">
           <button data-act="levels" class="wood">${pic('map')}<span>选关</span>${returning ? `<b class="camp-stars">${pic('star')}${medal}/${3 * LEVELS.length}</b>` : ''}</button>
           <button data-act="guide" class="wood">${pic('book')}<span>图鉴</span></button>
@@ -150,16 +160,15 @@ function audioRow(s: Settings, id: 'music' | 'sfx', label: string) {
   </div>`
 }
 
-export function newBattlePrompt(
-  run: Pick<Combat, 'level' | 'wave' | 'phase'>,
-  next: number,
-  goal?: string,
-) {
+export function newBattlePrompt(run: CampBattle, next: number, hero: HeroId, goal?: string) {
   const track = goal && tracksLevel(goal, LEVELS[next]) ? goal : undefined
+  const guard = run.hero.id
+  const handoff =
+    guard && guard !== hero ? `旧局由${HERO_NAMES[guard]}守灯，新局由${HERO_NAMES[hero]}出战。` : ''
   return frame(
     '还有一局在进行',
-    `<p>已保留「${run.level.name}」第 ${resumeWave(run)} 波。「${LEVELS[next].name}」开波并保存成功后，才会替换这份进度。</p>
-    <div class="menu-row"><button class="wood" data-act="fresh" data-index="${next}" ${track ? `data-track="${track}"` : ''}>${track ? '开始挑战' : '重新布阵'}</button>
+    `<p>已保留「${run.level.name}」第 ${resumeWave(run)} 波。${handoff}「${LEVELS[next].name}」开波并保存成功后，才会替换这份进度。</p>
+    <div class="menu-row"><button class="wood" data-act="fresh" data-index="${next}" data-hero="${hero}" ${track ? `data-track="${track}"` : ''}>${track ? '开始挑战' : '重新布阵'}</button>
     <button class="primary" data-act="start">继续旧局</button></div>`,
     'levels',
   )

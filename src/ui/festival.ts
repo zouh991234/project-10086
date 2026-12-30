@@ -42,13 +42,13 @@ function headline() {
   return `<img class="king-title" src="./art/royal-title.webp" alt="魔王郭" draggable="false" />`
 }
 
-export function festival(s: Collection, pose: Pose, claimed = false, message = '') {
+export function festival(s: Collection, pose: Pose, nextGame: boolean, claimed: boolean, message: string) {
   const { firstGift, hero } = s
   const CTA = !firstGift
     ? '<button class="royal-action" data-act="first-gift" aria-describedby="first-gift-details">免费领取</button>'
     : hero === 'king'
       ? '<button class="royal-action" data-act="heroes" data-hero="king">查看我的英雄</button>'
-      : '<button class="royal-action" data-act="king-equip">设为出战</button>'
+      : `<button class="royal-action" data-act="king-equip">${nextGame ? '下局出战' : '设为出战'}</button>`
   return royalScene(
     `
     <div class="royal-brow"><span>${claimed ? '星冠加冕' : '首期超级活动'}</span>${claimed ? '金色英雄入队' : '星冠降临'}</div>
@@ -62,7 +62,7 @@ export function festival(s: Collection, pose: Pose, claimed = false, message = '
     </div>
     <div class="royal-reward">
       ${CTA}
-      <p id="first-gift-details" role="status">${message || (firstGift ? `${hero === 'king' ? '正在出战' : '已招募'} · 贵族 V${nobleLevel(s)}` : '无需支付 · 每队限领一次')}</p>
+      <p id="first-gift-details" role="status">${message || (firstGift ? `${hero === 'king' ? (nextGame ? '下局出战' : '正在出战') : '已招募'} · 贵族 V${nobleLevel(s)}` : '无需支付 · 每队限领一次')}</p>
     </div>
     ${swap(pose)}
   `,

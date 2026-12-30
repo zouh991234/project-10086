@@ -4,6 +4,7 @@ import { HERO_NAMES, HEROES } from '../camp/heroes'
 import { isHeroId } from '../core/hero'
 import { writeCamp } from '../platform/camp-write'
 import type { PlayerHub } from '../player/hub'
+import type { CampBattle } from '../storage/checkpoint'
 import { portraitContents } from './identity'
 import { bulletin, chargeAmount, chargeConfirm, festival, type Pose } from './festival'
 import { type NobleTab, nobles } from './nobles'
@@ -30,6 +31,7 @@ export class CampPanel {
     private readonly panel: HTMLDialogElement,
     private readonly sound: Sound,
     private readonly show: (content: string, kind: string) => void,
+    private readonly resume: () => CampBattle | undefined,
     private readonly paint: () => void,
   ) {}
 
@@ -39,13 +41,17 @@ export class CampPanel {
     const hero = this.panel.querySelector<HTMLElement>('.hero-story')?.dataset.hero
     if (!isHeroId(hero)) return
     const { state } = this.players.slot.camp
-    this.show(this.storyFrom === 'heroes' ? heroes(state, hero) : bulletin(state), this.storyFrom)
+    this.show(
+      this.storyFrom === 'heroes' ? heroes(state, hero, this.resume()) : bulletin(state),
+      this.storyFrom,
+    )
     this.panel.querySelector<HTMLButtonElement>('.story-button')?.focus()
   }
 
   refreshHeroes() {
     // 换人操作还在排队时保留原按钮，轮到本页写入后会按最新小队重画。
     if (this.saving) return
+    if (this.panel.querySelector('.poster')) return this.openFestival(this.players.slot.camp.warning)
     const chosen = this.panel.querySelector<HTMLButtonElement>('.pick-leader[aria-pressed=true]')
     if (chosen) this.dispatch('leader-pick', chosen)
   }
@@ -65,13 +71,21 @@ export class CampPanel {
         const warning = '暂时无法保存小队记录，请稍后重试'
         const status = this.panel.querySelector<HTMLElement>('[role=status]')
         if (status) status.textContent = warning
-        else this.show(heroes(owner.camp.state, owner.camp.state.hero, warning), 'heroes')
+        else this.show(heroes(owner.camp.state, owner.camp.state.hero, this.resume(), warning), 'heroes')
       })
       .finally(() => {
         this.saving = false
         this.panel.removeAttribute('aria-busy')
       })
     return true
+  }
+
+  private openFestival(message = '', claimed = false) {
+    const guard = this.resume()?.hero.id
+    this.show(
+      festival(this.players.slot.camp.state, this.pose, !!guard && guard !== 'king', claimed, message),
+      claimed ? 'coronation' : 'festival',
+    )
   }
 
   private dispatch(act: string, button: HTMLButtonElement) {
@@ -116,7 +130,7 @@ export class CampPanel {
       case 'leader-pick': {
         camp.refresh()
         const chosen = isHeroId(data.hero) ? data.hero : camp.state.hero
-        show(heroes(camp.state, chosen, camp.warning), 'heroes')
+        show(heroes(camp.state, chosen, this.resume(), camp.warning), 'heroes')
         if (act === 'leader-pick')
           this.panel
             .querySelector<HTMLButtonElement>('.pick-leader[aria-pressed=true]')
@@ -128,10 +142,10 @@ export class CampPanel {
         const hero = act === 'king-equip' ? 'king' : button.closest<HTMLElement>('.roster')?.dataset.hero
         if (!isHeroId(hero)) break
         const result = apply({ type: 'hero', hero })
-        show(
-          heroes(result.state, hero, result.ok ? `${HERO_NAMES[hero]}将守在终点` : result.message),
-          'heroes',
-        )
+        const run = this.resume()
+        const guard = run?.hero.id
+        const success = guard && guard !== hero ? '' : `${HERO_NAMES[hero]}将守在终点`
+        show(heroes(result.state, hero, run, result.ok ? success : result.message), 'heroes')
         break
       }
       case 'bulletin': {
@@ -159,12 +173,12 @@ export class CampPanel {
         camp.refresh()
         this.pose = 'm14'
         this.sound.cue('king-poster')
-        show(festival(camp.state, this.pose, false, camp.warning), 'festival')
+        this.openFestival(camp.warning)
         break
       case 'king-pose':
         if (this.pose !== data.pose && (data.pose === 'awm' || data.pose === 'm14')) {
           this.pose = data.pose
-          show(festival(camp.state, this.pose, false, camp.warning), 'festival')
+          this.openFestival(camp.warning)
           this.panel
             .querySelector<HTMLButtonElement>('.skill-switch [aria-pressed=true]')
             ?.focus({ preventScroll: true })
@@ -178,15 +192,15 @@ export class CampPanel {
         if (!camp.state.firstGift && act === 'noble-pay') {
           this.pose = 'm14'
           this.sound.cue('king-poster')
-          show(festival(camp.state, this.pose), 'festival')
+          this.openFestival()
         } else if (camp.state.firstGift && act === 'first-gift') {
-          show(festival(camp.state, this.pose, false, '已在另一页领过首礼'), 'festival')
+          this.openFestival('已在另一页领过首礼')
         } else show(chargeConfirm(camp.state, amount, camp.warning), 'charge-confirm')
         break
       }
       case 'charge-cancel':
         if (camp.state.firstGift) openNobles('nobles')
-        else show(festival(camp.state, this.pose), 'festival')
+        else this.openFestival()
         break
       case 'charge-confirm': {
         const amount = chargeAmount(data.amount)
@@ -195,16 +209,8 @@ export class CampPanel {
         const result = apply({ type: 'charge', amount, revision: Number(data.revision) })
         if (result.ok && first) {
           this.sound.cue('king-crown')
-          show(
-            festival(
-              result.state,
-              this.pose,
-              true,
-              result.dew ? `星露 +${result.dew} · 首礼已领` : '首礼已领',
-            ),
-            'coronation',
-          )
-        } else if (first) show(festival(result.state, this.pose, false, result.message), 'festival')
+          this.openFestival(result.dew ? `星露 +${result.dew} · 首礼已领` : '首礼已领', true)
+        } else if (first) this.openFestival(result.message)
         else openNobles('nobles', result.message)
         break
       }
