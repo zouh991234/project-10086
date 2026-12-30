@@ -79,7 +79,7 @@ function account(hub: PlayerHub) {
         ? '<p class="account-description">当前为访客，刷新或关闭页面后进度将清空。</p>'
         : '<p class="account-description">本机离线版，进度和奖章保存在这台设备上。</p>'
   return frame(
-    '游戏账号',
+    import.meta.env.MODE === 'portable' ? '本机档案' : '游戏账号',
     `${heading(slot)}<div class="account-body">${feedback(slot.user ? slot.state : '')}${actions}
       <div class="account-links"><button type="button" class="account-link" data-act="noble-frames">星露 <span data-dew>${slot.camp.state.dew}</span> · 换名片框</button>
       <button type="button" class="account-link" data-act="noble-code">兑换码</button><button type="button" class="account-link" data-act="privacy">隐私说明</button>
@@ -91,13 +91,21 @@ function account(hub: PlayerHub) {
 }
 
 const privacyText =
-  import.meta.env.MODE === 'guest'
+  import.meta.env.MODE === 'portable'
     ? `<div class="privacy-text">
+  <h3>进度留在这台设备上</h3>
+  <p>便携版不连接账号服务。星级、奖章、战斗记录、小队、来信和声音设置只保存在当前浏览器里。星露未到账时会暂存获胜记录，补发后清理。</p>
+  <h3>怎样接着玩</h3>
+  <p>请用同一浏览器打开原目录的入口。不同解压目录分别存档，压缩包里没有你的进度。移动或改名后可能找不到旧局。</p>
+  <p>清除浏览器的本地数据会丢失进度。无痕窗口关闭后也可能无法续玩。所有活动均免费，不收集支付信息。</p>
+</div>`
+    : import.meta.env.MODE === 'guest'
+      ? `<div class="privacy-text">
   <h3>访客进度</h3>
   <p>这个入口只在当前页面保留游戏进度、奖章和小队，刷新或关闭后清空。无法注册、登录或同步。</p>
   <p>活动、月卡和兑换码均不收费，不收集支付信息。</p>
 </div>`
-    : `<div class="privacy-text">
+      : `<div class="privacy-text">
   <h3>芽灯小队项目组</h3>
   <p>联络入口为「游戏账号」中的「隐私请求」。选好问题类型即可提交，回到同一入口查阅回复或撤回。我们不会向你索取口令。</p>
   <h3>你可以一直当游客</h3>

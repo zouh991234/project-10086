@@ -33,6 +33,14 @@ it('同目录重新打开、带查询或锚点仍是原局，键名不记录路�
   expect(Object.keys(items)).toEqual([expect.stringMatching(/^portable\.[0-9a-f]{16}\.project10086\.run$/)])
 })
 
+it('Windows 盘符、目录大小写和同义转义不另起一份游戏', () => {
+  sharedStorage()
+  portableFiles('file:///D:/Forest/Star%20Port/index.html').port.setItem(run, '古树')
+  const alias = portableFiles('file:///d:/%66orest/STAR%20PORT/index.html?again')
+  expect(alias.port.getItem(run)).toBe('古树')
+  expect(portableFiles('file:///e:/forest/STAR%20PORT/index.html').port.getItem(run)).toBeNull()
+})
+
 it('在同一存储区只列举和删除本副本的待发记录，保留旧网页原键', () => {
   sharedStorage()
   localStorage.setItem(run, '普通档')
