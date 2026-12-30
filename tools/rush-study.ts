@@ -10,8 +10,8 @@ import { type Command, HZ, type Level } from '../src/core/types'
 import { levels, pressurePlan, routes, seeds } from './pressure'
 import { type Strategy, simulate } from './strategies'
 
-// 固定首轮 pressure 四种子均能过关的购买笔数，另一组持续投资。调参后仍比较相同阵容。
-const low: Record<string, number> = { meadow: 8, mill: 7, grotto: 8, marsh: 16 }
+// 逐笔停手实验中，各条路线四种子均能过关的首个购买笔数。石窟第十笔是升满第二座豆荚。
+const low: Record<string, number> = { meadow: 8, mill: 7, grotto: 10, marsh: 16 }
 const risk: Record<string, number> = { mill: 7, marsh: 5 }
 const lightSeconds = [0, 4, 8]
 

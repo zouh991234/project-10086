@@ -7,14 +7,17 @@ import { lightTargets } from '../src/core/abilities'
 import { Battle } from '../src/core/battle'
 import { advanceShot, inRange } from '../src/core/combat'
 import { LEVELS, TOWERS } from '../src/core/content'
+import { canHit, strikePower, towerProfile } from '../src/core/matchups'
 import { distance, within } from '../src/core/path'
 import {
   type BattleEvent,
+  type Enemy,
   type EnemyKind,
   HZ,
   type Level,
   LIGHT,
   type RecordEntry,
+  type Shot,
   type Tower,
 } from '../src/core/types'
 import { campaign } from './campaign-plans'
@@ -26,8 +29,10 @@ const seed = 10086
 
 function route(id: string, index: number) {
   const level = LEVELS.find((l) => l.id === id)
-  assert(level)
-  return { ...simulate(level, campaign[id][index], seed), level }
+  assert(level?.affinities)
+  const run = simulate(level, campaign[id][index], seed)
+  assert.equal(run.stars, 3, `${id} 方案 ${index + 1} 未满灯清晶`)
+  return { ...run, level }
 }
 
 const marsh = route('marsh', 0)
@@ -139,6 +144,7 @@ function fireLight(game: Battle, site: number, control: boolean) {
 }
 
 type Hit = { id: number; kind: EnemyKind; hp: number; shield: number }
+type Impact = { fired: number; landed: number; targets: Hit[] }
 function counters() {
   return {
     ticks: 0,
@@ -146,7 +152,8 @@ function counters() {
     nearest: Infinity,
     fired: [] as number[],
     inFlightAtEnd: [] as number[],
-    impacts: [] as { fired: number; landed: number; targets: Hit[] }[],
+    impacts: [] as Impact[],
+    priorImpacts: [] as Impact[],
     damage: 0,
     shield: 0,
     teamDamage: 0,
@@ -154,14 +161,64 @@ function counters() {
   }
 }
 
+// 两座豆荚和守灯人可能同一步命中。按守灯普攻、弹道落地的实际顺序扣盾和扣血，
+// 每发以出膛时的等级为准，最后用目标的实际血量和护盾核对，不能把整步血差交给远塔。
+function directHit(
+  game: Battle,
+  event: BattleEvent,
+  events: BattleEvent[],
+  incoming: Shot[],
+  old: Enemy,
+  enemy: Enemy,
+) {
+  let hp = old.hp
+  let shield = old.shield ?? 0
+  function deduct(power: number) {
+    const blocked = Math.min(shield, power)
+    const damage = Math.min(hp, power - blocked)
+    shield -= blocked
+    hp -= damage
+    return { id: old.id, kind: old.kind, hp: damage, shield: blocked }
+  }
+  const guard = game.hero.guard?.last
+  if (guard?.tick === game.tick && guard.id === old.id) deduct(guard.damage)
+  let measured: { shot: Shot; hit: Hit } | undefined
+  for (const e of events) {
+    if ((e.type === 'burn' || e.type === 'heal') && e.x === old.x && e.y === old.y)
+      assert.fail(`第 ${game.tick} 步存在灼伤或治疗，无法归因`)
+    if (e.type !== 'impact') continue
+    if (e.enemyId !== old.id) {
+      if (e.radius && e.tower && canHit(e.tower, old.kind) && within(e, old, e.radius))
+        assert.fail(`第 ${game.tick} 步存在其他范围伤害，无法归因`)
+      continue
+    }
+    const arrivals = incoming.filter(
+      (s) =>
+        s.site === e.site &&
+        s.target.type === 'enemy' &&
+        s.target.id === old.id &&
+        advanceShot({ ...s }, old),
+    )
+    assert.equal(arrivals.length, 1, `第 ${game.tick} 步未能唯一匹配弹道`)
+    const [shot] = arrivals
+    const rank = TOWERS[shot.kind].ranks[shot.grade - 1]
+    assert(!rank.chain && !rank.pierce && canHit(shot.kind, old.kind))
+    const hit = deduct(strikePower(rank.damage, towerProfile(shot.kind).damage, old.kind))
+    if (e === event) measured = { shot, hit }
+  }
+  assert.deepEqual([hp, shield], [enemy.hp, enemy.shield ?? 0], `第 ${game.tick} 步伤害核算不符`)
+  assert(measured && measured.hit.hp + measured.hit.shield > 0)
+  return measured
+}
+
 // 只读观察弹道。保留原敌人引用，越线或死亡后也能取到当步末的生命和护盾。
 function measure(game: Battle, tower: Tower, counts: ReturnType<typeof counters>, start: number) {
   const units = game.enemies.map((enemy) => ({ enemy, old: { ...enemy } }))
-  const incoming = game.shots.filter((s) => s.site === tower.site)
+  const incoming = game.shots.map((s) => ({ ...s }))
   const damage = game.stats.damage
   const waveStart = game.launchedAt
   counts.ticks++
-  if (game.enemies.some((e) => inRange(tower, e))) counts.inRange++
+  if (game.enemies.some((e) => inRange(tower, e, game.level.affinities))) counts.inRange++
   for (const enemy of game.enemies) counts.nearest = Math.min(counts.nearest, distance(enemy, tower))
   assert.equal(game.crystals.length, 0)
   game.step()
@@ -172,41 +229,19 @@ function measure(game: Battle, tower: Tower, counts: ReturnType<typeof counters>
     if (event.site !== tower.site) continue
     if (event.type === 'fire') counts.fired.push(game.tick - waveStart)
     if (event.type !== 'impact') continue
-    // impact 只给出塔位和落点。用命中前的弹道副本核对目标编号，避免把重合的幼菇当成同一只。
-    const arrivals = incoming.filter((shot) => {
-      const { target } = shot
-      if (target.type !== 'enemy') return false
-      const old = units.find((u) => u.old.id === target.id)?.old
-      return old && old.x === event.x && old.y === event.y && advanceShot({ ...shot }, old)
-    })
-    assert.equal(arrivals.length, 1)
-    const [shot] = arrivals
-    assert(shot.born > start && shot.target.type === 'enemy', '存在点灯前发射的余弹，不能混算')
-    assert(counts.fired.includes(shot.born - waveStart))
-    const targets: Hit[] = []
-    for (const { enemy, old } of units) {
-      if (old.id !== shot.target.id && !(event.radius && within(old, event, event.radius))) continue
-      // 如果同一步还有其他弹、普攻、灼烧或治疗作用于这只敌人，不能把整步血差算给远塔。
-      const overlap = events.some(
-        (e) =>
-          e !== event &&
-          ((e.type === 'impact' && within(e, old, e.radius ?? 0)) ||
-            ((e.type === 'burn' || e.type === 'heal') && e.x === old.x && e.y === old.y)),
-      )
-      const guard = game.hero.guard?.last
-      assert(
-        !overlap && !(guard?.tick === game.tick && guard.id === old.id),
-        `第 ${game.tick} 步命中归因重叠`,
-      )
-      const hp = old.hp - enemy.hp
-      const shield = (old.shield ?? 0) - (enemy.shield ?? 0)
-      assert(hp >= 0 && shield >= 0 && hp + shield > 0)
-      targets.push({ id: old.id, kind: old.kind, hp, shield })
-      counts.damage += hp
-      counts.shield += shield
+    assert.equal(event.tower, 'pod', '本组远塔只统计豆荚连射的单体命中')
+    const unit = units.find(({ old }) => old.id === event.enemyId)
+    assert(unit && unit.old.x === event.x && unit.old.y === event.y)
+    const { shot, hit } = directHit(game, event, events, incoming, unit.old, unit.enemy)
+    const impact = { fired: shot.born - waveStart, landed: game.tick - waveStart, targets: [hit] }
+    if (shot.born <= start) {
+      counts.priorImpacts.push(impact)
+      continue
     }
-    assert(targets.length)
-    counts.impacts.push({ fired: shot.born - waveStart, landed: game.tick - waveStart, targets })
+    assert(counts.fired.includes(impact.fired))
+    counts.impacts.push(impact)
+    counts.damage += hit.hp
+    counts.shield += hit.shield
   }
   return events
 }
@@ -221,7 +256,7 @@ type PurchaseFailure = {
   reason: string
 }
 
-function replay(input: Trial, control = false, checkPurchasesOnly = false) {
+function replay(input: Trial, control = false) {
   const { level, leader, waveStart, wave, site, record } = input
   const tick = waveStart + input.offset
   const game = new Battle(level, seed, 'current', leader ?? undefined)
@@ -263,7 +298,7 @@ function replay(input: Trial, control = false, checkPurchasesOnly = false) {
       }
     }
     let events: BattleEvent[]
-    if (light?.remote && game.tick < light.until && !checkPurchasesOnly) {
+    if (light?.remote && game.tick < light.until) {
       assert.equal(game.wave, wave)
       events = measure(game, light.remote, counts, tick)
       if (game.tick === light.until) {
@@ -277,6 +312,8 @@ function replay(input: Trial, control = false, checkPurchasesOnly = false) {
       events = game.drain()
     }
     if (light && wave === 10) {
+      const { moth } = light
+      assert(moth, '末波点灯时应有蛾王在场')
       for (const { type, enemy, x, y, amount } of events) {
         if (type === 'kill') lastKill = enemy
         if (enemy === 'moth' && (type === 'split' || type === 'kill' || type === 'leak'))
@@ -286,9 +323,9 @@ function replay(input: Trial, control = false, checkPurchasesOnly = false) {
             x,
             y,
             amount,
-            hp: light.moth?.hp,
+            hp: moth.hp,
             impactNumbers: events.flatMap((e) =>
-              e.type === 'impact' && e.site !== undefined ? [e.site + 1] : [],
+              e.type === 'impact' && e.enemyId === moth.id && e.site !== undefined ? [e.site + 1] : [],
             ),
           })
       }
@@ -297,7 +334,7 @@ function replay(input: Trial, control = false, checkPurchasesOnly = false) {
   assert(light)
   assert.equal(game.hero.casts, 0)
   assert.equal(game.hero.guard?.leader ?? null, leader)
-  if (!checkPurchasesOnly) assert.equal(counts.ticks, light.until - tick)
+  assert.equal(counts.ticks, light.until - tick)
   if (!failure) assert.deepEqual(game.record, record)
   const end = failure
     ? null
@@ -306,14 +343,19 @@ function replay(input: Trial, control = false, checkPurchasesOnly = false) {
 }
 
 const trials = [
-  original('sanctum-a-120', treeA, 6, 120),
-  original('sanctum-a-150', treeA, 10, 150),
+  original('sanctum-a-w8-210', treeA, 8, 210),
+  original('sanctum-a-w9-240', treeA, 9, 240),
+  original('sanctum-a-240', treeA, 10, 240),
+  original('sanctum-a-420', treeA, 10, 420),
   original('marsh-240', marsh, 5, 240),
   original('marsh-300', marsh, 5, 240, 300),
+  original('marsh-w6-240', marsh, 6, 240),
+  original('marsh-w8-300', marsh, 8, 300),
+  original('marsh-w9-330', marsh, 9, 330),
   original('sanctum-b-330', treeB, 10, 330),
-  lastLight('', 3),
-  lastLight('-wax', 1),
-  lastLight('-nut', 2),
+  lastLight('', 4),
+  lastLight('-direct', 5),
+  lastLight('-miss', 11),
 ]
 
 function write(name: string, value: unknown) {
@@ -366,13 +408,42 @@ const results = trials.map((input) => {
   }
 })
 
-// 其他三次环池点灯只核查后续购买能否照原步执行，失败就停，不补金币、不挪步。
-const excluded = marsh.lights.slice(1).map(({ wave, offset }) => {
-  const input = original(`marsh-w${wave}`, marsh, wave, offset)
-  const { failure } = replay(input, true, true)
-  assert(failure)
-  return { wave, offset, failure }
-})
+// 同一步同阵换落点。另保留 5 号直连，单独撤销 10 号的余光，验证这束余光能改变胜负。
+const linked = results.find((r) => r.name === 'sanctum-a-450')
+assert(linked?.normal.counts && linked.withoutRelay?.counts)
+assert.deepEqual(linked.before.direct, [5, 4, 3])
+assert.equal(linked.before.relay?.to, 10)
+assert.deepEqual(
+  [linked.normal.counts, linked.withoutRelay.counts].map((c) => [
+    c.fired.length,
+    c.impacts.length,
+    c.damage,
+  ]),
+  [
+    [23, 20, 587],
+    [12, 11, 326],
+  ],
+)
+assert.equal(linked.normal.end?.stars, 3)
+assert.equal(linked.withoutRelay.end?.phase, 'lost')
+assert.equal(linked.withoutRelay.boss.at(-1)?.hp, 240)
+const pond = results.filter((r) => r.wave === 5)
+assert.deepEqual(
+  pond.map((r) => [r.offset, r.normal.counts?.damage, r.withoutRelay?.counts?.damage, r.normal.end?.stars]),
+  [
+    [240, 93, 50, 3],
+    [300, 0, 0, 3],
+  ],
+)
+
+// 只排除实际买不起的终局对照。完整余光窗口仍可比较，第九波能按原步号复演到底。
+const excluded = results.flatMap(({ wave, offset, withoutRelay }) =>
+  withoutRelay?.failure ? [{ wave, offset, failure: withoutRelay.failure }] : [],
+)
+assert.deepEqual(
+  excluded.map(({ wave }) => wave),
+  [5, 6, 8],
+)
 write('study', {
   version,
   node: process.version,

@@ -69,7 +69,9 @@ function run(level: Level, seed: number, plan: Plan, action: 'light' | 'save' | 
     assert(game.tick < 1800 * HZ, '首波模拟超过 30 分钟')
     game.step()
     const tick = game.tick
-    if (contact === undefined && game.enemies.some((enemy) => inRange(tower, enemy))) contact = tick
+    if (contact === undefined && game.enemies.some((enemy) => inRange(tower, enemy, level.affinities))) {
+      contact = tick
+    }
     for (const event of game.drain()) {
       if (event.type === 'fire') {
         assert(event.site !== undefined)
@@ -144,9 +146,11 @@ function run(level: Level, seed: number, plan: Plan, action: 'light' | 'save' | 
 if (import.meta.main) {
   const level = LEVELS.find((entry) => entry.id === 'meadow')
   assert(level, '未登记晴风草甸首关 meadow')
+  assert.equal(level.affinities, true, '首波教学须从第一章新局开始')
   const rules = {
     version,
     levelId: level.id,
+    affinities: level.affinities,
     hz: HZ,
     light: LIGHT,
     seeds,
@@ -168,6 +172,11 @@ if (import.meta.main) {
         save.record,
       )
       assert.deepEqual(light.clear, save.clear)
+      if (plan === opening) {
+        assert.equal(save.afterSetup, 10)
+        assert.deepEqual(save.clear, { tick: 62, gold: 55, sparks: 1, reward: 45 })
+        assert.equal(save.contact, 70)
+      }
       return { plan, seed, save, light }
     }),
   )

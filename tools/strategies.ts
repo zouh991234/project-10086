@@ -1,16 +1,20 @@
 import { Battle } from '../src/core/battle'
 import { inRange } from '../src/core/combat'
 import { ENEMIES, TOWERS } from '../src/core/content'
+import { enemyHealth } from '../src/core/matchups'
+import { coverage } from '../src/core/path'
 import {
   type Combat,
   type Command,
+  type EnemyKind,
   type Grade,
   HZ,
   type Level,
   LIGHT,
-  type Point,
   type TowerKind,
 } from '../src/core/types'
+
+export { coverage } from '../src/core/path'
 
 type Purchase = [site: number, kind: TowerKind, grade?: Grade]
 type Light = { wave: number; offset: number; site: number }
@@ -18,26 +22,8 @@ export interface Strategy {
   name: string
   purchases: Purchase[]
   clear?: 'early' | 'break'
+  focus?: { wave: number; offset: number; kind: EnemyKind }
   lights?: Light[]
-}
-
-/** 直线段与射程圆的交集，按实际折线累计。相交路段的单位为设计像素。 */
-export function coverage(path: Point[], center: Point, range: number) {
-  let length = 0
-  for (let i = 1; i < path.length; i++) {
-    const a = path[i - 1]
-    const dx = path[i].x - a.x
-    const dy = path[i].y - a.y
-    const segment = Math.hypot(dx, dy)
-    const x = center.x - a.x
-    const y = center.y - a.y
-    const along = (x * dx + y * dy) / segment
-    const across = (x * dy - y * dx) / segment
-    if (Math.abs(across) >= range) continue
-    const half = Math.sqrt(range ** 2 - across ** 2)
-    length += Math.max(0, Math.min(segment, along + half) - Math.max(0, along - half))
-  }
-  return length
 }
 
 function issue(game: Combat, command: Command) {
@@ -115,6 +101,15 @@ export function simulate(
           const target = game.crystals.find((c) => game.towers.some((tower) => inRange(tower, c)))
           if (target) issue(game, { op: 'focus', target: { type: 'crystal', site: target.site } })
         }
+      }
+      const focus = plan.focus
+      if (focus && focus.wave === wave.wave && focus.offset === offset) {
+        // 同种小兽按出场顺序点名第一只仍在场的，复演只使用本局实际编号。
+        const enemy = game.enemies.find((unit) => unit.kind === focus.kind)
+        if (!enemy) {
+          throw new Error(`${plan.name} 第 ${game.tick} 步没有可点名的${ENEMIES[focus.kind].name}`)
+        }
+        issue(game, { op: 'focus', target: { type: 'enemy', id: enemy.id } })
       }
       for (const light of plan.lights ?? []) {
         if (light.wave !== wave.wave || offset !== light.offset) continue
@@ -325,7 +320,7 @@ export function waveBudget(level: Level) {
     for (const group of groups) {
       const spec = ENEMIES[group.kind]
       enemies += group.count
-      hp += group.count * Math.max(1, Math.round(spec.hp * level.hpScale))
+      hp += group.count * enemyHealth(level, group.kind)
       gold += group.count * spec.gold
       last = Math.max(last, group.at + (group.count - 1) * group.gap)
     }

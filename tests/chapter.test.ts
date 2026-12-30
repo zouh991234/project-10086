@@ -3,11 +3,12 @@ import chapters from '../data/chapters.json'
 import { ACHIEVEMENTS } from '../src/achievements'
 import { Battle } from '../src/core/battle'
 import { LEVELS, TOWERS } from '../src/core/content'
-import { guide } from '../src/ui/fieldbook/pages'
-import { settlement } from '../src/ui/menu'
+import { HZ } from '../src/core/types'
 import { validateChapters } from '../src/core/validate'
 import { createProfile } from '../src/storage/profile'
+import { guide } from '../src/ui/fieldbook/pages'
 import { chapterTrials, stageSelect } from '../src/ui/journey'
+import { settlement } from '../src/ui/menu'
 import { stageInfo } from '../src/ui/route'
 import { campaign } from '../tools/campaign-plans'
 import { simulate } from '../tools/strategies'
@@ -34,8 +35,8 @@ describe('第一章世界地图与章末条件', () => {
       ['蜜蜡炉替下棘羽矢', '换下棘羽矢，换上蜜蜡炉'],
       ['迎战暮冠兽'],
       ['全换 · 电萤枝', '换下蜜蜡炉、爆栗炮、霜铃花，换上电萤枝、棘羽矢、豆荚连射'],
-      ['换2种 · 风车苔', '换下电萤枝、棘羽矢，换上爆栗炮、风车苔'],
-      ['逐光盏替下风车苔', '换下风车苔，换上逐光盏'],
+      ['风车苔替下棘羽矢', '换下棘羽矢，换上风车苔'],
+      ['换2种 · 逐光盏', '换下电萤枝、风车苔，换上逐光盏、爆栗炮'],
       ['双路拦冲刺'],
       ['决战蛾王'],
     ]
@@ -53,7 +54,9 @@ describe('第一章世界地图与章末条件', () => {
     expect(rows).toHaveLength(Object.keys(TOWERS).length)
     for (const [key, tower] of Object.entries(TOWERS)) {
       const row = rows.find((entry) => entry.includes(`<h3>${tower.name} `))
-      const stages = LEVELS.flatMap((level, i) => (level.available.some((kind) => kind === key) ? [i + 1] : []))
+      const stages = LEVELS.flatMap((level, i) =>
+        level.available.some((kind) => kind === key) ? [i + 1] : [],
+      )
       expect(row).toContain(`出战关卡 ${stages.join('、')}</p>`)
     }
     expect(guide('how')).toContain('每关可选三种塔')
@@ -75,6 +78,18 @@ describe('第一章世界地图与章末条件', () => {
     expect(settlement(game, 1, { ...options, tracking: 'one-variety' })).not.toContain('bridge-invite')
     game.stars = 2
     expect(settlement(game, 1, options)).not.toContain('bridge-invite')
+  })
+
+  it('双桥三星后可转入清晶升炉，也保留不带条件的普通第四关', () => {
+    const game = new Battle(LEVELS[2])
+    game.phase = 'won'
+    game.stars = 3
+    const first = settlement(game, 2, { tracking: 'bridge-watch', scores: { brook: 3 } })
+    expect(first).toContain('data-act="medal-detail" data-medal="wax-hive"')
+    expect(first).toContain('蜂房暖炉')
+    expect(first).toContain('data-act="next"')
+    expect(first).not.toContain('data-act="medal-play"')
+    expect(settlement(game, 2, { scores: { brook: 3, hive: 1 } })).not.toContain('bridge-invite')
   })
 
   it('拒绝缺关、重复关、非法坐标和提前标注的首领', () => {
@@ -139,15 +154,24 @@ describe('第一章世界地图与章末条件', () => {
     expect(book).not.toContain('一枝成林')
   })
 
-  it('即使满灯，漏过月冠蛾王也不能进结局。无灯打法可以改为投资爆栗炮', () => {
+  it('古树末波同阵点亮 3 号塔，第 8 秒漏王失守，第 14 秒接力防空满灯通关', () => {
     const level = LEVELS[9]
-    const route = { ...campaign.sanctum[0], lights: [] }
-    const missed = simulate(level, route)
-    expect(missed.stats.firstLeakWave).toBe(10)
-    expect(missed.stats.lastLeak).toBe('moth')
-    expect(missed.phase).toBe('lost')
-    expect(missed.stars).toBe(0)
-    const covered = simulate(level, { ...route, purchases: [...route.purchases, [6, 'nut', 3]] })
-    expect(covered.stars).toBe(3)
+    const [route] = campaign.sanctum
+    const lights = route.lights?.filter((light) => light.wave < 10) ?? []
+    const dark = simulate(level, { ...route, lights })
+    const once = (seconds: number) =>
+      simulate(level, { ...route, lights: [...lights, { wave: 10, site: 2, offset: seconds * HZ }] })
+    const early = once(8)
+    const late = once(14)
+    for (const run of [early, late]) {
+      expect(run.record.slice(0, -1)).toEqual(dark.record)
+      expect(run.lights.at(-1)?.sites).toEqual([2, 8, 4, 9])
+      expect(run.sparks).toBe(1)
+    }
+    for (const run of [dark, early]) {
+      expect(run.stats).toMatchObject({ firstLeakWave: 10, lastLeak: 'moth', leaks: 1 })
+      expect([run.phase, run.hearts, run.stars]).toEqual(['lost', 0, 0])
+    }
+    expect([late.phase, late.hearts, late.stars, late.stats.leaks]).toEqual(['won', 10, 3, 0])
   })
 })

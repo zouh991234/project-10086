@@ -53,18 +53,18 @@ function compare(id: string, name: string, purchases: Queue) {
 const start: Queue = [
   [2, 'pod'],
   [3, 'pod'],
-  [1, 'nut'],
+  [1, 'volt'],
 ]
 const upgrade: Queue = [
   [2, 'pod', 2],
   [3, 'pod', 2],
 ]
 const finish: Queue = [
-  [1, 'nut', 3],
+  [1, 'volt', 3],
   [2, 'pod', 3],
   [3, 'pod', 3],
-  [5, 'nut', 3],
-  [6, 'nut', 3],
+  [5, 'volt', 3],
+  [6, 'volt', 3],
 ]
 const fan: Queue[number] = [4, 'fan']
 
@@ -88,10 +88,10 @@ const later: Queue = [
 ]
 const results = [
   compare('grotto', 'G1 先风车', [fan, ...start, ...upgrade, ...finish]),
-  compare('grotto', 'G2 炮后风车', [...start, fan, ...upgrade, ...finish]),
+  compare('grotto', 'G2 电萤后风车', [...start, fan, ...upgrade, ...finish]),
   compare('grotto', 'G3 升级后风车', [...start, ...upgrade, fan, ...finish]),
-  compare('grotto', 'G4 直接升炮', [...start, ...upgrade, ...finish]),
-  compare('grotto', 'G5 升级后补炮', [...start, ...upgrade, [4, 'nut'], ...finish]),
+  compare('grotto', 'G4 直接升电萤', [...start, ...upgrade, ...finish]),
+  compare('grotto', 'G5 升级后补电萤', [...start, ...upgrade, [4, 'volt'], ...finish]),
   compare('marsh', 'M1 存钱买炮', [...inner, cannon, entrance, exit, ...later]),
   compare('marsh', 'M2 先补入口', [...inner, entrance, cannon, exit, ...later]),
   compare('marsh', 'M3 先补出口', [...inner, exit, cannon, entrance, ...later]),

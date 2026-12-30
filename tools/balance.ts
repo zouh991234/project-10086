@@ -1,7 +1,8 @@
 import { parseArgs } from 'node:util'
 import { version } from '../package.json'
 import { ENEMIES, LEVELS, TOWERS } from '../src/core/content'
-import { HZ, LIGHT } from '../src/core/types'
+import { enemyHealth, enemyProfile, towerProfile } from '../src/core/matchups'
+import { ENEMY_IDS, HZ, LIGHT, TOWER_IDS } from '../src/core/types'
 import { validateContent } from '../src/core/validate'
 import { compareLights, meadowPlans, rangeReport, simulate, waveBudget } from './strategies'
 
@@ -25,7 +26,29 @@ const reference = plans.find((plan) => plan.name === '混合防御')
 if (!reference) throw new Error('缺少混合防御对照')
 
 if (values.json) {
-  const rules = { version, hz: HZ, light: LIGHT, level, towers: TOWERS, enemies: ENEMIES }
+  // hp 与逐波总生命都按本关出场血量统计，抗性用百分数，塔的单发基础伤害仍在 ranks 中。
+  const enemies = Object.fromEntries(
+    ENEMY_IDS.map((kind) => {
+      const { layer, physical, magic } = enemyProfile(kind)
+      return [
+        kind,
+        {
+          ...ENEMIES[kind],
+          hp: enemyHealth(level, kind),
+          layer,
+          physicalResistancePercent: physical,
+          magicResistancePercent: magic,
+        },
+      ]
+    }),
+  )
+  const towers = Object.fromEntries(
+    TOWER_IDS.map((kind) => {
+      const { damage, targets } = towerProfile(kind)
+      return [kind, { ...TOWERS[kind], damageType: damage, targets }]
+    }),
+  )
+  const rules = { version, hz: HZ, light: LIGHT, level, towers, enemies }
   console.log(JSON.stringify({ seed, rules, waves, ranges, plans, lights }, null, 2))
 } else {
   console.log(

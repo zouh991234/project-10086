@@ -3,15 +3,21 @@ import assert from 'node:assert/strict'
 import { version } from '../package.json'
 import { Battle } from '../src/core/battle'
 import { LEVELS } from '../src/core/content'
-import { HERO_IDS } from '../src/core/hero'
+import { HERO_IDS, type HeroId } from '../src/core/hero'
 import { HZ, type Level, type RecordEntry } from '../src/core/types'
 import { campaign } from './campaign-plans'
 import { seeds } from './pressure'
 import { type Strategy, simulate } from './strategies'
 
 // 只按原步号执行指令。额外合波和出招均安排在最后一笔购买之后，避免击杀提前改变购买时刻。
-function replay(level: Level, seed: number, record: RecordEntry[], observe?: (game: Battle) => void) {
-  const game = new Battle(level, seed)
+function replay(
+  level: Level,
+  seed: number,
+  record: RecordEntry[],
+  observe?: (game: Battle) => void,
+  leader?: HeroId,
+) {
+  const game = new Battle(level, seed, 'current', leader)
   let cursor = 0
   while (game.phase !== 'won' && game.phase !== 'lost') {
     const tick = game.tick
@@ -61,8 +67,8 @@ function measure(level: Level, seed: number, plan: Strategy) {
   return { windows, record: ref.record, lastStart: game.launchedAt, hearts: game.hearts, stars: game.stars }
 }
 
-// 遗迹和古树不点灯，末波分别等完波间或主动合波。各在相同波内秒数只用一次英雄首招，自动选敌。
-const seconds = [4, 8, 12, 16]
+// 遗迹副案有时不到 16 秒已结束。两关统一在仍可出招的时刻恢复守灯并施放首招。
+const seconds = [4, 8, 12, 14]
 function finale(level: Level, seed: number, dark: ReturnType<typeof measure>) {
   const last = dark.windows.at(-1)
   const purchase = dark.record.at(-1)
@@ -78,10 +84,26 @@ function finale(level: Level, seed: number, dark: ReturnType<typeof measure>) {
     const casts = HERO_IDS.flatMap((hero) =>
       seconds.map((second) => {
         const tick = start + second * HZ
-        const game = replay(level, seed, [...record, { tick, command: { op: 'hero', hero } }])
+        // 前面保持纯塔输入，避免英雄提前补刀改变合波窗口。出招后按新局规则自动守灯。
+        const actions: RecordEntry[] = [
+          { tick: 0, command: { op: 'guard', resting: true } },
+          ...record,
+          { tick, command: { op: 'guard', resting: false } },
+          { tick, command: { op: 'hero', hero } },
+        ]
+        const game = replay(level, seed, actions, undefined, hero)
         assert.equal(game.launchedAt, start)
         assert.equal(game.hero.casts, 1)
-        return { hero, second, hearts: game.hearts, stars: game.stars, lastLeak: game.stats.lastLeak }
+        assert.equal(game.hero.guard?.leader, hero)
+        if (hero === 'king') assert.equal(game.hero.last?.skill, 'awm')
+        return {
+          hero,
+          second,
+          guardShots: game.hero.guard?.shots,
+          hearts: game.hearts,
+          stars: game.stars,
+          lastLeak: game.stats.lastLeak,
+        }
       }),
     )
     return { rush, start, hearts: base.hearts, stars: base.stars, casts }
@@ -136,7 +158,7 @@ if (process.argv.includes('--json')) {
   console.log('原案和去灯分别计数。去掉末波，未全清和全清后未等到入口的波不计入短窗口。')
   console.log('x2ShortWithLead 为双倍速下入口不足 1 秒、且此前本波全清已有至少 1 秒的波。')
   console.table(summary)
-  console.log('遗迹和古树去灯，末波各在开场后 4、8、12、16 秒试一次首招。表内为终局灯火。')
+  console.log(`遗迹和古树去灯，末波第 ${seconds.join('、')} 秒恢复守灯并施放一次首招。表内为终局灯火。`)
   console.table(
     cases.flatMap(({ id, route, seed, trials }) =>
       (trials ?? []).map(({ rush, hearts, casts }) => ({

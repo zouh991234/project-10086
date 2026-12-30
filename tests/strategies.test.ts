@@ -1,12 +1,15 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import matchups from '../data/matchups.json'
 import { Battle } from '../src/core/battle'
 import { LEVELS } from '../src/core/content'
-import { HZ, LIGHT } from '../src/core/types'
+import { type DamageType, type EnemyKind, HZ, type Level, LIGHT, type TowerKind } from '../src/core/types'
+import { campaign, grottoPods } from '../tools/campaign-plans'
 import {
   compareLights,
   coverage,
   meadowPlans,
   rangeReport,
+  type Strategy,
   simulate,
   waveBudget,
 } from '../tools/strategies'
@@ -109,3 +112,110 @@ describe('射程覆盖', () => {
     expect(span(3)).toBeGreaterThan(span(0))
   })
 })
+
+function nightBend(left: TowerKind, right: TowerKind): Strategy {
+  return {
+    name: '弯道两哨',
+    clear: 'break',
+    purchases: [
+      [4, left],
+      [6, right],
+      [1, 'quill'],
+      [2, 'quill'],
+      [3, 'quill'],
+      [5, 'quill'],
+      [1, 'quill', 3],
+      [2, 'quill', 3],
+      [3, 'quill', 3],
+      [5, 'quill', 3],
+    ],
+  }
+}
+
+it('蓝伞夜径同花 1760 金，换两座对空塔能守住飞行队，分段点灯可满星', () => {
+  const stage = LEVELS[5]
+  const ground = simulate(stage, nightBend('quill', 'quill'))
+  const mixed = simulate(stage, nightBend('volt', 'pod'))
+  const lit = simulate(stage, {
+    ...nightBend('volt', 'pod'),
+    lights: [
+      { wave: 6, offset: 360, site: 4 },
+      { wave: 7, offset: 420, site: 4 },
+      { wave: 8, offset: 270, site: 4 },
+      { wave: 8, offset: 450, site: 6 },
+    ],
+  })
+  expect([ground.spent, mixed.spent, lit.spent]).toEqual([1760, 1760, 1760])
+  expect(ground.phase).toBe('lost')
+  expect(ground.stats).toMatchObject({ firstLeakWave: 3, lastLeak: 'medic', lights: 0 })
+  expect(mixed.stats.lights).toBe(0)
+  expect(mixed.hearts).toBe(6)
+  expect(lit.stats.lights).toBe(4)
+  expect(lit.stars).toBe(3)
+})
+
+const resistanceCases: {
+  stage: Level
+  wave: number
+  kind: EnemyKind
+  damage: DamageType
+  plan: Strategy
+}[] = [
+  { stage: LEVELS[5], wave: 7, kind: 'medic', damage: 'magic', plan: nightBend('volt', 'volt') },
+  {
+    stage: LEVELS[6],
+    wave: 8,
+    kind: 'turtle',
+    damage: 'physical',
+    plan: { ...grottoPods, lights: grottoPods.lights?.slice(0, 2) },
+  },
+  {
+    stage: LEVELS[9],
+    wave: 10,
+    kind: 'moth',
+    damage: 'physical',
+    plan: { ...campaign.sanctum[0], lights: [{ wave: 10, offset: 10 * HZ, site: 2 }] },
+  },
+]
+
+it.each(resistanceCases)(
+  '$stage.name 第 $wave 波起只去掉 $kind 的 $damage 抗性，同指令由漏怪变为满星',
+  async ({ stage, wave, kind, damage, plan }) => {
+    // 对照内核只读取测试私有副本。正式局始终用原始配置，地空、血量、甲盾和技能都不变。
+    const copy = structuredClone(matchups)
+    const rate = matchups.enemies[kind][damage]
+    expect(rate).toBeGreaterThan(0)
+    vi.resetModules()
+    vi.doMock('../data/matchups.json', () => ({ default: copy }))
+    try {
+      const { Battle: Control } = await import('../src/core/battle')
+      for (const trialSeed of [10086, 1, 7, 42]) {
+        const run = simulate(stage, plan, trialSeed)
+        expect(run.stats.firstLeakWave).toBeGreaterThanOrEqual(wave)
+        const opening = run.waves[wave - 1].start
+        copy.enemies[kind][damage] = rate
+        const game = new Control(stage, trialSeed)
+        let cursor = 0
+        for (let tick = 0; tick < run.ticks && game.phase !== 'won' && game.phase !== 'lost'; tick++) {
+          if (tick === opening) {
+            expect(game.wave).toBe(wave)
+            expect(game.launchedAt).toBe(opening)
+            copy.enemies[kind][damage] = 0
+          }
+          while (run.record[cursor]?.tick === tick) {
+            expect(game.command(run.record[cursor++].command).ok).toBe(true)
+          }
+          game.step()
+          game.drain()
+        }
+        expect(game.record).toEqual(run.record)
+        expect(game.towers.reduce((sum, tower) => sum + tower.spent, 0)).toBe(run.spent)
+        expect(game.stars).toBe(3)
+        expect(matchups.enemies[kind][damage]).toBe(rate)
+      }
+    } finally {
+      vi.doUnmock('../data/matchups.json')
+      vi.resetModules()
+    }
+  },
+)

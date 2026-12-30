@@ -15,6 +15,7 @@ import {
   type HeroId,
   heroTarget,
 } from '../src/core/hero'
+import { enemyProfile, heroDamage, strikePower } from '../src/core/matchups'
 import { distance, Path } from '../src/core/path'
 import { type Command, type Enemy, HZ, isBoss, type Level, type RecordEntry } from '../src/core/types'
 import { prismTrials } from './achievement-trials'
@@ -68,6 +69,7 @@ function arrange(game: Battle, plan: Strategy) {
 // 复演只用关卡、种子、守灯人和指令。炫彩用原来的纯塔指令，开局额外让英雄休息。
 function replay(level: Level, seed: number, record: RecordEntry[], leader?: HeroId, rest = false) {
   const game = new Battle(level, seed, 'current', leader)
+  assert.equal(game.level.affinities, true, `${level.name} 复演须使用第一章新规则`)
   if (rest) issue(game, { op: 'guard', resting: true })
   let index = 0
   while (game.phase !== 'won' && game.phase !== 'lost') {
@@ -85,7 +87,7 @@ function replay(level: Level, seed: number, record: RecordEntry[], leader?: Hero
 function snapshot(game: Battle) {
   const { tick, wave, launchedAt, hero, enemies, shots } = game
   const guard = hero.guard
-  const target = heroTarget(enemies, game.focus, game.level.paths[0].at(-1))
+  const target = heroTarget(enemies, game.focus, game.level.paths[0].at(-1), game.towers, true)
   const incoming = shots.find(
     (s) =>
       s.target.type === 'enemy' && s.target.id === target?.id && TOWERS[s.kind].ranks[s.grade - 1].radius,
@@ -100,6 +102,9 @@ function snapshot(game: Battle) {
     target: target && {
       id: target.id,
       kind: target.kind,
+      layer: enemyProfile(target.kind).layer,
+      guardPower:
+        guard && strikePower(GUARD_ATTACKS[guard.leader].power, heroDamage(guard.leader), target.kind),
       hp: target.hp,
       shield: target.shield,
       remaining: target.remaining,
@@ -119,6 +124,7 @@ function play(
 ) {
   const guard = cast === 'legacy' ? undefined : leader
   const game = new Battle(level, seed, 'current', guard)
+  assert.equal(game.level.affinities, true, `${level.name} 守灯对照须使用第一章新规则`)
   const { hero } = game
   assert.equal(hero.guard?.leader, guard)
   assert.equal(hero.id, undefined)
@@ -259,7 +265,7 @@ function chapter(level: Level, seed: number, extended: boolean) {
     }
     for (const run of results) {
       const label = `${level.name} / ${seed} / ${route} / ${run.team} / ${run.cast}`
-      // 同样时机出招，旧局仍用原技能且没有普攻。把旧局本就会掉星的情况单独列出。
+      // 同一新关、同一出招决策，另用旧招式顺序且不普攻，分辨是否因守灯新增退星。
       const legacy =
         original && run.cast && run.team !== 'none'
           ? play(level, seed, plan, run.team, 'legacy')
@@ -377,21 +383,24 @@ if (import.meta.main) {
   }
   const rules = {
     version,
+    affinities: true,
     hz: HZ,
     seeds,
     extraSeeds: extended ? extraSeeds : [],
     cooldown: HERO_COOLDOWN,
     range: GUARD_RANGE,
     attacks: GUARD_ATTACKS,
+    attackTypes: Object.fromEntries(HERO_IDS.map((id) => [id, heroDamage(id)])),
     awm: AWM_SNIPE.power,
     paths: levels.flatMap(measurePaths),
     routes:
       (extended ? '第 8、10 关主案 A、副案 B。' : '十关主案 A、副案 B、空场。') +
       'first6A 只买 A 前六项，cap2B 沿用 B 但最多升二级，两者不点灯。darkA 为第 8 至 10 关内的 A 去灯。',
     frames:
-      '环池去灯 A 种子 7 第五波，草甸种子 10086 魔王郭末波。tick 为结算步号，目标与在途范围弹取自该步开始前。',
+      '环池去灯 A 种子 7 第五波，草甸种子 10086 魔王郭末波。tick 为结算步号，目标与在途范围弹取自步前，guardPower 为扣甲和抗性后、扣盾前的普攻伤害。',
     cast: 'false 不用技能，true 冷却完成且有敌人走满 320 就出招，数字为草甸末波唯一出招的整秒。',
-    legacy: '主副方案使用技能时，再用同一套购买和出招决策复算无普攻的旧局，记录旧星级与灯火。',
+    legacy:
+      '主副方案使用技能时，在同一新关和抗性下关闭普攻，沿用旧招式顺序、同一套购买和出招决策，记录对照星级与灯火。',
     damage: '普攻实伤与对敌总伤均含削盾，排除蜜晶。技能实伤只计直接伤害，不含粉笔增伤与减速收益。',
     prism: '炫彩正反例沿用原始指令。四位英雄均在第 0 步休息，核对是否获奖、终局步号、星级及战斗统计。',
   }

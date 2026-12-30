@@ -10,9 +10,9 @@ import { campaign } from './campaign-plans'
 import { seeds } from './pressure'
 import { invest, type Strategy } from './strategies'
 
-setPriority(0, constants.priority.PRIORITY_LOW)
+setPriority(0, constants.priority.PRIORITY_BELOW_NORMAL)
 const level = LEVELS[3]
-assert(level.id === 'hive' && level.waves.length === 8)
+assert(level.id === 'hive' && level.waves.length === 8 && level.affinities)
 const leader = 'guo'
 const [main] = campaign.hive
 
@@ -31,7 +31,11 @@ function light(game: Battle) {
   assert.deepEqual(sites, [4, 8])
   const guns = game.towers
     .filter((t) => sites.includes(t.site))
-    .map((t) => ({ site: t.site, targets: enemies.filter((e) => inRange(t, e)).length, shots: 0 }))
+    .map((t) => ({
+      site: t.site,
+      targets: enemies.filter((e) => inRange(t, e, game.level.affinities)).length,
+      shots: 0,
+    }))
   assert(game.command({ op: 'light', site: 4 }).ok)
   return {
     tick,
@@ -96,7 +100,7 @@ const cases = seeds.map((seed) => {
   assert.deepEqual([normal.stars, early.stars, late.stars, alternate.stars], [3, 0, 3, 3])
   // 第 8 波开场为第 0 步。逐步检查，不把整秒采样间的空隙算作可用时机。
   const scan = []
-  for (let offset = 16 * HZ; offset <= 24 * HZ; offset++) {
+  for (let offset = 16 * HZ; offset <= 27 * HZ; offset++) {
     const trial = offset === 20 * HZ ? late : play(seed, true, offset)
     assert.deepEqual(trial.record.slice(0, -1), merged.record)
     scan.push({ offset, hearts: trial.hearts, stars: trial.stars })
@@ -109,15 +113,29 @@ const cases = seeds.map((seed) => {
 const all = cases[0].scan.filter((_, i) => cases.every((c) => c.scan[i].stars === 3))
 assert.deepEqual(
   cases.map((c) => c.merged.hearts),
-  [6, 6, 0, 2],
+  [0, 0, 3, 0],
 )
+const example = cases.find((c) => c.seed === 10086)
+assert(example?.early.lamp && example.late.lamp)
+assert.deepEqual([example.merged.start.tick, example.merged.start.live], [6298, 26])
+assert.deepEqual(example.early.lamp.guns, [
+  { site: 4, targets: 10, shots: 10 },
+  { site: 8, targets: 0, shots: 2 },
+])
+assert.deepEqual(example.late.lamp.guns, [
+  { site: 4, targets: 25, shots: 10 },
+  { site: 8, targets: 4, shots: 10 },
+])
 const windows: number[][] = []
 for (const { offset } of all) {
   const last = windows.at(-1)
   if (last && last[1] === offset - 1) last[1] = offset
   else windows.push([offset, offset])
 }
-assert(windows.some(([start, end]) => start === 582 && end === 719))
+assert.deepEqual(
+  windows.find(([start, end]) => start <= 20 * HZ && end >= 20 * HZ),
+  [538, 803],
+)
 if (process.argv.includes('--json')) {
   console.log(
     JSON.stringify({ version, level: level.id, leader, rules: 'current', hz: HZ, windows, cases }),
@@ -133,5 +151,5 @@ if (process.argv.includes('--json')) {
       换位分波: alternate.hearts,
     })),
   )
-  console.log('第 8 波第 16–24 秒内，四种子同时三星的步号区间（含首尾）', windows)
+  console.log('第 8 波第 16–27 秒内，四种子同时三星的步号区间（含首尾）', windows)
 }

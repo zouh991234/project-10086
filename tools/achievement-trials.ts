@@ -2,11 +2,11 @@ import assert from 'node:assert/strict'
 import { evaluateAchievements } from '../src/achievements'
 import { Battle } from '../src/core/battle'
 import { LEVELS } from '../src/core/content'
-import { HZ, type RecordEntry } from '../src/core/types'
+import { HZ } from '../src/core/types'
+import { PROOF_VERSION, type Proof } from '../src/player/schema'
 import { campaign } from './campaign-plans'
 import { type Strategy, simulate } from './strategies'
 
-type Proof = { id: string; levelId: string; seed: number; tick: number; record: RecordEntry[] }
 type Trial = {
   levelId: string
   purchases: Strategy['purchases']
@@ -28,17 +28,17 @@ const falls: Strategy['purchases'] = [
   [4, 'nut', 3],
 ]
 const grotto: Strategy['purchases'] = [
-  [2, 'nut'],
+  [2, 'volt'],
   [3, 'pod'],
-  [1, 'nut'],
-  [2, 'nut', 2],
-  [4, 'nut'],
-  [7, 'pod'],
+  [1, 'volt'],
+  [2, 'volt', 2],
+  [4, 'volt'],
+  [7, 'volt'],
   [8, 'fan'],
-  [1, 'nut', 2],
+  [1, 'volt', 2],
   [3, 'pod', 2],
-  [4, 'nut', 2],
-  [7, 'pod', 2],
+  [4, 'volt', 2],
+  [7, 'volt', 2],
   [8, 'fan', 2],
 ]
 const marsh: Strategy['purchases'] = [
@@ -53,6 +53,17 @@ const marsh: Strategy['purchases'] = [
   [4, 'prism', 3],
   [0, 'nut', 3],
 ]
+
+// 主案的前十笔恰好升满两座爆栗炮和三座豆荚。挑战只留末波两灯，之后不再补塔。
+export const sanctumFive = {
+  name: '十二秒接星',
+  clear: 'break',
+  purchases: campaign.sanctum[0].purchases.slice(0, 10),
+  lights: [
+    { wave: 10, offset: 8 * HZ, site: 3 },
+    { wave: 10, offset: 14 * HZ, site: 2 },
+  ],
+} satisfies Strategy
 
 // 只改一笔投资或一次点灯。offset 从本波开始计，塔位从 0 编号。
 const trials: Trial[] = [
@@ -92,28 +103,12 @@ const trials: Trial[] = [
   },
   {
     levelId: 'sanctum',
-    purchases: [
-      [2, 'nut', 2],
-      [0, 'wax'],
-      [1, 'wax'],
-      [5, 'nut', 2],
-      [2, 'nut', 3],
-      [3, 'nut'],
-      [0, 'wax', 3],
-      [5, 'nut', 3],
-      [1, 'wax', 3],
-      [3, 'nut', 3],
-    ],
-    lights: [
-      { wave: 10, offset: 8 * HZ, site: 3 },
-      { wave: 10, offset: 14 * HZ, site: 2 },
-    ],
+    ...sanctumFive,
     change: '第二次点灯提前 1 步',
     near: {
-      lights: [
-        { wave: 10, offset: 8 * HZ, site: 3 },
-        { wave: 10, offset: 14 * HZ - 1, site: 2 },
-      ],
+      lights: sanctumFive.lights.map((light, i) =>
+        i === 1 ? { ...light, offset: light.offset - 1 } : light,
+      ),
     },
   },
 ]
@@ -122,6 +117,7 @@ function play(trial: Trial, seed: number, counterexample: boolean) {
   const { levelId, purchases, lights, clear = 'break', near } = trial
   const level = LEVELS.find((item) => item.id === levelId)
   assert(level, `未登记关卡 ${levelId}`)
+  assert.equal(level.affinities, true, `${levelId} 必须按第一章新局规则生成凭证`)
   const id = `prism-${levelId}`
   const plan = { name: id, purchases, lights, clear, ...(counterexample ? near : {}) }
   const run = simulate(level, plan, seed)
@@ -149,11 +145,11 @@ function play(trial: Trial, seed: number, counterexample: boolean) {
 }
 
 /** 每项仅返回一局已复演的达标输入，供外部逐步独立校验。 */
-export function prismProofs(): Proof[] {
+export function prismProofs(): Required<Proof>[] {
   return trials.map((trial) => {
     const { levelId } = trial
     const { seed, tick, record } = play(trial, 10086, false)
-    return { id: `prism-${levelId}`, levelId, seed, tick, record }
+    return { version: PROOF_VERSION, id: `prism-${levelId}`, levelId, seed, tick, record }
   })
 }
 

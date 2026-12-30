@@ -1,14 +1,41 @@
 import { describe, expect, it } from 'vitest'
 import { Battle } from '../src/core/battle'
 import { ENEMIES, LEVELS, TOWERS } from '../src/core/content'
-import { ENEMY_IDS, TOWER_IDS } from '../src/core/types'
+import { ENEMY_IDS, HZ, type Level, TOWER_IDS } from '../src/core/types'
 import { validateLevel } from '../src/core/validate'
 import { battleArt } from '../src/platform/images'
 import { frames, towerArt } from '../src/rendering/atlas'
 import { createProfile } from '../src/storage/profile'
 import { nextLevel, unlocked } from '../src/ui/menu'
-import { campaign } from '../tools/campaign-plans'
+import { campaign, prismAirDefense } from '../tools/campaign-plans'
 import { simulate } from '../tools/strategies'
+
+function replay(level: Level, run: ReturnType<typeof simulate>) {
+  const game = new Battle(level, run.seed)
+  const targets = []
+  let pos = 0
+  for (let tick = 0; tick < run.ticks; tick++) {
+    while (run.record[pos]?.tick === tick) {
+      const command = run.record[pos++].command
+      if (command.op === 'focus' && command.target?.type === 'enemy') {
+        const { id } = command.target
+        const kind = game.enemies.find((enemy) => enemy.id === id)?.kind
+        targets.push({ wave: game.wave, offset: tick - game.launchedAt, kind })
+      }
+      expect(game.command(command).ok).toBe(true)
+    }
+    game.step()
+    game.drain()
+  }
+  expect(game.record).toEqual(run.record)
+  expect(game.tick).toBe(run.ticks)
+  expect(game.phase).toBe('won')
+  expect(game.stars).toBe(run.stars)
+  expect(game.stats).toEqual(run.stats)
+  expect(game.gold).toBe(run.gold)
+  expect(game.preselected).toBe(false)
+  return targets
+}
 
 describe('第一章星灯归林', () => {
   it('每个塔种都在主线出场，新敌人与姿态都有真实裁片', () => {
@@ -51,27 +78,35 @@ describe('第一章星灯归林', () => {
   })
 
   for (const level of LEVELS) {
-    it(`${level.name} 三星记录能逐步复演，另一路可赢，空场必败`, () => {
+    it(`${level.name} 两种开局都能纯塔三星，主案可逐步复演，空场必败`, () => {
+      expect(level.affinities).toBe(true)
       const [first, second, empty] = campaign[level.id]
       const a = simulate(level, first)
       expect(a.stars).toBe(3)
       expect(a.stats.lights).toBe(first.lights?.length ?? 0)
       expect(a.stats.cleared).toBe(level.sites.filter((site) => site.crystal).length)
-      const battle = new Battle(level, a.seed)
-      let pos = 0
-      for (let i = 0; i < a.ticks; i++) {
-        while (a.record[pos]?.tick === i) expect(battle.command(a.record[pos++].command).ok).toBe(true)
-        battle.step()
-        battle.drain()
-      }
-      expect(pos).toBe(a.record.length)
-      expect(battle.phase).toBe('won')
-      expect(battle.stats).toEqual(a.stats)
-      expect(battle.gold).toEqual(a.gold)
+      replay(level, a)
       const b = simulate(level, second)
-      expect(b.phase).toBe('won')
-      expect(b.record).not.toEqual(a.record)
+      expect(b.stars).toBe(3)
+      expect(b.record[0]).not.toEqual(a.record[0])
       expect(simulate(level, empty).phase).toBe('lost')
     })
   }
+
+  it('星灯古树仅用逐光盏防空，第九波点名露珠医可挽回漏怪', () => {
+    const level = LEVELS[9]
+    const automatic = simulate(level, { ...prismAirDefense, focus: undefined }, 7)
+    const aimed = simulate(level, prismAirDefense, 7)
+    expect(automatic.hearts).toBe(7)
+    expect(automatic.stats.firstLeakWave).toBe(9)
+    expect(aimed.stars).toBe(3)
+    expect(aimed.spent).toBe(automatic.spent)
+    expect(aimed.towers.filter((t) => t.kind === 'prism')).toHaveLength(5)
+    expect(aimed.towers.filter((t) => t.kind === 'nut')).toHaveLength(2)
+    expect(aimed.towers).toHaveLength(7)
+    const orders = aimed.record.map(({ command }) => command)
+    const other = orders.filter((cmd) => cmd.op !== 'focus' || cmd.target?.type !== 'enemy')
+    expect(other).toEqual(automatic.record.map(({ command }) => command))
+    expect(replay(level, aimed)).toEqual([{ wave: 9, offset: 18 * HZ, kind: 'medic' }])
+  })
 })

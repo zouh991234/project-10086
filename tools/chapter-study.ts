@@ -1,34 +1,36 @@
 // node --import tsx tools/chapter-study.ts
 import assert from 'node:assert/strict'
 import { mkdirSync, writeFileSync } from 'node:fs'
+import { constants, setPriority } from 'node:os'
 import chapters from '../data/chapters.json'
 import { version } from '../package.json'
+import { lightTargets } from '../src/core/abilities'
 import { Battle } from '../src/core/battle'
 import { coveredByTower } from '../src/core/combat'
 import { ENEMIES, LEVELS, TOWERS } from '../src/core/content'
-import {
-  type Command,
-  type Enemy,
-  type EnemyKind,
-  HZ,
-  type Level,
-  LIGHT,
-  type TowerKind,
-} from '../src/core/types'
+import { type Command, type Enemy, type EnemyKind, HZ, type Level, type TowerKind } from '../src/core/types'
 import { validateChapters } from '../src/core/validate'
 import { campaign } from './campaign-plans'
 import { invest, type Strategy, waveBudget } from './strategies'
 
+setPriority(0, constants.priority.PRIORITY_BELOW_NORMAL)
 const seed = 10086
 const leader = 'guo'
 const chapter = chapters[0]
 assert.deepEqual(validateChapters(chapters, LEVELS), [])
 const levels = LEVELS.slice(0, chapter.stages.length)
+assert(
+  levels.every((level) => level.affinities),
+  '十关均须采用地空和双抗规则',
+)
 const finale = levels.at(-1)
 assert(finale?.id === 'sanctum')
 const standard = campaign[finale.id][0].lights?.filter((light) => light.wave === finale.waves.length)
 assert(standard?.length === 2)
 const [early, late] = standard
+// 胜局在直连的六秒结束前已结算。取满级逐光盏完整的四秒余光，两端都在战斗中。
+const shotTicks = 4 * HZ
+assert.equal(TOWERS.prism.ranks[2].relay, shotTicks)
 
 function issue(game: Battle, command: Command) {
   const result = game.command(command)
@@ -59,6 +61,7 @@ function play(level: Level, lastLights?: Strategy['lights']) {
   const lit = []
   const mothEvents = []
   const shots = level.sites.map(() => 0)
+  const mothHits = level.sites.map(() => 0)
   let moth: Enemy | undefined
   let lastKill: EnemyKind | undefined
   let start: ReturnType<typeof beforeLastWave> | undefined
@@ -78,9 +81,13 @@ function play(level: Level, lastLights?: Strategy['lights']) {
     }
     for (const light of commands) {
       if (light.wave !== wave || light.offset !== offset) continue
-      const sites = game.links(light.site)
+      const targets = lightTargets(game.towers, light.site, tick)
+      const sites = targets.map(({ tower }) => tower.site)
+      const relays = targets.flatMap(({ from, tower, until }) =>
+        from ? [{ from: from.site, site: tower.site, ticks: until - tick }] : [],
+      )
       issue(game, { op: 'light', site: light.site })
-      lit.push({ ...light, tick, sites, moth: moth && { x: moth.x, y: moth.y, hp: moth.hp } })
+      lit.push({ ...light, tick, sites, relays, moth: moth && { x: moth.x, y: moth.y, hp: moth.hp } })
     }
 
     const hpBefore = moth?.hp
@@ -94,22 +101,22 @@ function play(level: Level, lastLights?: Strategy['lights']) {
       if (kind === 'moth') moth = enemy
     }
     const events = game.drain()
-    for (const { type, x, y, enemy, amount, site } of events) {
+    for (const { type, x, y, enemy, enemyId, amount, site } of events) {
       if (type === 'kill') lastKill = enemy
       if (type === 'split') {
         assert(amount)
         row.buds += amount
       }
-      // 四局都看同一个六秒窗口。指令在 step 前下达，第一发计数从下一步开始。
-      if (
-        type === 'fire' &&
-        level === finale &&
-        start &&
-        offset >= late.offset &&
-        offset < late.offset + LIGHT.ticks
-      ) {
-        assert(site !== undefined)
-        shots[site]++
+      // 出膛和落地分开记。蛾王在空中，地面炮弹即使在它脚下爆炸也不算命中。
+      if (level === finale && start && offset >= late.offset && offset < late.offset + shotTicks) {
+        if (type === 'fire') {
+          assert(site !== undefined)
+          shots[site]++
+        }
+        if (type === 'impact' && moth && enemyId === moth.id) {
+          assert(site !== undefined)
+          mothHits[site]++
+        }
       }
       if (enemy !== 'moth' || (type !== 'boss' && type !== 'split' && type !== 'kill' && type !== 'leak'))
         continue
@@ -149,6 +156,7 @@ function play(level: Level, lastLights?: Strategy['lights']) {
     lastKill,
     mothEvents,
     shots,
+    mothHits,
     start,
     phase,
     tick,
@@ -169,6 +177,7 @@ const stages = levels.map((level, index) => {
   const { rank } = chapter.stages[index]
   const { waves, planned, buds, first, phase, stars, stats } = main[index]
   assert.equal(phase, 'won', `${name} 未通关，不能用不完整战斗统计首见`)
+  assert.equal(stars, 3, `${name} 主案未满灯清晶`)
   const groups = level.waves.flatMap((w) => w.groups)
   const kinds = [...new Set(groups.map((g) => g.kind))]
   const plannedByKind = Object.fromEntries(
@@ -250,13 +259,14 @@ const trials = [
     mothEvents.map((e) => e.type),
     ['boss', 'split', phase === 'won' ? 'kill' : 'leak'],
   )
-  assert(tick >= start.tick + late.offset + LIGHT.ticks)
+  assert(tick >= start.tick + late.offset + shotTicks)
   return {
     name,
     lights: lit.filter((l) => l.wave === finale.waves.length),
     mothEvents,
     lastKill: run.lastKill,
     shots,
+    mothHits: run.mothHits,
     phase,
     stars,
     hearts,
@@ -267,6 +277,20 @@ const trials = [
   }
 })
 assert.deepEqual(trials[1].lights[0].sites, trials[2].lights[0].sites)
+assert.deepEqual(trials[1].lights[0].relays, trials[2].lights[0].relays)
+assert.deepEqual(trials[2].lights[0].relays, [{ from: 4, site: 9, ticks: shotTicks }])
+// 单灯两组都点同一座地面炮。只统计本次受光的四座塔，落点炮本身不能打中飞行的蛾王。
+assert.deepEqual(
+  [trials[1], trials[2]].map(({ lights: [lamp], mothHits }) => {
+    assert.equal(mothHits[lamp.site], 0)
+    return lamp.sites.reduce((sum, site) => sum + mothHits[site], 0)
+  }),
+  [6, 33],
+)
+assert.deepEqual(
+  trials.map((trial) => trial.stars),
+  [0, 0, 3, 3],
+)
 
 const output = 'test-results/chapter-study'
 const study = {
@@ -281,7 +305,7 @@ const study = {
   finale: {
     plan: campaign[finale.id][0].name,
     start: reference.start,
-    shotWindow: [late.offset + 1, late.offset + LIGHT.ticks],
+    shotWindow: [late.offset + 1, late.offset + shotTicks],
     trials,
   },
 }
