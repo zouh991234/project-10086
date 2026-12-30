@@ -1,0 +1,78 @@
+/* 塔级和基础数值只放在原有木牌里，给上方的射程提示和教学手套留位。 */
+#shop .tower-name {
+  display: flex;
+}
+#tower-comparison {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+  padding: 0.2em 0.35em;
+  border-radius: 0.6em;
+  background: #562b14c9;
+  text-shadow: 0 1px #412718;
+  line-height: 1.15;
+}
+.tower-heading,
+.tower-stat {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.25em;
+}
+#tower-comparison small {
+  display: block;
+  font-size: inherit;
+  line-height: inherit;
+}
+.tower-heading {
+  color: #ffe477;
+}
+.tower-stat {
+  font-size: max(11px, 0.82em);
+}
+.tower-stat > span {
+  color: white;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+
+/* 竖屏木牌固定高 76px，平板放大按钮时，四行塔数据仍要留在木边内。 */
+@media (max-aspect-ratio: 10 / 11) {
+  #tower-comparison {
+    font-size: min(1em, 15px);
+  }
+}
+/* 短分屏的管理栏高 55px。 */
+@media (max-width: 550px) and (max-height: 620px), (min-width: 551px) and (max-height: 470px) {
+  #tower-comparison {
+    font-size: 12px;
+    line-height: 1;
+    padding-block: 2px;
+  }
+}
+/* 小屏给两枚金币和五位标价留出空间，不缩小按钮的触点。 */
+@media (max-width: 850px), (max-height: 510px) {
+  #shop .manage .mini {
+    padding-inline: 0.15em;
+  }
+  .manage .mini small {
+    font-size: 11px;
+    gap: 0.1em;
+  }
+  .manage .mini small .pic {
+    width: 1em;
+  }
+}
+@media (min-width: 551px) and (max-width: 600px) and (aspect-ratio > 10 / 11) {
+  #tower-comparison {
+    padding-inline: 0.15em;
+  }
+  .tower-stat,
+  .manage .mini small {
+    font-size: 10.5px;
+  }
+  #shop .manage .mini {
+    min-width: 46px;
+    padding-inline: 0.1em;
+  }
+}

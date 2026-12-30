@@ -1,9 +1,9 @@
 import { lampLimit, medalStatus, purchaseRule } from '../achievements'
 import { coveredByTower } from '../core/combat'
-import type { HeroId } from '../core/hero'
 import { ENEMIES, TOWERS } from '../core/content'
+import type { HeroId } from '../core/hero'
 import { within } from '../core/path'
-import { type Combat, HZ, isBoss, type TowerKind } from '../core/types'
+import { type Combat, type Grade, HZ, isBoss, type Rank, type TowerKind } from '../core/types'
 import { towerArt } from '../rendering/atlas'
 import type { Preview } from '../rendering/board'
 import { previewLinks } from '../rendering/link-preview'
@@ -13,6 +13,7 @@ import { glove, lessonLayer } from './field-guide'
 import { icon, pic } from './icons'
 import { canClear, firstUpgrade } from './lesson'
 import { meadowAdvice, nextSwarm, waveSummary } from './waves'
+import './tower-comparison.css'
 
 type Field =
   | 'life'
@@ -98,38 +99,64 @@ function setText(el: Element, value: number | string) {
   if (el.textContent !== text) el.textContent = text
 }
 
+/** 和图鉴一样按塔级比较基础值，不把点灯、风车和目标身上的效果算进升级收益。 */
+export function towerComparison(kind: TowerKind, grade: Grade) {
+  const { ranks } = TOWERS[kind]
+  const current = ranks[grade - 1]
+  const next = ranks[grade]
+  const rows: [string, string][] = []
+  function stat(label: string, value: (rank: Rank) => number | string | undefined, unit = '') {
+    rows.push([label, `${value(current)}${next ? `→${value(next)}` : ''}${unit}`])
+  }
+  if (kind === 'fan') {
+    stat('邻塔加速', (r) => `${Math.round((r.boost ?? 0) * 100)}%`)
+    stat('加速范围', (r) => r.range)
+    return rows
+  }
+  stat('单发威力', (r) => r.damage)
+  stat('基础间隔', (r) => +(r.interval / HZ).toFixed(2), '秒')
+  switch (kind) {
+    case 'bell':
+      stat('减速', (r) => `${Math.round(r.slow * 100)}%`)
+      break
+    case 'nut':
+      stat('爆炸半径', (r) => r.radius)
+      break
+    case 'quill':
+      stat('穿透', (r) => r.pierce)
+      break
+    case 'volt':
+      stat('连锁', (r) => r.chain)
+      break
+    case 'wax':
+      stat('每秒灼伤', (r) => r.burn)
+      break
+    case 'prism':
+      stat('余光', (r) => (r.relay ?? 0) / HZ, '秒')
+      break
+  }
+  return rows
+}
+
 function offer(game: Combat, selection: Preview, sell: boolean) {
   const tower = game.towers.find((t) => t.site === selection.site)
   if (tower) {
     const spec = TOWERS[tower.kind]
     const next = spec.ranks[tower.grade]
-    const rank = spec.ranks[tower.grade - 1]
     const amount = game.refund(tower.site)
-    const metric = {
-      bell: '减速',
-      nut: '爆炸半径',
-      pod: '伤害',
-      quill: '穿透',
-      volt: '连锁',
-      wax: '每秒灼伤',
-      fan: '加速',
-      prism: '余光',
-    }[tower.kind]
-    const metricValue = (value: typeof rank) => {
-      if (tower.kind === 'bell') return `${Math.round(value.slow * 100)}%`
-      if (value.boost) return `${Math.round(value.boost * 100)}%`
-      if (value.relay) return `${value.relay / HZ}秒`
-      if (value.pierce || value.chain || value.burn) return value.pierce ?? value.chain ?? value.burn
-      return tower.kind === 'nut' ? value.radius : value.damage
-    }
     if (sell)
       return `<div class="sell-prompt wood">
       <span>卖出${spec.name}，收回 ${amount} 金？</span>
       <button class="mini" data-act="cancel-sell">取消</button><button class="primary" data-act="sell-now">确认出售</button>
     </div>`
+    const stats = towerComparison(tower.kind, tower.grade)
+      .map(([label, value]) => `<span class="tower-stat">${label} <span>${value}</span></span>`)
+      .join('')
     return `<div class="manage wood">
-        <div class="tower-name">${pic(towerArt(tower.kind, tower.grade))}<div><b>${spec.name}</b><small>${tower.grade} 级 · ${metric} <span>${metricValue(rank)}${next ? ` → ${metricValue(next)}` : ''}</span></small></div></div>
-        <button class="mini" data-act="upgrade" ${next ? `data-cost="${next.cost}"` : ''} aria-label="${next ? `升级 ${next.cost} 金` : '已满级'}" ${next ? '' : 'disabled'}>${icon('up')}<span>${next ? '升级' : '满级'}${next ? `<small>${pic('coin')} ${next.cost}</small>` : ''}</span></button>
+        <div class="tower-name">${pic(towerArt(tower.kind, tower.grade))}<div id="tower-comparison">
+          <span class="tower-heading"><b>${spec.name}</b> <small>${tower.grade} 级</small></span>${stats}
+        </div></div>
+        <button class="mini" data-act="upgrade" ${next ? `data-cost="${next.cost}"` : ''} aria-label="${next ? `升级 ${next.cost} 金` : '已满级'}" aria-describedby="tower-comparison" ${next ? '' : 'disabled'}>${icon('up')}<span>${next ? '升级' : '满级'}${next ? `<small>${pic('coin')} ${next.cost}</small>` : ''}</span></button>
         <button class="mini" data-act="sell" aria-label="出售，收回 ${amount} 金"><span>出售<small>${pic('coin')} ${amount}</small></span></button>
         <button class="dismiss" aria-label="取消选择" data-act="deselect">${icon('close')}</button>
     </div>`
