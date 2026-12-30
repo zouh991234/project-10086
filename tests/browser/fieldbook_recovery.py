@@ -13,8 +13,8 @@ RETRY = "#panel [data-act=guide]"
 LOADING = "#panel .book-loading"
 
 
-def exercise(browser: Browser, root: Path, ext: str, mode: str) -> None:
-    state, raw = guest(4)
+def exercise(browser: Browser, root: Path, ext: str, mode: str, version: int = 4) -> None:
+    state, raw = guest(version)
     with browser.new_context(
         viewport={"width": 390, "height": 844}, has_touch=True, is_mobile=True,
         storage_state=state, service_workers="block", reduced_motion="reduce",
@@ -48,6 +48,7 @@ def exercise(browser: Browser, root: Path, ext: str, mode: str) -> None:
           addEventListener('unhandledrejection', () => window.rejected++)
         """)
         page.goto(ORIGIN + "/", wait_until="networkidle")
+        expect(page.locator(".home [data-act=start]")).to_contain_text("继续第 1 波")
         assert not any(key.startswith("assets/fieldbook-") for key in seen)
         find = page.locator
         for index in range(2 if mode == "retry" else 1):
@@ -99,7 +100,7 @@ def exercise(browser: Browser, root: Path, ext: str, mode: str) -> None:
         assert page.evaluate("localStorage.getItem('project10086.run')") == raw
         assert not page.evaluate("window.rejected") and not errors, errors
         assert not pending
-        print(ext, mode, "第十波可查，v4 断点未改")
+        print(ext, mode, f"第十波可查，v{version} 断点未改")
 
 
 if __name__ == "__main__":
@@ -111,3 +112,4 @@ if __name__ == "__main__":
         for suffix in ("js", "css"):
             for scenario in ("retry", "late-success", "late-failure", "slow"):
                 exercise(chromium, args.dist.resolve(strict=True), suffix, scenario)
+            exercise(chromium, args.dist.resolve(strict=True), suffix, "retry", 5)

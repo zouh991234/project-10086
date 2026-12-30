@@ -5,6 +5,7 @@ import { grades, type Page, readEntry, type Section, sectionFor } from './book'
 import { detail } from './details'
 import { hiveTimings, type HiveTrial } from './hive'
 import { guide } from './pages'
+import { habitats } from './stages'
 
 interface Bookmark {
   page: Page
@@ -19,6 +20,7 @@ export class FieldBook {
   private trial?: HiveTrial
   private trail: Bookmark[] = []
   private positions = new Map<Section, number>()
+  private filters = new Map<Section, string>()
 
   constructor(
     private panel: HTMLElement,
@@ -27,6 +29,7 @@ export class FieldBook {
 
   open(tab = 'how'): void {
     this.trail = []
+    this.filters.clear()
     this.render(sectionFor(tab))
     this.positions.clear()
   }
@@ -48,6 +51,12 @@ export class FieldBook {
           this.trail.push(this.mark(button))
           this.render(entry)
         }
+        break
+      }
+      case 'fb-filter': {
+        if (typeof this.page !== 'string' || !choice) return false
+        this.filters.set(this.page, choice)
+        this.render(this.page, 0, this.mark(button).button)
         break
       }
       case 'fb-back':
@@ -123,7 +132,11 @@ export class FieldBook {
     this.trial = trial
     const root = typeof next === 'string'
     this.show(
-      root ? guide(next) : trial && next.section === 'stages' ? battlefield(next, trial) : detail(next),
+      root
+        ? guide(next, this.filters.get(next))
+        : trial && next.section === 'stages'
+          ? battlefield(next, trial)
+          : detail(next),
       'guide',
     )
     const paper = this.panel.querySelector<HTMLElement>('.fieldbook .paper')
@@ -131,6 +144,15 @@ export class FieldBook {
     paper.scrollTop = top
     for (const group of this.panel.querySelectorAll<HTMLElement>('.fieldbook :is(.fb-tabs, .fb-choices)')) {
       group.addEventListener('keydown', followKeys)
+    }
+    const place = paper.querySelector<HTMLSelectElement>('.fb-habitat')
+    if (place && !root && next.section === 'hits') {
+      place.addEventListener('change', () => {
+        const stage = place.value || undefined
+        if (stage && !habitats(next.id).some((level) => level.id === stage)) return
+        this.render({ ...next, stage }, paper.scrollTop)
+        this.panel.querySelector<HTMLSelectElement>('.fb-habitat')?.focus()
+      })
     }
     const saved = index === undefined ? null : paper.querySelectorAll('button')[index]
     if (saved) {

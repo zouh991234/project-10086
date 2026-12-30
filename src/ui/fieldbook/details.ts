@@ -1,43 +1,63 @@
 import { HEROES, HERO_NAMES } from '../../camp/heroes'
 import { ENEMIES, LEVELS, TOWERS } from '../../core/content'
 import { AWM_SNIPE, GUARD_ATTACKS, guardDescription, HERO_COOLDOWN, HERO_IDS } from '../../core/hero'
-import { type EnemyKind, HZ, type Level, type Rank, type TowerKind } from '../../core/types'
+import { canHit, enemyProfile, heroDamage } from '../../core/matchups'
+import {
+  ENEMY_IDS,
+  type EnemyKind,
+  HZ,
+  type Level,
+  type Rank,
+  TOWER_IDS,
+  type TowerKind,
+} from '../../core/types'
 import { towerArt } from '../../rendering/atlas'
 import { icon, pic } from '../icons'
-import { battlefield } from './battlefield'
+import { counterTowers, damageName, sigil } from '../matchup-ui'
+import { battlefield, relayMap } from './battlefield'
 import {
   type Entry,
+  enemyMarks,
   face,
   grades,
   heading,
   link,
   order,
   paragraph,
-  portrait,
   spread,
+  targetLink,
   thumb,
   to,
-  trait,
+  towerMarks,
 } from './book'
 import { counters, enemyNotes, heroNotes, heroTargets, towerNotes } from './counters'
-import { compare, firstHit } from './hits'
+import { compare, hitSummary } from './hits'
+import { portrait } from './illustrations'
 import { special } from './pages'
-import { encounters, firstHabitat, sharedStages } from './stages'
+import { encounters, firstHabitat, fullHealth, sharedStages } from './stages'
+import { firstHit } from './strike'
 import { type Topic, topics } from './topics'
 
-function recommended(entry: Extract<Entry, { section: 'towers' | 'enemies' }>) {
-  const fromTower = entry.section === 'towers'
-  return counters
-    .filter((pair) => entry.id === (fromTower ? pair.tower : pair.enemy))
-    .map(({ tower, enemy, reason }) => {
-      const id = fromTower ? enemy : tower
-      const name = fromTower ? ENEMIES[enemy].name : TOWERS[tower].name
-      const stages = sharedStages(tower, enemy).map(order).join('、')
-      return `<button type="button" class="fb-match" ${to(fromTower ? 'enemies' : 'towers', id)}>
-        ${pic(id)}<span><strong>${name}</strong><small>第 ${stages} 关</small><span>${reason}</span></span>${icon('arrow')}
-      </button>`
-    })
-    .join('')
+// 关卡决定谁能相遇，战斗规则决定能否出手。手写打法只补充时机，不能用来筛掉其余候选。
+function pair(tower: TowerKind, enemy: EnemyKind, fromTower: boolean, level?: Level) {
+  const stages = sharedStages(tower, enemy)
+  if (!stages.length) return ''
+  const id = fromTower ? enemy : tower
+  const name = fromTower ? ENEMIES[enemy].name : TOWERS[tower].name
+  const marks = fromTower ? enemyMarks(enemy) : towerMarks(tower)
+  const reason = counters.find((item) => item.tower === tower && item.enemy === enemy)?.reason
+  return `<button type="button" class="fb-match${canHit(tower, enemy) ? '' : ' fb-miss'}" ${to(fromTower ? 'enemies' : 'towers', id)}>
+    ${pic(id)}<span><strong>${name}</strong> <span class="fb-info">${hitSummary(tower, enemy, level)}</span>
+    <small>${marks}${level ? '' : `　第 ${stages.map(order).join('、')} 关`}</small>
+    ${reason ? `<span class="fb-note">${reason}</span>` : ''}</span>${icon('arrow')}
+  </button>`
+}
+
+function enemyChoices(id: EnemyKind, level?: Level) {
+  const towers = level ? level.available : TOWER_IDS
+  const attacks = level ? counterTowers(level, id) : towers.filter((tower) => canHit(tower, id))
+  const others = towers.filter((tower) => !canHit(tower, id))
+  return [...attacks, ...others].map((tower) => pair(tower, id, false, level)).join('')
 }
 
 function location(level: Level, enemy?: EnemyKind) {
@@ -103,14 +123,21 @@ function towerPage(entry: Extract<Entry, { section: 'towers' }>) {
   const cover = face(
     portrait(towerArt(id, 3), available[0]),
     name,
-    role,
+    `${towerMarks(id)}<br>${role} · 建造 ${TOWERS[id].ranks[0].cost} 金`,
     `<p class="fb-aside">${technique}</p>`,
   )
-  const body = `${paragraph('什么时候不合适', pitfall)}
+  const targets = ENEMY_IDS.filter((kind) => sharedStages(id, kind).length)
+  const blocked = targets.filter((kind) => !canHit(id, kind))
+  const alert =
+    id !== 'fan' && blocked.length
+      ? `<p class="fb-warning">${sigil('air')}打不到${blocked.map((kind) => ENEMIES[kind].name).join('、')}，请补地空塔。</p>`
+      : ''
+  const body = `${alert}${paragraph('留心', pitfall)}
+    ${id === 'prism' ? link('how', 'relay') : ''}
     ${heading('三级对照')}
     ${rankTable(id)}
-    ${heading(id === 'fan' ? '给邻塔加速，帮忙拦截' : '适合对付谁')}
-    ${recommended(entry)}
+    ${heading(id === 'fan' ? '靠邻塔拦截' : '同关小兽 · 一级塔首击')}
+    ${targets.map((kind) => pair(id, kind, true)).join('')}
     ${heading('在哪关能建')}
     ${available.map((level) => location(level)).join('')}
     ${link('how', id === 'prism' || id === 'fan' ? 'light' : id === 'wax' ? 'armor' : 'focus')}`
@@ -119,29 +146,28 @@ function towerPage(entry: Extract<Entry, { section: 'towers' }>) {
 
 function enemyPage(entry: Extract<Entry, { section: 'enemies' }>) {
   const { id } = entry
-  const { name, hp, speed, leak, gold, shield, armor } = ENEMIES[id]
+  const { name, speed, leak, gold, shield, armor } = ENEMIES[id]
+  const level = LEVELS.find((stage) => stage.id === entry.stage)
   const { threat, response } = enemyNotes[id]
   const helpers = HERO_IDS.filter((hero) => heroTargets[hero].includes(id))
   const cover = face(
-    portrait(id, firstHabitat(id)),
+    portrait(id, level ?? firstHabitat(id), undefined, enemyProfile(id).layer === 'air'),
     name,
-    trait(id),
-    `<dl class="fb-facts">
-      <div><dt>基础生命</dt><dd>${hp}</dd></div>
+    `${enemyMarks(id)}${armor ? ` · 护甲 ${armor}` : ''}${shield ? ` · 护盾 ${shield}` : ''}`,
+    `<button type="button" class="fb-seal" ${targetLink('hits', id, level)}>${icon('crosshair')}首击对照${icon('arrow')}</button>
+    <dl class="fb-facts">
+      <div><dt>${level ? '本关' : '基础'}生命</dt><dd>${fullHealth(id, level)}</dd></div>
       <div><dt>基础速度</dt><dd>${speed}</dd></div>
-      <div><dt>护甲</dt><dd>${armor ?? 0}</dd></div>
-      <div><dt>护盾</dt><dd>${shield ?? 0}</dd></div>
       <div><dt>拦下得金</dt><dd>+${gold}</dd></div>
       <div><dt>越线扣灯</dt><dd>−${leak}</dd></div>
     </dl>`,
   )
   const related =
     id === 'bud' ? (['spore', 'moth'] as const) : id === 'moth' || id === 'spore' ? (['bud'] as const) : []
-  const body = `${heading('为什么难拦')}
-    <p>${threat}</p>${paragraph('抓住时机', response)}
-    <button type="button" class="fb-seal" ${to('hits', id)}>${icon('crosshair')}首击对照${icon('arrow')}</button>
-    ${heading('用哪座塔拦')}
-    ${recommended(entry)}
+  const body = `${heading(level ? `第 ${order(level)} 关 · ${level.name}` : '怎么拦住它？')}
+    <p class="fb-lead">${response}</p><p>${threat}</p>
+    ${heading('选塔 · 一级塔首击')}
+    ${enemyChoices(id, level)}
     ${heading('谁能帮忙')}
     <div class="fb-links">${helpers.map((hero) => link('heroes', hero)).join('')}</div>
     ${related.length ? `${heading(id === 'bud' ? '从哪里冒出来' : '还要拦住')}<div class="fb-links">${related.map((kind) => link('enemies', kind)).join('')}</div>` : ''}
@@ -159,15 +185,15 @@ function heroPage(entry: Extract<Entry, { section: 'heroes' }>) {
   const cover = face(
     portrait(id === 'king' ? 'king-awm' : `${id}Skill`, LEVELS[id === 'king' ? 9 : 4]),
     HERO_NAMES[id],
-    title,
+    `${title}<br>${sigil(heroDamage(id))}${damageName(heroDamage(id))}普攻　${sigil('both')}地空`,
     `<p class="fb-aside">${line}</p>`,
   )
-  const crab = firstHit('crab', AWM_SNIPE.power)
+  const crab = firstHit('king', 'crab', 1)
   const body = `${heading('守灯招式')}
     ${paragraph(`普攻 · ${GUARD_ATTACKS[id].name}`, guardDescription(id))}
     ${paragraph(`大招 · ${attack.name}`, attack.description)}
     <p>进攻时点底部头像或按 J，优先对点名的小兽出招。冷却 ${HERO_COOLDOWN / HZ} 秒。追踪炫彩时英雄休战。</p>
-    ${id === 'king' ? paragraph('这一枪扣了多少血', `AWM 的 ${AWM_SNIPE.power} 是理论单发。先减护甲，再削护盾，剩下才扣血。打满盾玻璃螯会削盾 ${crab.shield}、扣血 ${crab.damage}。战场分开报削盾和实际扣血，扣血最多到剩余生命。`) : ''}
+    ${id === 'king' && crab ? paragraph('这一枪扣了多少血', `AWM 的 ${AWM_SNIPE.power} 是理论单发。先减护甲和物抗，再削护盾。打满盾玻璃螯会削盾 ${crab.shield}、扣血 ${crab.damage}。`) : ''}
     ${heading('什么时候出招')}
     <p>${timing}</p>${paragraph('出招的限制', pitfall)}
     <div class="fb-links">${heroTargets[id].map((kind) => link('enemies', kind)).join('')}</div>
@@ -183,11 +209,15 @@ function relatedTo(id: Topic) {
     case 'crystal':
       return [link('how', 'focus'), link('how', 'light')]
     case 'light':
-      return [link('towers', 'prism'), link('towers', 'fan')]
+      return [link('towers', 'prism'), link('towers', 'fan'), link('how', 'relay')]
+    case 'relay':
+      return [link('towers', 'prism'), link('towers', 'pod'), link('enemies', 'moth')]
     case 'focus':
       return [link('enemies', 'medic'), link('enemies', 'moth'), link('how', 'crystal')]
     case 'armor':
       return [
+        link('enemies', 'medic'),
+        link('enemies', 'moth'),
         link('enemies', 'turtle'),
         link('enemies', 'snail'),
         link('enemies', 'crab'),
@@ -216,7 +246,7 @@ export function detail(entry: Entry) {
       return battlefield(entry)
     case 'how': {
       const { title, hint, art, notes } = topics[entry.id]
-      const cover = face(portrait(art), title, hint)
+      const cover = face(entry.id === 'relay' ? relayMap() : portrait(art), title, hint)
       const body = notes.map(([key, copy]) => paragraph(key, copy)).join('')
       return spread(
         'how',

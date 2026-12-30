@@ -1,0 +1,33 @@
+svg.sigil {
+  display: inline-block;
+  flex-shrink: 0;
+  width: 1.18em;
+  height: 1.18em;
+  vertical-align: -0.21em;
+  color: #663419;
+  fill: #ffd86a;
+}
+.sigil.sigil-magic {
+  color: #432971;
+  fill: #dbcaff;
+}
+.sigil.sigil-air,
+.sigil.sigil-both {
+  color: #094e62;
+  fill: #9aebff;
+}
+.sigil.sigil-ground {
+  color: #5a3b1c;
+  fill: #f5d692;
+}
+.sigil.sigil-support {
+  color: #135037;
+  fill: #afe981;
+}
+svg.sigil g {
+  fill: currentColor;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.4;
+}

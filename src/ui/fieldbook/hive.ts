@@ -7,7 +7,7 @@ import { thumb } from './book'
 // 两次首龟坐标取整到战场设计像素。tests/fieldbook.test.ts 按同一串建造、清障指令复算。
 export const hiveTimings = [
   { second: 10, turtle: { x: 828, y: 676 }, targets: [10, 0], shots: [10, 2], hearts: 0, stars: 0 },
-  { second: 20, turtle: { x: 1408, y: 289 }, targets: [25, 5], shots: [10, 10], hearts: 10, stars: 3 },
+  { second: 20, turtle: { x: 1408, y: 289 }, targets: [25, 4], shots: [10, 10], hearts: 10, stars: 3 },
 ] as const
 
 type Timing = (typeof hiveTimings)[number]

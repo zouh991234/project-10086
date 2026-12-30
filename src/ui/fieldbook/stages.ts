@@ -1,4 +1,5 @@
 import { ENEMIES, LEVELS } from '../../core/content'
+import { enemyHealth, enemyProfile } from '../../core/matchups'
 import type { EnemyKind, Level, TowerKind } from '../../core/types'
 
 export interface Encounter {
@@ -30,11 +31,6 @@ export function encounters(level: Level): Encounter[] {
   return [...entries.values()]
 }
 
-/** 与 Battle.spawn 一致，护盾不计入生命，也不随关卡生命倍率变化。 */
-export function enemyHealth(level: Level, kind: EnemyKind): number {
-  return Math.max(1, Math.round(ENEMIES[kind].hp * level.hpScale))
-}
-
 /** 词条和首击页用同一处真实地形，临时出现的小菇也按首次可能出场的关卡查。 */
 export function firstHabitat(kind: EnemyKind): Level {
   const level = LEVELS.find((level) => encounters(level).some((e) => e.kind === kind))
@@ -48,19 +44,41 @@ export function sharedStages(tower: TowerKind, enemy: EnemyKind): Level[] {
   )
 }
 
-const tips: Record<string, string> = {
-  meadow: '第 9 波，等岩甲龟在回弯挤成一团，再把萤火拖到爆栗炮上。',
-  mill: '第 5 波，灰籽团从第二扇木门出来。趁开门前沿箭头补防，让棘羽矢顺着长坡射。',
-  brook: '第 3 波，两桥分兵。用爆栗炮重击铆钉螺，另一边让棘羽矢穿过成串的灰籽团。',
-  hive: '第 4 波，外圈用蜜蜡炉烧铆钉螺，内圈留一座爆栗炮，接住双生菇分出的小菇。',
-  falls: '第 9 波，让霜铃花在溪边拖慢暮冠兽。它接近半血时点亮弯道的爆栗炮，拦住冲刺。',
-  nocturne: '第 5 波，两只露珠医先后出场。逐只点名，让电萤枝从它们身上跳电，顺带打伤螺队。',
-  grotto: '第 6 波，玻璃螯顶盾，露珠医随队。用风车苔给邻塔加速，先点名露珠医再破盾。',
-  marsh: '第 8 波，两队掘根鼹走内圈。点亮逐光盏前，看看最远的未点亮攻击塔能否守住红桥。',
-  ruins: '第 9 波，先点名露珠医。暮冠兽逼近星砖时让霜铃花拖住它，留一枚萤火应对冲刺。',
-  sanctum: '第 10 波，提前点名月冠蛾王。等它半血召援，再点亮爆栗炮，把四只绒芽菇一起炸。',
+export function habitats(kind: EnemyKind): Level[] {
+  return LEVELS.filter((level) => encounters(level).some((e) => e.kind === kind))
+}
+
+/** 跨关比较时统一在基础生命下看首击，选定关卡后按该关实际出生生命计算。 */
+export function fullHealth(kind: EnemyKind, level?: Level): number {
+  return enemyHealth(level ?? { ...firstHabitat(kind), hpScale: 1 }, kind)
+}
+
+export function firstFlight(level: Level) {
+  return (
+    level.waves.findIndex((wave) => wave.groups.some(({ kind }) => enemyProfile(kind).layer === 'air')) + 1
+  )
+}
+
+// 每关挑一个值得换打法的时刻。文字说位置和时机，塔的优先顺序、抗性和首击另从战斗规则取。
+const examples: Record<string, [EnemyKind, number, string]> = {
+  meadow: ['turtle', 9, '霜铃花先拖慢岩甲龟，等龟群进弯再点亮爆栗炮。'],
+  mill: ['seed', 5, '第二扇木门开了，棘羽矢迎面穿过灰籽团，豆荚连射在后方补漏。'],
+  brook: ['snail', 3, '爆栗炮重击铆钉螺，另一座桥用棘羽矢穿过灰籽团。'],
+  hive: ['snail', 4, '用爆栗炮重击铆钉螺，外圈再补蜜蜡炉挂灼伤。'],
+  falls: ['crown', 9, '霜铃花拖慢暮冠兽。快到半血就点亮前方的塔。'],
+  nocturne: ['medic', 3, '豆荚连射省金又快，能绕开露珠医的魔抗。'],
+  grotto: ['crab', 6, '豆荚连射先追露珠医，电萤枝破玻璃螯的盾。'],
+  marsh: ['mole', 8, '掘根鼹冲刺前点亮逐光盏，让余光照到红桥的守塔。'],
+  ruins: ['medic', 9, '豆荚连射先拦露珠医，霜铃花拖住半血冲刺的暮冠兽。'],
+  sanctum: ['moth', 10, '逐光盏用余光帮远塔拦月冠蛾王，爆栗炮留给地面小菇。'],
+}
+
+export function example(level: Level) {
+  const [enemy, wave, advice] = examples[level.id]
+  return { enemy, wave, advice }
 }
 
 export function stageTip(level: Level): string {
-  return tips[level.id]
+  const { wave, advice } = example(level)
+  return `第 ${wave} 波，${advice}`
 }

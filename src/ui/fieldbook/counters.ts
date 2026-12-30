@@ -1,6 +1,8 @@
 import { ENEMIES, TOWERS } from '../../core/content'
 import { AWM_SNIPE, type HeroId } from '../../core/hero'
+import { heroDamage, strikePower, towerProfile } from '../../core/matchups'
 import type { EnemyKind, TowerKind } from '../../core/types'
+import { resistanceText } from '../matchup-ui'
 
 export const towerNotes: Record<TowerKind, { technique: string; pitfall: string }> = {
   pod: {
@@ -8,7 +10,7 @@ export const towerNotes: Record<TowerKind, { technique: string; pitfall: string 
     pitfall: '一次只打一只。铆钉螺每次都能挡掉一部分伤害，遇到螺队，先升级再多建。',
   },
   nut: {
-    technique: '让炮口照顾两队相遇的地方。只要还在爆炸圈里，离落点远些也不会少挨伤害。',
+    technique: '在两队相遇的弯道开炮。爆炸圈里只打地面小兽，飞过炮口的要交给地空塔。',
     pitfall: '炮弹飞得慢，目标先倒下，炮弹也会消失。打蜜晶时只伤蜜晶，炸不到旁边的小兽。',
   },
   bell: {
@@ -17,7 +19,7 @@ export const towerNotes: Record<TowerKind, { technique: string; pitfall: string 
   },
   quill: {
     technique: '在直道尽头迎着队伍建塔。箭沿塔和命中点的连线穿过去，还能打到目标身后。',
-    pitfall: '穿透按直线算，不会沿弯路拐。点名侧面的小兽会改变箭的方向，容易错过整列。',
+    pitfall: '穿透不会沿弯路拐，也射不到飞行小兽。点名侧面的目标容易错过整列。',
   },
   volt: {
     technique: '选两段路靠得近的弯道。每次命中后，闪电都跳向离上一只最近、这次还没被电到的小兽。',
@@ -25,7 +27,7 @@ export const towerNotes: Record<TowerKind, { technique: string; pitfall: string 
   },
   wax: {
     technique: '靠前建，让灼伤烧足 3 秒。自动先挑没着火的小兽，再挑当前生命高的，便于分头挂蜡。',
-    pitfall: '重复命中只保留最强灼伤并刷新时间。灼伤无视护甲，仍要先耗护盾，打蜜晶也不会起火。',
+    pitfall: '仅打地面。灼伤绕过护甲，仍受魔抗影响，先耗盾。重复挂蜡只留最强灼伤并续时。',
   },
   fan: {
     technique: '先建攻击塔，再让风车的圈罩住几座常开火的塔。点亮圈里的攻击塔，还能同时享受两种加速。',
@@ -38,6 +40,8 @@ export const towerNotes: Record<TowerKind, { technique: string; pitfall: string 
 }
 
 const snailArmor = ENEMIES.snail.armor ?? 0
+const podSnail = strikePower(TOWERS.pod.ranks[0].damage, towerProfile('pod').damage, 'snail')
+const snipeSnail = strikePower(AWM_SNIPE.power, heroDamage('king'), 'snail')
 
 export const enemyNotes: Record<EnemyKind, { threat: string; response: string }> = {
   puff: {
@@ -49,8 +53,8 @@ export const enemyNotes: Record<EnemyKind, { threat: string; response: string }>
     response: '看到狐狸追上来就取消对慢队的集火，让后半程的塔自动拦前排。快越线时再单独点名。',
   },
   turtle: {
-    threat: `岩甲龟没有护甲，靠 ${ENEMIES.turtle.hp} 点基础生命扛打。龟群拖住火力，快脚客就有机会穿过去。`,
-    response: '把主力放在能打到两段路的弯心。等几只龟一起进圈再点灯，让它们多挨几轮。',
+    threat: `岩甲龟没有护甲，靠${resistanceText('turtle')}抵挡物理攻击。龟群拖住火力，快脚客就有机会穿过去。`,
+    response: '能用魔法就用魔法，只有物理塔时等龟群进弯再点灯，靠范围或穿透多打几只。',
   },
   crown: {
     threat: '首次降至半血或以下还活着，就会以 1.5 倍速度冲刺。即使后来回了血，也不会停下冲刺。',
@@ -58,7 +62,7 @@ export const enemyNotes: Record<EnemyKind, { threat: string; response: string }>
   },
   snail: {
     threat: `铆钉螺有 ${snailArmor} 点护甲。塔和英雄的每次直接伤害都要减 ${snailArmor} 点，最低仍受 1 点。轻击尤其吃亏。`,
-    response: `一级豆荚打一下只剩 ${Math.max(1, TOWERS.pod.ranks[0].damage - snailArmor)} 点。换单发威力大的塔，有蜜蜡炉时用灼伤绕过护甲。`,
+    response: `一级豆荚打一下只剩 ${podSnail} 点。换单发威力大的塔，有蜜蜡炉时用灼伤绕过护甲。`,
   },
   seed: {
     threat: '个头小，挨个打却很费时间。一大群沿着路挤过来，单攻塔一轮只能拦住其中一只。',
@@ -74,7 +78,7 @@ export const enemyNotes: Record<EnemyKind, { threat: string; response: string }>
   },
   medic: {
     threat: `每 2 秒给距离 155 以内的每个受伤伙伴回复最多 ${ENEMIES.medic.heal} 点生命。不能自疗，两只却能互相治疗。`,
-    response: '点准星优先找露珠医，赶在下次治疗前集火。提前点名也会停下清障，拦住它后记得再点蜜晶。',
+    response: '准星优先找露珠医。先让物理地空塔集火，拦住它再点蜜晶。',
   },
   crab: {
     threat: `蓝条是额外的 ${ENEMIES.crab.shield} 点护盾。直接伤害和灼伤都先削盾，只有超过剩余护盾的部分才扣生命。`,
@@ -86,7 +90,7 @@ export const enemyNotes: Record<EnemyKind, { threat: string; response: string }>
   },
   moth: {
     threat: `首次降至半血或以下还活着，就原地召来 4 只绒芽菇。越线扣 ${ENEMIES.moth.leak} 点灯火，满灯也会落败。`,
-    response: '点首领牌集火，翅膀不影响瞄准。蛾王召援后自身不加速，在它前方留一座炮接住小菇。',
+    response: '点首领牌，让地空塔盯住蛾王。它召援后不加速，地面小菇交给爆栗炮。',
   },
 }
 
@@ -104,8 +108,8 @@ export const heroNotes: Record<HeroId, { timing: string; pitfall: string }> = {
     pitfall: '大招只减速，不扣血。分裂前出招，新生的小菇不会继承减速，身边还要有塔能打。',
   },
   king: {
-    timing: `露珠医还没进塔的射程就能点名狙击。铆钉螺有护甲，等生命降到 ${Math.max(1, AWM_SNIPE.power - snailArmor)} 点或更少再收尾。`,
-    pitfall: `AWM 一次只打一只。想一枪拦住满血的玻璃螯，先把护盾削到 ${AWM_SNIPE.power - ENEMIES.crab.hp} 点或更少。`,
+    timing: `露珠医还没进塔的射程就能点名狙击。铆钉螺有护甲，等生命降到 ${snipeSnail} 点或更少再收尾。`,
+    pitfall: 'AWM 一次只打一只。打带盾目标会先削盾，别把整发威力都算成扣血。',
   },
 }
 
@@ -130,6 +134,8 @@ export const counters: { tower: TowerKind; enemy: EnemyKind; reason: string }[] 
   { tower: 'wax', enemy: 'turtle', reason: '岩甲龟血多路长，前段的蜜蜡炉有时间烧足三秒。' },
   { tower: 'quill', enemy: 'turtle', reason: '棘羽矢顺着龟队射，打头一只时也能打到后面的岩甲龟。' },
   { tower: 'fan', enemy: 'turtle', reason: '风车苔不出手，给弯道上的邻塔加速，持续消耗岩甲龟。' },
+  { tower: 'volt', enemy: 'turtle', reason: '电萤枝沿着龟队跳电，魔法绕开岩甲龟的物抗。' },
+  { tower: 'bell', enemy: 'turtle', reason: '霜铃花避开物抗，在弯道拖住龟队，让主力多开几轮火。' },
 
   { tower: 'bell', enemy: 'crown', reason: '在后半程摆霜铃花，减速能拖住半血冲刺的暮冠兽。' },
   { tower: 'wax', enemy: 'crown', reason: '暮冠兽冲出射程后，蜜蜡炉留下的灼伤还能继续扣血。' },
@@ -138,6 +144,7 @@ export const counters: { tower: TowerKind; enemy: EnemyKind; reason: string }[] 
   { tower: 'wax', enemy: 'snail', reason: '蜜蜡炉的第一击会被铆钉螺减伤，后续灼伤无视护甲。' },
   { tower: 'nut', enemy: 'snail', reason: '爆栗炮单发威力大，铆钉螺挡掉的伤害占比小。' },
   { tower: 'quill', enemy: 'snail', reason: '铆钉螺排成一列时，棘羽矢穿过多只，每只都挨一记重击。' },
+  { tower: 'volt', enemy: 'snail', reason: '第一道闪电最重，让电萤枝先打铆钉螺，再跳向身边的小兽。' },
 
   { tower: 'quill', enemy: 'seed', reason: '灰籽团排成串时，二级棘羽矢能一箭拦下多只。' },
   { tower: 'nut', enemy: 'seed', reason: '一级爆栗炮的威力就够拦下爆炸圈里的灰籽团。' },
@@ -152,17 +159,21 @@ export const counters: { tower: TowerKind; enemy: EnemyKind; reason: string }[] 
 
   { tower: 'pod', enemy: 'medic', reason: '露珠医不能给自己回血，点名后用豆荚连射紧追它。' },
   { tower: 'volt', enemy: 'medic', reason: '把电萤枝最强的第一击留给露珠医，再跳到周围伙伴。' },
-  { tower: 'nut', enemy: 'medic', reason: '点名队伍中间的露珠医，爆栗炮能连它和身边的伙伴一起打。' },
+  { tower: 'prism', enemy: 'medic', reason: '逐光盏能对空，点亮它再把余光传给远处的豆荚连射。' },
 
   { tower: 'nut', enemy: 'crab', reason: '玻璃螯成群时，爆栗炮能同时打薄好几只的护盾。' },
-  { tower: 'wax', enemy: 'crab', reason: '给玻璃螯提早挂蜡，蜜蜡炉的灼伤先削盾，再扣生命。' },
   { tower: 'fan', enemy: 'crab', reason: '风车苔只给邻塔加速，让攻击塔赶在玻璃螯离开前破盾。' },
+  { tower: 'volt', enemy: 'crab', reason: '玻璃螯排得紧时，电萤枝一次能削掉几只的盾。' },
 
-  { tower: 'bell', enemy: 'mole', reason: '霜铃花先减速，掘根鼹突进时也跑不出平常那么远。' },
+  { tower: 'volt', enemy: 'mole', reason: '掘根鼹冲进前队时，点亮电萤枝，让闪电顺着队伍跳。' },
+  { tower: 'bell', enemy: 'mole', reason: '霜铃花先减速，掘根鼹突进时就跑不出平常那么远。' },
   { tower: 'prism', enemy: 'mole', reason: '在掘根鼹突进前点亮逐光盏，让远处的塔接光补漏。' },
   { tower: 'pod', enemy: 'mole', reason: '掘根鼹头顶闪星时提前点名，让豆荚连射抢在突进前开火。' },
 
-  { tower: 'wax', enemy: 'moth', reason: '点名月冠蛾王，让蜜蜡炉在召援后仍盯着它续上灼伤。' },
-  { tower: 'nut', enemy: 'moth', reason: '月冠蛾王召援后，爆栗炮瞄准它还能炸到身旁的小菇。' },
-  { tower: 'prism', enemy: 'moth', reason: '月冠蛾王接近半血时点亮逐光盏，用余光支援远处的炮。' },
+  { tower: 'pod', enemy: 'moth', reason: '豆荚连射能对空，但会被物抗减伤。等蛾王飞进弯道再点灯补火力。' },
+  {
+    tower: 'prism',
+    enemy: 'moth',
+    reason: '逐光盏避开蛾王的物抗，晚点亮时还能靠余光帮远处的豆荚连射加速。',
+  },
 ]

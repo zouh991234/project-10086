@@ -4,15 +4,24 @@ import { Battle } from '../src/core/battle'
 import { inRange } from '../src/core/combat'
 import { ENEMIES, LEVELS, TOWERS } from '../src/core/content'
 import { AWM_SNIPE, GUARD_ATTACKS, HERO_IDS } from '../src/core/hero'
+import { canHit, enemyHealth, enemyProfile, towerProfile } from '../src/core/matchups'
 import { ENEMY_IDS, HZ, type Level, TOWER_IDS } from '../src/core/types'
 import { battlefield } from '../src/ui/fieldbook/battlefield'
 import { grades, readEntry, topicIds } from '../src/ui/fieldbook/book'
 import { counters, enemyNotes, heroNotes, heroTargets, towerNotes } from '../src/ui/fieldbook/counters'
 import { detail } from '../src/ui/fieldbook/details'
-import { firstHit } from '../src/ui/fieldbook/hits'
 import { hiveTimings } from '../src/ui/fieldbook/hive'
 import { guide, special } from '../src/ui/fieldbook/pages'
-import { encounters, enemyHealth, sharedStages, stageTip } from '../src/ui/fieldbook/stages'
+import {
+  encounters,
+  example,
+  firstFlight,
+  fullHealth,
+  sharedStages,
+  stageTip,
+} from '../src/ui/fieldbook/stages'
+import { firstHit } from '../src/ui/fieldbook/strike'
+import { counterTowers } from '../src/ui/matchup-ui'
 
 // 直接按每波编队验算可见敌种，独立于图鉴按小兽汇总的索引。
 function waveKinds(level: Level) {
@@ -64,10 +73,10 @@ describe('森林图鉴的关卡和出场条件', () => {
 
   it.each([
     { kind: 'spore', hpScale: 0.3, count: 2, source: 'split' },
-    { kind: 'moth', hpScale: 0.03, count: 4, source: 'summon' },
-    { kind: 'moth', hpScale: 0.01, count: 0, source: 'summon' },
+    { kind: 'moth', hpScale: 0.015, count: 4, source: 'summon' },
+    { kind: 'moth', hpScale: 0.005, count: 0, source: 'summon' },
   ] as const)('$kind 倍率 $hpScale 时，可能出现与实际生成有别', ({ kind, hpScale, count, source }) => {
-    // 同一发爆栗炮分别击倒双生菇、打穿蛾王半血线、直接击倒蛾王。
+    // 地面双生菇由爆栗炮击倒。飞行蛾王由逐光盏打穿半血线或直接击倒。
     const groups = [{ kind, count: 1, at: 0, gap: 1, path: 0 }]
     const level = {
       ...LEVELS[9],
@@ -77,7 +86,7 @@ describe('森林图鉴的关卡和出场条件', () => {
     }
     expect(encounters(level).find((item) => item.kind === 'bud')?.sources).toEqual([source])
     const game = new Battle(level)
-    expect(game.command({ op: 'build', site: 0, kind: 'nut' }).ok).toBe(true)
+    expect(game.command({ op: 'build', site: 0, kind: kind === 'moth' ? 'prism' : 'nut' }).ok).toBe(true)
     expect(game.command({ op: 'launch' }).ok).toBe(true)
     game.step()
     const buds = game.enemies.filter((enemy) => enemy.kind === 'bud')
@@ -115,6 +124,7 @@ describe('森林图鉴的双向反制', () => {
     expect(new Set(counters.map(({ tower, enemy }) => `${tower}/${enemy}`)).size).toBe(counters.length)
     for (const { tower, enemy, reason } of counters) {
       expect(sharedStages(tower, enemy).length, reason).toBeGreaterThan(0)
+      expect(tower === 'fan' || canHit(tower, enemy), reason).toBe(true)
       expect(reason.trim()).not.toBe('')
     }
   })
@@ -126,7 +136,10 @@ describe('森林图鉴的双向反制', () => {
         ({ tower, enemy }) => level.available.includes(tower) && kinds.has(enemy),
       )
       expect(new Set(here.map(({ tower }) => tower)), level.name).toEqual(new Set(level.available))
-      expect(new Set(here.map(({ enemy }) => enemy)), level.name).toEqual(kinds)
+      expect(
+        new Set(here.filter(({ tower }) => tower !== 'fan').map(({ enemy }) => enemy)),
+        level.name,
+      ).toEqual(kinds)
     }
   })
 
@@ -153,17 +166,128 @@ describe('森林图鉴的双向反制', () => {
 })
 
 describe('实际翻页内容', () => {
+  it('十个实战例子直达指定波次，首个防空示例能选出推荐、减伤与打不到的三座塔', () => {
+    const first = LEVELS.find(firstFlight)
+    expect(first?.id).toBe('nocturne')
+    expect(guide('how')).toEqual(guide('how', first?.id))
+    for (const level of LEVELS) {
+      const { enemy, wave } = example(level)
+      const page = guide('how', level.id)
+      const targets = waveKinds(level)[wave - 1]
+      expect(targets.has(enemy), level.id).toBe(true)
+      expect(page).toContain(`data-id="${level.id}" data-wave="${wave}"`)
+      expect(page).toContain(`data-section="hits" data-id="${enemy}" data-stage="${level.id}"`)
+      const [best] = counterTowers(level, enemy)
+      expect(page).toContain(`先试${TOWERS[best].name}`)
+      expect(canHit(best, enemy)).toBe(true)
+      for (const kind of TOWER_IDS) {
+        expect(page.includes(`data-section="towers" data-id="${kind}"`)).toBe(
+          level.available.includes(kind),
+        )
+      }
+      const air = waveKinds(level).findIndex((wave) =>
+        [...wave].some((kind) => enemyProfile(kind).layer === 'air'),
+      )
+      expect(firstFlight(level)).toBe(air + 1)
+    }
+    const home = guide('how')
+    for (const text of [
+      '先试豆荚连射',
+      '魔抗 30%',
+      '扣血 22',
+      '魔抗挡 10 点',
+      '打不到飞行目标',
+      '扣血 16',
+    ]) {
+      expect(home).toContain(text)
+    }
+  })
+
+  it('塔与小兽的每个筛选结果都按战斗配置取值，名字带“飞”不代表会飞', () => {
+    for (const kind of TOWER_IDS) {
+      const { targets, damage } = towerProfile(kind)
+      const needle = `data-section="towers" data-id="${kind}"`
+      for (const [filter, selected] of [
+        ['对空', targets === 'both'],
+        ['仅地', targets === 'ground'],
+        ['物理', damage === 'physical'],
+        ['魔法', damage === 'magic'],
+      ] as const)
+        expect(guide('towers', filter).includes(needle), filter + kind).toBe(selected)
+    }
+    for (const kind of ENEMY_IDS) {
+      const { layer, physical, magic } = enemyProfile(kind)
+      const needle = `data-section="enemies" data-id="${kind}"`
+      for (const [filter, selected] of [
+        ['飞行', layer === 'air'],
+        ['物抗', physical > 0],
+        ['魔抗', magic > 0],
+        ['甲盾', !!(ENEMIES[kind].armor || ENEMIES[kind].shield)],
+      ] as const)
+        expect(guide('enemies', filter).includes(needle), filter + kind).toBe(selected)
+    }
+    expect(guide('enemies', '飞行')).not.toContain('飞耳狐')
+  })
+
+  it('双向词条列齐同关对象，不能出手的塔有明确原因，不捏造一次伤害', () => {
+    for (const tower of TOWER_IDS) {
+      const towerPage = detail({ section: 'towers', id: tower })
+      for (const enemy of ENEMY_IDS) {
+        const common = sharedStages(tower, enemy).length > 0
+        expect(towerPage.includes(`data-section="enemies" data-id="${enemy}"`)).toBe(common)
+        const enemyPage = detail({ section: 'enemies', id: enemy })
+        expect(enemyPage.includes(`data-section="towers" data-id="${tower}"`)).toBe(common)
+        if (!common || canHit(tower, enemy)) continue
+        const row = detail({ section: 'hits', id: enemy, grade: 1 })
+          .split(`data-id="${tower}"`)[1]
+          .split('</button>')[0]
+        expect(row).toContain(tower === 'fan' ? '只给邻塔加速' : '打不到飞行目标')
+        expect(row).not.toContain('扣血')
+      }
+    }
+  })
+
+  it('从单关查到首击只保留该关三塔。分裂、召援可以查，陌生关卡或异关目标不能伪造', () => {
+    for (const level of LEVELS) {
+      for (const { kind, waves } of encounters(level)) {
+        const stage = level.id
+        const entry = readEntry({ section: 'hits', id: kind, stage })
+        if (entry?.section !== 'hits') throw new Error(stage + kind)
+        const wave = battlefield({ section: 'stages', id: stage, wave: waves[0] })
+        expect(wave).toContain(`data-section="enemies" data-id="${kind}" data-stage="${stage}"`)
+        const page = detail({ section: 'enemies', id: kind, stage })
+        expect(page).toContain(`data-section="hits" data-id="${kind}" data-stage="${stage}"`)
+        const hits = detail(entry)
+        expect(hits).toContain(`本关生命 ${enemyHealth(level, kind)}`)
+        for (const tower of TOWER_IDS) {
+          const needle = `data-section="towers" data-id="${tower}"`
+          expect(hits.includes(needle)).toBe(level.available.includes(tower))
+          expect(page.includes(needle)).toBe(level.available.includes(tower))
+        }
+      }
+    }
+    expect(readEntry({ section: 'hits', id: 'moth', stage: 'meadow' })).toBeUndefined()
+    expect(readEntry({ section: 'enemies', id: 'medic', stage: 'unlisted' })).toBeUndefined()
+    expect(fullHealth('turtle')).toBe(248)
+    expect(firstHit('pod', 'turtle', 1, { ...LEVELS[0], hpScale: 0.01 })).toMatchObject({
+      power: 16,
+      resisted: 3,
+      damage: 2,
+      overflow: 11,
+    })
+  })
+
   it('根目录和详情页保持独立，未选分类不带整册插画', () => {
     const home = guide('how')
     expect(home).toContain('每关可选三种塔')
     expect(home).toContain('点名小兽会停下清障')
     expect(home).toContain('用萤火')
-    expect(home).not.toMatch(/branches\.webp|visitors\.webp|guardians-cast\.webp|stride\.webp/)
+    expect(home).not.toMatch(/guardians-cast\.webp|stride\.webp|ranks\.webp|wings\.webp|relays\.webp/)
     expect(guide('monsters')).toBe(guide('enemies'))
     expect(guide('<invalid>')).toBe(home)
     expect(readEntry({ section: 'heroes', id: '__proto__' })).toBeUndefined()
     expect(readEntry({ section: 'stages', id: 'meadow', wave: '-1' })).toBeUndefined()
-    const roots = ['how', 'towers', 'enemies', 'stages', 'heroes'].map(guide)
+    const roots = ['how', 'towers', 'enemies', 'stages', 'heroes'].map((tab) => guide(tab))
     const inner = [
       ...topicIds.map((id) => detail({ section: 'how', id })),
       ...TOWER_IDS.map((id) => detail({ section: 'towers', id })),
@@ -244,8 +368,10 @@ describe('实际翻页内容', () => {
 
   it('明确区分外形和减伤，显示新局实际大招及可选守灯人', () => {
     const rules = detail({ section: 'how', id: 'armor' })
-    expect(rules).toContain('没有物抗、魔抗')
-    expect(rules).toContain('不分地面和飞行')
+    expect(rules).toContain('物抗挡物理，魔抗挡魔法')
+    expect(rules).toContain('仅地塔打不到')
+    expect(rules).toContain('飞耳狐跑在地面上')
+    expect(rules).toContain('续玩旧局')
     expect(rules).toContain('削去了多少护盾')
     expect(guide('enemies')).not.toContain('厚甲耐打')
     expect(detail({ section: 'enemies', id: 'turtle' })).toContain('没有护甲')
@@ -265,10 +391,9 @@ describe('实际翻页内容', () => {
 })
 
 describe('首击对照与战斗内核逐项核对', () => {
-  it('所有攻击塔三个等级命中单只满状态小兽，首发直接伤害与护盾分账', () => {
+  it('八塔三个等级逐对比实战，打不到不出手，能命中才计算首击及盾、血和溢出', () => {
     for (const kind of ENEMY_IDS) {
       for (const tower of TOWER_IDS) {
-        if (tower === 'fan') continue
         for (const grade of grades) {
           const level: Level = {
             ...LEVELS[0],
@@ -282,7 +407,19 @@ describe('首击对照与战斗内核逐项核对', () => {
           for (let i = 1; i < grade; i++) expect(game.command({ op: 'upgrade', site: 0 }).ok).toBe(true)
           game.command({ op: 'launch' })
           game.step()
-          const hit = firstHit(kind, TOWERS[tower].ranks[grade - 1].damage)
+          const hit = firstHit(tower, kind, grade, level)
+          const fired = game.stats.shots === 1
+          expect(!!hit, `${tower} ${grade} 级 / ${kind}`).toBe(fired)
+          expect(fired).toBe(canHit(tower, kind))
+          if (!hit) {
+            expect(game.stats.damage).toBe(0)
+            expect(game.stats.hits).toBe(0)
+            continue
+          }
+          const raw = TOWERS[tower].ranks[grade - 1].damage
+          expect(hit.armor + hit.resisted + hit.shield + hit.damage + hit.overflow).toBe(raw)
+          expect(hit.type).toBe(towerProfile(tower).damage)
+          expect(hit.rate).toBe(enemyProfile(kind)[hit.type])
           const shield = game.drain().find((event) => event.type === 'shield')?.amount ?? 0
           expect([hit.damage, hit.shield], `${tower} ${grade} 级 / ${kind}`).toEqual([
             game.stats.damage,
@@ -292,9 +429,7 @@ describe('首击对照与战斗内核逐项核对', () => {
       }
       const page = detail({ section: 'hits', id: kind, grade: 2 })
       for (const tower of TOWER_IDS) {
-        expect(page.includes(`data-id="${tower}"`)).toBe(
-          tower !== 'fan' && sharedStages(tower, kind).length > 0,
-        )
+        expect(page.includes(`data-id="${tower}"`)).toBe(sharedStages(tower, kind).length > 0)
       }
     }
   })
@@ -310,12 +445,14 @@ describe('首击对照与战斗内核逐项核对', () => {
       game.step()
       expect(game.command({ op: 'hero', hero: 'king' }).ok).toBe(true)
       game.step()
-      const { damage, shield } = firstHit(kind, AWM_SNIPE.power)
-      expect(game.hero.last?.impact, kind).toMatchObject({ damage, shield })
+      const shot = firstHit('king', kind, 1, level)
+      expect(shot?.power).toBe(AWM_SNIPE.power)
+      expect(game.hero.last?.impact, kind).toMatchObject({ damage: shot?.damage, shield: shot?.shield })
     }
-    expect(firstHit('snail', 160)).toEqual({ armor: 7, shield: 0, damage: 153 })
-    expect(firstHit('crab', 160)).toEqual({ armor: 0, shield: 80, damage: 80 })
-    expect(firstHit('puff', 160).damage).toBe(ENEMIES.puff.hp)
+    expect(firstHit('king', 'snail', 1)).toMatchObject({ armor: 7, shield: 0, damage: 153 })
+    expect(firstHit('king', 'crab', 1)).toMatchObject({ armor: 0, shield: 80, damage: 80 })
+    expect(firstHit('king', 'puff', 1)).toMatchObject({ damage: ENEMIES.puff.hp, overflow: 95 })
+    expect(firstHit('king', 'moth', 1)).toMatchObject({ resisted: 32, damage: 128 })
   })
 })
 
@@ -371,8 +508,8 @@ it.each([10, 20])('蜂蜜回廊合波后第 %i 秒点灯，首龟、双炮和结
     for (let i = game.tick; i < tick; i++) step()
     expect(game.command(command)).toEqual({ ok: true })
   }
-  for (let i = game.tick; i <= 6309 && !(game.wave === 7 && game.canRush); i++) step()
-  expect([game.tick, game.wave, game.enemies.length, game.sparks]).toEqual([6309, 7, 26, 4])
+  for (let i = game.tick; i <= 6298 && !(game.wave === 7 && game.canRush); i++) step()
+  expect([game.tick, game.wave, game.enemies.length, game.sparks]).toEqual([6298, 7, 26, 4])
   expect(game.towers.reduce((total, tower) => total + tower.spent, 0)).toBe(670)
   expect(game.command({ op: 'rush' })).toEqual({ ok: true })
   expect(game.lastRush).toBe(8)
@@ -381,7 +518,9 @@ it.each([10, 20])('蜂蜜回廊合波后第 %i 秒点灯，首龟、双炮和结
   const turtle = first && { x: Math.round(first.x), y: Math.round(first.y) }
   const guns = game.towers.filter((tower) => tower.kind === 'nut')
   expect(guns.map((gun) => gun.site)).toEqual([4, 8])
-  const targets = guns.map((gun) => game.enemies.filter((e) => e.hp > 0 && inRange(gun, e)).length)
+  const targets = guns.map(
+    (gun) => game.enemies.filter((e) => e.hp > 0 && inRange(gun, e, game.level.affinities === true)).length,
+  )
   expect(game.links(4)).toEqual([4, 8])
   expect(game.command({ op: 'light', site: 4 })).toEqual({ ok: true })
   expect(guns.map((gun) => gun.litUntil - game.tick)).toEqual([6 * HZ, 6 * HZ])

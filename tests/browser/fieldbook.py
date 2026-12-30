@@ -13,7 +13,7 @@ from first_run import check_controls, tower_data
 from play import DIST, ROOT
 
 ORIGIN = "http://fieldbook.test"
-OUT = ROOT / "test-results" / "rc090" / "fieldbook" / "shots"
+OUT = ROOT / "test-results" / "rc0100" / "book" / "shots"
 GUIDE = ".home [data-act=guide]"
 BOOK = "#panel .fieldbook"
 PAPER = BOOK + " .paper"
@@ -22,6 +22,8 @@ CLOSE = BOOK + " [data-act=close]"
 TABS = BOOK + " [data-act=fb-tab]"
 HIVE = BOOK + " [data-act=fb-hive]"
 TIMING = BOOK + " [data-act=fb-timing]"
+PICK = BOOK + " [data-act=fb-filter]"
+PLACE = BOOK + " .fb-habitat"
 SIZES = ((1366, 768), (390, 844), (844, 390), (320, 320), (320, 568), (568, 320),
          (375, 667), (768, 1024), (760, 530), (550, 320))
 
@@ -30,7 +32,7 @@ def guest(version: int) -> tuple[dict, str]:
     # 仅在独立上下文放入合成断点，反复查阅后逐字核对。
     run = dict(version=version, levelId="meadow", seed=10086, speed=2, tick=20,
                record=[dict(tick=0, command=dict(op="launch")), dict(tick=20, command=dict(op="pause"))])
-    if version == 4:
+    if version >= 4:
         run["guardian"] = "guo"
     raw = json.dumps(run)
     profile = dict(version=2, taught=True, stars={},
@@ -60,11 +62,11 @@ def check_shape(page: Page) -> None:
         const home = root.getBoundingClientRect()
         if (Math.abs(home.width - innerWidth) > 1 || Math.abs(home.height - innerHeight) > 1)
             bad.push(['unfilled',home.width,home.height])
-        for (const el of [root,paper,...all('.fb-caption,.fb-notes,.fb-top,button,table,.catalog p,.fb-face')]) {
+        for (const el of [root,paper,...all('.fb-caption,.fb-notes,.fb-top,button,select,table,.catalog p,.fb-face')]) {
             if (el.scrollWidth > el.clientWidth + 1)
                 bad.push([el.className,el.scrollWidth,el.clientWidth])
         }
-        for (const button of all('button')) {
+        for (const button of all('button,select')) {
             const r = button.getBoundingClientRect()
             if (r.width < 43.99 || r.height < 43.99 || r.left < -1 || r.right > innerWidth+1)
                 bad.push([button.dataset.act,button.innerText.slice(0,15),r.width,r.height,r.left])
@@ -142,7 +144,7 @@ def check_hive(page: Page, second: int) -> None:
     expect(result).to_contain_text("失守 · 0 灯" if early else "满灯三星 · 10 灯")
     expect(result).to_contain_text("下方直道" if early else "右上弯道")
     expect(result).to_contain_text("5 号 10 发 · 9 号 2 发" if early else "5 号 10 发 · 9 号 10 发")
-    expect(page.locator(".fb-hive-why")).to_contain_text("9 号炮有 0 只" if early else "9 号炮有 5 只")
+    expect(page.locator(".fb-hive-why")).to_contain_text("9 号炮有 0 只" if early else "9 号炮有 4 只")
     expect(page.locator(f"{TIMING}[aria-pressed=true]")).to_have_attribute("data-choice", str(second))
 
 
@@ -183,8 +185,43 @@ def exercise(page: Page, touch: bool, size: tuple[int, int], output: Path, captu
     expect(find(tab("how"))).to_be_focused()
     expect(find(PAPER)).to_contain_text("用萤火")
     expect(find(".catalog").filter(has_text="点蜜晶，换金币和新塔位")).to_contain_text("点名小兽会停下清障")
+    expect(find("#fb-subject")).to_have_text("先试豆荚连射")
+    expect(find(".fb-suggestion")).to_have_count(3)
+    expect(find(entry("towers", "quill"))).to_contain_text("打不到飞行目标")
+    expect(find(entry("towers", "pod"))).to_contain_text("扣血 16")
+    expect(find(entry("towers", "volt"))).to_contain_text("扣血 22")
+    expect(find(entry("towers", "volt"))).to_contain_text("魔抗挡 10 点")
     inspect("how")
+    press(entry("hits", "medic"))
+    expect(find(PLACE)).to_have_value("nocturne")
+    expect(find(entry("towers", "volt"))).to_contain_text("扣血 22")
+    expect(find(entry("towers", "quill"))).not_to_contain_text("扣血")
+    inspect("medic")
+    find(PLACE).select_option("grotto")
+    expect(find(PLACE)).to_be_focused()
+    expect(find(entry("towers", "fan"))).to_contain_text("只给邻塔加速")
+    expect(find(entry("towers", "quill"))).to_have_count(0)
+    find(PLACE).select_option("")
+    expect(find(entry("towers", "quill"))).to_have_count(1)
+    press(BACK)
+    expect(find(entry("hits", "medic"))).to_be_focused()
+    press(f'{PICK}[data-choice="sanctum"]')
+    expect(find("#fb-subject")).to_have_text("先试逐光盏")
+    press(entry("stages", "sanctum"))
+    expect(find("[data-act=fb-wave][aria-pressed=true]")).to_have_text("10")
+    expect(find(entry("enemies", "moth"))).to_contain_text("爆栗炮打不到")
+    press(entry("enemies", "moth"))
+    press(entry("hits", "moth"))
+    expect(find(PLACE)).to_have_value("sanctum")
+    expect(find(entry("towers", "nut"))).to_contain_text("打不到飞行目标")
+    expect(find(entry("heroes", "king"))).to_contain_text("扣血 128")
+    press(BACK)
+    press(BACK)
+    press(BACK)
+    expect(find(entry("stages", "sanctum"))).to_be_focused()
+    expect(find(f"{PICK}[aria-pressed=true]")).to_have_attribute("data-choice", "sanctum")
     if not touch:
+        find(tab("how")).focus()
         page.keyboard.press("ArrowRight")
         expect(find(tab("towers"))).to_be_focused()
     else:
@@ -192,6 +229,22 @@ def exercise(page: Page, touch: bool, size: tuple[int, int], output: Path, captu
     inspect("towers")
     if size in ((1366, 768), (320, 568), (375, 667)):
         legacy_towers(page)
+    press(f'{PICK}[data-choice="对空"]')
+    expect(find(".guide .catalog")).to_have_count(4)
+    expect(find(entry("towers", "nut"))).to_have_count(0)
+    press(entry("towers", "prism"))
+    expect(find(PAPER)).to_contain_text("余光")
+    press(entry("how", "relay"))
+    expect(find(".fb-relay-map img")).to_be_visible()
+    expect(find(PAPER)).to_contain_text("9 号豆荚再亮 4 秒")
+    expect(find(PAPER)).to_contain_text("17 发")
+    inspect("relay")
+    press(BACK)
+    expect(find(entry("how", "relay"))).to_be_focused()
+    press(BACK)
+    expect(find(entry("towers", "prism"))).to_be_focused()
+    expect(find(f"{PICK}[aria-pressed=true]")).to_have_text("对空")
+    press(f'{PICK}[data-choice="全部"]')
     wax = entry("towers", "wax")
     # 将入口放在中间，记录跨页前的真正滚动位置。
     find(wax).evaluate("el=>el.scrollIntoView({block:'center'})")
@@ -221,6 +274,11 @@ def exercise(page: Page, touch: bool, size: tuple[int, int], output: Path, captu
     press(tab("enemies"))
     expect(find(".guide .catalog")).to_have_count(12)
     inspect("enemies")
+    press(f'{PICK}[data-choice="飞行"]')
+    expect(find(".guide .catalog")).to_have_count(2)
+    expect(find(entry("enemies", "fox"))).to_have_count(0)
+    expect(find(entry("enemies", "medic"))).to_contain_text("魔抗 30%")
+    inspect("fliers")
     press(entry("enemies", "moth"))
     expect(find(PAPER)).to_contain_text("满灯也会落败")
     press(entry("stages", "sanctum"))
@@ -301,7 +359,7 @@ def exercise(page: Page, touch: bool, size: tuple[int, int], output: Path, captu
     restore(hive, stages_top, not touch)
     press(entry("stages", "meadow"))
     expect(find(HIVE)).to_have_count(0)
-    expect(find(entry("enemies", "puff"))).to_contain_text("本关推荐爆栗炮")
+    expect(find(entry("enemies", "puff"))).to_contain_text("本关推荐豆荚连射")
     expect(find(".fb-links button")).to_have_count(3)
     press(tab("heroes"))
     expect(find(".fb-hero")).to_have_count(4)
@@ -316,7 +374,9 @@ def exercise(page: Page, touch: bool, size: tuple[int, int], output: Path, captu
     expect(find(entry("heroes", "king"))).to_contain_text("扣血 80")
     press(tab("how"))
     press(entry("how", "armor"))
-    expect(find(PAPER)).to_contain_text("不分地面和飞行")
+    expect(find(PAPER)).to_contain_text("物抗挡物理，魔抗挡魔法")
+    expect(find(PAPER)).to_contain_text("仅地塔打不到")
+    expect(find(PAPER)).to_contain_text("续玩旧局")
     inspect("armor")
     press(BACK)
     if touch:
@@ -327,8 +387,7 @@ def exercise(page: Page, touch: bool, size: tuple[int, int], output: Path, captu
     expect(find(GUIDE)).to_be_focused()
 
 
-def verify(browser: Browser, dist: Path, out: Path, sizes: list[tuple[int, int]], touch: bool) -> None:
-    version = 4 if touch else 1
+def verify(browser: Browser, dist: Path, out: Path, sizes: list[tuple[int, int]], touch: bool, version: int) -> None:
     state, raw = guest(version)
     errors, requested = [], []
 
@@ -387,7 +446,11 @@ def main() -> None:
         for touch in (False, True):
             batch = [size for size in sizes if (size[0] < 1200) == touch]
             if batch:
-                verify(browser, dist, args.out, batch, touch)
+                verify(browser, dist, args.out, batch, touch, 4 if touch else 1)
+        # 旧局走完全部尺寸，新局在首个尺寸复核全链路，证据目录分开。
+        current = args.out / "v5"
+        current.mkdir(exist_ok=True)
+        verify(browser, dist, current, sizes[:1], sizes[0][0] < 1200, 5)
 
 
 if __name__ == "__main__":

@@ -1,6 +1,7 @@
 import { HERO_NAMES } from '../../camp/heroes'
 import { ENEMIES, LEVELS, TOWERS } from '../../core/content'
 import { HERO_IDS, type HeroId } from '../../core/hero'
+import { enemyProfile, towerProfile } from '../../core/matchups'
 import {
   ENEMY_IDS,
   type EnemyKind,
@@ -10,9 +11,11 @@ import {
   type TowerKind,
 } from '../../core/types'
 import { artUrl } from '../../platform/images'
-import type { SpriteId } from '../../rendering/atlas'
 import { icon, pic } from '../icons'
+import { damageName, resistanceText, scopeName, sigil } from '../matchup-ui'
 import { stageInfo } from '../route'
+import { binding } from './illustrations'
+import { habitats } from './stages'
 import { type Topic, topics } from './topics'
 
 const sections = [
@@ -26,10 +29,10 @@ export type Section = (typeof sections)[number][0]
 export type Entry =
   | { section: 'how'; id: Topic }
   | { section: 'towers'; id: TowerKind }
-  | { section: 'enemies'; id: EnemyKind }
+  | { section: 'enemies'; id: EnemyKind; stage?: string }
   | { section: 'stages'; id: string; wave: number }
   | { section: 'heroes'; id: HeroId }
-  | { section: 'hits'; id: EnemyKind; grade: Grade }
+  | { section: 'hits'; id: EnemyKind; grade: Grade; stage?: string }
 export type Page = Section | Entry
 
 export const topicIds = Object.keys(topics) as Topic[]
@@ -57,8 +60,10 @@ export function readEntry(data: DOMStringMap): Entry | undefined {
     case 'hits':
     case 'enemies': {
       const enemy = ENEMY_IDS.find((item) => item === id)
-      if (enemy) return section === 'hits' ? { section, id: enemy, grade: 1 } : { section, id: enemy }
-      break
+      if (!enemy) return
+      const stage = data.stage
+      if (stage !== undefined && !habitats(enemy).some((level) => level.id === stage)) return
+      return section === 'hits' ? { section, id: enemy, grade: 1, stage } : { section, id: enemy, stage }
     }
     case 'heroes': {
       const hero = HERO_IDS.find((item) => item === id)
@@ -85,6 +90,22 @@ export function thumb(level: Level) {
   return `<img class="fb-thumb" src="${artUrl(`thumbs/${level.map}`)}" loading="lazy" width="320" height="180" alt="" draggable="false">`
 }
 
+export function targetLink(section: 'enemies' | 'hits', kind: EnemyKind, level?: Level) {
+  return to(section, kind) + (level ? ` data-stage="${level.id}"` : '')
+}
+
+export function towerMarks(kind: TowerKind) {
+  const { damage, targets } = towerProfile(kind)
+  if (damage === 'support') return `<span class="fb-mark">${sigil(damage)}辅助 · 邻塔加速</span>`
+  return `<span class="fb-mark">${sigil(damage)}${damageName(damage)}</span> <span class="fb-mark">${sigil(targets === 'both' ? 'both' : 'ground')}${scopeName(kind)}</span>`
+}
+
+export function enemyMarks(kind: EnemyKind) {
+  const { layer } = enemyProfile(kind)
+  const resist = resistanceText(kind)
+  return `<span class="fb-mark">${sigil(layer)}${layer === 'air' ? '飞行' : '地面'}</span>${resist ? ` <span class="fb-resist">${resist}</span>` : ''}`
+}
+
 export function order(level: Level) {
   return stageInfo(level.id).order
 }
@@ -92,7 +113,7 @@ export function order(level: Level) {
 export function trait(id: EnemyKind) {
   switch (id) {
     case 'turtle':
-      return '高血量，无护甲'
+      return '成群慢行'
     case 'snail':
       return `护甲挡 ${ENEMIES.snail.armor} 点`
     case 'crab':
@@ -126,20 +147,6 @@ export function paragraph(title: string, copy: string) {
   return `<section class="fb-text"><h4>${title}</h4><p>${copy}</p></section>`
 }
 
-/** 书页上的剪影复用塔与小兽的静态裁片，只有翻到相应页才请求那张图集。 */
-export function portrait(id: SpriteId | 'king-awm', stage = LEVELS[0], side?: SpriteId) {
-  const subject =
-    id === 'king-awm'
-      ? `<img class="fb-subject fb-awm" src="${artUrl('thumbs/king-awm')}" alt="" width="360" height="240" draggable="false">`
-      : pic(id, 'fb-subject')
-  return `<div class="fb-portrait" aria-hidden="true">
-    <div class="fb-window">${thumb(stage)}</div>
-    ${side ? pic(side, 'fb-side') : ''}
-    ${subject}
-    <i class="fb-twinkle"></i><i class="fb-twinkle"></i>
-  </div>`
-}
-
 export function face(illustration: string, title: string, intro: string, extra = '') {
   return `<div class="fb-face">${illustration}<div class="fb-caption"><h3 id="fb-subject">${title}</h3><p>${intro}</p></div>${extra}</div>`
 }
@@ -156,6 +163,7 @@ export function spread(tab: Section, cover: string, body: string, entry?: Entry)
     : `<button type="button" class="fb-return close" data-act="close">${icon('home')}回营地</button>`
   const label = entry?.section === 'hits' ? '首击对照' : sections.find(([key]) => key === tab)?.[1]
   return `<section class="fieldbook guide" data-view="${entry?.section ?? tab}"${entry ? ` data-entry="${entry.id}"` : ''}>
+    ${binding}
     <div class="fb-volume">
       <header class="fb-top">
         <h2 id="panel-title">${pic('book')}森林图鉴</h2>
