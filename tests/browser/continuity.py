@@ -1,6 +1,7 @@
 """游客营地多页续玩、换人与战报回营。python -B tests/browser/continuity.py [--dist dist]"""
 
 import argparse
+import re
 import sys
 from pathlib import Path
 from unittest.mock import patch
@@ -24,6 +25,84 @@ def switch_prompt(game: Camp, stage: int) -> None:
     game.click(f'[data-act=stage][data-index="{stage}"]')
     expect(game.find("#panel-title")).to_have_text("还有一局在进行")
     expect(game.find("#panel .paper")).to_contain_text("已保留「晴风草甸」")
+
+
+def cast_and_pause(game: Camp) -> dict:
+    game.advance(6)
+    game.click("#hero-skill")
+    game.click("[data-act=speed]")
+    game.click("[data-act=pause]")
+    current = checkpoint(game)
+    assert current and current["tick"] > 0 and current["version"] == 2 and current["speed"] == 2
+    return current
+
+
+def stale_camp(browser: Browser, url: str, door: str, action: str) -> None:
+    with pair(browser, url) as (a, b):
+        a.page.evaluate(play.FRAMES)
+        b.page.evaluate(play.FRAMES)
+        expect(a.find(START)).to_have_text("开始守护")
+        if door:
+            a.click(door)
+        expect(a.find(action)).to_be_visible()
+        # 甲页打开入口时还没有续局。乙页开战后，甲页第一次点击只能更新营地。
+        b.click(START)
+        b.click("#launch")
+        current = cast_and_pause(b)
+        a.click(action)
+        expect(a.find("#announcements")).to_be_visible()
+        expect(a.find("#announcements")).to_contain_text("续局已在其他页面更新")
+        expect(a.find("#panel")).to_be_hidden()
+        expect(a.find("#field")).to_be_hidden()
+        expect(a.find(START)).to_contain_text("继续第 1 波")
+        assert checkpoint(a) == current
+        a.click(START)
+        expect(a.find("#speed")).to_have_text("2×")
+        expect(a.find("#hero-skill")).to_have_attribute("data-ready", "false")
+        expect(a.find("#launch")).to_be_hidden()
+        assert checkpoint(a) == current
+    print("另一页新增续局，旧入口返回营地，主动续玩保留出招与倍速", action)
+
+
+def stale_pause(browser: Browser, url: str) -> None:
+    with pair(browser, url) as (a, b):
+        a.page.evaluate(play.FRAMES)
+        a.click(START)
+        a.click("#launch")
+        a.advance(6)
+        a.click("[data-act=pause]")
+        expect(a.find(HOME)).to_have_text("保存回营")
+        original = checkpoint(a)
+        assert original and original["version"] == 1
+        b.page.reload(wait_until="networkidle")
+        b.page.evaluate(play.FRAMES)
+        b.click(START)
+        expect(b.find("#hero-skill")).to_have_attribute("data-ready", "true")
+        expect(b.find("#launch")).to_be_hidden()
+        current = cast_and_pause(b)
+        assert current["tick"] > original["tick"]
+        expect(a.find(HOME)).to_have_text(re.compile(r"^\s*(?:回营地|返回营地)\s*$"))
+        warning = a.find("#panel .save-warning")
+        expect(warning).to_be_visible()
+        expect(warning).to_contain_text(re.compile("其他页面.*更新"))
+        assert checkpoint(a) == current
+
+        # 甲页仍能继续本局。乙页再次推进时不能把甲页切回营地，也不能让甲页接管乙页的进度。
+        a.click("#panel .middle")
+        b.click("#panel .middle")
+        b.advance(6)
+        b.click("[data-act=pause]")
+        latest = checkpoint(b)
+        assert latest and latest["tick"] > current["tick"]
+        a.advance(6)
+        expect(a.find("#panel")).to_be_hidden()
+        expect(a.find("#speed")).to_have_text("1×")
+        expect(a.find("#hero-skill")).to_have_attribute("data-ready", "true")
+        a.click("[data-act=pause]")
+        a.click(HOME)
+        expect(a.find(START)).to_contain_text("继续第 1 波")
+        assert checkpoint(a) == latest, "旧暂停页回营不得覆盖另一页的新进度"
+    print("暂停时另一页续玩，旧页及时提醒并保留本局，回营后读取新断点")
 
 
 def stale_hero(browser: Browser, url: str) -> None:
@@ -216,6 +295,10 @@ def main() -> None:
             delayed_notice(browser, url)
             same_level(browser, url)
             cross_level(browser, url)
+            stale_camp(browser, url, "", START)
+            stale_camp(browser, url, ".home [data-act=levels]", play.FIRST)
+            stale_camp(browser, url, HEROES, LEAD)
+            stale_pause(browser, url)
 
 
 if __name__ == "__main__":

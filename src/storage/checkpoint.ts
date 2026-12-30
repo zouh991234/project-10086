@@ -4,7 +4,7 @@ import { isHeroId } from '../core/hero'
 import { type Command, HZ, type Level } from '../core/types'
 import type { StoragePort } from './profile'
 
-const RUN_KEY = 'project10086.run'
+export const RUN_KEY = 'project10086.run'
 const WATCH_KEY = 'project10086.watch'
 // 战斗规则、关卡或指令含义变更，无法按旧规则复原时需要升级此版本。
 const VERSION = 1
@@ -15,6 +15,7 @@ const MAX_COMMANDS = 4096
 const MAX_CHARS = 256 * 1024
 
 type Run = { game: Battle; speed: 1 | 2; restartedFinale?: boolean; tracking?: string }
+type CampBattle = Readonly<Pick<Battle, 'level' | 'wave' | 'hearts'>>
 type RunStorage = StoragePort & { removeItem(key: string): void }
 
 function inProgress(game: Battle) {
@@ -146,6 +147,7 @@ export class Checkpoints {
   private savedMark: string | null = null
   // 原文用来发现别页改动。即使同关同种子，只有恢复或写入成功的那一局才能清理它。
   private owner?: Battle
+  private prepared?: Run
 
   constructor(private readonly port: RunStorage) {}
 
@@ -157,7 +159,15 @@ export class Checkpoints {
     }
   }
 
+  // 营地只展示关卡、波次和灯火。读档时已复演过的战斗，可交给下一次续玩使用一次。
+  preview(allowed?: (level: Level) => boolean): { game: CampBattle; restartedFinale?: boolean } | undefined {
+    this.prepared = this.load(allowed)
+    return this.prepared
+  }
+
   load(allowed?: (level: Level) => boolean): Run | undefined {
+    const prepared = this.prepared
+    this.prepared = undefined
     this.owner = undefined
     this.savedMark = null
     const raw = this.read()
@@ -166,7 +176,13 @@ export class Checkpoints {
       this.previous = null
       return
     }
-    const run = raw === null ? undefined : restore(raw, allowed)
+    // 战斗原文和解锁条件都要重新核对。追踪另存一份，即使战斗没变也需重读。
+    let run: Run | 'locked' | undefined
+    if (raw !== null) {
+      if (prepared && raw === this.previous) {
+        run = allowed && !allowed(prepared.game.level) ? 'locked' : { ...prepared, tracking: undefined }
+      } else run = restore(raw, allowed)
+    }
     if (run === 'locked' || (raw !== null && !run)) {
       this.previous = undefined
       this.warning =
@@ -214,8 +230,15 @@ export class Checkpoints {
     return false
   }
 
+  // 空营地也可能已经过期。只比较原文，不在这里接管新局或清理无法识别的旧档。
+  changedSinceLoad() {
+    if (this.previous === undefined) return false
+    const raw = this.read()
+    return raw !== undefined && raw !== this.previous
+  }
+
   /** 营地确认更换旧局和战报清理断点时，都要核对玩家看到的那一局。 */
-  isCurrent(game: Battle) {
+  isCurrent(game: CampBattle) {
     return this.owner === game && this.unchanged()
   }
 
@@ -237,6 +260,7 @@ export class Checkpoints {
 
   save(game: Battle, speed: 1 | 2, tracking?: string): void {
     if (!inProgress(game) || !this.unchanged()) return
+    this.prepared = undefined
     const { level, tick, seed, record } = game
     if (!LEVELS.includes(level) || !integer(seed, 0xffffffff) || (speed !== 1 && speed !== 2)) {
       this.warning = '当前战斗不支持续玩'
@@ -274,6 +298,7 @@ export class Checkpoints {
 
   clear(game: Battle): void {
     if (!this.isCurrent(game)) return
+    this.prepared = undefined
     try {
       this.port.removeItem(RUN_KEY)
       this.previous = null

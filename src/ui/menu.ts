@@ -23,7 +23,7 @@ export function nextLevel(profile: Profile) {
 
 export function titleScreen(
   profile: Profile,
-  run?: Combat,
+  run?: Pick<Combat, 'level' | 'wave' | 'hearts'>,
   identity = '',
   medals = '',
   doors = '',
@@ -144,7 +144,7 @@ function audioRow(s: Settings, id: 'music' | 'sfx', label: string) {
   </div>`
 }
 
-export function newBattlePrompt(run: Combat, next: number, goal?: string) {
+export function newBattlePrompt(run: Pick<Combat, 'level' | 'wave'>, next: number, goal?: string) {
   const track = goal && tracksLevel(goal, LEVELS[next]) ? goal : undefined
   return frame(
     '还有一局在进行',
@@ -217,7 +217,7 @@ export function audioPanel(
     <div class="sliders">${sliders}</div>
     ${
       paused
-        ? `<div class="menu-row"><button class="wood" data-act="home">${icon('home')} ${saved ? '保存回营' : '回营地'}</button>
+        ? `<div class="menu-row"><button class="wood" data-act="home">${icon('home')} <span>${saved ? '保存回营' : '回营地'}</span></button>
       <button class="wood" data-act="retry">${icon('replay')} 重新挑战</button></div>`
         : '<p id="offline-status" role="status" hidden></p>'
     }

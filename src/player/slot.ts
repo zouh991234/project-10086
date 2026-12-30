@@ -1,5 +1,5 @@
 import { CAMP_KEY, CampStore } from '../camp/store'
-import { Checkpoints } from '../storage/checkpoint'
+import { Checkpoints, RUN_KEY } from '../storage/checkpoint'
 import { Progress, type StoragePort } from '../storage/profile'
 import { Album } from './album'
 import { AccountError, type CloudPort } from './client'
@@ -64,6 +64,10 @@ export class PlayerSlot {
 
   get campKey() {
     return this.user ? `project10086.player.${this.user.id}.camp` : CAMP_KEY
+  }
+
+  get runKey() {
+    return this.user ? `project10086.player.${this.user.id}.run` : RUN_KEY
   }
 
   get warning() {

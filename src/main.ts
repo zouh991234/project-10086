@@ -86,7 +86,7 @@ let settlingGame: Session['game'] | undefined
 let awards: MedalView[] = []
 let shelf: GalleryState = { filter: 'all', openLevels: [] }
 let shelfScroll = 0
-let saved: ReturnType<Checkpoints['load']>
+let saved: ReturnType<Checkpoints['preview']>
 let session: Session | undefined
 let index = 0
 let loading = false
@@ -261,7 +261,7 @@ function paintCamp() {
     saved =
       settlingGame && checkpoints.isCurrent(settlingGame)
         ? undefined
-        : checkpoints.load((level) => unlocked(LEVELS.indexOf(level), progress.profile))
+        : checkpoints.preview((level) => unlocked(LEVELS.indexOf(level), progress.profile))
   }
   sound.configure(progress.profile.settings)
   ui.innerHTML = titleScreen(
@@ -329,7 +329,7 @@ function startSelected(i: number, track?: string) {
   return void play(i, undefined, track)
 }
 
-async function home() {
+async function home(message?: string) {
   if (loading) return
   loading = true
   reset()
@@ -341,6 +341,7 @@ async function home() {
     cover.style.backgroundImage = `url("./art/${bg}.webp")`
     game.className = 'camp'
     paintCamp()
+    if (message && !players.slot.warning) notice(message)
     sound.music('menu')
     const { required } = battleLayers(saved?.game.level ?? LEVELS[nextLevel(progress.profile)])
     art.keep([bg, 'title', ...required])
@@ -354,6 +355,8 @@ async function home() {
 
 async function play(i: number, restore?: ReturnType<Checkpoints['load']>, track?: string) {
   if (loading || !LEVELS[i] || !unlocked(i, progress.profile)) return
+  const changed = '续局已在其他页面更新，请重新选择'
+  if (checkpoints.changedSinceLoad()) return home(changed)
   loading = true
   reset()
   index = i
@@ -365,9 +368,9 @@ async function play(i: number, restore?: ReturnType<Checkpoints['load']>, track?
     const pictures = battleLayers(level, leader)
     art.keep(pictures.all)
     await art.load(...pictures.required)
-    if (owner !== players.slot) {
+    if (owner !== players.slot || checkpoints.changedSinceLoad()) {
       loading = false
-      return await home()
+      return await home(owner === players.slot ? changed : undefined)
     }
     field.hidden = false
     game.className = 'playing'
@@ -902,6 +905,18 @@ function checkAccount() {
 
 window.addEventListener('storage', (event) => {
   if (event.key === lastPlayer || event.key === null) checkAccount()
+  if (
+    session &&
+    modal === 'pause' &&
+    (event.key === players.slot.runKey || event.key === null) &&
+    canSaveRun() &&
+    !checkpoints.isCurrent(session.game)
+  ) {
+    // 只改状态和提示，保留玩家正在调节的音量与键盘焦点。
+    const label = panel.querySelector('[data-act="home"] span')
+    if (label) label.textContent = '回营地'
+    saveFeedback()
+  }
   if (!loading && !session && (event.key === players.slot.campKey || event.key === null)) {
     const previousHero = players.slot.camp.state.hero
     paintCamp()
