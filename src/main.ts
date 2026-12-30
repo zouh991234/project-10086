@@ -440,7 +440,12 @@ function showGallery(selected?: string) {
   const album = players.slot.album
   shelf = {
     ...shelf,
-    challengeLevel: selected === shelf.selected ? shelf.challengeLevel : undefined,
+    challengeLevel:
+      modal === 'medals' && selected === shelf.selected
+        ? shelf.challengeLevel
+        : session && awards.some((item) => item.id === selected)
+          ? session.game.level.id
+          : undefined,
     selected,
     recent: session ? awards : undefined,
     equipped: album.equipped ?? undefined,
@@ -582,7 +587,7 @@ function changeTrack(id: 'music' | 'sfx') {
   panel.querySelector<HTMLButtonElement>(`[data-act="toggle-${id}"]`)?.focus({ preventScroll: true })
 }
 
-// 鼠标与键盘保留原有点选。触屏只把原位短按当成购买，长按看完松手不花金币。
+// 鼠标、笔和触屏都只把原位短按当成购买，长按看完松手不花金币。
 let pressCard:
   | { id: number; button: HTMLButtonElement; at: number; x: number; y: number; dragged: boolean }
   | undefined
@@ -624,7 +629,7 @@ ui.addEventListener('pointerdown', (event) => {
     previewOnly = true
     return
   }
-  if (event.pointerType !== 'mouse' && button.dataset.act === 'tower')
+  if (event.button === 0 && button.dataset.act === 'tower')
     pressCard = {
       id: event.pointerId,
       button,

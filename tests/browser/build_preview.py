@@ -126,6 +126,13 @@ def check(game: Meadow, kind: str, short: bool, label: str) -> None:
         state()  # 快速拖离后立即短点，截图等待可能掩盖浏览器误吞下一次短点的问题。
         expect(tip).to_contain_text("选一种塔")
     else:
+        # 鼠标悬停即可看效果，照着“长按”提示操作也不能在抬手时扣钱。
+        if not short:
+            page.mouse.down()
+            page.wait_for_timeout(410)
+            page.mouse.up()
+            expect(find("#build-picker")).to_be_visible()
+            state("held")
         page.mouse.move(1, 1)
         expect(tip).to_contain_text("选一种塔")
         state("leave")
