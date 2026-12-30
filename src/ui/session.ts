@@ -270,7 +270,7 @@ export class Session {
     const button = document.getElementById('hero-skill') as HTMLButtonElement
     const counter = document.getElementById('skill-charge') as HTMLElement
     const label = locked
-      ? '禁用'
+      ? '休战'
       : rest
         ? `${rest}s`
         : skill === 'awm'
@@ -293,13 +293,13 @@ export class Session {
     button.title = locked ? '追踪炫彩时英雄休战' : `${hint}${basic}${role.name}（J） · ${role.description}`
     button.setAttribute(
       'aria-label',
-      `${HERO_NAMES[this.leader]} · ${role.name}，${locked ? '追踪炫彩，技能禁用' : ready ? '可以出招' : rest ? `冷却 ${rest} 秒` : '等待小兽出现'}，${hint}星灯生命 ${this.game.hearts}`,
+      `${HERO_NAMES[this.leader]} · ${role.name}，${locked ? '追踪炫彩，英雄休战，普攻和大招都停用' : ready ? '可以出招' : rest ? `冷却 ${rest} 秒` : '等待小兽出现'}，${hint}星灯生命 ${this.game.hearts}`,
     )
   }
 
   private useSkill() {
     const { game } = this
-    if (this.tracking?.startsWith('prism-')) return notice('追踪炫彩时英雄休战')
+    if (this.tracking?.startsWith('prism-')) return notice('追踪炫彩时英雄休战，普攻和大招都停用')
     const { guard, casts, readyAt } = game.hero
     const skill = nextHeroSkill(this.leader, casts, guard)
     const role = skill === 'awm' && guard ? AWM_SNIPE : HERO_SKILLS[skill]

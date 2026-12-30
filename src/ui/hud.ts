@@ -47,7 +47,7 @@ export function hud(levelName: string, night = false, leader: HeroId = 'guo') {
   return `<div class="hud enter">
     <div class="resource-bar">
       <div class="resource life lamp-count" title="星灯生命">${pic('heart')}<strong id="life"></strong></div>
-      <div class="resource cash" aria-label="金币">${pic('coin')}<strong id="cash"></strong></div>
+      <div class="resource cash" aria-label="金币">${pic('coin')}${icon('lock')}<strong id="cash"></strong></div>
       <button id="crystal-goal" class="resource" data-act="locate" title="清光蜜晶，通关多一星">
         ${pic(night ? 'moonCrystal' : 'crystal')}<strong id="crystal-count"></strong>${pic('star', 'bonus-star')}
       </button>
@@ -398,6 +398,16 @@ export class Hud {
     }
     const upgrade = element('shop').querySelector<HTMLButtonElement>('[data-act="upgrade"][data-cost]')
     const guard = purchaseRule(game, tracking)
+    // 保留真实金币。只有挑战规则既不允许新建、也不允许继续升级时才给金币加锁。
+    const capped =
+      !!guard &&
+      game.level.available.every((kind) => guard(kind, 1)) &&
+      game.towers.every((tower) => tower.grade === 3 || guard(tower.kind, tower.grade + 1))
+    const purse = element('cash').parentElement as HTMLElement
+    if (purse.hasAttribute('data-capped') !== capped) {
+      purse.toggleAttribute('data-capped', capped)
+      purse.setAttribute('aria-label', capped ? '挑战限制，暂时不能建塔或升级' : '金币')
+    }
     let rule = ''
     if (upgrade && tower) {
       rule = guard?.(tower.kind, tower.grade + 1) ?? ''

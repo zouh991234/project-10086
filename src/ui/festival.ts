@@ -59,7 +59,7 @@ export function festival(s: Collection, pose: Pose, nextGame: boolean, claimed: 
     <div class="royal-copy">
       <span class="gilded">${firstGift ? '金色英雄' : '星冠首礼 · 金色英雄'}</span>
       ${headline()}
-      <p class="royal-saying">${claimed ? '王冠落定，魔王郭加入小队！' : '“一半已是魔王？今夜，我要加冕！”'}</p>
+      <p class="royal-saying">${claimed ? '贵族升级送星露，攒起来换名片框！' : '“一半已是魔王？今夜，我要加冕！”'}</p>
     </div>
     <div class="royal-reward">
       ${CTA}

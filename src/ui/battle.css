@@ -49,6 +49,27 @@
   color: #ffdf60;
   min-width: 4.82em;
 }
+:where(.resource.cash) > .icon {
+  display: none;
+}
+.resource.cash[data-capped] {
+  background: #534555;
+  color: #fff1d0;
+  border-color: #dbbb98;
+}
+:where(.resource.cash[data-capped]) > .icon {
+  position: absolute;
+  display: block;
+  left: 0.11em;
+  bottom: -0.23em;
+  width: 1.01em;
+  height: 1.01em;
+  color: #fff1bc;
+  border-radius: 50%;
+  background: #4b3743;
+  box-shadow: 0 0 0 1px #ffdf92;
+  padding: 0.08em;
+}
 .resource.life {
   pointer-events: auto;
 }
@@ -57,6 +78,9 @@
   left: -0.81em;
   width: 2.02em;
   filter: drop-shadow(0 2px 0 #51200688);
+}
+.cash:where([data-capped]) .pic {
+  filter: saturate(0.35) drop-shadow(0 2px 0 #51200688);
 }
 .resource + .resource {
   margin-left: 0.77em;

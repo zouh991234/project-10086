@@ -268,7 +268,9 @@ export function drawHero(
   const w = 183 * u
   shadow(c, x, y + 39 * u, w)
   halo(c, x, y - 34 * u, w * 0.85, alarm ? '#ff9153aa' : '#fff78b99')
-  if (leader && art['thumbs/guardians']) {
+  // 竖屏来路从上方接近时，给弹道和小兽血条留出路面。
+  const below = game.hero?.guard && v.vertical && y > v.height / 2
+  if (leader && !game.hero?.guard?.resting && art['thumbs/guardians']) {
     const last = game.hero?.last
     const age = last ? game.tick - last.tick : Infinity
     const scoped = last?.skill === 'awm'
@@ -319,15 +321,12 @@ export function drawHero(
         tilt,
       )
     }
-    if (alarm || hurt > 0) {
-      // 竖屏来路从上方接近时，给弹道和小兽血条留出路面。
-      const below = game.hero?.guard && v.vertical && y > v.height / 2
+    if (alarm || hurt > 0)
       gauge(c, x, y + (below ? 58 : -155) * u, w * 0.68, game.hearts / game.level.hearts, '#ff7860')
-    }
     return origin
   }
-  let pose: SpriteId =
-    game.phase === 'won' ? 'happy' : alarm || hurt || game.phase === 'lost' ? 'worried' : 'hero'
+  // 追踪炫彩时由栗栗抱灯。升级图未到时，布阵图集已有抱灯站姿。
+  let pose: SpriteId = 'hero'
   if (art.lili) {
     const blink = time % 3650
     const idle = blink < 3070 ? 0 : blink < 3170 ? 1 : blink < 3310 ? 2 : 3
@@ -340,6 +339,9 @@ export function drawHero(
           ? Math.floor((1 - hurt) * 4)
           : Math.floor(time / (state === 'cheer' ? 165 : 310)) % 4
     pose = `${state}${step as 0 | 1 | 2 | 3}`
+  } else if (art.ranks) {
+    if (game.phase === 'won') pose = 'happy'
+    else if (alarm || hurt || game.phase === 'lost') pose = 'worried'
   }
   drawSprite(
     c,
@@ -355,5 +357,6 @@ export function drawHero(
   const lightY = pose === 'cheer2' ? 74 : pose === 'cheer1' ? 32 : 12
   halo(c, x - 42 * u, y - (lightY + bounce * 4) * u, w * 0.26, '#ffffac82')
   star(c, x - 51 * u, y - (lightY + 10 + bounce * 4) * u, u * (8 + 5 * bounce), '#fffed1')
-  if (alarm || hurt > 0) gauge(c, x, y - 156 * u, w * 0.68, game.hearts / game.level.hearts, '#ff7860')
+  if (alarm || hurt > 0)
+    gauge(c, x, y + (below ? 58 : -156) * u, w * 0.68, game.hearts / game.level.hearts, '#ff7860')
 }
