@@ -63,6 +63,7 @@ function place(
   ring.style.width = `${rimWidth}px`
   ring.style.height = `${rimHeight}px`
   const goal = step.tower === undefined ? undefined : board.project(game.level.sites[step.tower])
+  const tour = root.querySelector('.spark-tour') as HTMLElement
   if (goal) {
     const dx = goal.x - centerX
     const dy = goal.y - 22 * board.scale - centerY
@@ -79,14 +80,12 @@ function place(
     landing.style.width = `${diameter}px`
     // 入口侧的木台离顶栏近，把松手标记放在远离顶栏的一侧。
     landing.classList.toggle('below', centerY + dy - diameter / 2 < Math.max(93, board.height * 0.18))
-    const tour = root.querySelector('.spark-tour') as HTMLElement
+    tour.style.removeProperty('--flip-x')
     tour.style.left = `${centerX}px`
     tour.style.top = `${centerY}px`
     tour.style.setProperty('--to-x', `${dx}px`)
     tour.style.setProperty('--to-y', `${dy}px`)
   }
-  // 轻点后的手势沿用原提示条，不摆教学气泡和跳过按钮。
-  if (root.hasAttribute('data-tap')) return
   const controls = Array.from(
     document.querySelectorAll(
       '.hud button:not([data-act=skip-lesson]), .resource-bar, .wave-plaque, #medal-watch, #announcements:not([hidden]):not(:empty)',
@@ -99,15 +98,42 @@ function place(
     .filter((el) => getComputedStyle(el).opacity !== '0')
     .map(rect)
     .filter((r) => r.width && r.height)
+  const sites = Array.from(document.querySelectorAll('#targets [data-site]')).map(rect)
+  const gates: Box[] = []
+  if (goal && root.matches('[data-hold], [data-tap]')) {
+    const label = root.querySelector('.spark-landing b') as HTMLElement
+    label.style.translate = ''
+    const tag = rect(label)
+    const nearSite = (box: Box, gap: number) =>
+      sites.some((site, i) => i !== step.tower && overlap(box, site, gap))
+    // 邻台与标签之间要留一行破晶收益。放不下时把标签贴在亮圈侧面，避开拖动箭头。
+    if (nearSite(tag, tag.height)) {
+      const rim = rect(label.parentElement as HTMLElement)
+      const left = goal.x > centerX ? rim.left + rim.width - 2 : rim.left - tag.width + 2
+      const top = goal.y - tag.height / 2
+      const side = { ...tag, left, top }
+      if (
+        left >= 3 &&
+        left + tag.width <= board.width - 3 &&
+        !nearSite(side, 0) &&
+        ![...controls, ...captions].some((box) => overlap(side, box, 2))
+      ) {
+        label.style.translate = `${left - tag.left}px ${top - tag.top}px`
+        // 手套落到塔上时，从标签另一侧指向塔心。
+        if (goal.x > centerX) tour.style.setProperty('--flip-x', '-1')
+        gates.push(side)
+      }
+    }
+  }
+  // 轻点后的手势沿用原提示条，不摆教学气泡和跳过按钮。
+  if (root.hasAttribute('data-tap')) return
   const centers = (obstacle: Box) => ({
     left: obstacle.left + obstacle.width / 2 - 5,
     top: obstacle.top + obstacle.height / 2 - 5,
     width: 10,
     height: 10,
   })
-  const sites = Array.from(document.querySelectorAll('#targets [data-site]')).map(rect)
   // 终点英雄和入口不是 DOM 按钮，按战场投影避开。只在步骤或布局变化时取样。
-  const gates: Box[] = []
   for (const path of game.level.paths) {
     const start = board.project(path[0])
     const size = Math.max(22, board.scale * 62)

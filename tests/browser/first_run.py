@@ -107,8 +107,9 @@ def first_moves(browser, url):
             gap = page.evaluate("""() => {
               const box = s => document.querySelector(s).getBoundingClientRect();
               const left = Math.max(box('#crystal-goal').right,box('.bonus-star').right);
-              const right = Math.min(...['#wings','.wave-plaque > .pic','.controls'].map(box)
-                .filter(el => el.y < 80).map(el => el.left));
+              // 窄屏波次牌移到底栏，隐藏的旗帜没有布局尺寸，不能将其零坐标当作顶栏边缘。
+              const right = Math.min(...['#wings','.wave-plaque','.wave-plaque > .pic','.controls'].map(box)
+                .filter(el => el.width && el.height && el.y < 80).map(el => el.left));
               return Math.floor(right - left);
             }""")
             assert gap >= 4, (width, height, gap)
@@ -159,14 +160,27 @@ def first_moves(browser, url):
         expect(find(".tower-name")).to_be_visible()
         expect(find("[data-act=light]")).to_have_count(0)
         game.click("[data-act=deselect]")
-        game.click("#wings")
+        lesson = find("#lesson")
+        expect(lesson).to_contain_text("按住萤火，拖到塔上松手")
+        game.spark.down()
+        expect(find("#spark-cancel.lift")).to_be_visible()
+        expect(find("#spark-cancel.lift")).to_have_text("拖起")
+        expect(lesson).to_be_hidden()
+        expect(find("#charge")).to_have_text("1")
+        game.spark.up()
         game.spark.closed()
-        expect(find("#lesson[data-step=spark]")).to_be_visible()
-        expect(find("#lesson")).to_contain_text("按住萤火，拖到塔上")
+        expect(find("#lesson[data-step=spark][data-hold]")).to_be_visible()
+        expect(lesson.locator(".lesson-note b")).to_have_text("按住萤火，先别松手")
+        expect(lesson.locator(".spark-landing b")).to_have_text("松手")
+        expect(lesson.locator(".spark-landing b")).to_be_in_viewport(ratio=1)
         expect(find("#charge")).to_have_text("1")
         game.click("[data-act=skip-lesson]")
+        expect(lesson).to_be_hidden()
         game.click("#wings")
         game.spark.closed()
+        expect(find("#lesson[data-tap] .spark-landing")).to_be_visible()
+        expect(lesson.locator(".lesson-note")).to_be_hidden()
+        expect(find("[data-act=skip-lesson]")).to_be_hidden()
         expect(find("#announcements")).to_be_visible()
         expect(find("#announcements")).to_have_text("按住萤火拖到攻击塔上，松手加速")
         expect(find("#charge")).to_have_text("1")
@@ -175,6 +189,7 @@ def first_moves(browser, url):
             page.wait_for_function("document.querySelector('#world').width === innerWidth", polling=30)
             game.spark.down()
             game.spark.aim(2, count=1)
+            expect(find("#lesson[data-slow]")).to_have_count(0)
             check_aim_controls(page)
             if width == 360:
                 page.evaluate("renderStart()")

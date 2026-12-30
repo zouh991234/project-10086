@@ -2,7 +2,7 @@
 import argparse
 from pathlib import Path
 from unittest.mock import patch
-from playwright.sync_api import expect, sync_playwright
+from playwright.sync_api import Page, expect, sync_playwright
 import play
 from campaign import FRAMES
 from first_run import check_controls
@@ -31,6 +31,95 @@ CHECK = """() => {
   }
   return result
 }"""
+
+
+def check_spark_markers(page: Page, site: int, *, reduced: bool, tapped: bool) -> None:
+    """检查画面上的实际位置。低动态初次示范停在塔上，轻点后手套回到底栏，塔上另标松手。"""
+    guide = page.locator("#lesson")
+    tower = f'#targets [data-site="{site}"]'
+    trail = guide.locator(".spark-trail")
+    expect(trail).to_be_visible()
+    landing = guide.locator(".spark-landing")
+    centered = """(marker, selector) => {
+        const m = marker.getBoundingClientRect(), r = document.querySelector(selector).getBoundingClientRect()
+        const x = m.x + m.width / 2, y = m.y + m.height / 2
+        return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom
+    }"""
+    if tapped:
+        label = landing.locator("b")
+        expect(label).to_have_text("松手")
+        expect(label).to_be_in_viewport(ratio=1)
+        assert label.evaluate("el => el.checkVisibility({checkOpacity: true, checkVisibilityCSS: true})")
+        assert landing.evaluate(centered, tower), (page.viewport_size, site, "松手圈未指向选中的攻击塔")
+        assert trail.evaluate("""el => {
+            const arrow = getComputedStyle(el, '::after')
+            return arrow.content !== 'none' && parseFloat(arrow.width) > 0 && parseFloat(arrow.borderTopWidth) > 0
+        }"""), "轻点后缺少方向箭头"
+    else:
+        expect(landing).to_be_hidden()
+    if reduced:
+        tour = guide.locator(".spark-tour")
+        hand, spark = tour.locator(".lesson-glove"), tour.locator(".pic")
+        expect(tour).to_have_css("animation-name", "none")
+        expect(hand).to_have_css("animation-name", "none")
+        for marker in (hand, spark):
+            expect(marker).to_be_in_viewport(ratio=1)
+            assert marker.evaluate("el => el.checkVisibility({checkOpacity: true, checkVisibilityCSS: true})")
+        assert spark.evaluate(centered, "#wings" if tapped else tower), (page.viewport_size, site, tapped)
+        assert tour.evaluate("""el => {
+            const h = el.querySelector('.lesson-glove').getBoundingClientRect()
+            const s = el.querySelector('.pic').getBoundingClientRect()
+            return h.left < s.right && h.right > s.left && h.top < s.bottom && h.bottom > s.top
+        }"""), "低动态手套与萤火分离"
+
+
+def reward_overlap(page: Page) -> dict | None:
+    """在第 68 步重画一帧，比较破晶奖励和松手标签的屏幕范围。"""
+    return page.locator(".spark-landing b").evaluate("""label => {
+        const canvas = document.querySelector('#world'), c = canvas.getContext('2d')
+        const {ellipse, stroke, fillText} = CanvasRenderingContext2D.prototype
+        const bounds = canvas.getBoundingClientRect()
+        const screen = (x, y) => {
+            const p = c.getTransform().transformPoint({x, y})
+            return [bounds.left + p.x * bounds.width / canvas.width,
+                    bounds.top + p.y * bounds.height / canvas.height]
+        }
+        // flyCoin 先描金币外圈，再由 flag 居中绘制金额。直接量取两者，金币可以在文字任一侧。
+        let oval, coin, reward
+        c.ellipse = function(x, y, rx, ry) {
+            oval = {x, y, rx, ry}
+            return ellipse.apply(this, arguments)
+        }
+        c.stroke = function() {
+            if (oval) {
+                const {x, y, rx, ry} = oval, pad = this.lineWidth / 2
+                coin = [...screen(x-rx-pad, y-ry-pad), ...screen(x+rx+pad, y+ry+pad)]
+                oval = null
+            }
+            return stroke.apply(this, arguments)
+        }
+        c.fillText = function(text, x, y) {
+            if (text === '+45' && coin) {
+                const m = this.measureText(text), pad = this.lineWidth / 2
+                const [l, t] = screen(x-m.actualBoundingBoxLeft-pad, y-m.actualBoundingBoxAscent-pad)
+                const [r, b] = screen(x+m.actualBoundingBoxRight+pad, y+m.actualBoundingBoxDescent+pad)
+                reward = [Math.min(l, coin[0]), Math.min(t, coin[1]), Math.max(r, coin[2]), Math.max(b, coin[3])]
+            }
+            return fillText.apply(this, arguments)
+        }
+        try {
+            renderStart()
+        } finally {
+            delete c.ellipse
+            delete c.stroke
+            delete c.fillText
+        }
+        if (!reward?.every(Number.isFinite)) throw Error('第 68 步没有捕获金币和 +45')
+        const {left, top, right, bottom, width, height} = label.getBoundingClientRect()
+        if (!width || !height) throw Error('未显示松手标签')
+        return left < reward[2] && top < reward[3] && right > reward[0] && bottom > reward[1]
+            ? {reward, landing: [left, top, right, bottom]} : null
+    }""")
 
 
 def guide_flow(browser, url, root, w, h):
@@ -80,11 +169,18 @@ def guide_flow(browser, url, root, w, h):
             expect(find(".spark-tour .pic")).to_be_visible()
             expect(guide).to_contain_text("按住萤火，拖到塔上")
             expect(guide).to_contain_text("最多 3 座塔 · 双倍射速 6 秒")
+            check_spark_markers(page, 2, reduced=motion == "reduce", tapped=False)
             # 先点再点仍是管理塔。换个说法示范持续按住，只有接下来的拖动会点灯。
             game.click("#wings")
             expect(guide).to_contain_text("按住萤火，先别松手")
-            expect(guide.locator(".spark-landing b")).to_have_text("松手")
-            expect(guide.locator(".spark-landing b")).to_be_in_viewport(ratio=1)
+            expect(guide).to_have_attribute("data-hold", "")
+            check_spark_markers(page, 2, reduced=motion == "reduce", tapped=True)
+            expect(find("#charge")).to_have_text("1")
+            expect(find("#lesson[data-slow]")).to_have_count(0)
+            check_reward = (w, h) == (412, 412) and motion == "reduce"
+            if check_reward:
+                tapped = reward_overlap(page)
+                page.screenshot(path=root / f'{w}x{h}-tap.png', animations='disabled')
             game.site(2)
             expect(find(".manage")).to_be_visible()
             expect(guide).to_contain_text("拖到这座塔再松手")
@@ -93,7 +189,11 @@ def guide_flow(browser, url, root, w, h):
             issues = page.evaluate(CHECK)
             if issues:
                 log.append(("hold", issues))
+            if check_reward:
+                selected = reward_overlap(page)
             page.screenshot(path=root / f'{w}x{h}-hold.png', animations='disabled')
+            if check_reward:
+                assert not tapped and not selected, ("松手标签遮住破晶奖励", {"轻点萤火": tapped, "选3号塔": selected})
             game.spark.down()
             expect(guide).to_be_hidden()
             game.spark.aim(2, count=1)
@@ -301,6 +401,61 @@ def wait_for_wave(browser, url, root, w, h):
         print(f"{w}×{h} 场上仍有小兽时能点灯，波间保留萤火，第二波手势恢复，在原塔只确认一次。")
 
 
+def check_skill_priority(game: play.Meadow) -> None:
+    """第三波同一战斗步，主动示范、建塔和集火都应让头像试招暂时让位。"""
+    page, find = game.page, game.find
+    page.emulate_media(reduced_motion="reduce")
+    expect(find("#wave")).to_have_text("第 3 / 10 波")
+    hand = find("#hero-skill .lesson-glove")
+    expect(find("#hero-skill")).to_have_attribute("data-invite", "")
+    expect(hand).to_be_visible()
+    expect(hand).to_be_in_viewport(ratio=1)
+    expect(hand).to_have_css("animation-name", "none")
+    expect(hand).to_have_css("pointer-events", "none")
+    expect(find("#tip")).to_contain_text("点底部头像")
+    expect(find("#tip")).to_be_visible()
+    game.click("#wings")
+    expect(find("#lesson[data-tap]")).to_be_visible()
+    expect(hand).to_be_hidden()
+    expect(find("#tip")).to_be_hidden()
+    check_spark_markers(page, 2, reduced=True, tapped=True)
+    expect(find("#lesson[data-tap]")).to_have_count(0, timeout=3500)
+    expect(hand).to_be_visible()
+    expect(find("#tip")).to_be_visible()
+
+    cash = find("#cash").inner_text()
+    game.site(0)
+    expect(find("#build-picker")).to_be_visible()
+    expect(hand).to_be_hidden()
+    game.click("#wings")
+    expect(find("#lesson")).to_be_hidden()
+    expect(find("#build-picker")).to_be_visible()
+    game.site(0)
+    expect(find("#cash")).to_have_text(cash)
+    expect(hand).to_be_visible()
+
+    game.click("#cycle")
+    card = find("#target-card")
+    expect(card).to_be_visible()
+    expect(hand).to_be_hidden()
+    target = card.inner_text()
+    game.spark.down()
+    game.spark.aim(2, count=1)
+    game.spark.move(*game.spark.center("#target-card"), steps=3)
+    expect(find("#spark-drag")).to_have_attribute("data-state", "cancel")
+    game.spark.up()
+    game.spark.closed()
+    expect(card).to_be_visible()
+    expect(card).to_have_text(target, use_inner_text=True)
+    expect(hand).to_be_hidden()
+    game.click("#target-card")
+    expect(hand).to_be_visible()
+    expect(find("#charge")).to_have_text("1")
+    record = page.evaluate("JSON.parse(localStorage.getItem('project10086.run')).record")
+    assert not [row for row in record if row["command"]["op"] in ("light", "hero")]
+    page.emulate_media(reduced_motion="no-preference")
+
+
 def save_for_later(browser, url, *, skipped):
     """轻触、点塔、保留资源都不能强制点灯。手动跳过和主动重看分开验证。"""
     with browser.new_context(viewport={"width":390, "height":844}, is_mobile=True, has_touch=True) as ctx:
@@ -334,6 +489,8 @@ def save_for_later(browser, url, *, skipped):
                 expect(step).to_be_hidden()
             elif tick==490:
                 expect(step).to_have_attribute("data-step","spark")
+            if not skipped and tick == 1200:
+                check_skill_priority(game)
         expect(find("#charge")).to_have_text("1")
         expect(find("#wings .drag-label")).to_be_visible()
         game.click('[data-act=pause]')
@@ -439,7 +596,8 @@ if __name__=='__main__':
     out=play.ROOT/'test-results'/'lesson'/args.dist.name/args.engine
     out.mkdir(parents=True,exist_ok=True)
     sizes=[tuple(map(int,s.split('x'))) for s in args.sizes] if args.sizes else SIZES
-    with patch.object(play,'DIST',args.dist.resolve()),play.serve_build() as url,sync_playwright() as d,getattr(d,args.engine).launch(headless=True) as browser:
+    flags = ["--mute-audio"] if args.engine == "chromium" else []
+    with patch.object(play,'DIST',args.dist.resolve()),play.serve_build() as url,sync_playwright() as d,getattr(d,args.engine).launch(headless=True, args=flags) as browser:
         print(args.engine,browser.version)
         failures=sum(guide_flow(browser,url,out,w,h) for w,h in sizes)
         assert not failures,failures

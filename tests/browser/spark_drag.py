@@ -1,15 +1,35 @@
 """实战萤火拖放。塔位、获取资源和消耗均经真实输入，计时与战役脚本共用受控动画帧。"""
 
 import argparse
+import re
 from pathlib import Path
 from unittest.mock import patch
 
-from playwright.sync_api import expect, sync_playwright
+from playwright.sync_api import Page, expect, sync_playwright
 
 import play
 from campaign import FRAMES
 
 SIZES = ((1920, 1080), (1366, 768), (667, 375), (390, 844), (568, 320), (320, 568), (844, 390), (320, 320))
+
+
+def check_origin(page: Page, *, lifted: bool) -> None:
+    # 读实际绘制的背景色，避免只换了类名和文案，原位仍是红色。
+    marker = page.locator("#spark-cancel")
+    expect(marker).to_be_visible()
+    expect(marker).to_have_text("拖起" if lifted else "取消")
+    expect(marker.locator("span")).to_be_in_viewport(ratio=1)
+    expect(marker.locator(".icon")).to_be_visible(visible=not lifted)
+    background = marker.evaluate("""el => {
+        const style = getComputedStyle(el)
+        return style.backgroundImage === 'none' ? style.backgroundColor : style.backgroundImage
+    }""")
+    stops = re.findall(r"rgb\((\d+), (\d+), (\d+)\)", background)
+    assert stops, background
+    for rgb in stops:
+        red, green, blue = map(int, rgb)
+        matches = green > max(red, blue) if lifted else red > max(green, blue)
+        assert matches, (page.viewport_size, lifted, background)
 
 
 def exercise(browser, url, root, w, h):
@@ -35,12 +55,13 @@ def exercise(browser, url, root, w, h):
 
         def intact():
             drag.closed()
+            expect(get("#lesson[data-slow]")).to_have_count(0)
             expect(get("[data-boost-site]")).to_have_count(0)
             expect(get('#charge')).to_have_text('1')
             expect(get('#light-time')).to_be_hidden()
             expect(get('.manage')).to_have_count(0)
             expect(get('#target-card')).to_be_hidden()
-            assert not [e for e in receipt()['record'] if e['command']['op'] == 'light']
+            assert not [e for e in receipt()['record'] if e['command']['op'] in ('light', 'hero')]
 
         def shot(label):
             p.evaluate("renderStart()")
@@ -63,9 +84,12 @@ def exercise(browser, url, root, w, h):
         # 刚拿起的瞬间必须与拖回取消区可区分，原地松手不加速或消费。
         drag.down()
         expect(get('#spark-drag')).to_have_attribute('data-state', 'held')
-        expect(get('#spark-cancel')).to_have_text('拖起')
+        check_origin(p, lifted=True)
         expect(get('#spark-cancel.lift')).to_be_visible()
         expect(get('#spark-drag > i .pic')).to_be_visible()
+        expect(get('#spark-drag > i .pic')).to_be_in_viewport(ratio=1)
+        expect(get('#charge')).to_be_visible()
+        expect(get('#charge')).to_have_text('1')
         expect(get('#spark-drag')).to_contain_text('拖到发光的塔上')
         assert not get('#lesson').get_attribute('data-slow')
         shot('pickup')
@@ -76,11 +100,36 @@ def exercise(browser, url, root, w, h):
         game.site(2)
         expect(get('.manage')).to_be_visible()
         sx, sy = drag.down()
+        # 轻微抖动仍然是拿起。鼠标精确测 8 px 边界，触摸坐标可能被设备取整。
+        drag.move(sx + (6 if touch else 8), sy)
+        expect(get('#spark-drag')).to_have_attribute('data-state', 'held')
+        expect(get('#lesson[data-slow]')).to_have_count(0)
+        check_origin(p, lifted=True)
+        if not touch:
+            drag.move(sx + 9, sy)
+            expect(get("#spark-drag")).to_have_attribute("data-state", "cancel")
+            check_origin(p, lifted=False)
+            expect(get("#charge")).to_have_text("1")
         drag.aim(2, 2)
-        expect(get('#spark-cancel')).to_have_text('取消')
+        expect(get('#lesson')).to_have_attribute('data-slow', 'true')
+        check_origin(p, lifted=False)
         expect(get('#spark-cancel.lift')).to_have_count(0)
+        expect(get('.manage')).to_be_hidden()
         cx, cy = drag.center('#spark-cancel')
         assert abs(sx - cx) < 2 and abs(sy - cy) < 2, (sx, sy, cx, cy)
+        if touch and w != h:
+            # 转屏先撤下瞄准、慢放和倍率标记，再抬起旧触点。不能结算旧落点或丢掉选塔。
+            p.set_viewport_size({"width": h, "height": w})
+            drag.closed()
+            expect(get("#lesson[data-slow], [data-boost-site]")).to_have_count(0)
+            drag.up()
+            expect(get(".manage")).to_be_visible()
+            expect(get("#charge")).to_have_text("1")
+            p.set_viewport_size({"width": w, "height": h})
+            p.wait_for_function("document.querySelector('#world').width === innerWidth * devicePixelRatio", polling=30)
+            drag.down()
+            drag.aim(2, 2)
+            expect(get("#lesson[data-slow]")).to_have_count(0)
         drag.cancel()
         expect(get('.manage')).to_be_visible()
         game.click('[data-act=deselect]')
@@ -112,6 +161,10 @@ def exercise(browser, url, root, w, h):
         drag.aim(3, 2)
         drag.move(*drag.center("#spark-cancel"), steps=4)
         expect(get("#spark-drag")).to_have_attribute("data-state", "cancel")
+        expect(get("#spark-drag b")).to_have_text("松手取消")
+        expect(get("#spark-cancel.over")).to_be_visible()
+        check_origin(p, lifted=False)
+        expect(get("[data-boost-site]")).to_have_count(0)
         shot("cancel")
         drag.up()
         intact()

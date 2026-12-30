@@ -8,6 +8,7 @@ from unittest.mock import patch
 import medals
 from bridge_route import STEPS
 from campaign import FRAMES, Campaign
+from lesson import check_spark_markers
 from play import DIST, ROOT
 from playwright.sync_api import Browser, expect, sync_playwright
 
@@ -55,9 +56,9 @@ def exercise(browser: Browser, out: Path, touch: bool) -> None:
         expect(find("#lesson")).to_be_hidden()
         game.click("#wings")
         game.spark.closed()
-        expect(cue.locator(".spark-trail")).to_be_visible()
-        expect(cue.locator(".spark-landing b")).to_have_text("松手")
-        expect(cue.locator(".spark-landing b")).to_be_in_viewport(ratio=1)
+        # 先指向能一并点亮邻塔的 3 号塔，再由玩家改选远处的 5 号塔。
+        expect(cue).to_be_visible()
+        check_spark_markers(page, 2, reduced=not touch, tapped=True)
         expect(cue.locator(".lesson-note")).to_be_hidden()
         expect(find("#announcements")).to_contain_text("按住萤火拖到攻击塔上，松手加速")
         tour = cue.locator(".spark-tour")
@@ -70,6 +71,7 @@ def exercise(browser: Browser, out: Path, touch: bool) -> None:
         game.site(4)
         expect(find(".manage")).to_be_visible()
         # 点塔只打开管理栏，示范终点跟随这座塔，仍须从萤火键拖出。
+        check_spark_markers(page, 4, reduced=not touch, tapped=True)
         assert tour.evaluate("""el => {
           const r = document.querySelector('#targets [data-site="4"]').getBoundingClientRect()
           const x = parseFloat(el.style.left) + parseFloat(el.style.getPropertyValue('--to-x'))
@@ -81,6 +83,7 @@ def exercise(browser: Browser, out: Path, touch: bool) -> None:
         page.screenshot(path=out / f"{w}x{h}-tap.png")
         game.spark.down()
         assert not cue.count()
+        expect(find(".manage")).to_be_hidden()
         game.spark.aim(4)
         game.spark.cancel()
         assert not cue.count()
@@ -92,8 +95,18 @@ def exercise(browser: Browser, out: Path, touch: bool) -> None:
         page.set_viewport_size({"width": h, "height": w})
         page.wait_for_function("document.querySelector('#world').width === innerWidth", polling=30)
         assert not cue.count()
+        # 转屏后沿用选中的塔，触屏也要覆盖静态手势和新的落点投影。
         game.click("#wings")
         assert cue.count()
+        if touch:
+            page.emulate_media(reduced_motion="reduce")
+        check_spark_markers(page, 4, reduced=True, tapped=True)
+        expect(find("#charge")).to_have_text("4")
+        expect(find("#lesson[data-slow]")).to_have_count(0)
+        page.screenshot(path=out / f"{h}x{w}-tap-reduced.png")
+        if touch:
+            page.emulate_media(reduced_motion="no-preference")
+            expect(tour).to_have_css("animation-iteration-count", "1")
         game.command({"op": "pause"})
         assert not cue.count()
         find("#watch-choice").select_option(value="bridge-watch")
