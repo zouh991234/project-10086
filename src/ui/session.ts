@@ -1,5 +1,6 @@
 import { purchaseRule, tracksLevel } from '../achievements'
 import type { Sound } from '../audio/sound'
+import { HERO_NAMES } from '../camp/heroes'
 import { Battle } from '../core/battle'
 import { FixedClock } from '../core/clock'
 import { coveredByTower } from '../core/combat'
@@ -15,7 +16,7 @@ import {
   heroTarget,
   nextHeroSkill,
 } from '../core/hero'
-import { HERO_NAMES } from '../camp/heroes'
+import { heroDamage, strikePower } from '../core/matchups'
 import {
   type Command,
   type Enemy,
@@ -26,17 +27,18 @@ import {
   type TowerKind,
   WORLD,
 } from '../core/types'
+import type { PlayerSlot } from '../player/slot'
 import { hitsHero } from '../rendering/actors'
 import type { Pictures } from '../rendering/atlas'
 import { Board, type Preview, paintTerrain } from '../rendering/board'
 import { Effects } from '../rendering/effects'
 import { nextTarget, pickTarget } from '../rendering/hit'
 import { Viewport } from '../rendering/viewport'
-import type { PlayerSlot } from '../player/slot'
 import { FieldGuide } from './field-guide'
-import { lampAdvice } from './lesson'
 import { Finale } from './finale'
+import { HiveLight } from './hive-light'
 import { Hud, hud } from './hud'
+import { lampAdvice } from './lesson'
 import { SparkDrag } from './spark-drag'
 import { nextSwarm, waveCue } from './waves'
 
@@ -62,14 +64,19 @@ let clearAfter = 0
 export function snipeResult(
   target: Pick<Enemy, 'kind' | 'hp' | 'shield' | 'burn' | 'burnNext'>,
   { tick, damage, shield }: { tick: number; damage: number; shield: number },
+  affinities = false,
 ) {
   const { name, armor } = ENEMIES[target.kind]
   // 同一步只有到期的灼伤先于大招。用这一枪实扣的血盾核对击倒，不能把随后普攻或塔弹的击杀算进来。
-  const burn = target.burnNext === tick ? (target.burn ?? 0) : 0
+  const burn =
+    target.burnNext === tick ? strikePower(target.burn ?? 0, 'magic', target.kind, affinities, true) : 0
   const down = damage + shield === target.hp + (target.shield ?? 0) - burn
   const result = `AWM ${down ? '击倒' : '命中'}${name}`
   if (shield) return `${result} · 削盾 ${shield}，扣血 ${damage}`
   if (down) return `${result} · 打掉最后 ${damage} 点血`
+  const afterArmor = AWM_SNIPE.power - (armor ?? 0)
+  const blocked = afterArmor - strikePower(AWM_SNIPE.power, heroDamage('king'), target.kind, affinities)
+  if (blocked) return `${result} · 物抗挡 ${blocked}，扣血 ${damage}`
   if (armor) return `${result} · 护甲挡 ${armor}，扣血 ${damage}`
   return `${result} · 扣血 ${damage}`
 }
@@ -90,6 +97,7 @@ export class Session {
   readonly board: Board
   private readonly finale?: Finale
   private readonly guide: FieldGuide
+  private readonly hiveLight?: HiveLight
   private readonly drag: SparkDrag
   private readonly clock = new FixedClock()
   private readonly effects = new Effects()
@@ -127,7 +135,10 @@ export class Session {
     level: Level,
     private readonly art: Pictures,
     private readonly sound: Sound,
-    private readonly slot: Pick<PlayerSlot, 'progress' | 'checkpoints' | 'pendingWin' | 'saveRun' | 'warning'>,
+    private readonly slot: Pick<
+      PlayerSlot,
+      'progress' | 'checkpoints' | 'pendingWin' | 'saveRun' | 'warning'
+    >,
     private readonly finish: () => void,
     resume?: { game: Battle; speed: 1 | 2 },
     tracking?: string,
@@ -149,6 +160,8 @@ export class Session {
       leader,
     )
     this.guide = new FieldGuide(this.game, slot.progress.profile.taught)
+    if (level.id === 'hive' && level.affinities && !this.game.stats.lights)
+      this.hiveLight = new HiveLight(this.game)
     this.drag = new SparkDrag(this.game, this.world)
     if (level.id === 'sanctum') this.finale = new Finale()
     this.resize()
@@ -241,6 +254,7 @@ export class Session {
 
   dispose() {
     this.cancelWait()
+    this.hiveLight?.hide()
     window.clearTimeout(this.rangeTimer)
     this.hud.dispose()
     this.drag.close()
@@ -262,7 +276,10 @@ export class Session {
     const ready = !locked && !rest && phase === 'active' && enemies.length > 0
     // 接近空枪时提示当前瞄准者，依然允许玩家主动补刀。只显示真实余血，不预报下个逻辑步的伤害。
     const aim = ready && skill === 'awm' && hero.guard ? heroTarget(enemies, this.game.focus) : undefined
-    const low = aim && !aim.shield && aim.hp <= AWM_SNIPE.power / 4 ? aim : undefined
+    const power = aim
+      ? strikePower(AWM_SNIPE.power, heroDamage('king'), aim.kind, !!this.game.level.affinities)
+      : 0
+    const low = aim && !aim.shield && aim.hp <= power / 4 ? aim : undefined
     const badge = [skill, ready, rest, locked, this.game.hearts, low?.kind, low?.hp].join()
     if (badge === this.lastSkill) return
     this.lastSkill = badge
@@ -361,7 +378,7 @@ export class Session {
     else if (last.skill === 'm14') text = `M14 · 命中 ${hits} 只 · ${amount}`
     else if (last.skill === 'awm' && this.game.hero.guard) {
       if (!snipe) return
-      text = snipeResult(snipe, last.impact)
+      text = snipeResult(snipe, last.impact, !!this.game.level.affinities)
     } else if (last.skill === 'awm')
       text = last.followed
         ? `AWM 追击 · 合计 ${amount}`
@@ -389,6 +406,7 @@ export class Session {
     if (this.tracking) this.hud.watch(this.game, this.tracking)
     this.guide.update(this.game, choice, this.v, this.sell, this.tracking, tappedSpark)
     this.guide.clock(this.game, true)
+    this.hiveLight?.update(choice, this.effects.hurt(this.time))
     this.invalidate()
   }
 
@@ -460,6 +478,7 @@ export class Session {
         this.reminder = undefined
       this.receive()
       if (guard?.last && guard.last.tick > before) this.sound.guard(guard.leader)
+      if (before !== game.tick && game.level.affinities === true) this.sound.matchups(game, before)
       if (before !== game.tick) this.showImpact(before, snipe)
       const wasLit = this.guide.running
       if (before !== game.tick) this.guide.clock(game)
@@ -485,6 +504,7 @@ export class Session {
         enemy?.hp ?? crystal?.hp,
         enemy?.shield,
         enemy && coveredByTower(game, enemy),
+        enemy && game.level.affinities && Math.floor(game.tick / HZ),
         Math.ceil(game.breakLeft / 30),
         game.enemies.find((e) => isBoss(e.kind))?.enraged,
         wasLit || this.selection.hover === 'prism'
@@ -492,7 +512,12 @@ export class Session {
           : '',
       ].join()
       // 自动瞄准的目标掉血时，金币和点名条可能都没变。只更新就绪的狙击按钮。
-      if (guard?.leader === 'king' && before !== game.tick && game.tick >= game.hero.readyAt && signature === this.lastHud)
+      if (
+        guard?.leader === 'king' &&
+        before !== game.tick &&
+        game.tick >= game.hero.readyAt &&
+        signature === this.lastHud
+      )
         this.skillButton()
       if (signature !== this.lastHud) {
         this.refresh()
@@ -508,6 +533,7 @@ export class Session {
       // 同一战斗步重复拖到刚点亮的塔不能延长，下一步可以。手指不动也要解除“已点亮”。
       const spark = this.drag.preview?.spark
       if (before !== game.tick && spark?.state === 'blocked' && spark.targets.length) this.drag.refresh()
+      this.hiveLight?.update(this.drag.preview ?? this.selection, this.effects.hurt(this.time))
       this.draw()
       if (prompt && reminder) return reminder.show()
       if (game.phase === 'won' || game.phase === 'lost') {
@@ -601,6 +627,7 @@ export class Session {
 
   pause() {
     if (this.ended || this.game.paused) return
+    this.hiveLight?.hide()
     this.cancelWait()
     this.guide.cancelTap()
     this.cancelSpark()
@@ -766,6 +793,23 @@ export class Session {
     this.selection.hover = kind
     this.refresh()
     if (kind) this.draw()
+  }
+
+  /** 预告只打开木台，清空原来的预选塔，不能让定位变成购买或取消集火。 */
+  inspectSite(site: number, kind: TowerKind) {
+    if (this.game.paused || this.ended || this.aiming) return
+    this.cancelWait()
+    this.sell = false
+    const occupied = this.game.towers.some((tower) => tower.site === site)
+    this.selection = { ...blank(), site, hover: occupied ? undefined : kind }
+    this.keyboardSite = site
+    this.refresh()
+    const target = occupied
+      ? document.querySelector<HTMLElement>(`[data-act="site"][data-site="${site}"]`)
+      : document.querySelector<HTMLElement>(`#build-picker .build-card[data-kind="${kind}"]`)
+    if (target && !occupied) target.toggleAttribute('data-scouted', true)
+    target?.focus({ preventScroll: true })
+    this.draw()
   }
 
   site(index: number) {

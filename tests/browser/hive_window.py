@@ -1,4 +1,4 @@
-"""蜂蜜回廊合波后第 10 秒和第 20 秒点亮双炮。四局从同一份 v4 指令断点续玩。
+"""蜂蜜回廊合波后第 10 秒和第 20 秒点亮双炮。四局从同一份 v5 指令断点续玩。
 
 python -B tests/browser/hive_window.py --dist dist
 用本地构建和独立游客档。帧时间受控，继续、提前迎战和拖放走浏览器输入。
@@ -20,7 +20,7 @@ from campaign import FRAMES
 from hero_skills import BUTTON, START, HeroGame
 from play import DIST, ROOT
 
-OUT = ROOT / "test-results" / "rc090" / "hive"
+OUT = ROOT / "test-results" / "rc0100" / "studies" / "hive"
 
 
 def load_case() -> tuple[dict, dict]:
@@ -31,17 +31,24 @@ def load_case() -> tuple[dict, dict]:
     assert (study["level"], study["leader"], study["rules"], study["hz"]) == ("hive", "guo", "current", 30)
     case, = [item for item in study["cases"] if item["seed"] == 10086]
     start, record = case["merged"]["start"], case["merged"]["record"]
+    assert (start["tick"], start["live"], start["gold"]) == (6298, 26, 545)
     assert record[-1] == {"tick": start["tick"], "command": {"op": "rush"}}
     assert all(row["command"]["op"] not in ("hero", "guard", "light", "rush") for row in record[:-1])
-    for name, offset, hearts, stars in (("early", 300, 0, 0), ("late", 600, 10, 3)):
+    for name, offset, hearts, stars, targets, shots, end in (
+        ("early", 300, 0, 0, (10, 0), (10, 2), 7358),
+        ("late", 600, 10, 3, (25, 4), (10, 10), 7383),
+    ):
         plan = case[name]
         lamp = plan["lamp"]
         assert plan["start"] == start and (plan["hearts"], plan["stars"]) == (hearts, stars)
         assert lamp["offset"] == offset and lamp["tick"] == start["tick"] + offset
-        assert sorted(gun["site"] for gun in lamp["guns"]) == [4, 8]
+        assert plan["tick"] == end
+        assert [gun["site"] for gun in lamp["guns"]] == [4, 8]
+        assert tuple(gun["targets"] for gun in lamp["guns"]) == targets
+        assert tuple(gun["shots"] for gun in lamp["guns"]) == shots
         assert plan["record"] == [*record, {"tick": lamp["tick"], "command": {"op": "light", "site": 4}}]
     run = {
-        "version": 4, "guardian": study["leader"], "levelId": study["level"], "seed": case["seed"],
+        "version": 5, "guardian": study["leader"], "levelId": study["level"], "seed": case["seed"],
         "tick": start["tick"], "speed": 1, "record": record,
     }
     return run, case
@@ -90,7 +97,7 @@ def exercise(browser: Browser, run: dict, plan: dict, touch: bool) -> None:
         expect(find("#panel [data-act=rush]")).to_be_in_viewport()
         game.shot(f"{label}-rush")
         game.click("#panel [data-act=rush]")
-        expect(find("#wave")).to_have_text("7＋8 / 8 波")
+        expect(find("#wave")).to_have_text("7、8 波同守")
         # 打开并确认来袭预告时，浏览器在同一步写入暂停与恢复。其余指令须和无画面模拟完全相同。
         menu = [{"tick": run["tick"], "command": {"op": op}} for op in ("pause", "resume")]
         run = {**run, "record": [*incoming["record"], *menu, run["record"][-1]]}

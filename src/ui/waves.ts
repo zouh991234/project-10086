@@ -35,6 +35,17 @@ export function waveRoster(level: Level, wave: Wave, vertical: boolean) {
   return [...rows.values()]
 }
 
+/** 各队第一只小兽的入场顺序。开波时同一刻出发的队伍并列，不能把先写进配置的当成先到。 */
+export function waveBatches(wave: Wave) {
+  const batches = new Map<number, Wave['groups']>()
+  for (const group of wave.groups) {
+    const batch = batches.get(group.at)
+    if (batch) batch.push(group)
+    else batches.set(group.at, [group])
+  }
+  return [...batches].sort(([a], [b]) => a - b)
+}
+
 // 第八波就能看到下波威胁。混编总数和岩甲龟只数分别取自配置。
 export function nextSwarm(game: Combat) {
   if (game.level.id !== 'meadow' || game.wave !== 8) return

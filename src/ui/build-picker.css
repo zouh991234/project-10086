@@ -79,12 +79,121 @@
   color: white;
   background: #303030;
 }
+/* 新阵容的塔章从上到下是塔身、搪瓷铭牌、金价。三者共用原来的购买触点。 */
+#build-picker .build-card[data-targets] {
+  --cost-height: max(16px, calc(var(--tile) * .26));
+  --traits-height: max(16px, calc(var(--tile) * .25));
+  --rim-size: calc(var(--tile-height) - var(--cost-height) - var(--traits-height) + var(--tile) * .24);
+  border-radius: 48% 48% 28% 28% / 43% 43% 22% 22%;
+}
+.build-card[data-targets] .seed-rim {
+  left: calc((100% - var(--rim-size)) / 2);
+  width: var(--rim-size);
+}
+.hud[data-forest="night"] [data-targets] .seed-rim {
+  background:
+    radial-gradient(circle at 48% 46%, #f8f9dc 10%, #adedea 59%, #356d77 60%, #67aaac 62%, transparent 63%),
+    linear-gradient(150deg, #fffbbe 8%, #ffc94d 42%, #cf6a23 78%, #fff2a7 90%);
+}
+.build-card[data-targets] .turret { top: -14% }
+.build-card .seed-rim .sigil {
+  position: absolute;
+  left: -14%;
+  top: -8%;
+  font-size: .21em;
+}
+.build-traits {
+  position: absolute;
+  pointer-events: none;
+  bottom: calc(var(--cost-height) - 1px);
+  width: 100%;
+  height: var(--traits-height);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: .45em;
+  color: #fff8d4;
+  font-size: clamp(11px, calc(var(--tile) * .185), 16px);
+  line-height: 1;
+  font-weight: 700;
+  text-shadow: 0 1px #27150c70;
+  border-radius: .48em;
+  border: 1px solid #412718;
+  box-shadow: inset 0 1px #fff6bf5c;
+  background: linear-gradient(#ffffff20, transparent 55%, #0002), var(--build-enamel, #19645c);
+}
+.build-card[data-targets="ground"] { --build-enamel: #82451f }
+.build-card[data-targets="none"] { --build-enamel: #41652f }
+.build-traits::after {
+  content: "";
+  position: absolute;
+  width: 1px;
+  height: 58%;
+  background: #fff3ca6b;
+}
+#build-picker .build-card[data-targets] .tag {
+  bottom: 0;
+  width: max(42px, 82%);
+  height: var(--cost-height);
+  gap: .1em;
+  padding: 0;
+  font-size: clamp(12px, calc(var(--tile) * .208), 21px);
+  text-shadow: none;
+  border-radius: .24em .24em .85em .85em;
+  border-width: max(1px, .082em);
+  box-shadow: inset 0 1px #fffa, 0 .09em #633419;
+}
+#build-picker .build-card[data-targets][aria-disabled="false"] .tag {
+  color: var(--ink);
+  border-color: #562b14;
+  background: linear-gradient(#ffe689, #ffd65a 48%, #f1ac37);
+}
+#build-picker .build-card[data-counter][aria-disabled="false"] .seed-rim::after {
+  content: "";
+  position: absolute;
+  width: 29%;
+  height: 20%;
+  right: -12%;
+  top: -8%;
+  border: max(1px, .02em) solid #204e22;
+  border-radius: 100% 8%;
+  background: linear-gradient(145deg, #d7ff64 15%, #a6df30 46%, #faffba 47% 54%, #54a720 55%);
+  box-shadow: 0 0 0 1px #ffffdc;
+}
+
+/* 邻台密集时布局会收窄到 44px。把两组字排到塔身右侧，保留完整的三位标价。 */
+#build-picker[data-compact] .build-card {
+  border-radius: 34% 12% 24% 24%;
+}
+#build-picker[data-compact] .seed-rim {
+  width: 64%;
+  left: -2px;
+}
+#build-picker[data-compact] .turret {
+  top: 0;
+  left: -7%;
+}
+#build-picker[data-compact] .build-traits {
+  flex-direction: column;
+  gap: 2px;
+  width: 24px;
+  right: 0;
+  height: calc(100% - var(--cost-height) + 1px);
+  font-size: 10.5px;
+}
+#build-picker[data-compact] .seed-rim .sigil,
+#build-picker[data-compact] .build-traits::after { display: none }
+#build-picker[data-compact] [data-counter][aria-disabled="false"] .seed-rim::after {
+  left: -3%;
+  top: -17%;
+}
+
 #build-picker .build-card[aria-disabled="false"]:is(:hover,:focus-visible) .seed-rim {
   background: radial-gradient(#fffcc9,#c7ee78 61%,#61992e 62%,#94e05c 75%);
   border-color: #385f22;
   box-shadow: 0 0 0 .045em #fffbcf, 0 .06em .08em #4d521845;
 }
-#build-picker .build-card[aria-disabled="false"]:is(:hover,:focus-visible) .tag {
+#build-picker .build-card:not([data-targets])[aria-disabled="false"]:is(:hover,:focus-visible) .tag {
   background: #2d6433;
   box-shadow: inset 0 0 0 max(1px,.07em) #b8e36c;
   border-color: #1a442a;

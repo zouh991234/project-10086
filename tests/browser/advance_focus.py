@@ -64,7 +64,7 @@ def expect_focus(game: HeroGame, mode: str, target: int, name: str = "紫绒球"
         state.scrollWidth <= state.clientWidth + 1 && !state.hidden
     }"""), (game.page.viewport_size, card.inner_text())
     run = game.stored("run")
-    assert run and run["version"] == 4 and run["guardian"] == "guo"
+    assert run and run["version"] == 5 and run["guardian"] == "guo"
     orders = [e["command"]["target"] for e in run["record"] if e["command"]["op"] == "focus"]
     assert orders[-1] == {"type": "enemy", "id": target}, orders
 
@@ -165,11 +165,16 @@ def focus_tradeoff(browser: Browser, url: str, *, wait_for_crystal: bool) -> Non
         game.shot(f"{label}-upgrade")
         # 两路都不点升级，避免改变射程。
         game.click("#shop [data-act=deselect]")
-        game.until(start + 97)
-        expect_focus(game, "waiting", 36, "露珠医")
+        # 第 98 步只到棘羽矢的射程。露珠医在空中，要等电萤枝能直接点名才转为集火。
         game.until(start + 98)
+        expect_focus(game, "waiting", 36, "露珠医")
+        expect(game.find(CARD)).to_have_attribute("data-layer", "air")
+        expect(game.find(CARD)).to_contain_text("魔抗 30%")
+        game.until(start + 316)
+        expect_focus(game, "waiting", 36, "露珠医")
+        game.until(start + 317)
         expect_focus(game, "active", 36, "露珠医")
-        print(f"蓝伞夜径第 3 波 +{offset} 点名露珠医，+90 有 {gold} 金、{sparks} 萤火，+98 入射程", flush=True)
+        print(f"蓝伞夜径第 3 波 +{offset} 点名露珠医，+90 有 {gold} 金、{sparks} 萤火，+317 进入对空射程", flush=True)
 
 
 def combat(browser: Browser, url: str, size: str) -> None:

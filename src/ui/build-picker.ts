@@ -1,8 +1,10 @@
 import { TOWERS } from '../core/content'
+import { towerProfile } from '../core/matchups'
 import type { Level } from '../core/types'
 import { pickerLayout } from '../rendering/build-positions'
 import type { Viewport } from '../rendering/viewport'
 import { pic } from './icons'
+import { damageName, scopeName, sigil } from './matchup-ui'
 
 export function showPicker(menu: HTMLElement, view: Viewport, level: Level, site: number) {
   // 位置只在换台或转屏时求一次。按住期间开波、入账和提示切换都不挪动按钮。
@@ -23,6 +25,7 @@ export function showPicker(menu: HTMLElement, view: Viewport, level: Level, site
   menu.style.height = `${Math.max(...boxes.map((b) => b.top + b.height)) - top}px`
   menu.style.setProperty('--tile', `${boxes[0].width}px`)
   menu.style.setProperty('--tile-height', `${boxes[0].height}px`)
+  menu.toggleAttribute('data-compact', level.affinities === true && boxes[0].width < 54)
   const anchor = points[site]
   // 只重排同一木台的按钮。转屏不能丢掉键盘焦点，把原本的确认误认成开波。
   if (!menu.childElementCount || menu.dataset.anchor !== String(site)) {
@@ -31,10 +34,21 @@ export function showPicker(menu: HTMLElement, view: Viewport, level: Level, site
       .map((kind) => {
         const { name, role, ranks } = TOWERS[kind]
         const cost = ranks[0].cost
+        const profile = level.affinities === true ? towerProfile(kind) : undefined
+        let traits = ''
+        let label = role
+        if (profile) {
+          const support = profile.targets === 'none'
+          const scope = support ? damageName(profile.damage) : scopeName(kind)
+          const effect = support ? '加速' : damageName(profile.damage)
+          traits = `<span class="build-traits"><span>${scope}</span> <span>${effect}</span></span>`
+          label = `${scope}，${support ? '不攻击' : effect}，${role}`
+        }
         return `<button type="button" class="build-card ${kind}" data-act="tower" data-kind="${kind}" data-cost="${cost}"
-        aria-label="${name} ${cost} 金，${role}">
-        <span class="seed-rim">${pic(kind, 'turret')}</span>
-        <span class="tag">${pic('coin')}<span class="price">${cost}</span></span></button>`
+          ${profile ? `data-targets="${profile.targets}" data-damage="${profile.damage}"` : ''}
+          aria-label="${name} ${cost} 金，${label}">
+          <span class="seed-rim">${pic(kind, 'turret')}${profile ? sigil(profile.damage) : ''}</span>
+          ${traits}<span class="tag">${pic('coin')}<span class="price">${cost}</span></span></button>`
       })
       .join('')
   }

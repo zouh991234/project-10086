@@ -67,10 +67,11 @@ CHECK = """
     const hit = document.elementFromPoint(x,y)
     if (id === site) {
       if (hit?.id !== 'world') fail('选中木台中心被挡', [x,y,hit?.id])
-      for (const card of cards) {
-        const r = box(card)
+      // 即使中心命中画布，触屏也可能把点击吸附给紧贴原木台的“跳过”。
+      for (const control of [...cards, ...all('#lesson[data-step=seed] [data-act=skip-lesson]')]) {
+        const r = box(control)
         if (Math.hypot(Math.max(r.left-x,0,x-r.right), Math.max(r.top-y,0,y-r.bottom)) < 14)
-          fail('塔卡紧贴选中木台中心', [x,y,r])
+          fail('建塔或跳过按钮紧贴选中木台中心', [control.dataset.act,x,y,r])
       }
     } else if (menus[0].contains(hit)) {
       const card = hit.closest('[data-kind]')

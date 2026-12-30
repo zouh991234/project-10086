@@ -2,6 +2,7 @@ import { lampLimit, medalStatus, purchaseRule } from '../achievements'
 import { coveredByTower } from '../core/combat'
 import { ENEMIES, TOWERS } from '../core/content'
 import type { HeroId } from '../core/hero'
+import { enemyProfile, heroDamage, towerProfile } from '../core/matchups'
 import { within } from '../core/path'
 import { type Combat, type Grade, HZ, isBoss, type Rank, type TowerKind } from '../core/types'
 import { towerArt } from '../rendering/atlas'
@@ -12,6 +13,8 @@ import { showPicker } from './build-picker'
 import { glove, lessonLayer } from './field-guide'
 import { icon, pic } from './icons'
 import { canClear, firstUpgrade } from './lesson'
+import { damageName, scopeName, sigil } from './matchup-ui'
+import { nextFlight, shotPreview, targetReadout } from './target-readout'
 import { meadowAdvice, nextSwarm, waveSummary } from './waves'
 import './tower-comparison.css'
 
@@ -60,7 +63,12 @@ export function hud(levelName: string, night = false, leader: HeroId = 'guo') {
       <button class="medallion" data-act="pause" aria-label="暂停">${icon('pause')}</button>
     </div>
     <button id="threat" data-act="boss" hidden>${icon('crosshair')}<span></span></button>
-    <button id="target-card" data-act="unfocus" aria-label="取消集火" hidden><span><b class="aim-state" hidden></b><small></small></span>${icon('close')}</button>
+    <button id="target-card" data-act="unfocus" aria-label="取消集火" hidden>
+      <span class="aim-layer" hidden></span>
+      <span class="aim-copy"><b class="aim-state" hidden></b><small></small></span>
+      <span class="aim-match" hidden><strong></strong><span id="aim-advice"></span></span>
+      ${icon('close')}
+    </button>
     <div id="build-picker" role="group" hidden></div>
     <div class="dock">
       <div class="abilities" role="group" aria-label="英雄与萤火">
@@ -99,11 +107,21 @@ function setText(el: Element, value: number | string) {
   if (el.textContent !== text) el.textContent = text
 }
 
+function towerTraits(kind: TowerKind) {
+  const { damage, targets } = towerProfile(kind)
+  const scope = targets === 'none' ? '' : scopeName(kind)
+  const title = targets === 'none' ? '辅助，给邻塔加速' : `${damageName(damage)}，${scope}`
+  return `<span class="tower-traits" role="img" aria-label="${title}" title="${title}">
+    <span data-name="${damageName(damage)}">${sigil(damage)}</span>
+    ${targets === 'none' ? '' : `<span data-name="${scope}">${sigil(targets)}</span>`}
+  </span>`
+}
+
 /** 和图鉴一样按塔级比较基础值，不把点灯、风车和目标身上的效果算进升级收益。 */
-export function towerComparison(kind: TowerKind, grade: Grade) {
+export function towerComparison(kind: TowerKind, grade: Grade, showUpgrade = true) {
   const { ranks } = TOWERS[kind]
   const current = ranks[grade - 1]
-  const next = ranks[grade]
+  const next = showUpgrade ? ranks[grade] : undefined
   const rows: [string, string][] = []
   function stat(label: string, value: (rank: Rank) => number | string | undefined, unit = '') {
     rows.push([label, `${value(current)}${next ? `→${value(next)}` : ''}${unit}`])
@@ -138,7 +156,7 @@ export function towerComparison(kind: TowerKind, grade: Grade) {
   return rows
 }
 
-function offer(game: Combat, selection: Preview, sell: boolean) {
+function offer(game: Combat, selection: Preview, sell: boolean, upgradeAllowed: boolean) {
   const tower = game.towers.find((t) => t.site === selection.site)
   if (tower) {
     const spec = TOWERS[tower.kind]
@@ -149,12 +167,17 @@ function offer(game: Combat, selection: Preview, sell: boolean) {
       <span>卖出${spec.name}，收回 ${amount} 金？</span>
       <button class="mini" data-act="cancel-sell">取消</button><button class="primary" data-act="sell-now">确认出售</button>
     </div>`
-    const stats = towerComparison(tower.kind, tower.grade)
-      .map(([label, value]) => `<span class="tower-stat">${label} <span>${value}</span></span>`)
+    const stats = towerComparison(tower.kind, tower.grade, upgradeAllowed)
+      .map(([label, value]) => {
+        const [base, upgraded] = value.split('→')
+        const comparison =
+          game.level.affinities && upgraded ? `${base}→<strong>${upgraded}</strong>` : value
+        return `<span class="tower-stat">${label} <span>${comparison}</span></span>`
+      })
       .join('')
     return `<div class="manage wood">
         <div class="tower-name">${pic(towerArt(tower.kind, tower.grade))}<div id="tower-comparison">
-          <span class="tower-heading"><b>${spec.name}</b> <small>${tower.grade} 级</small></span>${stats}
+          <span class="tower-heading"><b>${spec.name}</b>${game.level.affinities ? towerTraits(tower.kind) : ''} <small>${tower.grade} 级</small></span>${stats}
         </div></div>
         <button class="mini" data-act="upgrade" ${next ? `data-cost="${next.cost}"` : ''} aria-label="${next ? `升级 ${next.cost} 金` : '已满级'}" aria-describedby="tower-comparison" ${next ? '' : 'disabled'}>${icon('up')}<span>${next ? '升级' : '满级'}${next ? `<small>${pic('coin')} ${next.cost}</small>` : ''}</span></button>
         <button class="mini" data-act="sell" aria-label="出售，收回 ${amount} 金"><span>出售<small>${pic('coin')} ${amount}</small></span></button>
@@ -200,7 +223,13 @@ export function hint(
       ? '已满级'
       : `升级 · 射程 ${TOWERS[tower.kind].ranks[tower.grade - 1].range} → ${TOWERS[tower.kind].ranks[tower.grade].range}`
   }
-  if (selection.kind) return `已选${TOWERS[selection.kind].name} · 点 ＋ 建造`
+  if (selection.kind) {
+    const kind = selection.kind
+    const traits = game.level.affinities
+      ? ` · ${kind === 'fan' ? TOWERS.fan.role : scopeName(kind) + damageName(towerProfile(kind).damage)}`
+      : ''
+    return `已选${TOWERS[kind].name}${traits} · 点 ＋ 建造`
+  }
   if (selection.site !== null) {
     if (selection.hover) {
       const spec = TOWERS[selection.hover]
@@ -245,7 +274,9 @@ export function hint(
   if (game.focus) {
     const id = game.focus.id
     const enemy = game.enemies.find((unit) => unit.id === id)
-    if (enemy && !coveredByTower(game, enemy))
+    const active = enemy && coveredByTower(game, enemy)
+    if (enemy && game.level.affinities && (active || enemyProfile(enemy.kind).layer === 'air')) return ''
+    if (enemy && !active)
       return game.towers.some((t) => t.kind !== 'fan')
         ? '塔会照常拦敌 · 再点取消'
         : '还没有攻击塔 · 再点取消'
@@ -258,6 +289,8 @@ export function hint(
   if (game.phase === 'ready' && game.towers.length && game.towers.every((t) => t.kind === 'fan'))
     return '风车负责加速，还要建一座攻击塔'
   if (nextSwarm(game)) return meadowAdvice(game, tracking)
+  if (game.phase === 'break' && nextFlight(game) === 'uncovered')
+    return '下波有飞行小兽 · 点波次牌看补塔位置'
   if (game.phase === 'ready' && game.level.id === 'meadow') {
     if (firstUpgrade(game, taught) !== undefined) return '点场上刚建好的塔，再点「升级」'
     if (!game.towers.length) return `点 ＋ 建塔 · 无伤、清光 ${game.crystals.length} 颗蜜晶各加一星`
@@ -341,6 +374,13 @@ export class Hud {
     leader?: HeroId,
     armed = false,
   ) {
+    if (!this.view && game.level.affinities) {
+      const hero = element('hero-skill')
+      const forest = hero.closest('.hud') as HTMLElement
+      forest.dataset.forest = game.level.theme === '月露菌林' ? 'night' : 'day'
+      const type = heroDamage(leader ?? 'guo')
+      hero.insertAdjacentHTML('beforeend', `<span class="skill-type">${sigil(type)}</span>`)
+    }
     setText(element('life'), game.hearts)
     setText(element('cash'), game.gold)
     setText(element('charge'), game.sparks)
@@ -366,7 +406,7 @@ export class Hud {
       game.phase === 'break'
         ? `下波 ${game.wave + 1} / ${total}`
         : together
-          ? `${game.wave - 1}＋${game.wave} / ${total} 波`
+          ? `${game.wave - 1}、${game.wave} 波同守`
           : `第 ${Math.max(1, game.wave)} / ${total} 波`,
     )
     element('wave-progress').style.width = `${(100 * game.wave) / game.level.waves.length}%`
@@ -381,8 +421,10 @@ export class Hud {
     this.targets.classList.toggle('choosing-light', selection.lighting)
     const tower = game.towers.find((t) => t.site === selection.site)
     // 连续清障、波间换牌都会更新资源栏，保持手指下的塔卡和键盘焦点不动。
+    const guard = purchaseRule(game, tracking)
+    const restricted = tower && tower.grade < 3 ? guard?.(tower.kind, tower.grade + 1) : ''
     const key = tower
-      ? ['manage', tower.site, tower.kind, tower.grade, sell, game.phase === 'ready'].join('/')
+      ? ['manage', tower.site, tower.kind, tower.grade, sell, game.phase === 'ready', restricted].join('/')
       : ['build', selection.site, selection.kind, selection.lighting].join('/')
     const picker = element('build-picker')
     const emptySite = selection.site !== null && !tower
@@ -390,14 +432,13 @@ export class Hud {
     // 拖动时保留管理栏的占位，防止底栏重新居中，取消区偏离拿起的位置。
     if (this.menuKey !== key && !selection.lighting) {
       this.menuKey = key
-      element('shop').innerHTML = offer(game, selection, sell)
+      element('shop').innerHTML = offer(game, selection, sell, !restricted)
     }
     if (!emptySite && !picker.hidden) {
       picker.hidden = true
       picker.replaceChildren()
     }
     const upgrade = element('shop').querySelector<HTMLButtonElement>('[data-act="upgrade"][data-cost]')
-    const guard = purchaseRule(game, tracking)
     // 保留真实金币。只有挑战规则既不允许新建、也不允许继续升级时才给金币加锁。
     const capped =
       !!guard &&
@@ -410,7 +451,7 @@ export class Hud {
     }
     let rule = ''
     if (upgrade && tower) {
-      rule = guard?.(tower.kind, tower.grade + 1) ?? ''
+      rule = restricted ?? ''
       upgrade.disabled = !!rule || game.gold < Number(upgrade.dataset.cost)
       if (upgrade.title !== rule) upgrade.title = rule
     }
@@ -421,7 +462,15 @@ export class Hud {
     const tip = rule
       ? `${rule} · 暂停可取消追踪`
       : hint(game, selection, taught || !!tracking, sell, tracking, leader)
-    element('hero-skill').toggleAttribute(
+    const skill = element('hero-skill')
+    if (game.level.affinities) {
+      if (game.hero?.guard?.resting) skill.removeAttribute('aria-description')
+      else if (!skill.hasAttribute('aria-description')) {
+        const damage = damageName(heroDamage(leader ?? 'guo'))
+        skill.setAttribute('aria-description', `普攻${damage}，普攻和技能均可对空`)
+      }
+    }
+    skill.toggleAttribute(
       'data-invite',
       offerSkill(game, tracking) &&
         !game.focus &&
@@ -454,8 +503,8 @@ export class Hud {
     }
     const index = Math.min(game.wave, game.level.waves.length - 1)
     const preview = element('forecast')
-    const previewKey =
-      index + game.phase + (game.wave === game.level.waves.length ? 'last' : '') + canRush + armed
+    const air = nextFlight(game)
+    const previewKey = [game.wave, game.phase, together, canRush, armed, air].join('/')
     if (previewKey !== this.previewKey) {
       this.previewKey = previewKey
       const { kind, mixed, count } = waveSummary(game.level.waves[index])
@@ -468,7 +517,20 @@ export class Hud {
       plaque.classList.toggle('rush-ready', canRush)
       plaque.classList.toggle('rush-armed', armed)
       const offer = canRush ? '，可提前迎战' : armed ? '，本波已设合波提醒' : ''
-      plaque.setAttribute('aria-label', `查看来袭预告${offer}`)
+      const airNote = air
+        ? `，有飞行小兽，${air === 'covered' ? '来路都有对空塔' : '有来路缺对空火力'}`
+        : ''
+      plaque.toggleAttribute('data-together', together)
+      if (together) {
+        plaque.setAttribute(
+          'aria-label',
+          `第 ${game.wave - 1} 波和第 ${game.wave} 波同时来袭，共 ${total} 波`,
+        )
+        plaque.removeAttribute('aria-describedby')
+      } else {
+        plaque.setAttribute('aria-label', `查看来袭预告${airNote}${offer}`)
+        plaque.setAttribute('aria-describedby', 'wave')
+      }
       preview.classList.toggle('rush-ready', canRush)
       preview.classList.toggle('rush-armed', armed)
       const text =
@@ -477,9 +539,22 @@ export class Hud {
           : `${label} · ${mixed ? '共' : ''}${count} 只`
       preview.innerHTML = `${pic(kind)}<span>${text}</span>${icon(canRush ? 'speed' : 'arrow')}`
       const swarm = nextSwarm(game)
-      preview.setAttribute('aria-label', `${swarm ?? `${label} ${count} 只`}，查看预告${offer}`)
+      preview.setAttribute('aria-label', `${swarm ?? `${label} ${count} 只`}${airNote}，查看预告${offer}`)
       preview.classList.toggle('solo', active)
       preview.classList.toggle('wave-danger', !!swarm)
+      // 短横屏在进攻时仅显示波次牌。其余尺寸把同一枚翼章挂在当下能操作的按钮上。
+      for (const button of [launch, preview, plaque]) {
+        button.querySelector('.air-cue')?.remove()
+        if (air) {
+          button.dataset.air = air
+          button.insertAdjacentHTML(
+            'beforeend',
+            `<span class="air-cue" aria-hidden="true">${sigil('air')}</span>`,
+          )
+        } else delete button.dataset.air
+      }
+      if (air) launch.setAttribute('aria-description', airNote.slice(1))
+      else launch.removeAttribute('aria-description')
     }
     const boss = game.enemies.find((e) => isBoss(e.kind))
     const warning = element('threat')
@@ -552,22 +627,69 @@ export class Hud {
     const card = element('target-card')
     const label = card.querySelector('.aim-state') as HTMLElement
     const caption = card.querySelector('small') as HTMLElement
+    const layer = card.querySelector('.aim-layer') as HTMLElement
+    const match = card.querySelector('.aim-match') as HTMLElement
     const focus = game.focus
     const enemy = focus?.type === 'enemy' && game.enemies.find((e) => e.id === focus.id)
     const crystal = focus?.type === 'crystal' && game.crystals.find((e) => e.site === focus.site)
     card.hidden = !enemy && !crystal
     label.hidden = !enemy
+    const reading =
+      enemy && game.level.affinities
+        ? targetReadout(game, enemy, tracking, guard, emptySite ? selection.site : null)
+        : undefined
+    // 只有推荐补塔时才给对应木台挂号牌，选台、拖灯和取消点名后立即让出画面。
+    const suggested =
+      selection.site === null && !selection.lighting && !selection.kind ? reading?.site : undefined
+    const previous = this.targets.querySelector<HTMLElement>('[data-intercept]')
+    if (previous && previous.dataset.site !== String(suggested)) delete previous.dataset.intercept
+    if (suggested !== undefined && previous?.dataset.site !== String(suggested)) {
+      const marker = this.targets.querySelector<HTMLElement>(`[data-site="${suggested}"]`)
+      if (marker) marker.dataset.intercept = String(suggested + 1)
+    }
+    layer.hidden = !reading
+    match.hidden = !reading
+    // 夜径入口贴近左上角。点名牌避开正在看的小兽，手指按住或塔章已展开时保持原位。
+    if (!reading || boss || v.vertical || v.width <= 550) card.removeAttribute('data-east')
+    else if (enemy && (picker.hidden || movePicker) && !card.matches(':active')) {
+      const point = v.project(enemy)
+      const edge = card.hasAttribute('data-east') ? 0.64 : 0.36
+      card.toggleAttribute('data-east', point.x < v.width * edge && point.y < v.height * 0.43)
+    }
     if (enemy) {
       const active = coveredByTower(game, enemy)
       const name = ENEMIES[enemy.kind].name
-      const state = active ? '集火中' : '已锁定 · 等入射程'
-      const aim = active ? 'active' : 'waiting'
+      const resisted = reading && enemy.resistedAt === enemy.hitAt && enemy.resistedType
+      const state =
+        reading?.gap ||
+        (active ? (resisted ? `集火中 · ${damageName(resisted)}减伤` : '集火中') : '已锁定 · 等入射程')
+      const aim = reading?.gap ? 'uncovered' : active ? 'active' : 'waiting'
       if (card.dataset.aim !== aim) card.dataset.aim = aim
       setText(label, state)
-      setText(caption, `${name} ${enemy.hp}/${enemy.maxHp}${enemy.shield ? `  盾 ${enemy.shield}` : ''}`)
-      card.setAttribute('aria-label', `${name}，${state}，取消集火`)
+      const health = `${name} ${enemy.hp}/${enemy.maxHp}${enemy.shield ? `  盾 ${enemy.shield}` : ''}`
+      setText(caption, health)
+      const description = [name, state]
+      if (reading) {
+        if (card.dataset.layer !== reading.layer) {
+          card.dataset.layer = reading.layer
+          layer.innerHTML = sigil(reading.layer)
+        }
+        const selected = tower?.kind ?? selection.hover ?? selection.kind
+        const spot = selection.site === null ? undefined : game.level.sites[selection.site]
+        const advice = selected
+          ? shotPreview(selected, tower?.grade, enemy, reading.road, spot, guard)
+          : reading.advice
+        match.hidden = !reading.defense && !advice
+        setText(match.querySelector('strong') as HTMLElement, reading.defense)
+        setText(match.querySelector('#aim-advice') as HTMLElement, advice)
+        description[0] = `${reading.layer === 'air' ? '空中' : '地面'}${health}`
+        if (reading.defense) description.push(reading.defense)
+        if (advice) description.push(advice)
+      }
+      card.setAttribute('aria-label', `${description.join('，')}，取消集火`)
     } else {
       delete card.dataset.aim
+      delete card.dataset.layer
       card.setAttribute('aria-label', '取消集火')
       if (crystal) setText(caption, `蜜晶 · ${crystal.hp}/${crystal.maxHp}　+${crystal.gold} 金`)
     }
@@ -577,6 +699,10 @@ export class Hud {
       for (const btn of picker.querySelectorAll<HTMLButtonElement>('[data-cost]')) {
         const limit = guard?.(btn.dataset.kind as TowerKind, 1) ?? ''
         const locked = String(!!limit || game.gold < Number(btn.dataset.cost))
+        const counter = !limit && !!reading?.counter && btn.dataset.kind === reading.counter
+        btn.toggleAttribute('data-counter', counter)
+        if (counter) btn.setAttribute('aria-description', '适合当前点名目标')
+        else btn.removeAttribute('aria-description')
         if (btn.title !== limit) btn.title = limit
         if (btn.getAttribute('aria-disabled') !== locked) btn.setAttribute('aria-disabled', locked)
       }

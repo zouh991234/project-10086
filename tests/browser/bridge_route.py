@@ -36,14 +36,17 @@ STEPS: list[tuple[int, dict]] = [
 
 
 def guest() -> dict:
-    plan = json.loads((ROOT / "test-results/campaign.json").read_text(encoding="utf-8-sig"))["plans"][1]
-    assert (plan["id"], plan["seed"], plan["stars"]) == ("mill", 10086, 3)
+    mill = json.loads((ROOT / "test-results/campaign.json").read_text(encoding="utf-8-sig"))["runs"][1]
+    plan = mill["attempts"][0]
+    assert (mill["id"], plan["seed"], plan["stars"]) == ("mill", 10086, 3)
     state = medals.initial_state()
     local = state["origins"][0]["localStorage"]
     profile = json.loads(local[0]["value"])
     profile.update(stars={"meadow": 3}, taught=True)
     local[0]["value"] = json.dumps(profile)
-    run = dict(version=1, levelId="mill", seed=plan["seed"], speed=1, tick=5017, record=plan["record"])
+    # 战役主案按纯塔模拟，守灯人留空。只差最后一步，判奖和解锁由浏览器完成。
+    run = dict(version=5, guardian=None, levelId="mill", seed=plan["seed"], speed=1,
+               tick=plan["ticks"] - 1, record=plan["record"])
     local.append({"name": "project10086.run", "value": json.dumps(run)})
     return state
 
@@ -56,6 +59,7 @@ def shot(game: Campaign, name: str) -> None:
 def enter(game: Campaign, challenge: bool) -> None:
     page, find = game.page, game.find
     page.goto(medals.ORIGIN, wait_until="networkidle")
+    expect(find(".home [data-act=start]")).to_contain_text("继续第 8 波")
     game.click(".home [data-act=start]")
     expect(find("#location")).to_have_text("风车麦丘")
     page.evaluate("renderStart()")
@@ -184,6 +188,7 @@ def defend(game: Campaign) -> None:
         game.command(command)
     run = page.evaluate("JSON.parse(localStorage.getItem('project10086.run'))")
     assert run["levelId"] == "brook" and run["seed"] == 10086
+    assert run["version"] == 5 and run["guardian"] == "guo"
     assert run["record"] == [{"tick": tick, "command": cmd} for tick, cmd in STEPS], run["record"]
     advance(4718)
     advance(4719, "result")

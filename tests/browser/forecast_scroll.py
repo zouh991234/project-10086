@@ -127,7 +127,7 @@ def exercise(browser: Browser, width: int, height: int, touch: bool) -> None:
         game.click(DECLINE)
         game.click(".wave-plaque")
         game.click(ACCEPT)
-        expect(game.find("#wave")).to_contain_text("＋")
+        expect(game.find("#wave")).to_contain_text("波同守")
         assert not errors, errors
 
 

@@ -45,6 +45,7 @@ function place(
   board: Viewport,
   step: LessonStep,
   game: Combat,
+  selectedSite: number | null,
 ) {
   const zone = root.getBoundingClientRect()
   const rect = (el: Element) => {
@@ -153,6 +154,7 @@ function place(
   }
   const controlCenters = controls.map(centers)
   const siteCenters = sites.map(centers)
+  const openSite = step.id === 'seed' && selectedSite !== null ? siteCenters[selectedSite] : undefined
   // 取整个气泡的布局尺寸，内部头像和台词入场时不移动跳过按钮。
   const width = bubble.offsetWidth
   const height = bubble.offsetHeight
@@ -170,6 +172,8 @@ function place(
     // 即使很挤也不能让跳过按钮落在可交互的中心。其他空间只按遮挡面积计分。
     for (const center of controlCenters) if (overlap(label, center)) cost += 3000000
     for (const center of siteCenters) if (overlap(label, center)) cost += 800000
+    // 再点原木台可收起塔章。触屏会吸附到附近的“跳过”，中心两侧各留 15px。
+    if (openSite && overlap(skip, openSite, 10)) cost += 3000000
     if (cost >= pick.cost) return
     for (const obstacle of controls)
       cost += 12 * overlap(label, obstacle, 3) + 120 * overlap(skip, obstacle, 2)
@@ -384,7 +388,7 @@ export class FieldGuide {
     this.root.classList.toggle('before-battle', game.phase === 'ready')
     ;(this.note.querySelector('b') as HTMLElement).textContent = step.action
     ;(this.note.querySelector('small') as HTMLElement).textContent = step.benefit
-    place(this.root, this.note, spot, board, step, game)
+    place(this.root, this.note, spot, board, step, game, choice.site)
   }
 
   gain(from: Point, board: Viewport, reduced: boolean) {

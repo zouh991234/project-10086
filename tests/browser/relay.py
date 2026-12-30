@@ -1,4 +1,4 @@
-"""星灯古树末波 +450 点灯对照。每局用独立空白游客档和合法指令合成第 6370 步断点。
+"""星灯古树末波 +450 点灯对照。每局用独立空白游客档和合法指令合成第 6734 步断点。
 
 关卡组提供 test-results/chapter-relay 下的三份剧本。只预置前九关解锁星级和点灯前的记录，
 由本地 Web 复演。继续、拿起萤火、瞄准、松手均走浏览器输入，受控帧只推进时间。
@@ -22,14 +22,17 @@ from hero_skills import BUTTON, START, HeroGame
 from play import DIST, ROOT
 
 PLANS = ROOT / "test-results" / "chapter-relay"
-OUT = ROOT / "test-results" / "relay"
-# 画面塔号从 1 开始。依次为直连、余光、结算，9 号炮分别收到余光、直接点亮和未受益。
+OUT = ROOT / "test-results" / "rc0100" / "studies" / "relay"
+# 画面塔号从 1 开始。依次为直连、余光、召援步、结算，10 号豆荚分别收到余光、直连和未受益。
 CASES = {
-    "sanctum-a-450": ((4, 5, 2), (9,), (6492, "won", 3, 10)),
-    "sanctum-a-450-nut": ((3, 9, 5), (), (6460, "won", 3, 10)),
-    "sanctum-a-450-wax": ((2, 5, 1), (), (6540, "lost", 0, 0)),
+    "sanctum-a-450": ((5, 4, 3), (10,), 464, (6884, "won", 3, 10)),
+    "sanctum-a-450-direct": ((6, 10, 12), (), 460, (6879, "won", 3, 10)),
+    "sanctum-a-450-miss": ((12, 6, 4), (), 460, (6904, "lost", 0, 0)),
 }
-TOWERS = {1: "蜜蜡炉", 2: "蜜蜡炉", 3: "爆栗炮", 4: "逐光盏", 5: "爆栗炮", 6: "爆栗炮", 9: "爆栗炮"}
+TOWERS = {
+    1: "爆栗炮", 3: "爆栗炮", 4: "豆荚连射", 5: "逐光盏",
+    6: "豆荚连射", 9: "豆荚连射", 10: "豆荚连射", 12: "豆荚连射",
+}
 
 
 def load_plans() -> dict[str, dict]:
@@ -37,14 +40,14 @@ def load_plans() -> dict[str, dict]:
     prefix = None
     common = {
         "level": "sanctum", "seed": 10086, "leader": "guo", "rules": "current",
-        "wave": 10, "waveStart": 5920, "offset": 450, "tick": 6370, "beforeTick": 6370, "afterTick": 6371,
+        "wave": 10, "waveStart": 6284, "offset": 450, "tick": 6734, "beforeTick": 6734, "afterTick": 6735,
     }
-    for name, (direct, _, outcome) in CASES.items():
+    for name, (direct, _, _, outcome) in CASES.items():
         plan = json.loads((PLANS / f"{name}.json").read_text(encoding="utf-8-sig"))
         assert all(plan[k] == v for k, v in common.items()), f"{name} 关卡、英雄或步号不符"
         assert tuple(plan[k] for k in ("endTick", "phase", "stars", "hearts")) == outcome, name
         record, site = plan["record"], plan["site"]
-        assert site == direct[0] - 1 and len(record) == 31, name
+        assert site == direct[0] - 1 and len(record) == 34, name
         assert record[-1] == {"tick": plan["tick"], "command": {"op": "light", "site": site}}, name
         assert all(
             e["tick"] < plan["waveStart"] and e["command"]["op"] not in ("hero", "guard")
@@ -58,9 +61,9 @@ def load_plans() -> dict[str, dict]:
 
 
 def checkpoint(plan: dict) -> dict:
-    # v4 只存指令和守灯人，不写塔、敌人、萤火或任何战斗快照。
+    # v5 由正式关卡和指令复演地空与双抗规则，不写塔、敌人或萤火快照。
     return {
-        "version": 4, "levelId": plan["level"], "seed": plan["seed"], "guardian": plan["leader"],
+        "version": 5, "levelId": plan["level"], "seed": plan["seed"], "guardian": plan["leader"],
         "tick": plan["beforeTick"], "speed": 1, "record": plan["record"][:-1],
     }
 
@@ -89,8 +92,8 @@ def boss(game: HeroGame, *, summoned: bool = False, initial: bool = False) -> No
         el.querySelector('i').getBoundingClientRect().width / el.getBoundingClientRect().width""")
     assert abs(ratio - hp / 2700) < 0.001, (ratio, description)
     if initial:
-        assert hp == 1400, description
-        expect(percent).to_have_text("52%")
+        assert hp == 1413, description
+        expect(percent).to_have_text("53%")
 
 
 def check_controls_and_boss(game: HeroGame) -> None:
@@ -105,21 +108,21 @@ def check_controls_and_boss(game: HeroGame) -> None:
 
 
 def drop(game: HeroGame, name: str, plan: dict, label: str) -> None:
-    direct, relay, _ = CASES[name]
+    direct, relay, _, _ = CASES[name]
     find, drag = game.find, game.spark
     before = checkpoint(plan)
     check_controls_and_boss(game)
     expect(find("#light-time")).to_be_hidden()
     expect(find("#charge")).to_have_text("2")
     if relay:
-        game.shot(f"{label}-6370-before")
+        game.shot(f"{label}-{plan['beforeTick']}-before")
     drag.down()
     expect(find("#spark-drag")).to_have_attribute("data-state", "held")
     expect(find("#spark-cancel")).to_have_text("拖起")
     expect(find("#charge")).to_have_text("2")
     if relay:
         game.page.evaluate("renderStart()")
-        game.shot(f"{label}-6370-held")
+        game.shot(f"{label}-{plan['beforeTick']}-held")
     drag.aim(plan["site"], len(direct))
     game.page.evaluate("renderStart()")
     check_aim_controls(game.page)
@@ -143,7 +146,7 @@ def drop(game: HeroGame, name: str, plan: dict, label: str) -> None:
     assert abs(x - tx) <= 2 and abs(y - ty) <= 2, (label, x, y, tx, ty)
     expect(find("#charge")).to_have_text("2")
     assert game.stored("run") == before, "瞄准期间提前写入了指令"
-    game.shot(f"{label}-6370-aim")
+    game.shot(f"{label}-{plan['beforeTick']}-aim")
 
     drag.up()
     check_controls_and_boss(game)
@@ -189,7 +192,7 @@ def exercise(browser: Browser, name: str, plan: dict, touch: bool) -> None:
         expect(find("#wave")).to_have_text("第 10 / 10 波")
         expect(find("#speed")).to_have_text("1×")
         expect(find("#life")).to_have_text("10")
-        expect(find("#cash")).to_have_text("374")
+        expect(find("#cash")).to_have_text("453")
         expect(find("#crystal-count")).to_have_text("5/5")
         expect(find(BUTTON)).to_have_attribute("data-hero", "guo")
         assert "蛋壳弹自动守灯" in (find(BUTTON).get_attribute("title") or "")
@@ -207,16 +210,17 @@ def exercise(browser: Browser, name: str, plan: dict, touch: bool) -> None:
         game.until(plan["afterTick"] - start)
         expect(find("#charge")).to_have_text("1")
         boss(game)
-        game.shot(f"{label}-6371-lit")
-        split = plan["waveStart"] + 464
+        game.shot(f"{label}-{plan['afterTick']}-lit")
+        direct, relay, split_offset, _ = CASES[name]
+        split = plan["waveStart"] + split_offset
         game.until(split - start - 1)
         boss(game)
         game.until(split - start)
         boss(game, summoned=True)
         game.shot(f"{label}-{split}-summoned")
-        if CASES[name][1]:
-            game.until(19)  # 粉色连线在 620 ms 时到达 9 号炮。
-            game.shot(f"{label}-6389-relay")
+        if relay:
+            game.until(19)  # 粉色连线在 620 ms 时到达 10 号豆荚。
+            game.shot(f"{label}-{start + 19}-relay")
             game.until(119)
             expect(find("#light-time")).to_have_attribute("data-count", "4")
             game.until(120)
@@ -238,7 +242,6 @@ def exercise(browser: Browser, name: str, plan: dict, touch: bool) -> None:
             expect(report).to_contain_text("蛾王冲到了古树")
         game.shot(f"{label}-{end}-result")
         assert not errors, (label, errors)
-        direct, relay, _ = CASES[name]
         print(label, f'直连 {direct}，余光 {relay}，萤火 2→1，第 {split} 步召援，'
               f'第 {end} 步 {plan["stars"]} 星，灯火 {plan["hearts"]}/10，剧本与战报一致', flush=True)
 
@@ -257,7 +260,7 @@ def main() -> None:
     with patch.object(medals, "DIST", dist), patch.object(hero_skills, "OUT", out), sync_playwright() as pw:
         with pw.chromium.launch(headless=True, args=["--mute-audio"]) as browser:
             print(f"Chromium {browser.version} 无头静音，工作区 {version}，本地 Web {dist.name}，受控帧")
-            print("独立空白游客档，前九关各一星，合法指令合成第 6370 步断点，唐王郭只普攻。")
+            print("独立空白游客档，前九关各一星，合法指令合成第 6734 步断点，唐王郭只普攻。")
             for touch in (False, True):
                 for name, plan in plans.items():
                     exercise(browser, name, plan, touch)

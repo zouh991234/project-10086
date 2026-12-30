@@ -1,5 +1,7 @@
 import './ui/base.css'
+import './ui/matchup.css'
 import './ui/battle.css'
+import './ui/scouting.css'
 import './ui/build-picker.css'
 import './ui/panels.css'
 import './collection/gallery.css'
@@ -16,12 +18,13 @@ import './ui/spark-school.css'
 import './ui/target.css'
 import './ui/guardhall.css'
 import './ui/camp-home.css'
+import './ui/hive-light.css'
 import { LETTERS } from './camp/bulletins'
 import { meadowRetryWave, medalStatus, tracksLevel } from './achievements'
 import { Sound } from './audio/sound'
 import { type GalleryState, gallery, type MedalView, trackAt } from './collection/gallery'
-import { LEVELS } from './core/content'
-import { beforeWave, openingOf } from './core/opening'
+import { chapterIndex, LEVELS } from './core/content'
+import { beforeWave, openingOf, regroupWave } from './core/opening'
 import type { TowerKind } from './core/types'
 import { ArtLibrary, artUrl, battleLayers } from './platform/images'
 import { portableFiles } from './platform/portable'
@@ -33,7 +36,7 @@ import { AccountPanel } from './ui/account-panel'
 import { CampPanel } from './ui/camp-panel'
 import { loadBook } from './ui/load-book'
 import { campIdentity, collectionButton, prizeStrip } from './ui/identity'
-import { chapterTrials, stageSelect } from './ui/journey'
+import { bindJourney, chapterTrials, stageSelect } from './ui/journey'
 import {
   audioPanel,
   challengeRetry,
@@ -223,6 +226,7 @@ function show(content: string, kind: string) {
   else delete panel.dataset.page
   modal = kind
   panel.innerHTML = content
+  if (kind === 'levels' || kind === 'chapter-trials') bindJourney(panel, progress.profile)
   if (['result', 'settings', 'pause', 'medals', 'retry-goal'].includes(kind)) saveFeedback()
   if (kind === 'settings') showOfflineStatus()
   if (!panel.open) panel.showModal()
@@ -251,6 +255,7 @@ function openForecast() {
         ? state
         : undefined,
       session.rushArmed,
+      session,
     ),
     'forecast',
   )
@@ -297,6 +302,7 @@ function clearModal() {
 
 function close() {
   if (accounts.busy) return
+  if (modal === 'account' && accounts.back()) return
   if (modal === 'guide' && fieldBook?.back()) return
   if (modal === 'practice') {
     resetPractice = undefined
@@ -427,7 +433,7 @@ function paintCamp() {
     saved =
       settlingGame && checkpoints.isCurrent(settlingGame)
         ? undefined
-        : checkpoints.preview((level) => unlocked(LEVELS.indexOf(level), progress.profile))
+        : checkpoints.preview((level) => unlocked(chapterIndex(level), progress.profile))
   }
   sound.configure(progress.profile.settings)
   const previousFocus = document.activeElement
@@ -541,6 +547,7 @@ function showGallery(selected?: string) {
     selected,
     recent: session ? awards : undefined,
     equipped: album.equipped ?? undefined,
+    stars: progress.profile.stars,
     openLevels: LEVELS.filter((_, i) => unlocked(i, progress.profile)).map((l) => l.id),
   }
   show(gallery(album.items(), shelf), 'medals')
@@ -610,7 +617,7 @@ async function play(i: number, restore?: ReturnType<Checkpoints['load']>, track?
   loading = true
   reset()
   index = i
-  const level = LEVELS[i]
+  const level = restore?.game.level ?? LEVELS[i]
   const owner = players.slot
   owner.camp.refresh()
   try {
@@ -847,7 +854,7 @@ game.addEventListener('click', (event) => {
     (modal === 'result' ||
       (modal === 'forecast' &&
         (event.target as Element).closest(
-          '[data-act="rush"], [data-act="launch-next"], [data-act="rush-alert"], [data-act="rush-cancel"]',
+          '[data-act="rush"], [data-act="launch-next"], [data-act="rush-alert"], [data-act="rush-cancel"], [data-act="scout-site"]',
         ))) &&
     event.detail > 0 &&
     fieldPress &&
@@ -935,7 +942,7 @@ game.addEventListener('click', (event) => {
     case 'start': {
       if (!saved) return void play(nextLevel(progress.profile))
       // 营地可能已经打开很久。另一页只换奖章时，旧版兼容的战斗断点原文甚至不会改变。
-      const current = checkpoints.load((level) => unlocked(LEVELS.indexOf(level), progress.profile))
+      const current = checkpoints.load((level) => unlocked(chapterIndex(level), progress.profile))
       const leader = players.slot.camp.state.hero
       if (
         !current ||
@@ -953,7 +960,7 @@ game.addEventListener('click', (event) => {
         campPanel.rememberHero(act)
         return show(stageSelect(progress.profile), 'levels')
       }
-      return void play(LEVELS.indexOf(current.game.level), current)
+      return void play(chapterIndex(current.game.level), current)
     }
     case 'levels':
       return show(stageSelect(progress.profile), 'levels')
@@ -1004,23 +1011,28 @@ game.addEventListener('click', (event) => {
       return
     }
     case 'retry-wave': {
-      if (!session?.tracking || (modal !== 'result' && modal !== 'retry-goal')) return
+      if (!session || loading || (modal !== 'result' && modal !== 'retry-goal')) return
       if (waitingForResult()) return saveFeedback()
       const { game: run, tracking } = session
-      const wave = meadowRetryWave(run, tracking)
+      const wave = tracking ? meadowRetryWave(run, tracking) : regroupWave(run)
       if (!wave) return
       const prefix = beforeWave(run, wave)
-      if (!prefix || medalStatus(prefix, tracking)?.state !== 'tracking') {
-        const reason = panel.querySelector('.medal-recap, .retry-goal p')
+      if (!prefix || (tracking && medalStatus(prefix, tracking)?.state !== 'tracking')) {
+        const reason = panel.querySelector('.medal-recap, .retry-goal p, .loss-recap')
         if (reason) reason.textContent = '无法还原前几波，请从头再试'
         return
       }
       // 先保存完整的合法前缀再离开战报，不先清档。其他页面换了战斗或写入失败时停留在原页。
-      // 若玩家在最后两波才开启炫彩追踪，重打前缀可能尚未休战。
-      if (prefix.hero.guard && !prefix.hero.guard.resting) prefix.command({ op: 'guard', resting: true })
+      // 休整点可能早于最后一次开启或取消追踪。第一次落盘就要符合玩家当下的出战选择。
+      const resting = !!tracking?.startsWith('prism-')
+      if (prefix.hero.guard && prefix.hero.guard.resting !== resting)
+        prefix.command({ op: 'guard', resting })
       players.slot.saveRun(prefix, 1, tracking)
       if (!checkpoints.isCurrent(prefix)) return saveFeedback()
-      return void play(index, { game: prefix, speed: 1, tracking })
+      return void play(index, { game: prefix, speed: 1, tracking }).then(() => {
+        // 战报回看要有时间读来路。原炫彩追踪仍按玩家选定的节奏直接开始。
+        if (!tracking && session?.game === prefix && !panel.open) openForecast()
+      })
     }
     case 'retry-save':
       if (modal === 'pause') {
@@ -1066,6 +1078,14 @@ game.addEventListener('click', (event) => {
       return location.reload()
     case 'forecast':
       return openForecast()
+    case 'scout-site': {
+      if (modal !== 'forecast' || !session) return
+      const chosen = session.game.level.available.find((item) => item === control.dataset.pick)
+      const pin = Number(control.dataset.pin)
+      if (!chosen || !session.game.level.sites[pin]) return
+      close()
+      return session.inspectSite(pin, chosen)
+    }
     case 'launch-next':
       if (modal !== 'forecast' || session?.game.phase !== 'break') return
       close()

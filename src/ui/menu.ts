@@ -1,19 +1,24 @@
 import { ACHIEVEMENTS, meadowRetryWave, medalStatus, tracksLevel } from '../achievements'
-import { cardStatus, type Collection } from '../camp/collection'
+import { type Collection, cardStatus } from '../camp/collection'
 import { HERO_NAMES } from '../camp/heroes'
-import type { HeroId } from '../core/hero'
 import { ENEMIES, LEVELS, TOWERS } from '../core/content'
-import { openingOf } from '../core/opening'
+import type { HeroId } from '../core/hero'
+import { canHit } from '../core/matchups'
+import { openingOf, regroupWave } from '../core/opening'
+import { coverage } from '../core/path'
 import type { Combat, EnemyKind, Level, TowerKind } from '../core/types'
-import { towerArt } from '../rendering/atlas'
 import { artUrl } from '../platform/images'
 import type { Payout } from '../player/victory'
+import { towerArt } from '../rendering/atlas'
 import type { CampBattle } from '../storage/checkpoint'
 import type { Profile, Settings } from '../storage/profile'
 import { icon, pic, stars } from './icons'
 import { stageInfo } from './route'
+import { buildingSite } from './route-coverage'
+import { scouting } from './scouting'
 import { bulletinButton } from './squad'
-import { waveActions, waveRoster } from './waves'
+import { trailSign } from './trail-sign'
+import { waveActions } from './waves'
 
 export function unlocked(index: number, profile: Profile) {
   return index === 0 || (profile.stars[LEVELS[index - 1].id] ?? 0) > 0
@@ -44,9 +49,11 @@ export function titleScreen(
   const ribbon = `${stage.title} · 第 ${stage.order} 关`
   const guard = run?.hero.id
   const changed = !!guard && guard !== camp.hero
-  const detail = run && (changed
-    ? `${level.name} · ${HERO_NAMES[guard]} · 灯火 ${run.hearts}`
-    : `${level.name} · 剩余 ${run.hearts} 点灯火`)
+  const detail =
+    run &&
+    (changed
+      ? `${level.name} · ${HERO_NAMES[guard]} · 灯火 ${run.hearts}`
+      : `${level.name} · 剩余 ${run.hearts} 点灯火`)
   const medal = LEVELS.reduce((total, item) => total + (profile.stars[item.id] ?? 0), 0)
   const returning = medal > 0
   const finished = !!profile.stars[LEVELS.at(-1)?.id ?? '']
@@ -61,9 +68,9 @@ export function titleScreen(
     <div class="trailhead">
       <h1><img src="${artUrl('title')}" alt="保卫郭郭" draggable="false" /></h1>
       <div class="trail-choice">
-        <div class="trail-banner"><span>${stage.title}</span><b>${stage.chapter.name}</b></div>
+        <div class="trail-banner"><span>${run && !level.affinities ? '原规则' : stage.title}</span><b>${stage.chapter.name}</b></div>
         <button class="primary start" data-act="start" ${run ? '' : `data-route="${ribbon}"`} aria-description="${ribbon} · ${level.name}">
-          ${icon('play')}<span>${run ? `继续第 ${resumeWave(run)} 波<small>${detail}</small>` : label}</span>
+          ${trailSign()}<span>${icon('play')}${run ? `继续第 ${resumeWave(run)} 波<small>${detail}</small>` : label}</span>
         </button>
         ${run ? '' : `<span class="trail-stop">第 ${stage.order} 关<span>${level.name}</span></span>`}
       </div>
@@ -73,12 +80,12 @@ export function titleScreen(
       <button data-act="heroes" class="wood door-leader" data-hero="${camp.hero}" aria-label="英雄与成长，${changed ? '下局' : '当前'}出战${HERO_NAMES[camp.hero]}">
         ${pic(camp.hero, '', true)}<span>小队</span>${cardStatus(camp, Date.now()).available ? '<i class="unread"></i>' : ''}
       </button>
+      <button class="wood star-invite" data-act="festival" aria-label="星冠降临，魔王郭，${camp.firstGift ? '已加入小队' : '免费英雄，查看招募活动'}">
+        ${pic('king', '', true)}<span>${camp.firstGift ? '星冠' : '招募'}</span>
+      </button>
       <button data-act="guide" class="wood">${pic('book')}<span>图鉴</span></button>
       ${medals}
     </nav>
-    <button class="star-invite" data-act="festival" aria-label="星冠降临，魔王郭，${camp.firstGift ? '已加入小队' : '免费英雄，查看招募活动'}">
-      ${pic('king', '', true)}<span>${camp.firstGift ? '星冠降临' : '免费英雄'}</span>
-    </button>
     <div class="glints" aria-hidden="true">${Array.from(
       { length: 16 },
       (_, i) => `<i style="--i:${i};left:${(i * 47 + 9) % 97}%;top:${((i * 31 + 40) % 87) + 6}%"></i>`,
@@ -127,7 +134,7 @@ export function newBattlePrompt(run: CampBattle, next: number, hero: HeroId, goa
     guard && guard !== hero ? `旧局由${HERO_NAMES[guard]}守灯，新局由${HERO_NAMES[hero]}出战。` : ''
   return frame(
     '还有一局在进行',
-    `<p>已保留「${run.level.name}」第 ${resumeWave(run)} 波。${handoff}「${LEVELS[next].name}」开波并保存成功后，才会替换这份进度。</p>
+    `<p>已保留「${run.level.name}」第 ${resumeWave(run)} 波。${run.level.affinities ? '' : '继续沿用原规则，新局启用地空与物魔克制。'}${handoff}「${LEVELS[next].name}」开波并保存成功后，才会替换这份进度。</p>
     <div class="menu-row"><button class="wood" data-act="fresh" data-index="${next}" data-hero="${hero}" ${track ? `data-track="${track}"` : ''}>${track ? '开始挑战' : '重新布阵'}</button>
     <button class="primary" data-act="start">继续旧局</button></div>`,
   )
@@ -203,7 +210,9 @@ export function audioPanel(
 ) {
   const sliders = audioRow(settings, 'music', '音乐') + audioRow(settings, 'sfx', '音效')
   return frame(
-    game ? `第 ${stageInfo(game.level.id).order} 关 · ${game.level.name}` : '声音设置',
+    game
+      ? `第 ${stageInfo(game.level.id).order} 关 · ${game.level.name}${game.level.affinities ? '' : ' · 原规则'}`
+      : '声音设置',
     `${game ? watchControl(game, tracking) : ''}
     ${paused && game && !tracking ? `<button type="button" class="wood replay-guide" data-act="replay-guide">${pic('spark')} ${game.phase === 'ready' && game.level.id === 'meadow' ? '新手指引' : '萤火怎么用'} ${icon('arrow')}</button>` : ''}
     <div class="sliders">${sliders}</div>
@@ -217,23 +226,20 @@ export function audioPanel(
   )
 }
 
-export function forecast(level: Level, first: number, vertical = false, battle?: Combat, armed = false) {
+export function forecast(
+  level: Level,
+  first: number,
+  vertical = false,
+  battle?: Combat,
+  armed = false,
+  session?: { game: Combat; tracking?: string },
+) {
+  const actions = battle ? waveActions(battle, vertical, armed) : ''
   return frame(
     '来袭预告',
-    `${battle ? waveActions(battle, vertical, armed) : ''}<div class="forecasts">${level.waves
-      .slice(first)
-      .map((wave, i) => {
-        const enemies = waveRoster(level, wave, vertical)
-        return `<article><h3>第 ${i + 1 + first} 波 <em>${wave.title}</em></h3><div>${enemies
-          .map(
-            ({ kind, count, gate }) =>
-              `<span>${pic(kind)}<span>${ENEMIES[kind].name} × ${count}<small>${gate ? `<b>${gate}</b> · ` : ''}${ENEMIES[kind].trait}</small></span></span>`,
-          )
-          .join('')}</div></article>`
-      })
-      .join('')}</div>`,
+    actions + scouting(level, first, vertical, session?.game ?? battle, session?.tracking),
     'close',
-    'wide',
+    'wide scout-sheet',
   )
 }
 
@@ -286,13 +292,25 @@ function nextButton(index: number, showSwap = false) {
   </button>`
 }
 
-// 两关全星后，允许先看月辉挑战再决定。金色按钮始终是没有附加条件的普通下一关。
-function bridgeDoors(index: number) {
+// 三哨限塔后，下一关换成清晶和养塔。看挑战不会自动开始，金色按钮始终直接进入普通下一关。
+function challengeDoors(index: number) {
+  const bridge = LEVELS[index].id === 'mill'
+  const medal = bridge ? 'bridge-watch' : 'wax-hive'
+  const name = bridge ? '三哨守双桥' : '蜂房暖炉'
+  const hook = bridge ? '月辉挑战' : '清晶升炉'
   return `<button class="wood" data-act="retry" aria-label="再试" title="再试">${icon('replay')}<span>再试</span></button>
-    <button class="bridge-invite next-stage" data-act="medal-detail" data-medal="bridge-watch" aria-haspopup="dialog" aria-label="查看第 3 关挑战，三哨守双桥">
-      ${pic('snail')}<span>三哨守双桥<small>月辉挑战</small></span>
+    <button class="bridge-invite next-stage" data-act="medal-detail" data-medal="${medal}" aria-haspopup="dialog" aria-label="查看第 ${index + 2} 关挑战，${name}">
+      ${pic(bridge ? 'snail' : 'wax')}<span>${name}<small>${hook}</small></span>
     </button>
     ${nextButton(index, true)}`
+}
+
+function regroupDoors(wave: number, reuse: boolean) {
+  return `<button class="wood" data-act="retry" title="重新布阵" aria-label="重新布阵">${icon('replay')}<span>重新布阵</span></button>
+    ${reuse ? '<button class="wood" data-act="reuse">沿用开局</button>' : ''}
+    <button class="primary regroup" type="button" data-act="retry-wave">
+      <span>重打第 ${wave} 波<small>保留前 ${wave - 1} 波</small></span>
+    </button>`
 }
 
 type ResultOptions = {
@@ -307,15 +325,12 @@ export function settlement(game: Combat, index: number, options: ResultOptions =
   const { prizes = '', tracking, leader, reward, scores } = options
   const goal = tracking ? medalStatus(game, tracking) : undefined
   const win = game.phase === 'won'
-  const bridge =
-    win &&
-    game.level.id === 'mill' &&
-    game.stars === 3 &&
-    !tracking &&
-    scores?.meadow === 3 &&
-    !scores.brook
+  const bridge = game.level.id === 'mill' && !tracking && scores?.meadow === 3 && !scores.brook
+  const hive = game.level.id === 'brook' && !scores?.hive && (!tracking || tracking === 'bridge-watch')
+  const invite = win && game.stars === 3 && (bridge || hive)
   const retryWave = meadowRetryWave(game, tracking)
   const reuse = !win && !retryWave && !!openingOf(game)
+  const regroup = regroupWave(game, tracking)
   const total = game.level.sites.filter((site) => site.crystal).length
   const missed = game.stats.lastLeak
   const pairs = game.lastRush ? game.record.filter(({ command }) => command.op === 'rush').length : 0
@@ -339,7 +354,7 @@ export function settlement(game: Combat, index: number, options: ResultOptions =
     <div class="outcome ${win ? 'won' : 'lost'}">
       <div class="result-body">
       ${win ? stars(game.stars) : ''}
-      <div class="result-art">${leader ? pic(leader, '', true) : pic(win ? 'happy' : 'worried')}
+      <div class="result-art">${win && leader ? pic(leader, '', true) : pic(win ? 'happy' : 'worried')}
         <div>
         <button class="journey-link" data-act="levels" aria-label="查看${stage.title}地图，第 ${stage.order} 关，共 ${stage.chapter.stages.length} 关">${pic('map')}${stage.title} · ${stage.order} / ${stage.chapter.stages.length}${icon('arrow')}</button>
         <h3>${game.level.name}</h3>
@@ -353,7 +368,8 @@ export function settlement(game: Combat, index: number, options: ResultOptions =
                     `<p class="criterion ${ok ? 'pass' : ''}">${icon(ok ? 'check' : 'minus')} ${label}</p>`,
                 )
                 .join('')
-            : `<p>坚持到第 ${game.wave} 波</p><p>${failure}</p>`
+            : `<p class="last-stand"><span>坚持到第 ${game.wave} 波</span>${game.breach && missed ? ` <span>${pic(missed)}${ENEMIES[missed].name}剩 ${game.breach.hp} 血</span>` : ''}</p>
+               <p class="loss-recap">${failure}</p>`
         }
         </div>
       </div>
@@ -362,17 +378,19 @@ export function settlement(game: Combat, index: number, options: ResultOptions =
       </div>
       ${prizes}
       </div>
-      <div class="menu-row${bridge ? ' bridge-route' : ''}"><button class="wood" data-act="home" title="回营地" aria-label="回营地">${icon('home')}<span>回营地</span></button>
+      <div class="menu-row${invite ? ' bridge-route' : regroup ? ' regroup-route' : ''}"><button class="wood" data-act="home" title="回营地" aria-label="回营地">${icon('home')}<span>回营地</span></button>
       ${
-        bridge
-          ? bridgeDoors(index)
-          : retryWave
-            ? `<button class="wood" data-act="retry">从头再试</button>${retryWaveButton(retryWave)}`
-            : win
-              ? `<button class="wood" data-act="retry">${icon('replay')}再试</button>${nextButton(index)}`
-              : reuse
-                ? `<button class="wood" data-act="retry">重新布阵</button><button class="primary" data-act="reuse">${icon('replay')}沿用开局</button>`
-                : `<button class="primary" data-act="retry">${icon('replay')}重新挑战</button>`
+        invite
+          ? challengeDoors(index)
+          : regroup
+            ? regroupDoors(regroup, reuse)
+            : retryWave
+              ? `<button class="wood" data-act="retry">从头再试</button>${retryWaveButton(retryWave)}`
+              : win
+                ? `<button class="wood" data-act="retry">${icon('replay')}再试</button>${nextButton(index)}`
+                : reuse
+                  ? `<button class="wood" data-act="retry">重新布阵</button><button class="primary" data-act="reuse">${icon('replay')}沿用开局</button>`
+                  : `<button class="primary" data-act="retry">${icon('replay')}重新挑战</button>`
       }
       </div>
     </div>`,
@@ -395,6 +413,25 @@ function advice(game: Combat, missed: EnemyKind | null, tracking?: string) {
       ? '龟群会在汇合处扎堆，提前升满爆栗炮。'
       : '不点灯，优先升级两路都打得到的塔。'
   const has = (kind: TowerKind) => level.available.includes(kind)
+  if (level.affinities && game.breach && (missed === 'medic' || missed === 'moth')) {
+    const road = level.paths[game.breach.path]
+    const guards = game.towers.filter(
+      (tower) =>
+        canHit(tower.kind, missed) &&
+        coverage(road, tower, TOWERS[tower.kind].ranks[tower.grade - 1].range) > 0,
+    )
+    if (!guards.length) {
+      const message = missed === 'moth' ? '蛾王冲到了古树。这一路没有对空火力。' : '露珠医这一路缺对空。'
+      if (tracking) return `${message}重新布阵时，先让豆荚守住它的来路。`
+      const site = buildingSite(game, road, 'pod')
+      return (
+        message +
+        (site === undefined ? '把来路旁的地面塔换成豆荚连射。' : `试试在 ${site + 1} 号木台补豆荚连射。`)
+      )
+    }
+    if (missed === 'medic' && guards.some((t) => t.kind === 'pod'))
+      return '豆荚能拦到这一路。露珠医一出现就点名，飞进射程时用萤火加速。'
+  }
   switch (missed) {
     case 'fox':
     case 'mole':
@@ -404,9 +441,16 @@ function advice(game: Combat, missed: EnemyKind | null, tracking?: string) {
     case 'crown':
       return '暮冠兽半血后会加速，给终点前的塔留一枚萤火。'
     case 'moth':
-      return '蛾王冲到了古树。点首领牌集火，半血召援时把萤火拖到爆栗炮上。'
+      if (!level.affinities) return '蛾王冲到了古树。点首领牌集火，半血召援时把萤火拖到爆栗炮上。'
+      if (!game.breach?.focused) return '蛾王冲到了古树。先点首领牌，等它进入火力圈再点灯。'
+      if (game.record.some(({ tick, command }) => tick >= game.launchedAt && command.op === 'light'))
+        return tracking === 'prism-sanctum'
+          ? '蛾王冲到了古树。先点前排，再把第二盏留给后段。两次亮灯要错开。'
+          : '蛾王冲到了古树。试着换个时机点灯，或用逐光盏把余光传给后排。'
+      return '蛾王冲到了古树。保持集火，等它飞进交叉火力再点灯。'
     case 'medic':
-      return '点名露珠医，抢在它给同伴治疗前拦下它。'
+      if (!level.affinities) return '点名露珠医，抢在它给同伴治疗前拦下它。'
+      return '露珠医能挡下三成魔法伤害。让豆荚守住它的来路，先点名它。'
     case 'snail':
       return has('wax') ? '蜜蜡的灼伤可以穿过硬壳，试试提前挂蜡。' : '把火力集中升级，重击更容易穿透螺壳。'
     case 'crab':
@@ -415,6 +459,9 @@ function advice(game: Combat, missed: EnemyKind | null, tracking?: string) {
     case 'bud':
       return '小菇分裂后还要拦一次，给后半程留一组塔。'
     case 'turtle':
+      if (level.affinities && has('bell')) return '岩甲龟有物抗。把霜铃花放在内弯，减速后让邻塔多打几轮。'
+      if (level.affinities && has('volt')) return '岩甲龟有物抗。让电萤枝守住转角，趁龟群靠近时连锁攻击。'
+      if (level.affinities && has('wax')) return '岩甲龟有物抗。让蜜蜡炉守在前半程，沿路灼烧。'
       if (has('nut')) {
         if (game.towers.some((t) => t.kind === 'nut' && t.grade === 3))
           return '龟群挤到弯道时，把萤火拖到爆栗炮上，多炸几轮。'
