@@ -250,6 +250,12 @@ def finale(rec: Recorder, game: Campaign, plan: Plan):
         page.evaluate("renderStart()")
         live(page, 30)
 
+    # 从地图进场后，在开波前追踪炫彩，让守灯英雄全程休战。
+    game.command({"op": "pause"})
+    game.find("#watch-choice").select_option(proof["id"])
+    game.command({"op": "resume"})
+    expect(game.find("#medal-watch")).to_contain_text("十二秒接星")
+
     # 转为 2× 后，每个录制步推进两个战斗步。由奇数步起跑，才能在 6177、6357 精确点灯。
     seek(game, proof["record"], 5901)
     game.click("[data-act=speed]")
@@ -267,7 +273,9 @@ def finale(rec: Recorder, game: Campaign, plan: Plan):
         expect(game.find(".outcome .earned")).to_have_count(3)
         expect(game.find(".prize-strip")).to_have_attribute("data-medal", proof["id"])
         saved = page.evaluate("JSON.parse(localStorage.getItem('project10086.medals')).proofs['prism-sanctum']")
-        if saved != proof:
+        # 奖章证明只去掉休战指令，仍保留布阵时第 0 步的暂停与继续。
+        menu = [{"tick": 0, "command": {"op": op}} for op in ("pause", "resume")]
+        if saved != {**proof, "record": [*menu, *proof["record"]]}:
             raise RuntimeError("第十关实录的种子、步号或逐步指令与炫彩复演不一致")
         page.wait_for_timeout(2400)
         game.click(".prize-strip")
@@ -575,10 +583,10 @@ def coronation(rec: Recorder, game: HeroGame):
     expect(game.find(".home [data-act=heroes]")).to_have_attribute("data-hero", "guo")
     if any(game.stored(key) is not None for key in ("camp", "profile", "run", "medals")):
         raise RuntimeError("首期活动必须从独立空白游客档开始")
-    # 首次按键开启游戏自己的声音。只预解码活动画面，不写入角色或成绩。
+    # 首次按键开启游戏自己的声音。预解码邮局、传记、海报和小队插画，不写入角色或成绩。
     page.keyboard.press("Shift")
     page.evaluate("""async () => {
-        window.demoArt = ['king', 'king-awm', 'royal-title', 'coronation'].map(name => {
+        window.demoArt = ['journey', 'paper-crown', 'king', 'king-awm', 'royal-title', 'coronation', 'lodge'].map(name => {
             const image = new Image();
             image.src = './art/' + name + '.webp';
             return image;
@@ -594,14 +602,16 @@ def coronation(rec: Recorder, game: HeroGame):
 
     with rec.take(page, "星冠降临"):
         page.wait_for_timeout(1750)
-        show(".home [data-act=bulletin]", "#panel .bulletin", 3100)
-        story = "#panel .bulletin [data-act=hero-story]"
-        if game.find(story).is_visible():
-            show(story, "#panel .hero-story[data-page='0']", 0)
-            game.find(".story-plate img").evaluate("img => img.decode()")
-            page.wait_for_timeout(3100)
-            show("#panel .story-prev", "#panel .bulletin", 700)
-        show("#panel [data-act=festival]", "#panel .poster.pose-m14", 2600)
+        show(".home [data-act=bulletin]", "#panel .letters .mail-list", 2100)
+        letter = "#panel .letters[data-letter=star-crown]"
+        show("#panel .mail-list [data-act=letter-open][data-letter=star-crown]", letter, 3100)
+        story = f"{letter} [data-act=hero-story][data-hero=king]"
+        show(story, "#panel .hero-story[data-hero=king][data-page='0']", 0)
+        game.find(".story-plate img").evaluate("img => img.decode()")
+        page.wait_for_timeout(3100)
+        show("#panel .story-prev", letter, 700)
+        expect(game.find(story)).to_be_focused()
+        show(f"{letter} [data-act=festival]", "#panel .poster.pose-m14", 2600)
         show("#panel [data-act=king-pose][data-pose=awm]", "#panel .poster.pose-awm", 2400)
         show("#panel [data-act=first-gift]", "#panel .charge-prompt", 2200)
         expect(game.find("#panel .gift-cost")).to_contain_text("¥0.00")
@@ -735,7 +745,8 @@ def main():
     parser.add_argument("--dist", type=Path, default=ROOT / "dist")
     parser.add_argument("--plan", type=Path, default=ROOT / "test-results/campaign.json")
     modes = parser.add_mutually_exclusive_group()
-    modes.add_argument("--festival", action="store_true", help="空白游客档实录首礼、M14 自动守灯、AWM 狙击和草甸三星")
+    modes.add_argument("--festival", action="store_true",
+                       help="空白游客档实录森林邮局、魔王郭传记与首礼、M14 自动守灯、AWM 狙击和草甸三星")
     modes.add_argument("--rush", action="store_true", help="第二关提前迎战、末波长坡齐射与第三关三哨守双桥")
     modes.add_argument("--lesson", action="store_true", help="空白游客档实录建塔、升级、清障、点灯和英雄出招")
     parser.add_argument("--hero-plan", type=Path, default=BALANCE, help="活动实战方案，默认 test-results/hero-balance.json")
@@ -744,6 +755,8 @@ def main():
     default = "lamp-film/lesson.mp4" if args.lesson else "trailer/demo.mp4"
     if args.rush:
         default = "rush-film/dual.mp4"
+    elif args.festival:
+        default = "trailer/festival.mp4"
     output = (args.output or ROOT / "test-results" / default).resolve()
     if output.exists():
         raise FileExistsError(f"请为复录指定新的 --output 文件名，已有 {output.name}")

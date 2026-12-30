@@ -1,4 +1,4 @@
-"""在隔离的普通 Web 构建上验证贵族、模拟首充、月卡和名片框。用 python -B tests/browser/nobility.py [--dist dist] 运行。"""
+"""在隔离的普通 Web 构建上验证小队成长、首礼、月卡和名片框。用 python -B tests/browser/nobility.py [--dist dist] 运行。"""
 
 import argparse
 import sys
@@ -10,11 +10,17 @@ from play import DIST, Meadow
 from playwright.sync_api import Browser, BrowserContext, Route, expect, sync_playwright
 
 ORIGIN = "http://nobility.test"
-DOOR = ".squad-doors [data-act=nobles]"
-CLOSE = "#panel [data-act=close]"
+HEROES = ".home [data-act=heroes]"
+GROWTH = "#panel .hall-growth[data-act=nobles]"
+CLOSE = "#panel .close[data-act=close]"
+BULLETIN = ".home [data-act=bulletin]"
+LETTER_ROW = ".letters .mail-list [data-act=letter-open]"
+GIFT_LETTER = LETTER_ROW + "[data-letter=star-crown]"
+LETTER_BACK = ".letters [data-act=letter-back]"
 CONFIRM = "#panel [data-act=charge-confirm]"
 CLAIM = "#panel [data-act=card-claim]"
-FRAMES = "#panel [data-act=noble-frames]"
+CARD = "#panel .noble-tabs [data-act=noble-card]"
+FRAMES = "#panel .noble-tabs [data-act=noble-frames]"
 CROWN = "#panel [data-act=frame-pick][data-frame=crown]"
 DAWN = "#panel [data-act=frame-pick][data-frame=dawn]"
 START = datetime(2026, 12, 29, 15, 59, tzinfo=timezone.utc)
@@ -25,23 +31,71 @@ class Camp(Meadow):
         # 锁内复读后才提交结果。未结束的跨页写入不能当成消费失败。
         if expected:
             expect(self.find("#panel")).not_to_have_attribute("aria-busy", "true")
+        # 拆信不锁住界面。玩家回信箱或开战后，已读记录仍可能在排队。
+        if expected.get("noticeRead") is True:
+            self.page.wait_for_function(
+                "JSON.parse(localStorage.getItem('project10086.camp'))?.noticeRead === true", polling=25,
+            )
         # 只读当前游客档。领取、兑换和换装都必须经过可见按钮。
         data = self.page.evaluate("JSON.parse(localStorage.getItem('project10086.camp'))") or {}
         for field, value in expected.items():
             assert data.get(field) == value, (field, data.get(field), value)
         return data
 
-    def home(self, level: int) -> None:
-        expect(self.find("#panel")).not_to_have_attribute("aria-busy", "true")
-        if self.find("#panel").is_visible():
-            self.click(CLOSE)
+    def open_gift_letter(self) -> None:
+        before = self.saved()
+        self.click(BULLETIN)
+        expect(self.find(GIFT_LETTER)).to_have_attribute("data-read", "false")
+        expect(self.find(LETTER_ROW + "[data-read=true]")).to_have_count(0)
+        assert self.saved() == before, "仅打开信箱就改变了小队档案"
+        self.click(GIFT_LETTER)
+        expect(self.find(".letters.bulletin[data-letter=star-crown] .letter-text")).to_be_focused()
+
+    def check_growth(self, level: int, dew: int, available: int = 0) -> None:
+        label = f"成长，贵族 V{level}，星露 {dew}"
+        if available:
+            label += f"，月卡可领 {available} 星露"
+            expect(self.find(GROWTH + " .unread")).to_be_visible()
+        else:
+            expect(self.find(GROWTH + " .unread")).to_have_count(0)
+        expect(self.find(GROWTH)).to_have_attribute("aria-label", label)
+        expect(self.find(GROWTH + " b")).to_be_visible()
+        expect(self.find(GROWTH + " b")).to_have_text(f"V{level}")
+        expect(self.find(GROWTH + " .dew")).to_be_visible()
+        expect(self.find(GROWTH + " .dew")).to_have_text(f"星露 {dew}")
+
+    def leave_squad(self, level: int, dew: int, available: int = 0) -> None:
+        self.check_growth(level, dew, available)
+        self.click(CLOSE)
         expect(self.find("#panel")).to_be_hidden()
-        expect(self.find(DOOR)).to_have_attribute("aria-label", f"贵族 V{level}")
+        expect(self.find(HEROES)).to_be_focused()
+        if available:
+            expect(self.find(HEROES + " .unread")).to_be_visible()
+        else:
+            expect(self.find(HEROES + " .unread")).to_have_count(0)
+
+    def leave_growth(self, level: int, dew: int, available: int = 0) -> None:
+        expect(self.find("#panel")).not_to_have_attribute("aria-busy", "true")
+        expect(self.find("#panel .nobles")).to_be_visible()
+        self.click(CLOSE)
+        expect(self.find(GROWTH)).to_be_focused()
+        self.leave_squad(level, dew, available)
+
+    def home(self, level: int) -> None:
+        # 从营地直达的活动海报没有成长页作为上一级。回营后再进小队核对等级。
+        expect(self.find("#panel .poster")).to_be_visible()
+        self.click(CLOSE)
+        expect(self.find(".home [data-act=festival]")).to_be_focused()
+        self.click(HEROES)
+        self.leave_squad(level, self.saved()["dew"])
 
     def panel(self, section: str = "") -> None:
-        self.click(DOOR)
+        self.click(HEROES)
+        self.click(GROWTH)
+        expect(self.find("#panel .nobles")).to_have_attribute("data-tab", "nobles")
         if section:
             self.click(section)
+            expect(self.find(section)).to_have_attribute("aria-pressed", "true")
 
     def prepare_charge(self, first: bool) -> None:
         before = self.saved()
@@ -73,11 +127,12 @@ class Camp(Meadow):
         expect(self.find("#noble-code")).to_be_disabled()
         expect(self.find("#panel [data-act=code-apply]")).to_be_disabled()
         assert self.saved() == after
-        self.home(10)
+        self.leave_growth(10, dew)
 
     def reload(self, level: int, snapshot: dict) -> None:
         self.page.reload()
-        self.home(level)
+        self.click(HEROES)
+        self.leave_squad(level, snapshot["dew"])
         assert self.saved() == snapshot, "重载后小队记录变化"
 
 
@@ -87,8 +142,9 @@ def enter(context: BrowserContext, touch: bool = False) -> Camp:
         page.clock.set_fixed_time(START)
     page.goto(ORIGIN + "/")
     game = Camp(page, touch)
-    expect(game.find(DOOR)).to_be_visible()
-    game.home(0)
+    expect(game.find(HEROES)).to_be_visible()
+    game.click(HEROES)
+    game.leave_squad(0, 0)
     return game
 
 
@@ -96,9 +152,15 @@ def desktop(context: BrowserContext) -> None:
     old = enter(context)
     initial = old.saved()
     old.prepare_charge(first=True)
+    old.page.keyboard.press("Escape")
+    expect(old.find(".poster [data-act=first-gift]")).to_be_focused()
+    old.click(".poster [data-act=first-gift]")
     old.click("#panel [data-act=charge-cancel]")
     expect(old.find(CONFIRM)).to_be_hidden()
-    old.home(0)
+    expect(old.find(".poster [data-act=first-gift]")).to_be_visible()
+    old.click(CLOSE)
+    expect(old.find("#panel [data-act=noble-pay]")).to_be_focused()
+    old.leave_growth(0, 0)
     assert old.saved() == initial, "取消首充后写入了首礼"
 
     # 两页都先打开同一份确认。第二页完成后，再回第一页实点旧按钮。
@@ -108,7 +170,8 @@ def desktop(context: BrowserContext) -> None:
     game.click(CONFIRM)
     expect(game.find("#panel [data-act=king-equip]")).to_be_visible()
     first = game.saved(firstGift=True, hero="guo", points=6, dew=1, redeemed=False)
-    game.home(1)
+    game.click(CLOSE)
+    game.leave_growth(1, 1)
     old.page.bring_to_front()
     old.click(CONFIRM)
     expect(old.find("#panel [role=status]")).to_contain_text("重新确认")
@@ -119,21 +182,26 @@ def desktop(context: BrowserContext) -> None:
 
     # 后续模拟不再绕到首充海报。余额不足时，晨曦框不可兑换。
     game.prepare_charge(first=False)
+    game.click(CLOSE)
+    offer = '#panel [data-act=noble-pay][data-amount="6"]'
+    expect(game.find(offer)).to_be_focused()
+    assert game.saved() == first
+    game.click(offer)
     game.click(CONFIRM)
-    game.home(1)
+    game.leave_growth(1, 1)
     second = game.saved(firstGift=True, hero="guo", points=12, dew=1)
     assert second["revision"] == first["revision"] + 1
     game.panel(FRAMES)
     expect(game.find(CROWN)).to_be_disabled()
     expect(game.find(DAWN)).to_be_disabled()
-    game.home(1)
+    game.leave_growth(1, 1)
     assert game.saved() == second
 
     game.redeem(points=12, dew=10)
     game.panel(FRAMES)
     game.click(CROWN)
     crown = game.saved(frame="crown", dew=10)
-    game.home(10)
+    game.leave_growth(10, 10)
     expect(game.find(".player-card")).to_have_attribute("data-frame", "crown")
     game.reload(10, crown)
     expect(game.find(".player-card")).to_have_attribute("data-frame", "crown")
@@ -141,14 +209,18 @@ def desktop(context: BrowserContext) -> None:
     game.panel(FRAMES)
     game.click(DAWN)
     expect(game.find("#panel [data-act=frame-confirm]")).to_be_visible()
+    game.page.keyboard.press("Escape")
+    expect(game.find(DAWN)).to_be_focused()
+    assert game.saved() == crown, "取消换框后扣除了星露"
+    game.click(DAWN)
     assert game.saved() == crown, "换框尚未确认就提前扣除星露"
     game.click("#panel [data-act=frame-confirm]")
-    game.home(10)
+    game.leave_growth(10, 4)
     game.saved(frame="dawn", dew=4, owned=["dawn"])
     for frame in (CROWN, DAWN):
         game.panel(FRAMES)
         game.click(frame)
-        game.home(10)
+        game.leave_growth(10, 4)
     worn = game.saved(frame="dawn", dew=4, owned=["dawn"])
     game.reload(10, worn)
     expect(game.find(".player-card")).to_have_attribute("data-frame", "dawn")
@@ -156,29 +228,32 @@ def desktop(context: BrowserContext) -> None:
 
 def mobile(context: BrowserContext) -> None:
     game = enter(context, touch=True)
-    card = "#panel [data-act=noble-card]"
-    game.panel(card)
+    game.panel(CARD)
     game.click("#panel [data-act=card-open]")
     opened = game.saved(firstGift=False, points=0, dew=0)
     assert opened["card"]["claimed"] == 0
+    expect(game.find(CARD + " .unread")).to_be_visible()
+    game.leave_growth(0, 0, available=1)
+    game.panel(CARD)
     game.click(CLAIM)
     first = game.saved(firstGift=False, points=0, dew=1)
     assert first["card"]["claimed"] == 1
     expect(game.find(CLAIM)).to_have_count(0)
     expect(game.find(".moon-card button")).to_be_disabled()
-    game.home(0)
+    expect(game.find(CARD + " .unread")).to_have_count(0)
+    game.leave_growth(0, 1)
     game.reload(0, first)
 
     # 浏览器时间从 UTC+8 的 23:59 跨过零点，再跳到过期后，不改本机时钟或档案。
     for elapsed, total in ((timedelta(minutes=1), 2), (timedelta(days=31), 30)):
         game.page.clock.set_fixed_time(START + elapsed)
-        game.panel(card)
+        game.panel(CARD)
         expect(game.find(CLAIM)).to_have_text(f"领取 {total - game.saved()['dew']} 星露")
         game.click(CLAIM)
         saved = game.saved(firstGift=False, points=0, dew=total)
         assert saved["card"]["claimed"] == total
         expect(game.find(CLAIM)).to_have_count(0)
-        game.home(0)
+        game.leave_growth(0, total)
         game.reload(0, saved)
 
     # 兑换直升不发首礼，已到 V10 仍有独立的首次模拟入口。
@@ -186,18 +261,21 @@ def mobile(context: BrowserContext) -> None:
     redeemed = game.saved()
     game.prepare_charge(first=True)
     game.click(CLOSE)
-    game.home(10)
+    expect(game.find(".poster [data-act=first-gift]")).to_be_focused()
+    game.click(CLOSE)
+    game.leave_growth(10, 40)
     assert game.saved() == redeemed
     game.prepare_charge(first=True)
     game.click(CONFIRM)
     expect(game.find("#panel [data-act=king-equip]")).to_be_visible()
     earned = game.saved(firstGift=True, redeemed=True, hero="guo", points=6, dew=40)
     assert earned["card"]["claimed"] == 30
-    game.home(10)
+    game.click(CLOSE)
+    game.leave_growth(10, 40)
     game.reload(10, earned)
     game.panel()
     expect(game.find("#panel [data-act=noble-pay]")).to_have_count(0)
-    game.home(10)
+    game.leave_growth(10, 40)
 
 
 def restricted(context: BrowserContext) -> None:
@@ -209,17 +287,30 @@ def restricted(context: BrowserContext) -> None:
       })
     """)
     game = enter(context)
-    game.click(".home [data-act=bulletin]")
-    expect(game.find("#panel .letter")).to_contain_text("星冠降临")
+    game.open_gift_letter()
+    expect(game.find(".letters.bulletin #panel-title")).to_have_text("星冠降临")
     expect(game.find(".read-only-letter")).to_have_text("本次已读状态未保存")
-    game.click("#panel [data-act=festival]")
+    game.click(".bulletin [data-act=festival]")
     game.click("#panel [data-act=first-gift]")
     game.click(CONFIRM)
     expect(game.find("#panel [role=status]")).to_contain_text("暂时无法保存")
     expect(game.find("#panel [data-act=king-equip]")).to_have_count(0)
+    expect(game.find(".coronated")).to_have_count(0)
     assert not game.saved()
-    game.home(0)
-    expect(game.find(".bulletin-button .unread")).to_be_visible()
+    game.click(CLOSE)
+    expect(game.find(".poster [data-act=first-gift]")).to_be_focused()
+    game.click(CLOSE)
+    expect(game.find(".bulletin [data-act=festival]")).to_be_focused()
+    expect(game.find(".read-only-letter")).to_have_text("本次已读状态未保存")
+    game.click(LETTER_BACK)
+    expect(game.find(GIFT_LETTER)).to_be_focused()
+    expect(game.find(GIFT_LETTER)).to_have_attribute("data-read", "false")
+    game.click(CLOSE)
+    expect(game.find(BULLETIN)).to_be_focused()
+    expect(game.find(BULLETIN + " .unread")).to_be_visible()
+    game.click(HEROES)
+    game.leave_squad(0, 0)
+    assert not game.saved()
 
 
 def run(browser: Browser, dist: Path, touch: bool, *, limited: bool = False) -> None:
@@ -256,6 +347,8 @@ def run(browser: Browser, dist: Path, touch: bool, *, limited: bool = False) -> 
 
 
 def main() -> None:
+    if not __debug__:
+        raise SystemExit("请开启 Python 断言")
     if sys.platform == "win32" and not sys.stdout.isatty():
         sys.stdout.reconfigure(encoding="utf-8", line_buffering=True)
     parser = argparse.ArgumentParser(description=__doc__)

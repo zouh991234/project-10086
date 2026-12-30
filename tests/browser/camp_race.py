@@ -8,11 +8,10 @@ from pathlib import Path
 from unittest.mock import patch
 
 import play
-from nobility import CLOSE, CONFIRM, DOOR, Camp
+from nobility import CARD, CLOSE, CONFIRM, HEROES, Camp
 from playwright.sync_api import Browser, Route, expect, sync_playwright
 
 KEY = "project10086.camp"
-HEROES = ".home [data-act=heroes]"
 FESTIVAL = ".home [data-act=festival]"
 XU = "#panel [data-act=leader-pick][data-hero=xu]"
 WEI = "#panel [data-act=leader-pick][data-hero=wei]"
@@ -20,6 +19,7 @@ KING = "#panel [data-act=leader-pick][data-hero=king]"
 EQUIP = "#panel [data-act=leader-equip]"
 CLAIM = "#panel [data-act=first-gift]"
 STATUS = "#panel [role=status]"
+EQUIPPED = "#panel .squad-note[data-equipped]"
 SHOW = "#panel .coronated"
 
 
@@ -97,12 +97,14 @@ def verify_pair(a: Camp, b: Camp, **expected: object) -> None:
 def equip_and_card(browser: Browser, url: str) -> None:
     with pair(browser, url) as (a, b):
         choose_xu(a)
-        b.click(DOOR)
-        b.click("#panel [data-act=noble-card]")
+        b.panel(CARD)
         contend(a, EQUIP, b, "#panel [data-act=card-open]")
-        expect(a.find(STATUS)).to_contain_text("徐教授将守在终点")
         expect(b.find(STATUS)).to_contain_text("已免费开通")
         expect(b.find("#panel [data-act=card-claim]")).to_have_text("领取 1 星露")
+        expect(b.find(CARD + " .unread")).to_be_visible()
+        # 等甲页也收到月卡变动，再检查换人反馈，避免只读到换人后的第一帧。
+        a.check_growth(0, 0, available=1)
+        expect(a.find(EQUIPPED)).to_have_text("徐教授将守在终点")
         assert b.saved()["card"]["claimed"] == 0
         verify_pair(a, b, revision=2, hero="xu", firstGift=False, points=0, dew=0)
     print("换人和开通月卡同时排队，两项均保留")
@@ -114,13 +116,14 @@ def competing_heroes(browser: Browser, url: str) -> None:
         b.click(HEROES)
         b.click(WEI)
         contend(a, EQUIP, b, EQUIP)
-        expect(b.find(STATUS)).to_have_text("摸鱼伟将守在终点")
+        expect(b.find(EQUIPPED)).to_have_text("摸鱼伟将守在终点")
         expect(a.find(HEROES)).to_have_attribute("data-hero", "wei")
         expect(a.find(WEI)).to_have_attribute("aria-label", "摸鱼伟，出战中")
         expect(a.find(XU)).to_have_attribute("aria-pressed", "true")
         expect(a.find(XU)).to_have_attribute("aria-label", "徐教授")
         expect(a.find(EQUIP)).to_have_text("出战")
         expect(a.find(STATUS)).not_to_contain_text("徐教授将守在终点")
+        expect(a.find(EQUIPPED)).to_have_count(0)
         verify_pair(a, b, revision=2, hero="wei", firstGift=False, points=0, dew=0)
     print("两页依次换人，原页仍查看徐教授，出战标记和操作以最后换入的摸鱼伟为准")
 
@@ -136,23 +139,25 @@ def equip_and_gift(browser: Browser, url: str, *, gift_first: bool) -> None:
             expect(b.find(STATUS)).to_contain_text("重新确认")
             expect(b.find(SHOW)).to_have_count(0)
             b.saved(revision=1, hero="xu", firstGift=False, points=0, dew=0)
-            expect(a.find(STATUS)).to_have_text("徐教授将守在终点")
+            expect(a.find(EQUIPPED)).to_have_text("徐教授将守在终点")
             expect(a.find(KING)).to_have_attribute("aria-label", "魔王郭，未招募")
             b.click(CLAIM)
             expect(b.find(CONFIRM)).to_have_attribute("data-revision", "1")
             b.click(CONFIRM)
         expect(b.find(SHOW)).to_be_visible()
         expect(b.find(STATUS)).to_contain_text("首礼已领")
-        # 等原页英雄馆显示魔王郭已解锁，再核对换人反馈，避免读到刷新前的旧面板。
+        # 等原页小队显示魔王郭已解锁，再核对换人反馈，避免读到刷新前的旧面板。
         expect(a.find(KING)).to_have_attribute("aria-label", "魔王郭")
+        a.check_growth(1, 1)
         expect(a.find(XU)).to_have_attribute("aria-label", "徐教授，出战中")
         expect(a.find(XU)).to_have_attribute("aria-pressed", "true")
         expect(a.find("#panel [data-act=leader-play]")).to_have_text("开始守护")
-        expect(a.find(STATUS)).to_have_text("徐教授将守在终点")
+        expect(a.find(EQUIPPED)).to_have_text("徐教授将守在终点")
         a.click(KING)
         expect(a.find(EQUIP)).to_have_text("出战")
         a.click(XU)
         expect(a.find(STATUS)).to_have_text("")
+        expect(a.find(EQUIPPED)).to_have_count(0)
         verify_pair(a, b, revision=2, hero="xu", firstGift=True, points=6, dew=1)
     print("首礼后换人，英雄和首礼均保留" if gift_first else "换人后旧首礼需重新确认，确认后两项均保留")
 
@@ -176,16 +181,18 @@ def refresh_home(browser: Browser, url: str) -> None:
         prepare_gift(b)
         b.click(CONFIRM)
         b.click("#panel [data-act=king-equip]")
-        expect(b.find(STATUS)).to_contain_text("魔王郭将守在终点")
+        expect(b.find(EQUIPPED)).to_have_text("魔王郭将守在终点")
         b.click(CLOSE)
         a.page.bring_to_front()
         expect(a.find(HEROES)).to_have_attribute("data-hero", "king")
-        expect(a.find(DOOR)).to_have_attribute("aria-label", "贵族 V1")
-        expect(a.find(FESTIVAL)).to_contain_text("星冠降临")
+        expect(a.find(FESTIVAL)).to_have_text("星冠降临")
+        a.click(HEROES)
+        expect(a.find(KING)).to_have_attribute("aria-label", "魔王郭，出战中")
+        a.leave_squad(1, 1)
         a.click(".home [data-act=start]")
         expect(a.find("#hero-skill")).to_have_attribute("data-hero", "king")
         a.saved(revision=2, hero="king", firstGift=True, points=6, dew=1)
-    print("另一页营地无需重载即可看见新英雄、贵族和首礼状态，开战英雄一致")
+    print("另一页无需重载，营地更新英雄和首礼，小队显示贵族等级与星露，开战英雄一致")
 
 
 def main() -> None:

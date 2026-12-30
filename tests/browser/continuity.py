@@ -7,8 +7,9 @@ from pathlib import Path
 from unittest.mock import patch
 
 import play
-from camp_race import EQUIP, HEROES, KEY, Camp, choose_xu, pair
+from camp_race import EQUIP, KEY, XU, choose_xu, pair
 from leader_resume import FRESH, LEAD, NOTE, START, leader_resume
+from nobility import BULLETIN, CLOSE, GIFT_LETTER, HEROES, LETTER_BACK, Camp
 from playwright.sync_api import Browser, expect, sync_playwright
 
 HOME = "#panel .menu-row [data-act=home]"
@@ -114,12 +115,12 @@ def stale_hero(browser: Browser, url: str) -> None:
         a.page.bring_to_front()
         expect(a.find(HEROES)).to_have_attribute("data-hero", "xu")
         expect(a.find("#panel .roster")).to_have_attribute("data-hero", "guo")
-        expect(a.find("#panel [data-hero=xu]")).to_have_attribute("aria-label", "徐教授，出战中")
+        expect(a.find(XU)).to_have_attribute("aria-label", "徐教授，出战中")
         expect(a.find(EQUIP)).to_have_text("出战")
-        a.click("#panel [data-act=leader-pick][data-hero=xu]")
+        a.click(XU)
         a.click(LEAD)
         expect(a.find("#hero-skill")).to_have_attribute("data-hero", "xu")
-    print("英雄馆保留查看对象，另一页换人后更新出战标记和按钮，开战人选一致")
+    print("小队保留查看对象，另一页换人后更新出战标记和按钮，开战人选一致")
 
 
 def change_active_hero(browser: Browser, url: str) -> None:
@@ -163,14 +164,24 @@ def delayed_notice(browser: Browser, url: str) -> None:
             }))
         })""", KEY)
         try:
-            game.click('[data-act=bulletin]')
-            game.click('#panel .close')
+            game.open_gift_letter()
+            page.wait_for_function("""async key => {
+                const {pending} = await navigator.locks.query()
+                return pending.filter(lock => lock.name === key && lock.mode === 'exclusive').length === 1
+            }""", arg=KEY, polling=25)
+            game.click(LETTER_BACK)
+            expect(game.find(GIFT_LETTER)).to_be_focused()
+            expect(game.find(GIFT_LETTER)).to_have_attribute("data-read", "false")
+            game.click(CLOSE)
+            expect(game.find(BULLETIN)).to_be_focused()
+            expect(game.find(BULLETIN + " .unread")).to_be_visible()
             game.click(START)
             expect(game.find('#launch')).to_be_visible()
             assert not game.saved()
         finally:
             page.evaluate("() => { window.releaseNotice(); delete window.releaseNotice }")
-        game.saved(noticeRead=True)
+        game.saved(noticeRead=True, revision=1, firstGift=False, points=0, dew=0)
+        assert page.evaluate("localStorage.getItem('project10086.notices')") is None
         expect(game.find('.home')).to_have_count(0)
         game.site(2)
         game.click('[data-kind=pod]')
@@ -210,6 +221,9 @@ def delayed_payout(game: Camp) -> None:
     game.page.reload(wait_until="networkidle")
     expect(game.find(START)).to_have_text("继续守护")
     expect(game.find(".camp-stars")).to_contain_text("2/30")
+    game.click(HEROES)
+    game.leave_squad(0, 2)
+    game.saved(dew=2)
     assert checkpoint(game) is None
     print("星露排队时回营，到账后清理已胜局，刷新保留两星和两份星露")
 
@@ -323,8 +337,9 @@ def replaced_guard_panel(browser: Browser, url: str) -> None:
         current = checkpoint(b)
         assert current and current["version"] == 4 and current["guardian"] == "xu"
         # 小队只写公告已读，默认英雄还是徐教授，续局已不再锁定唐王郭。
-        b.click("[data-act=bulletin]")
-        b.saved(noticeRead=True)
+        before = b.saved(hero="xu", noticeRead=False)
+        b.open_gift_letter()
+        b.saved(noticeRead=True, revision=before["revision"] + 1, hero="xu")
         expect(a.find("#panel .roster")).to_have_attribute("data-hero", "xu")
         expect(a.find(LEAD)).to_have_text("继续本局")
         expect(a.find(NOTE)).not_to_contain_text("已出招")
@@ -332,7 +347,7 @@ def replaced_guard_panel(browser: Browser, url: str) -> None:
         expect(a.find("#hero-skill")).to_have_attribute("data-hero", "xu")
         expect(a.find("#launch")).to_be_hidden()
         assert checkpoint(a) == current
-    print("另页换局后写入公告已读，英雄馆同步新进度的操作和守灯人")
+    print("另页换局后写入活动信已读，小队同步新进度的操作和守灯人")
 
 
 def same_level(browser: Browser, url: str) -> None:
@@ -370,6 +385,8 @@ def same_level(browser: Browser, url: str) -> None:
 
 
 def main() -> None:
+    if not __debug__:
+        raise SystemExit("请开启 Python 断言")
     if sys.platform == "win32" and not sys.stdout.isatty():
         sys.stdout.reconfigure(encoding="utf-8", line_buffering=True)
     parser = argparse.ArgumentParser(description=__doc__)

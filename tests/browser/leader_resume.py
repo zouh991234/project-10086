@@ -83,7 +83,7 @@ def change_after_gift(game: HeroGame, label: str, *, cast: bool) -> None:
     game.shot(f"{label}-roster")
     game.click(CLOSE)
     expect(game.find(HEROES)).to_have_attribute("data-hero", "king")
-    expect(game.find(HEROES)).to_have_attribute("aria-label", "英雄，下局出战魔王郭" if cast else "英雄，当前出战魔王郭")
+    expect(game.find(HEROES)).to_have_attribute("aria-label", "英雄与成长，下局出战魔王郭" if cast else "英雄与成长，当前出战魔王郭")
     start = game.find(START)
     for value in ("继续第 1 波", "晴风草甸", "灯火", "10"):
         expect(start).to_contain_text(value, use_inner_text=True)

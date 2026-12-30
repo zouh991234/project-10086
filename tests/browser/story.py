@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 
 from festival import DEVICES
-from nobility import Camp, CONFIRM
+from nobility import BULLETIN, CLOSE, CONFIRM, GIFT_LETTER, HEROES, LETTER_BACK, Camp
 from play import DIST, ROOT
 from playwright.sync_api import Browser, Route, expect, sync_playwright
 from startup import MIME, bundle
@@ -16,7 +16,6 @@ KING = "#panel [data-act=leader-pick][data-hero=king]"
 BOOK = "#panel [data-act=hero-story]"
 PREV = "#panel .story-prev"
 NEXT = "#panel .story-page .squad-primary"
-CLOSE = "#panel button.close"
 PAGES = [
     ("歪着戴才像我", "paper-crown", "黑板擦秃了一角。", "花心里藏着一颗星。"),
     ("少了一颗金蛋", "king", "栗栗和最后一盏灯还在桥那边。", "四个毛球齐刷刷地捂住耳朵。"),
@@ -146,9 +145,9 @@ class Reader(Camp):
 def exercise(game: Reader, out: Path, size: str):
     page, click, find = game.page, game.click, game.find
     game.copy(".home")
-    expect(find(".home [data-act=festival] small")).to_have_text("免费领取")
+    expect(find(".home [data-act=festival]")).to_have_text("免费领取")
     assert not game.saved()
-    click(".home [data-act=heroes]")
+    click(HEROES)
     expect(find(BOOK)).to_have_count(0)
     click(KING)
     game.copy()
@@ -174,15 +173,21 @@ def exercise(game: Reader, out: Path, size: str):
     expect(find(KING)).to_have_attribute("aria-pressed", "true")
     expect(find(BOOK)).to_be_focused()
     click(CLOSE)
+    expect(find(HEROES)).to_be_focused()
     assert not game.saved()
 
-    click(".home [data-act=bulletin]")
+    game.open_gift_letter()
     game.copy()
-    before = game.saved(noticeRead=True, firstGift=False, points=0)
+    before = game.saved(noticeRead=True, firstGift=False, points=0, dew=0, revision=1)
     click(BOOK)
     game.read(0)
     click(PREV)
     expect(find(".bulletin .story-button")).to_be_focused()
+    click(LETTER_BACK)
+    expect(find(GIFT_LETTER)).to_be_focused()
+    expect(find(GIFT_LETTER)).to_have_attribute("data-read", "true")
+    click(GIFT_LETTER)
+    expect(find(".bulletin .letter-text")).to_be_focused()
     click(".bulletin [data-act=festival]")
     game.copy()
     expect(find(".royal-reward button")).to_have_text("免费领取")
@@ -198,39 +203,44 @@ def exercise(game: Reader, out: Path, size: str):
     claimed = game.saved(firstGift=True, hero="guo", points=6, dew=1)
     assert claimed["revision"] == before["revision"] + 1
     click("#panel [data-act=king-equip]")
-    equipped = game.saved(hero="king", firstGift=True, points=6)
+    equipped = game.saved(hero="king", firstGift=True, points=6, dew=1, noticeRead=True)
+    assert equipped["revision"] == claimed["revision"] + 1
     expect(find(KING)).to_have_attribute("aria-label", "魔王郭，出战中")
     click(BOOK)
     game.read(0)
     click(CLOSE)
+    expect(find(BOOK)).to_be_focused()
     expect(find("#panel [data-act=leader-play]")).to_be_visible()
     click(CLOSE)
+    expect(find(BULLETIN)).to_be_focused()
     page.reload(wait_until="networkidle")
-    expect(find(".home [data-act=heroes]")).to_have_attribute("data-hero", "king")
-    expect(find(".home [data-act=festival] small")).to_have_text("星冠降临")
-    click(".home [data-act=heroes]")
+    expect(find(HEROES)).to_have_attribute("data-hero", "king")
+    expect(find(".home [data-act=festival]")).to_have_text("星冠降临")
+    expect(find(BULLETIN + " .unread")).to_be_visible()
+    click(HEROES)
     click(BOOK)
     game.read(0)
     page.keyboard.press("Escape")
     expect(find(KING)).to_have_attribute("aria-label", "魔王郭，出战中")
-    click(CLOSE)
+    expect(find(BOOK)).to_be_focused()
+    game.leave_squad(1, 1)
     assert game.saved() == equipped
 
-    click(".home [data-act=nobles]")
+    game.panel()
     game.copy()
     expect(find(".rank-current h3")).to_have_text("成长值 6")
     click('#panel [data-act=noble-pay][data-amount="6"]')
     game.free_offer()
     expect(find(".royal-prompt h3")).to_contain_text("贵族礼包")
     click(CONFIRM)
-    game.saved(firstGift=True, hero="king", points=12)
+    game.saved(firstGift=True, hero="king", points=12, dew=1)
     game.copy()
     expect(find(".rank-current h3")).to_have_text("成长值 12")
     for tab in ("noble-card", "noble-frames", "noble-code"):
         click(f".noble-tabs [data-act={tab}]")
         game.copy()
         expect(find(f".noble-tabs [data-act={tab}]")).to_have_attribute("aria-pressed", "true")
-    click(CLOSE)
+    game.leave_growth(1, 1)
     expect(find(".home .player-card")).to_contain_text("我的名片")
     click(".home [data-act=account]")
     game.copy()

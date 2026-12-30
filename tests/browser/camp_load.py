@@ -6,6 +6,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import play
+from nobility import BULLETIN, GIFT_LETTER, LETTER_BACK, Camp
 from playwright.sync_api import Browser, Page, Route, expect, sync_playwright
 
 WIDE = (844, 390)
@@ -186,14 +187,24 @@ def failed_camp_with_peer(browser: Browser, url: str) -> None:
         })""")
         with ctx.new_page() as peer:
             peer.goto(url, wait_until="domcontentloaded")
-            peer.locator("[data-act=bulletin]").click()
+            game = Camp(peer, False)
+            game.open_gift_letter()
+            game.saved(noticeRead=True, revision=1, firstGift=False, points=0, dew=0)
+            game.click(LETTER_BACK)
+            expect(game.find(GIFT_LETTER)).to_be_focused()
+            expect(game.find(GIFT_LETTER)).to_have_attribute("data-read", "true")
             failed.wait_for_function("window.otherCampWrite", polling=25)
+            expect(failed.locator("#ui [role=alert]")).to_contain_text("无法载入插画 haven")
             expect(reload).to_be_visible()
             expect(failed.locator(START)).to_have_count(0)
         failed.unroute(url + "art/haven.webp")
         reload.click()
         expect(failed.locator(START)).to_be_visible()
         expect(failed.locator('#cover')).to_have_css("background-image", f'url("{url}art/haven.webp")')
+        expect(failed.locator(BULLETIN + " .unread")).to_be_visible()
+        failed.locator(BULLETIN).click()
+        expect(failed.locator(GIFT_LETTER)).to_have_attribute("data-read", "true")
+        expect(failed.locator(".mail-list [data-read=true]")).to_have_count(1)
         print("通过 营地插画失败时另一页读公告，保留重新加载按钮，补图后可进入")
 
 
