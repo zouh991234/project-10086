@@ -66,8 +66,8 @@ export function meadowAdvice(game: Combat, tracking?: string): string {
   }
 
   if (sparks) {
-    if (hasCannon) return '下波龟群进弯时，点亮爆栗炮'
-    return sparks > 1 ? '龟群过前后两道弯，分两次点灯' : '等龟群到后弯再点灯'
+    if (hasCannon) return '下波龟群进弯，拖萤火到爆栗炮'
+    return sparks > 1 ? '龟群过两道弯，分两次拖萤火' : '龟群到后弯，拖萤火到塔上'
   }
   if (canClear(game)) return '波间打碎蜜晶，攒萤火拦龟群'
   return hasCannon ? '下波集火龟群中间那只' : '下波优先集火快到终点的岩甲龟'

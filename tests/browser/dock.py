@@ -144,6 +144,7 @@ def exercise(browser, url, w, h, evidence):
         sample("attack")
         page.evaluate("playUntil([300,0,0,0])")
         expect(find("#wings .drag-label")).to_be_visible()
+        expect(find("#wings .drag-label")).to_have_text("拖萤火")
         sample("charged")
         game.site(2)
         expect(find(".manage")).to_be_visible()

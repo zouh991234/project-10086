@@ -70,7 +70,7 @@ export function hud(levelName: string, night = false, leader: HeroId = 'guo') {
     <div id="build-picker" role="group" hidden></div>
     <div class="dock">
       <button id="wings" class="spark-action wood" data-act="spark" aria-label="拖动萤火点灯" aria-keyshortcuts="L" title="拖到攻击塔上松手，射速翻倍 6 秒。拖回红圈取消。" aria-pressed="false">
-        ${pic('spark')}<b id="charge"></b><span class="spark-label">萤火</span><span class="drag-label">拖动</span>
+        ${pic('spark')}<b id="charge"></b><span class="spark-label">萤火</span><span class="drag-label">拖萤火</span>
         <span id="spark-cancel" hidden aria-hidden="true">${icon('close')}<span>取消</span></span>
         <small id="light-time" hidden></small>
       </button>
@@ -164,6 +164,8 @@ export function hint(
     }
     if (game.sparks && (tracking === 'bridge-watch' || tracking === 'prism-falls'))
       return '当前挑战要求全程不点灯'
+    if (tower.grade === 3 && game.sparks && !game.stats.lights && !tracking)
+      return '已满级 · 拖萤火到塔上加速'
     return tower.grade === 3
       ? '已满级'
       : `升级 · 射程 ${TOWERS[tower.kind].ranks[tower.grade - 1].range} → ${TOWERS[tower.kind].ranks[tower.grade].range}`

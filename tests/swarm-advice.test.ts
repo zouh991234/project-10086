@@ -40,9 +40,9 @@ test('波间买不起炮时按萤火余量安排点灯，没有萤火则继续�
   game.phase = 'break'
   expect(meadowAdvice(game)).toContain('攒够')
   game.sparks = 1
-  expect(meadowAdvice(game)).toBe('等龟群到后弯再点灯')
+  expect(meadowAdvice(game)).toBe('龟群到后弯，拖萤火到塔上')
   game.sparks = 2
-  expect(meadowAdvice(game)).toBe('龟群过前后两道弯，分两次点灯')
+  expect(meadowAdvice(game)).toBe('龟群过两道弯，分两次拖萤火')
 })
 
 test('先升出一座二级爆栗炮，再提示利用萤火，不要求把每座都升满', () => {
@@ -54,11 +54,11 @@ test('先升出一座二级爆栗炮，再提示利用萤火，不要求把每�
   game.gold++
   expect(meadowAdvice(game)).toBe('先把爆栗炮升到二级，拦住龟群')
   issue(game, { op: 'upgrade', site: 2 })
-  expect(meadowAdvice(game)).toBe('下波龟群进弯时，点亮爆栗炮')
+  expect(meadowAdvice(game)).toBe('下波龟群进弯，拖萤火到爆栗炮')
   game.gold = 400
   issue(game, { op: 'build', site: 3, kind: 'nut' })
   issue(game, { op: 'upgrade', site: 2 })
-  expect(meadowAdvice(game)).toBe('下波龟群进弯时，点亮爆栗炮')
+  expect(meadowAdvice(game)).toBe('下波龟群进弯，拖萤火到爆栗炮')
   game.sparks = 0
   expect(meadowAdvice(game)).toContain('波间打碎蜜晶')
   game.crystals = []
@@ -81,9 +81,9 @@ test('一枝成林不引导混塔，同种炮可以升级，失去资格后只�
   game.gold = 300
   expect(meadowAdvice(game, id)).toBe('波间打碎蜜晶，攒萤火拦龟群')
   game.sparks = 2
-  expect(meadowAdvice(game, id)).toContain('分两次点灯')
+  expect(meadowAdvice(game, id)).toContain('分两次拖萤火')
   game.sparks = 1
-  expect(meadowAdvice(game, id)).toContain('后弯再点灯')
+  expect(meadowAdvice(game, id)).toContain('后弯，拖萤火到塔上')
   issue(game, { op: 'build', site: 3, kind: 'bell' })
   expect(medalStatus(game, id)?.state).toBe('missed')
   expect(meadowAdvice(game, id)).toBe(meadowAdvice(game))
@@ -111,7 +111,7 @@ test('其余首关目标允许补炮和点灯，沿用普通的龟群战术', ()
   }
   issue(game, { op: 'build', site: 8, kind: 'nut' })
   issue(game, { op: 'upgrade', site: 8 })
-  for (const id of goals) expect(meadowAdvice(game, id)).toContain('点亮爆栗炮')
+  for (const id of goals) expect(meadowAdvice(game, id)).toContain('拖萤火到爆栗炮')
 })
 
 test('一萤守草甸即使余额足也不追加投入，用过一次灯就只提示集火', () => {

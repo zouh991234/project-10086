@@ -357,7 +357,7 @@ function advice(game: Combat, missed: EnemyKind | null, tracking?: string) {
     case 'crown':
       return '暮冠兽半血后会加速，给终点前的塔留一枚萤火。'
     case 'moth':
-      return '蛾王冲到了古树。点首领牌集火，半血召援时点亮爆栗炮。'
+      return '蛾王冲到了古树。点首领牌集火，半血召援时把萤火拖到爆栗炮上。'
     case 'medic':
       return '点名露珠医，抢在它给同伴治疗前拦下它。'
     case 'snail':
@@ -370,7 +370,7 @@ function advice(game: Combat, missed: EnemyKind | null, tracking?: string) {
     case 'turtle':
       if (has('nut')) {
         if (game.towers.some((t) => t.kind === 'nut' && t.grade === 3))
-          return '龟群挤到弯道时，给爆栗炮点灯，多炸几轮。'
+          return '龟群挤到弯道时，把萤火拖到爆栗炮上，多炸几轮。'
         return '岩甲龟扎堆时最怕爆炸。在回弯处把爆栗炮升到三级。'
       }
       return has('pod')
