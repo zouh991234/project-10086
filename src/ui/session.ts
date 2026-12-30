@@ -12,8 +12,7 @@ import { Board, type Preview, paintTerrain } from '../rendering/board'
 import { Effects } from '../rendering/effects'
 import { nextTarget, pickTarget } from '../rendering/hit'
 import { Viewport } from '../rendering/viewport'
-import type { Checkpoints } from '../storage/checkpoint'
-import type { Progress } from '../storage/profile'
+import type { PlayerSlot } from '../player/slot'
 import { FieldGuide } from './field-guide'
 import { lampAdvice } from './lesson'
 import { Finale } from './finale'
@@ -90,8 +89,7 @@ export class Session {
     level: Level,
     private readonly art: Pictures,
     private readonly sound: Sound,
-    private readonly progress: Progress,
-    private readonly checkpoints: Checkpoints,
+    private readonly slot: Pick<PlayerSlot, 'progress' | 'checkpoints' | 'pendingWin'>,
     private readonly finish: () => void,
     resume?: { game: Battle; speed: 1 | 2 },
     tracking?: string,
@@ -108,7 +106,7 @@ export class Session {
       level.theme === '月露菌林',
       leader,
     )
-    this.guide = new FieldGuide(this.game, progress.profile.taught)
+    this.guide = new FieldGuide(this.game, slot.progress.profile.taught)
     this.drag = new SparkDrag(this.game, this.world)
     if (level.id === 'sanctum') this.finale = new Finale()
     this.resize()
@@ -291,7 +289,7 @@ export class Session {
       choice,
       this.v,
       this.speed,
-      this.progress.profile.taught,
+      this.slot.progress.profile.taught,
       this.sell,
       this.tracking,
       this.leader,
@@ -382,7 +380,7 @@ export class Session {
         this.drag.close()
         this.ended = true
         this.sound.music('silent')
-        if (game.phase === 'lost' && !this.progress.pendingWin) this.checkpoints.clear(this.game)
+        if (game.phase === 'lost' && !this.slot.pendingWin) this.slot.checkpoints.clear(this.game)
         this.finish()
         return
       }
@@ -390,13 +388,18 @@ export class Session {
     this.animation = requestAnimationFrame(this.frame)
   }
 
+  savePausedRun() {
+    if (this.game.paused && !this.ended) this.saveRun()
+  }
+
   private saveRun() {
-    if (this.progress.pendingWin) return
+    if (this.slot.pendingWin) return
     if (this.game.phase !== 'active' && this.game.phase !== 'break') return
-    const before = this.checkpoints.warning || this.checkpoints.watchWarning
-    this.checkpoints.save(this.game, this.speed, this.tracking)
+    const { checkpoints } = this.slot
+    const before = checkpoints.warning || checkpoints.watchWarning
+    checkpoints.save(this.game, this.speed, this.tracking)
     this.savedTick = this.game.tick
-    const warning = this.checkpoints.warning || this.checkpoints.watchWarning
+    const warning = checkpoints.warning || checkpoints.watchWarning
     if (warning && before !== warning) notice(warning, true, 4000)
   }
 
@@ -427,11 +430,12 @@ export class Session {
   }
 
   private markTaught() {
-    if (this.progress.profile.taught) return
-    this.progress.profile.taught = true
-    this.progress.save()
-    this.sound.configure(this.progress.profile.settings)
-    if (this.progress.warning) notice(this.progress.warning, true, 4200)
+    const { progress } = this.slot
+    if (progress.profile.taught) return
+    progress.profile.taught = true
+    progress.save()
+    this.sound.configure(progress.profile.settings)
+    if (progress.warning) notice(progress.warning, true, 4200)
   }
 
   replayGuide() {
@@ -708,7 +712,7 @@ export class Session {
       this.markTaught()
       this.sound.cue('tap')
       this.refresh()
-      if (!this.progress.warning) notice('指引已跳过，可在暂停时重看', false, 2100)
+      if (!this.slot.progress.warning) notice('指引已跳过，可在暂停时重看', false, 2100)
       return
     }
     const site = this.selection.site
@@ -770,7 +774,7 @@ export class Session {
     if (name === 'deselect') this.deselect()
     if ((name === 'spark' || name === 'light') && !this.game.sparks) {
       if (this.game.crystals.length) {
-        if (!this.progress.profile.taught) this.guide.review('lamp', this.game.wave)
+        if (!this.slot.progress.profile.taught) this.guide.review('lamp', this.game.wave)
         this.deselect()
         this.hud.revealCrystals(reduced.matches)
         notice(lampAdvice(this.game, this.tracking), false, 2700)

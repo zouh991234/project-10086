@@ -127,6 +127,54 @@ describe('奖章、游客与账号的存档边界', () => {
     expect(new PlayerSlot(local).album.equipped).toBe('prism-meadow')
   })
 
+  it('游客炫彩补存保留原局证明、获得日期和另一页刚佩戴的奖章', () => {
+    const local = new Device()
+    const firstPage = new PlayerSlot(local)
+    const write = local.setItem.bind(local)
+    const blocked = vi.spyOn(local, 'setItem').mockImplementation((key, value) => {
+      if (key === 'project10086.medals') throw new Error('已满')
+      write(key, value)
+    })
+    const { pass } = trials[0]
+    expect(win(firstPage, pass)[0].id).toBe('prism-meadow')
+    expect(firstPage.canRetryWin).toBe(true)
+    firstPage.retryWin()
+    expect(firstPage.pendingWin).toBe(true)
+    expect(local.has('project10086.medals')).toBe(false)
+    blocked.mockRestore()
+    const other = new PlayerSlot(local)
+    expect(other.album.wear('first-light')).toBe(true)
+    firstPage.retryWin()
+    expect(firstPage.pendingWin).toBe(false)
+    const loaded = new PlayerSlot(local)
+    expect(loaded.album.equipped).toBe('first-light')
+    expect(loaded.album.proof).toEqual({
+      id: 'prism-meadow',
+      levelId: pass.level.id,
+      tick: pass.tick,
+      seed: pass.seed,
+      record: pass.record,
+    })
+    expect(loaded.album.snapshot({}).medals['prism-meadow'].earnedAt).toBe(firstWin)
+  })
+
+  it('旧页撤下已被换掉的名片时保留新奖章，同向重复佩戴也不翻转', () => {
+    const local = new Device()
+    const a = new PlayerSlot(local)
+    win(a, trials[0].pass)
+    const b = new PlayerSlot(local)
+    expect(a.album.wear('first-light')).toBe(true)
+    expect(b.album.wear('first-light')).toBe(true)
+    expect(b.album.equipped).toBe('first-light')
+    a.album.wear('first-trio')
+    const write = vi.spyOn(local, 'setItem')
+    b.album.wear('first-light', false)
+    expect(b.album.equipped).toBe('first-trio')
+    expect(write).not.toHaveBeenCalled()
+    write.mockRestore()
+    expect(new PlayerSlot(local).album.equipped).toBe('first-trio')
+  })
+
   it('只有显式合并才带走游客的最好成绩与佩戴，声音、教学和续玩仍归原设备', async () => {
     const local = new Device()
     const cloud = new Cloud()

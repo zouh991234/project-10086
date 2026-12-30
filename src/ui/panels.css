@@ -126,10 +126,18 @@
   font-size: 0.94em;
   text-align: center;
 }
-.save-warning button {
+.save-warning:has(button) {
   display: flex;
-  margin: 0.45em auto 0;
-  padding: 0.4em 1em;
+  gap: 0.55em;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 0.32em;
+  padding: 0.32em 0.6em 0.5em;
+  text-wrap: balance;
+}
+.save-warning button {
+  flex: none;
+  padding: 0.4em 0.8em;
   min-height: 44px;
 }
 .audio-row {
@@ -819,6 +827,54 @@
     padding-block: 0;
   }
   .result .menu-row {
+    margin-block: 0.25em;
+  }
+}
+
+/* 存储告警占去一行时，先收紧插画和段距，给可点击的奖章留出位置。 */
+@media (max-height: 440px) and (min-width: 540px) {
+  .save-warning + .won .result-body {
+    row-gap: 0.16em;
+    padding-block: 0 0.3em;
+  }
+  .save-warning + .won .stars {
+    font-size: clamp(17px, 6vh, 26px);
+  }
+  .save-warning + .won .result-art > .pic {
+    width: min(83%, 21vh);
+  }
+  .save-warning + .won .menu-row {
+    margin-block: 0.3em;
+  }
+}
+@media (min-width: 540px) and (max-height: 374px) {
+  .save-warning + .won .result-body:has(.prize-strip) {
+    grid-template-columns: 20fr 15fr minmax(0, 65fr);
+    grid-template-areas:
+      "stars hero info"
+      "prizes prizes stats";
+    column-gap: 0.38em;
+    padding-bottom: 2px;
+  }
+  .save-warning + .won .stars {
+    align-self: center;
+    font-size: clamp(14px, 2.7vw, 18px);
+  }
+  .save-warning + .won .prize-strip {
+    padding: 0.14em 0.32em;
+    min-height: 44px;
+    gap: 0.25em;
+    font-size: 12px;
+  }
+  .save-warning + .won .prize-strip .medal-badge {
+    font-size: 2.55em;
+  }
+}
+@media (min-height: 561px) and (max-height: 640px) and (max-width: 539px) {
+  .save-warning + .won .stars {
+    font-size: 21px;
+  }
+  .save-warning + .won .result-art {
     margin-block: 0.25em;
   }
 }

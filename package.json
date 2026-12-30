@@ -43,7 +43,7 @@
     "test:story": "python tests/browser/story.py",
     "test:festival": "python tests/browser/festival.py",
     "test:nobility": "python tests/browser/nobility.py && python tests/browser/camp_race.py",
-    "test:heroes": "npm run balance:heroes && python tests/browser/hero_skills.py && python tests/browser/hero_payout.py && python tests/browser/skill_hint.py",
+    "test:heroes": "npm run balance:heroes && python tests/browser/hero_skills.py && python tests/browser/hero_payout.py && python tests/browser/payout_recovery.py && python tests/browser/skill_hint.py",
     "test:camp-accounts": "npm run build:accounts && python tests/browser/camp_accounts.py",
     "test:placement": "npm run campaign && python tests/browser/build_preview.py && python tests/browser/tower_label.py",
     "test:first": "npm run campaign && python tests/browser/first_run.py",

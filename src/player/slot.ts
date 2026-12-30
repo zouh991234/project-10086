@@ -70,6 +70,19 @@ export class PlayerSlot {
     return this.user ? `project10086.player.${this.user.id}.run` : RUN_KEY
   }
 
+  get pendingWin() {
+    return this.progress.pendingWin || this.album.pendingWin
+  }
+
+  get canRetryWin() {
+    return this.progress.canRetryWin || this.album.pendingWin
+  }
+
+  retryWin() {
+    if (this.progress.canRetryWin) this.progress.save()
+    this.album.retryWin()
+  }
+
   get warning() {
     return (
       this.progress.warning ||

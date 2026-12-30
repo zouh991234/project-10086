@@ -5,11 +5,12 @@ import type { PlayerSlot } from './slot'
 
 export type Payout = { message: string; dew: number }
 
-/** 星级和小队分开存。另一份写失败时不重发成功的奖励，也不丢掉最后一份战斗断点。 */
+/** 星级、奖章与小队分开存。写失败时不重发成功的奖励，也不丢掉最后一份战斗断点。 */
 export class Victory {
   private pendingReward = true
   private readonly wonAt = Date.now()
   private saving = false
+  readonly awards
   reward?: Payout
   warning = ''
 
@@ -19,16 +20,17 @@ export class Victory {
     private readonly hero: HeroId,
   ) {
     slot.progress.award(game.level.id, game.stars)
+    this.awards = slot.album.award(slot.progress.profile.stars, game, this.wonAt)
   }
 
   get canRetry() {
-    return !this.saving && (this.slot.progress.canRetryWin || !!this.warning)
+    return !this.saving && (this.slot.canRetryWin || !!this.warning)
   }
 
   async save(retry = false) {
     if (this.saving) return
-    const { progress, camp, checkpoints } = this.slot
-    if (retry && progress.canRetryWin) progress.save()
+    const { camp } = this.slot
+    if (retry) this.slot.retryWin()
     if (this.pendingReward) {
       this.saving = true
       try {
@@ -47,6 +49,11 @@ export class Victory {
         this.saving = false
       }
     }
-    if (!progress.pendingWin && !this.pendingReward) checkpoints.clear(this.game)
+    this.clearIfSaved()
+  }
+
+  // 战报停留期间，佩戴奖章或收到同步回包也可能把上次没写成的奖章一并保存。
+  clearIfSaved() {
+    if (!this.slot.pendingWin && !this.pendingReward) this.slot.checkpoints.clear(this.game)
   }
 }

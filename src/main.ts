@@ -101,9 +101,9 @@ let modal = ''
 let beforeDialog: HTMLElement | null = null
 let forecastScroll = 0
 
-// 旧战报的星露还在写入时，新的战斗仍可重试。只等当前胜局的星级和小队结算。
+// 旧战报的星露还在写入时，新的战斗仍可重试。只等当前胜局的星级、奖章和小队结算。
 function waitingForResult() {
-  return progress.pendingWin || !!victory?.canRetry || (!!session && settlingGame === session.game)
+  return players.slot.pendingWin || !!victory?.canRetry || (!!session && settlingGame === session.game)
 }
 
 function saveFeedback() {
@@ -121,7 +121,7 @@ function saveFeedback() {
   warning.className = 'save-warning'
   warning.setAttribute('role', 'alert')
   warning.textContent = message
-  if (modal === 'result' && victory?.canRetry) {
+  if ((modal === 'result' && victory?.canRetry) || (modal === 'pause' && players.slot.canRetryWin)) {
     const retry = document.createElement('button')
     retry.dataset.act = 'retry-save'
     retry.className = 'wood'
@@ -322,6 +322,7 @@ function reset() {
   campTurn?.abort()
   campTurn = undefined
   if (victory?.canRetry) void saveVictory(victory, true)
+  else victory?.clearIfSaved()
   victory = undefined
   awards = []
   clearModal()
@@ -486,8 +487,7 @@ async function play(i: number, restore?: ReturnType<Checkpoints['load']>, track?
       level,
       art.pictures,
       sound,
-      progress,
-      checkpoints,
+      owner,
       () => {
         if (!session) return
         notice('')
@@ -495,7 +495,7 @@ async function play(i: number, restore?: ReturnType<Checkpoints['load']>, track?
         if (session.game.phase === 'won') {
           victory = new Victory(slot, session.game, session.leader)
           void saveVictory(victory)
-          awards = slot.album.award(progress.profile.stars, session.game)
+          awards = victory.awards
           const watched = session.tracking
           const target = awards.findIndex(({ id }) => id === watched)
           if (target > 0 && awards[0].tier !== 'prism') awards.unshift(...awards.splice(target, 1))
@@ -521,7 +521,13 @@ async function play(i: number, restore?: ReturnType<Checkpoints['load']>, track?
 }
 
 function canSaveRun() {
-  return session?.game.phase !== 'ready' && !progress.pendingWin && !checkpoints.warning
+  return (
+    !!session &&
+    session.game.phase !== 'ready' &&
+    !players.slot.pendingWin &&
+    !checkpoints.warning &&
+    checkpoints.isCurrent(session.game)
+  )
 }
 
 function pausePanel() {
@@ -535,11 +541,27 @@ function pause() {
   show(pausePanel(), 'pause')
 }
 
+function updatePauseSave() {
+  const label = panel.querySelector('[data-act="home"] span')
+  if (label) label.textContent = canSaveRun() ? '保存回营' : '回营地'
+  saveFeedback()
+}
+
+function saveOptions() {
+  const pending = players.slot.pendingWin
+  progress.save()
+  sound.configure(progress.profile.settings)
+  // 声音设置与星级同档。星级补写成功后，补存此前为保护上一关而跳过的新局断点。
+  if (modal === 'pause' && pending && !players.slot.pendingWin) {
+    session?.savePausedRun()
+    updatePauseSave()
+  } else saveFeedback()
+}
+
 function changeTrack(id: 'music' | 'sfx') {
   const settings = progress.profile.settings
   settings[id] = !settings[id]
-  progress.save()
-  sound.configure(settings)
+  saveOptions()
   show(modal === 'pause' ? pausePanel() : audioPanel(settings, false), modal)
   panel.querySelector<HTMLButtonElement>(`[data-act="toggle-${id}"]`)?.focus({ preventScroll: true })
 }
@@ -741,8 +763,9 @@ game.addEventListener('click', (event) => {
     }
     case 'medal-equip': {
       const slot = players.slot
-      if (!slot.album.wear(control.dataset.medal ?? '')) return
-      if (slot.album.equipped) sound.cue('wear')
+      const equip = control.getAttribute('aria-pressed') === 'false'
+      if (!slot.album.wear(control.dataset.medal ?? '', equip)) return
+      if (equip) sound.cue('wear')
       if (!session) paintCamp()
       showGallery(shelf.selected)
       panel.querySelector<HTMLElement>('[data-act=medal-equip]')?.focus()
@@ -844,6 +867,13 @@ game.addEventListener('click', (event) => {
       return void play(index, { game: prefix, speed: 1, tracking })
     }
     case 'retry-save':
+      if (modal === 'pause' && players.slot.canRetryWin) {
+        players.slot.retryWin()
+        session?.savePausedRun()
+        updatePauseSave()
+        panel.querySelector<HTMLButtonElement>('[data-act=retry-save], .menu-row [data-act=home]')?.focus()
+        return
+      }
       if (modal !== 'result' || !victory?.canRetry) return
       void saveVictory(victory, true)
       return
@@ -854,7 +884,8 @@ game.addEventListener('click', (event) => {
       if (act === 'reuse' && run.phase !== 'lost' && modal !== 'retry-goal') return
       const layout = act === 'reuse' ? openingOf(run) : undefined
       if (act === 'reuse' && !layout) return
-      if (!progress.pendingWin && (run.phase === 'active' || run.phase === 'break')) checkpoints.clear(run)
+      if (!players.slot.pendingWin && (run.phase === 'active' || run.phase === 'break'))
+        checkpoints.clear(run)
       return void play(index, layout ? { game: layout, speed: 1 } : undefined, session.tracking)
     }
     case 'next':
@@ -897,9 +928,7 @@ panel.addEventListener('input', (event) => {
   const out = slider.nextElementSibling
   if (out) out.textContent = `${slider.value}%`
   sound.unlock()
-  progress.save()
-  sound.configure(settings)
-  saveFeedback()
+  saveOptions()
 })
 panel.addEventListener('change', (event) => {
   sound.cue('focus')
@@ -1058,18 +1087,9 @@ function checkAccount() {
 
 window.addEventListener('storage', (event) => {
   if (event.key === lastPlayer || event.key === null) checkAccount()
-  if (
-    session &&
-    modal === 'pause' &&
-    (event.key === players.slot.runKey || event.key === null) &&
-    canSaveRun() &&
-    !checkpoints.isCurrent(session.game)
-  ) {
-    // 只改状态和提示，保留玩家正在调节的音量与键盘焦点。
-    const label = panel.querySelector('[data-act="home"] span')
-    if (label) label.textContent = '回营地'
-    saveFeedback()
-  }
+  // 只改状态和提示，保留玩家正在调节的音量与键盘焦点。
+  if (session && modal === 'pause' && (event.key === players.slot.runKey || event.key === null))
+    updatePauseSave()
   if (!loading && !session && (event.key === players.slot.campKey || event.key === null)) paintCamp()
 })
 window.addEventListener('pageshow', checkAccount)

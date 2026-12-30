@@ -57,6 +57,7 @@ function add(entries: Cabinet['medals'], id: string, item: MedalEntry) {
 
 export class Album {
   private data = empty()
+  private unsavedWin = false
   private last: string | null = null
   warning = ''
 
@@ -65,6 +66,14 @@ export class Album {
     stars: PlayerSave['stars'],
   ) {
     this.refresh(stars)
+  }
+
+  get pendingWin() {
+    return this.unsavedWin
+  }
+
+  retryWin() {
+    if (this.unsavedWin) this.persist()
   }
 
   get equipped() {
@@ -127,9 +136,10 @@ export class Album {
     try {
       if (raw !== this.last) this.store.setItem(key, raw)
       this.last = raw
+      this.unsavedWin = false
       this.warning = ''
     } catch {
-      this.warning = '奖章未能保存在本机，请检查存储空间'
+      this.warning = '奖章未保存，请检查本机空间'
     }
   }
 
@@ -163,17 +173,21 @@ export class Album {
         if (isProof(item.id, proof)) this.data.proofs[item.id] = proof
       }
     }
+    // 只有实际写入或确认与本机相同，才能放弃本局最后的断点。重试沿用原日期和炫彩证明。
+    this.unsavedWin = true
     this.persist()
     return this.items()
       .filter((m) => gained.has(m.id))
       .sort((a, b) => rank[b.tier] - rank[a.tier])
   }
 
-  wear(id: string) {
+  // 以玩家看到的按钮为准。另一页可能已完成同一操作，或在旧详情页打开时换了一枚。
+  wear(id: string, equip = true) {
     this.reread()
     const item = catalog.get(id)
     if (!item || this.data.medals[id]?.value !== item.target) return false
-    this.data.equipped = this.equipped === id ? null : id
+    if (equip === (this.equipped === id)) return true
+    this.data.equipped = equip ? id : null
     this.data.pinChanged = true
     this.persist(true)
     return true
