@@ -120,7 +120,7 @@ npm run build
 npm run preview
 ```
 
-`dist/` 是静态 Web 包，须用 HTTP 提供整个目录。图鉴的 JavaScript 和 CSS 会在首次打开图鉴时按需加载。`npm run build:editor` 单独生成 `dist-editor/editor.html`。如需账号联调，完成 Web 构建后另开终端执行下列命令，打开它输出的回环地址。临时库随进程退出清空，详见[账号服务](docs/development/account-server.md)。
+`dist/` 是静态 Web 包，须用 HTTP 提供整个目录。图鉴的 JavaScript 和 CSS 会在首次打开图鉴时按需加载。当前试玩站另用 `npm run test:site` 生成 `dist-site/`，将图鉴与入口一起加载。`npm run build:editor` 单独生成 `dist-editor/editor.html`。如需账号联调，完成 Web 构建后另开终端执行下列命令，打开它输出的回环地址。临时库随进程退出清空，详见[账号服务](docs/development/account-server.md)。
 
 ```sh
 npm run build:accounts
@@ -152,7 +152,7 @@ npm run test:campaign
 
 | 范围 | 脚本名 |
 | --- | --- |
-| 首局、建塔和教学 | `test:first`、`test:picker`、`test:placement`、`test:lesson`、`test:shortcuts` |
+| 首局、建塔和教学 | `test:site`、`test:first`、`test:picker`、`test:placement`、`test:lesson`、`test:shortcuts` |
 | 关卡、结局和成就 | `test:camp`、`test:journey`、`test:hive`、`test:finale`、`test:medals`、`test:editor` |
 | 英雄、活动与账号 | `test:heroes`、`test:festival`、`test:story`、`test:nobility`、`test:camp-accounts`、`test:accounts` |
 | 画质、声音、性能与离线 | `test:quality`、`test:audio`、`test:perf`、`test:offline`、`test:portable` |
