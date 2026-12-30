@@ -199,7 +199,12 @@ class Crossing:
                 expect(self.p.locator("#paper .tip")).to_contain_text("暮冠兽")
                 expect(self.p.locator("#paper .gold")).to_have_attribute("data-act", "advance")
                 assert "余 5 灯 · 拦住 23 只" in stamp
-        self.click("reverse" if win and scenario == "relay" else "choose")
+        if scenario == "surge" and cast == 12.7:
+            self.click("advance")
+            expect(self.control("escort")).to_have_attribute("aria-pressed", "true")
+            expect(self.p.locator("#ribbon")).to_contain_text("越线扣 5 灯")
+        else:
+            self.click("reverse" if win and scenario == "relay" else "choose")
         expect(self.control("launch")).to_be_visible()
         assert self.p.evaluate("localStorage.length === 0 && sessionStorage.length === 0")
 
