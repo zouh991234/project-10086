@@ -1,6 +1,6 @@
 import { CHARGE_AMOUNTS, type Collection, nobleLevel } from '../camp/collection'
 import { HERO_SKILLS } from '../core/hero'
-import { icon } from './icons'
+import { icon, pic } from './icons'
 import { closePanel, crown, storyButton } from './squad'
 
 export type Pose = 'm14' | 'awm'
@@ -34,7 +34,7 @@ function swap(pose: Pose) {
       </button>`,
       )
       .join('')}</div>
-    <p aria-live="polite">${pose === 'm14' ? '首式 · 金蛋群袭，至多击中 4 只' : '次式 · 红弹追击，0.4 秒后再中一发'}</p>
+    <p aria-live="polite">${pose === 'm14' ? '双式交替 · 先用 M14，最多命中 4 只' : '双式交替 · 再用 AWM，0.4 秒后追击'}</p>
   </div>`
 }
 
@@ -62,7 +62,7 @@ export function festival(s: Collection, pose: Pose, claimed = false, message = '
     </div>
     <div class="royal-reward">
       ${CTA}
-      <p id="first-gift-details" role="status">${message || (firstGift ? `${hero === 'king' ? '正在出战' : '已招募'} · 贵族 V${nobleLevel(s)}` : '首充 6 元礼 · 无需支付')}</p>
+      <p id="first-gift-details" role="status">${message || (firstGift ? `${hero === 'king' ? '正在出战' : '已招募'} · 贵族 V${nobleLevel(s)}` : '无需支付 · 首充 6 元礼')}</p>
     </div>
     ${swap(pose)}
   `,
@@ -105,9 +105,9 @@ export function chargeConfirm(s: Collection, amount: number, message = '') {
   const info = earn ? `升至 V${next}，星露 +${earn}` : `贵族 V${next} · 成长值 +${amount}`
   return royalScene(
     `<div class="royal-prompt">
-    ${crown}
-    <h3>${first ? `首充好礼 · ${amount} 元` : `贵族礼包 · ${amount} 成长值`}</h3>
-    ${first ? '<p class="gift-name">获得金色英雄「魔王郭」</p>' : ''}
+    ${first ? pic('king', 'gift-hero', true) : crown}
+    <h3>${first ? '免费招募魔王郭' : `贵族礼包 · ${amount} 成长值`}</h3>
+    ${first ? '<p class="gift-name">金色英雄 · M14 与 AWM 交替出招</p>' : ''}
     <p>${info}</p>
     <p class="gift-cost">本次实付 <strong>¥0.00</strong><small>${import.meta.env.MODE === 'guest' ? '当前为访客，刷新后进度清空' : '奖励仅保存在本机的当前小队'}</small></p>
     <div class="royal-answers">
@@ -117,7 +117,7 @@ export function chargeConfirm(s: Collection, amount: number, message = '') {
     <small role="status">${message}</small>
   </div>`,
     'charge-prompt',
-    first ? `领取首充好礼 · ${amount} 元` : `领取 ${amount} 成长值`,
+    first ? '免费招募魔王郭' : `领取 ${amount} 成长值`,
   )
 }
 

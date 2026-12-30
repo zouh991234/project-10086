@@ -512,6 +512,19 @@
 .royal-prompt .royal-gem {
   width: 4.5em;
 }
+.royal-prompt .gift-hero {
+  width: 5.5em;
+  border-radius: 50%;
+  border: 2px solid #ffe585;
+  background: radial-gradient(#c33e59 42%, #670c41 72%);
+  box-shadow:
+    0 0 0 3px #733121,
+    0 0 0 4px #ffc85f,
+    0 0 20px #ffd65a66;
+}
+.royal-prompt .gift-hero i {
+  transform: translateY(-4%) scale(1.18);
+}
 .royal-prompt h3 {
   font-size: 1.43em;
   letter-spacing: 0.03em;
@@ -633,6 +646,7 @@
     font-size: 1.38em;
   }
   .letter-seal,
+  .royal-prompt .gift-hero,
   .royal-prompt .royal-gem {
     display: none;
   }
