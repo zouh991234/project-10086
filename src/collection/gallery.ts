@@ -88,13 +88,13 @@ const enamel: Partial<Record<string, SpriteId>> = {
 }
 
 /** 外层字号就是整枚奖章的边长，名片和结算可直接嵌入。 */
-export function badge(item: MedalView): string {
+export function badge(item: MedalView, thumbnail = false): string {
   const won = earned(item)
   const custom = Object.hasOwn(enamel, item.id) && enamel[item.id]
   if (custom)
     return `<span class="medal-badge enamel" data-tier="${item.tier}" data-earned="${won}" role="img"
     aria-label="${escapeHtml(item.name)}，${tiers[item.tier].name}奖章，${won ? '已获得' : '未达成'}">
-    ${pic(custom, 'enamel-art')}${won ? (item.tier === 'prism' ? flares : '') : `<span class="medal-lock">${icon('lock')}</span>`}
+    ${pic(custom, 'enamel-art', thumbnail)}${won ? (item.tier === 'prism' ? flares : '') : `<span class="medal-lock">${icon('lock')}</span>`}
   </span>`
   const symbol = Object.hasOwn(frames, item.icon)
     ? pic(item.icon as SpriteId, 'medal-symbol')

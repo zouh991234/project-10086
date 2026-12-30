@@ -44,8 +44,8 @@ export function stageSelect(profile: Profile) {
     <button class="close medallion" data-act="close" aria-label="关闭">${icon('close')}</button>
     <nav class="journey-stages" aria-label="${chapterTitle}共 ${count} 关，已通过 ${finished} 关">${nodes}</nav>
     <div class="journey-corner">
-      ${finished ? `<button class="wood trials-link" data-act="chapter-trials">${pic('medalMaple')}关卡挑战</button>` : ''}
-      <div class="trail-note">${pic('medalMoth')}<div><small>${finished === count ? '全章通关' : '章末首领'}</small><b>月冠蛾王</b></div></div>
+      ${finished ? `<button class="wood trials-link" data-act="chapter-trials">${pic('medalMaple', '', true)}关卡挑战</button>` : ''}
+      <div class="trail-note">${pic('medalMoth', '', true)}<div><small>${finished === count ? '全章通关' : '章末首领'}</small><b>月冠蛾王</b></div></div>
     </div>
   </section>`
 }
@@ -64,7 +64,7 @@ export function chapterTrials(profile: Profile, items: readonly MedalView[]): st
         const action = earned ? '再次挑战' : '挑战并追踪'
         return `<article class="trial" data-earned="${earned}" data-tier="${item.tier}">
           <div class="medal-portrait" aria-hidden="true">
-            <img alt="" draggable="false" src="./art/thumbs/${level.map}.webp">${badge(item)}
+            <img alt="" draggable="false" src="./art/thumbs/${level.map}.webp">${badge(item, true)}
           </div>
           <div class="trial-heading">
             第 ${index + 1} 关 · ${escapeHtml(level.name)}

@@ -25,7 +25,7 @@ function numbers(slot: PlayerSlot) {
 
 export function portraitContents(slot: PlayerSlot) {
   const equipped = slot.album.items().find((i) => i.id === slot.album.equipped)
-  return equipped ? badge(equipped) : pic(slot.camp.state.hero, '', true)
+  return equipped ? badge(equipped, true) : pic(slot.camp.state.hero, '', true)
 }
 
 export function campIdentity(slot: PlayerSlot, online: boolean) {
@@ -45,7 +45,7 @@ export function prizeStrip(items: MedalView[]) {
   if (!items.length) return ''
   const top = items[0]
   return `<button type="button" class="prize-strip" data-act="prizes" data-medal="${top.id}" data-tier="${top.tier}">
-    ${badge(top)}<span><small>${top.tier === 'prism' ? '炫彩达成' : '新成就'}${items.length > 1 ? ` · 另获 ${items.length - 1} 枚` : ''}</small><b>${escapeText(top.name)}</b></span>${icon('arrow')}
+    ${badge(top, true)}<span><small>${top.tier === 'prism' ? '炫彩达成' : '新成就'}${items.length > 1 ? ` · 另获 ${items.length - 1} 枚` : ''}</small><b>${escapeText(top.name)}</b></span>${icon('arrow')}
   </button>`
 }
 
@@ -60,7 +60,7 @@ function heading(slot: PlayerSlot) {
     <div class="player-portrait">${portraitContents(slot)}</div>
     <div><h3 class="account-name">${escapeText(slot.user?.name ?? '游客')}</h3>
     <div class="player-stats"><span class="account-stars">${pic('star')}${stats.stars}/${stats.total}</span>
-    <span class="account-earned">${pic('medalLeaf')}${stats.count}/${slot.album.items().length}</span></div>
+    <span class="account-earned">${pic('medalLeaf', '', true)}${stats.count}/${slot.album.items().length}</span></div>
     ${equipped ? `<b class="pinned-name">${escapeText(equipped.name)}</b>` : ''}</div></div>`
 }
 
