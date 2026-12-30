@@ -1,6 +1,6 @@
 import { afterEach, expect, test, vi } from 'vitest'
 import { LEVELS } from '../src/core/content'
-import { ArtLibrary, battleArt, battleLayers } from '../src/platform/images'
+import { ArtLibrary, artUrl, battleArt, battleLayers } from '../src/platform/images'
 import { frames, towerArt } from '../src/rendering/atlas'
 
 function setup() {
@@ -18,9 +18,6 @@ function setup() {
       this.url = url
       this.name = new URL(url).pathname.replace('/game/art/', '').replace('.webp', '')
       requests.push(this)
-    }
-    removeAttribute(name: string) {
-      if (name === 'src') this.url = ''
     }
   }
   vi.stubGlobal('Image', Picture)
@@ -182,19 +179,21 @@ test('升级图连续超时后只在玩家重试时重新下载，预读和新�
   const { art, requests } = setup()
   const preload = art.preload(['ranks', 'stride'])
   const url = requests[0].src
+  let last = url
   let wait = new AbortController()
   const attempts = [art.loadRanks(wait.signal)]
   for (let count = 1; count <= 2; count++) {
     wait.abort(new DOMException('等待炮塔插画超时', 'TimeoutError'))
     const passive = art.preload(['ranks'])
     expect(requests).toHaveLength(count)
-    expect(requests[count - 1].src).toBe(url)
+    expect(requests[count - 1].src).toBe(last)
     wait = new AbortController()
     attempts.push(passive, art.loadRanks(wait.signal))
-    expect(requests[count - 1].src).toBe('')
-    await new Promise((done) => setTimeout(done, 0))
     expect(requests).toHaveLength(count + 1)
-    expect(requests[count].src).toBe(url)
+    last = `${url}?retry=${count}`
+    expect(requests[count].src).toBe(last)
+    expect(artUrl('ranks')).toBe(`./art/ranks.webp?retry=${count}`)
+    expect(artUrl('thumbs/ranks')).toBe('./art/thumbs/ranks.webp')
     expect(art.pictures.ranks).toBeUndefined()
   }
   requests[2].onload()

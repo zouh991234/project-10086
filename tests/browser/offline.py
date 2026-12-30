@@ -119,14 +119,20 @@ def cache_names(page: Page) -> set[str]:
     return set(page.evaluate("caches.keys()"))
 
 
+def bundle_urls(page: Page) -> list[str]:
+    names = cache_names(page)
+    assert len(names) == 1, names
+    return page.evaluate("""async name => {
+        const cache = await caches.open(name)
+        return (await cache.keys()).map(request => request.url)
+    }""", next(iter(names)))
+
+
 def check_bundle(page: Page, url: str, package: Path):
     page.wait_for_function("!!navigator.serviceWorker.controller")
     assert page.evaluate("navigator.serviceWorker.controller.scriptURL") == url + "sw.js"
     assert page.evaluate("(async () => (await navigator.serviceWorker.ready).scope)()") == url
-    actual = page.evaluate("""async () => {
-        const cache = await caches.open((await caches.keys())[0])
-        return (await cache.keys()).map(request => request.url)
-    }""")
+    actual = bundle_urls(page)
     files = [path for path in package.rglob("*") if path.is_file() and path.name != "sw.js"]
     assert sorted(actual) == sorted(url + file.relative_to(package).as_posix() for file in files)
     cdp = page.context.new_cdp_session(page)
@@ -151,6 +157,22 @@ def check_offline(context: BrowserContext, url: str, folder: Path) -> dict:
     status(page, "已可离线游玩")
     response = page.reload(wait_until="networkidle")
     assert response and response.from_service_worker
+    # 同一张图换重试序号仍应读到本版原图，不能为每次重试多存一份。
+    assert page.evaluate("navigator.serviceWorker.controller.scriptURL") == url + "sw.js"
+    before = bundle_urls(page)
+    for path in ("art/haven.webp", "art/haven.webp?retry=1", "art/thumbs/mill.webp?retry=12"):
+        with page.expect_response(url + path) as pending:
+            page.evaluate("async path => { await (await fetch(path)).arrayBuffer() }", path)
+        image = pending.value
+        assert image.ok and image.from_service_worker, path
+        assert image.body() == (folder / "one" / path.partition("?")[0]).read_bytes(), path
+    for path in (
+        "art/haven.webp?other=1", "art/haven.webp?retry=0", "art/haven.webp?retry=01",
+        "art/haven.webp?retry=-1", "art/haven.webp?retry=1&x=2", "sprig.svg?retry=1",
+    ):
+        assert not page.evaluate("path => fetch(path).then(r => r.ok, () => false)", path), path
+    assert bundle_urls(page) == before
+    print("断网插画重试与本版原图逐字节一致，缓存条目不变，无关查询不命中")
     # 所有图片离线解码，包括尚未解锁的关卡以及缩略图。
     paths = [file.relative_to(folder / "one").as_posix() for file in (folder / "one").rglob("*.webp")]
     page.evaluate("""paths => Promise.all(paths.map(async path => {

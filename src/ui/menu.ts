@@ -6,6 +6,7 @@ import { ENEMIES, LEVELS, TOWERS } from '../core/content'
 import { openingOf } from '../core/opening'
 import { type Combat, type EnemyKind, HZ, type Level, type TowerKind } from '../core/types'
 import { towerArt } from '../rendering/atlas'
+import { artUrl } from '../platform/images'
 import type { Payout } from '../player/victory'
 import type { CampBattle } from '../storage/checkpoint'
 import type { Profile, Settings } from '../storage/profile'
@@ -57,7 +58,7 @@ export function titleScreen(
       <button class="medallion" data-act="settings" aria-label="声音设置">${pic('gear')}</button>
     </div>
     <div class="title-group">
-      <h1><img src="./art/title.webp" alt="芽灯小队" draggable="false" /></h1>
+      <h1><img src="${artUrl('title')}" alt="芽灯小队" draggable="false" /></h1>
       <nav class="main-actions" aria-label="营地">
         <button class="primary start" data-act="start" ${run ? '' : `data-route="${ribbon}"`} aria-description="${ribbon}">${icon('play')}<span>${run ? `继续第 ${resumeWave(run)} 波<small>${detail}</small>` : medal === 3 * LEVELS.length ? '再战首领' : returning ? '继续守护' : '开始守护'}</span></button>
         <div class="home-links">

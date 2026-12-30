@@ -18,7 +18,7 @@ import { type GalleryState, gallery, type MedalView, trackAt } from './collectio
 import { LEVELS } from './core/content'
 import { beforeWave, openingOf } from './core/opening'
 import type { TowerKind } from './core/types'
-import { ArtLibrary, battleLayers } from './platform/images'
+import { ArtLibrary, artUrl, battleLayers } from './platform/images'
 import { gameTransport } from './player/client'
 import { lastPlayer, PlayerHub } from './player/hub'
 import { Victory } from './player/victory'
@@ -426,7 +426,7 @@ async function home(message?: string) {
     // 先停下离场前的预读，已有图片等确定续玩关卡后再筛选。
     art.keep()
     const bg = await loadCamp()
-    cover.style.backgroundImage = `url("./art/${bg}.webp")`
+    cover.style.backgroundImage = `url("${artUrl(bg)}")`
     game.className = 'camp'
     paintCamp()
     if (message && !players.slot.warning) notice(message)
@@ -462,7 +462,7 @@ async function play(i: number, restore?: ReturnType<Checkpoints['load']>, track?
     }
     field.hidden = false
     game.className = 'playing'
-    cover.style.backgroundImage = `url("./art/${level.map}.webp")`
+    cover.style.backgroundImage = `url("${artUrl(level.map)}")`
     session = new Session(
       level,
       art.pictures,
@@ -1079,7 +1079,11 @@ window.addEventListener('resize', () => {
   if (session) {
     session.resize()
     if (modal === 'forecast') openForecast()
-  } else if (!loading) cover.style.backgroundImage = `url("./art/${banner()}.webp")`
+  }
+})
+// 部分浏览器先发 resize，随后才更新 MediaQueryList。背景与首屏预读使用同一方向判定。
+wideCamp.addEventListener('change', () => {
+  if (!session && !loading) cover.style.backgroundImage = `url("${artUrl(banner())}")`
 })
 
 void players.restore().then(async () => {

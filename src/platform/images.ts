@@ -55,6 +55,14 @@ type PendingImage = {
   retry: boolean
 }
 
+// 同一页的预读、画布和界面必须指向同一份图。只为玩家主动重取的图分配新地址。
+const retries = new Map<string, number>()
+
+export function artUrl(name: string) {
+  const attempt = retries.get(name)
+  return `./art/${name}.webp${attempt ? `?retry=${attempt}` : ''}`
+}
+
 export class ArtLibrary {
   readonly pictures: Pictures = {}
   private pending = new Map<string, PendingImage>()
@@ -83,7 +91,7 @@ export class ArtLibrary {
     for (const name of names) {
       const pending = this.pending.get(name)
       if (!pending) continue
-      // 营地首图还被页面预加载持有。只撤下同一张图的提示，否则浏览器会合并到旧请求。
+      // 撤回对应的首屏预读提示，保留其他方向和已完成的图片。
       for (const preload of document.querySelectorAll<HTMLLinkElement>('link[rel=preload][as=image]')) {
         if (preload.href === pending.image.src) preload.remove()
       }
@@ -93,15 +101,11 @@ export class ArtLibrary {
 
   private restart(name: string, pending: PendingImage) {
     const { image } = pending
-    const src = image.src
-    if (!src) return
     pending.retry = false
-    image.removeAttribute('src')
     image.fetchPriority = 'auto'
-    // 留出一次事件循环，让浏览器先取消同一地址上的旧请求。
-    setTimeout(() => {
-      if (this.pending.get(name) === pending) image.src = src
-    }, 0)
+    // Firefox、WebKit 即使撤下预读提示也可能合并同址请求。
+    retries.set(name, (retries.get(name) ?? 0) + 1)
+    image.src = new URL(artUrl(name), document.baseURI).href
   }
 
   loadRanks(signal: AbortSignal) {
@@ -160,7 +164,7 @@ export class ArtLibrary {
     }
     image.onerror = () => settle(new Error(`无法载入插画 ${name}`))
     this.pending.set(name, pending)
-    image.src = new URL(`art/${name}.webp`, document.baseURI).href
+    image.src = new URL(artUrl(name), document.baseURI).href
     return pending
   }
 }
