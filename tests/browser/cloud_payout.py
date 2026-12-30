@@ -1,4 +1,4 @@
-"""首关奖章暂时写不进本机，账号同步的成功回包在第二关暂停后到达。
+"""首关奖章暂时写不进本机，账号同步成功回包在下一局暂停或重试挑战时到达。
 
 先构建 Web 和账号服务，再运行 python -B tests/browser/cloud_payout.py --dist dist。
 """
@@ -15,11 +15,14 @@ from unittest.mock import patch
 from playwright.sync_api import Browser, Route, expect, sync_playwright
 
 from accounts import AccountGame, local_site
+from campaign import FRAMES
 from camp_accounts import client, open_game
 from cloud_play import CLOSE, GALLERY
+from meadow_retry import GOAL, REST, RETRY as RETRY_WAVE, MeadowRetry, trials
 from payout_recovery import HOME, PAYOUT, RETRY, START
 from play import DIST, ROOT
 from startup import bundle
+from tracking import WATCH, open_goal
 
 SANDBOX = ROOT / "test-results" / "cloud-payout"
 
@@ -87,7 +90,43 @@ def pause_next(game: AccountGame) -> None:
     assert game.page.evaluate("payoutTest.kept() && !payoutTest.earned()")
 
 
-def check(browser: Browser, url: str, files: dict[str, bytes]) -> None:
+class AccountRetry(MeadowRetry):
+    def stored(self, key: str) -> dict:
+        # 沿用草甸前八波的完整断点断言，只从当前合成账号读取战斗。
+        assert key == "run"
+        return self.page.evaluate("""goal => {
+            const id = localStorage.getItem('project10086.current')
+            const prefix = 'project10086.player.' + id + '.'
+            if (!id || localStorage.getItem(prefix + 'watch')?.split(':')[1] !== goal) throw Error()
+            return JSON.parse(localStorage.getItem(prefix + 'run'))
+        }""", GOAL)
+
+    def open_retry(self, prefix: list[dict]) -> None:
+        self.page.wait_for_timeout(450)
+        self.click(".outcome [data-act=home]")
+        expect(self.find(GALLERY)).to_be_visible()
+        # 上一局已离场。切换到逐步计时，按草甸漏怪用例的时机操作第二局。
+        self.page.evaluate(FRAMES)
+        open_goal(self)
+        self.click(f'#panel [data-act=fresh][data-track="{GOAL}"]')
+        expect(self.find(WATCH)).to_contain_text("一萤守草甸")
+        self.page.evaluate("renderStart()")
+        for entry in prefix:
+            self.until(entry["tick"])
+            self.command(entry["command"])
+        self.until(5432)
+        expect(self.find("#wave")).to_have_text("第 9 / 10 波")
+        expect(self.find(WATCH)).to_have_attribute("data-state", "missed")
+        self.click("#speed")
+        self.click("#retry-goal")
+        expect(self.find("#panel-title")).to_have_text("重试挑战")
+        expect(self.find(RETRY_WAVE)).to_contain_text("重打第 9 波")
+        expect(self.find(RETRY_WAVE)).to_be_disabled()
+        expect(self.find("#panel .save-warning")).to_contain_text("奖章未保存")
+        assert self.page.evaluate("payoutTest.kept() && !payoutTest.earned()")
+
+
+def check(browser: Browser, url: str, files: dict[str, bytes], prefix: list[dict] | None = None) -> None:
     endpoint = url + "api/v1/save"
     held: list[Route] = []
 
@@ -126,7 +165,11 @@ def check(browser: Browser, url: str, files: dict[str, bytes]) -> None:
         assert reply.status == 200 and page.evaluate("payoutTest.kept()")
         paid = snapshot(game)
         assert not paid["earned"]
-        pause_next(game)
+        if prefix is not None:
+            challenge = AccountRetry(page, touch=False)
+            challenge.open_retry(prefix)
+        else:
+            pause_next(game)
         assert snapshot(game) == paid
         page.evaluate("payoutTest.restore()")
         with page.expect_response(lambda r: r.url == endpoint and r.request.method == "PUT") as upload:
@@ -135,6 +178,20 @@ def check(browser: Browser, url: str, files: dict[str, bytes]) -> None:
         page.wait_for_function("() => payoutTest.earned()", polling=25)
         updated = snapshot(game)
         assert updated["earned"] and updated["revision"] == paid["revision"]
+        if prefix is not None:
+            paused = challenge.stored("run")
+            assert paused["tick"] == 5432 and paused["speed"] == 2
+            assert paused["record"] == [REST, *prefix, {"tick": 5432, "command": {"op": "pause"}}]
+            print("首局两星、奖章拒写，第二局第九波漏怪后重打禁用，回包已补存奖章和本局断点")
+            expect(game.find("#panel-title")).to_have_text("重试挑战")
+            expect(game.find(RETRY_WAVE)).to_be_enabled()
+            expect(game.find("#panel .save-warning")).to_have_count(0)
+            challenge.retry_button()
+            challenge.click(RETRY_WAVE)
+            challenge.check_break(4559, prefix, cleared=3, gold=644)
+            assert len(held) == 1 and snapshot(game) == updated
+            print("原弹窗恢复重打，第八波结束时的阵容、资源、追踪和完整指令保留，星露仍为 2")
+            return
         ready = game.find(HOME).inner_text().strip() == "保存回营"
         cleared = not game.find("#panel .save-warning").count()
         print(f"首关提交成功，双荚齐发已补存，暂停页显示保存回营 {ready}，第二关断点 {updated['mill']}")
@@ -179,6 +236,11 @@ def main() -> None:
         print(f"Chromium {browser.version}，本机回环内存库，Web {info['sha256'][:16]}")
         check(browser, url, files)
         print("暂停中收到同步结果，自动保存风车麦丘第 120 步并恢复塔、倍速和英雄出招通过")
+        miss, _ = trials()
+        # 同 meadow_retry.replay_loss，第四座塔改放二号木台，首漏发生在第九波。
+        prefix = miss["record"][:9]
+        prefix[-1]["command"]["site"] = 1
+        check(browser, url, files, prefix)
 
 
 if __name__ == "__main__":
