@@ -1,7 +1,8 @@
 import { ENEMIES } from '../core/content'
 import type { HeroId } from '../core/hero'
 import { type Combat, type Crystal, type Enemy, LIGHT, type Point, type Tower } from '../core/types'
-import { drawSprite, frames, type Pictures, type SpriteId, towerArt } from './atlas'
+import { drawSprite, frames, type Pictures, type SpriteId } from './atlas'
+import { muzzle, towerPose } from './tower-pose'
 import { CHASE_TICKS } from './hero-aim'
 import { gauge, halo, oval, type Pen, reticle, shadow, star, TAU } from './paint'
 import type { Viewport } from './viewport'
@@ -77,15 +78,11 @@ export function drawCrystal(
 }
 
 export function drawTower(c: Pen, art: Pictures, v: Viewport, tower: Tower, tick: number, time: number) {
-  const { x, y } = v.project(tower)
   const u = v.scale
-  const aim = tower.aim && v.project(tower.aim)
-  const flip = !!aim && aim.x < x
-  const kick = Math.max(0, 1 - (tick - tower.lastShot) / 5)
-  const tall = tower.kind === 'fan' || tower.kind === 'prism' || tower.kind === 'volt'
-  const w = u * (tall ? 94 + tower.grade * 10 : 121 + tower.grade * 8)
+  const age = tick - tower.lastShot
   const sway = Math.sin(time / 470 + tower.site) * 0.017
-  const tilt = aim ? Math.max(-0.1, Math.min(0.12, (aim.y - y) / (600 * u) + 0.045)) : sway
+  const pose = towerPose(v, tower, tower.kind, tower.grade, tower.aim, age, sway)
+  const { x, y, width: w } = pose
   shadow(c, x, y + u * 27, w)
   if (tower.kind === 'fan') {
     const t = (time / 1500 + tower.site * 0.13) % 1
@@ -104,17 +101,14 @@ export function drawTower(c: Pen, art: Pictures, v: Viewport, tower: Tower, tick
     halo(c, x, y - 30 * u, w * 0.97, '#fffc92')
     oval(c, x, y, w * 0.59, w * 0.28, '#ffde4e')
   }
-  drawSprite(
-    c,
-    art,
-    towerArt(tower.kind, tower.grade),
-    x + (flip ? 1 : -1) * kick * 7 * u,
-    y + (38 + kick * 4) * u,
-    w,
-    0.99,
-    flip,
-    (flip ? -1 : 1) * (tilt - 0.08 * kick),
-  )
+  drawSprite(c, art, pose.sprite, pose.px, pose.py, w, pose.anchor, pose.flip, pose.angle)
+  if (time && tower.aim && age < 3) {
+    const at = muzzle(pose, tower.kind, tower.grade, tower.lastShot)
+    const r = u * (tower.kind === 'nut' ? 25 : 17) * (1 - age / 3)
+    const cold = tower.kind === 'bell' || tower.kind === 'volt' || tower.kind === 'prism'
+    star(c, at.x, at.y, r, cold ? '#54f5ff' : '#ffbc23')
+    star(c, at.x, at.y, r * 0.68, '#fffde4')
+  }
   for (let n = 0; n < tower.grade; n++) {
     const px = x + (n - (tower.grade - 1) / 2) * 23 * u
     star(c, px, y + 25 * u, 11.6 * u, '#ffe967', 5)

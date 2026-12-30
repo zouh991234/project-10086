@@ -1,6 +1,8 @@
 import { lightTargets } from '../core/abilities'
 import { within } from '../core/path'
-import type { BattleEvent, Combat, Point, Tower, TowerKind } from '../core/types'
+import type { BattleEvent, Combat, Enemy, Point, Shot, Tower, TowerKind } from '../core/types'
+import { enemyAnchor } from './actors'
+import { flight, muzzle, towerPose } from './tower-pose'
 import { drawSprite, type Pictures } from './atlas'
 import { drawBoost, drawCrystalBreak, drawLightLinks } from './light-effects'
 import { flag, halo, oval, type Pen, star, TAU } from './paint'
@@ -35,36 +37,55 @@ const relevant = new Set([
   'relay',
 ])
 
-export function drawShots(c: Pen, game: Combat, v: Viewport) {
+export function drawShots(
+  c: Pen,
+  game: Combat,
+  v: Viewport,
+  actors: readonly { enemy: Enemy; pos: Point }[],
+  launches: WeakMap<Shot, Point>,
+  fraction: number,
+) {
   const u = v.scale
   for (const shot of game.shots) {
-    const start = v.project(shot.from)
-    const p = v.project(shot)
     const target = shot.target
-    const end =
-      target.type === 'enemy'
-        ? game.enemies.find((e) => e.id === target.id)
-        : game.crystals.find((b) => b.site === target.site)
-    if (!end) continue
-    const remaining = Math.hypot(end.x - shot.x, end.y - shot.y)
-    const spent = Math.hypot(shot.x - shot.from.x, shot.y - shot.from.y)
-    const t = spent / Math.max(1, remaining + spent)
+    let end: Point
+    let hit: Point
+    if (target.type === 'enemy') {
+      const actor = actors.find(({ enemy }) => enemy.id === target.id)
+      if (!actor) continue
+      end = actor.enemy
+      hit = enemyAnchor(actor.enemy, game.tick, actor.pos, u)
+    } else {
+      const crystal = game.crystals.find((b) => b.site === target.site)
+      if (!crystal) continue
+      end = crystal
+      hit = v.project(crystal)
+      hit.y -= 24 * u
+    }
+    // 记下出膛时的朝向。转屏重新投影，售塔、换塔、瞄向下一只都不反向拖动在途弹丸。
+    let aim = launches.get(shot)
+    if (!aim) {
+      const gun = game.towers.find((t) => t.site === shot.site && t.lastShot === shot.born)
+      aim = gun?.aim ?? { x: end.x, y: end.y }
+      launches.set(shot, aim)
+    }
+    const gun = towerPose(v, shot.from, shot.kind, shot.grade, aim, 0)
+    const start = muzzle(gun, shot.kind, shot.grade, shot.born)
+    const p = flight(shot, game.tick, fraction, end, start, hit, u)
     const large = shot.kind === 'nut'
     const r = u * ((large ? 14 : 8) + shot.grade * 1.65)
     const [face, edge, shine] = colors[shot.kind]
-    const dx = p.x - start.x,
-      dy = p.y - start.y
-    const y = p.y - u * (15 + 34 * (1 - t) + (large ? 72 * Math.sin(t * Math.PI) : 0))
-    const angle = Math.atan2(dy + u * (24 - (large ? Math.cos(t * Math.PI) * 155 : 0)), dx)
     c.save()
-    c.translate(p.x, y)
-    c.rotate(angle)
+    c.translate(p.x, p.y)
+    c.rotate(p.angle)
     c.fillStyle = shine
     c.globalAlpha = 0.56
+    // 刚出膛的短尾迹从炮口开始，不能穿回塔身。
+    const tail = Math.min(r * 4.5, Math.hypot(p.x - start.x, p.y - start.y))
     c.beginPath()
     c.moveTo(0, -r)
-    c.quadraticCurveTo(-r * 3, 0, -r * 4.5, 0)
-    c.quadraticCurveTo(-r * 3, 0, 0, r)
+    c.quadraticCurveTo(-tail * 0.67, 0, -tail, 0)
+    c.quadraticCurveTo(-tail * 0.67, 0, 0, r)
     c.fill()
     c.globalAlpha = 1
     if (shot.kind === 'quill') {

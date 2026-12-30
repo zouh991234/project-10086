@@ -8,6 +8,7 @@ import {
   isBoss,
   type Level,
   type Point,
+  type Shot,
   type TowerKind,
   WORLD,
 } from '../core/types'
@@ -61,6 +62,7 @@ export class Board {
   private layout?: Viewport
   private sites: Point[] = []
   private scoped?: Enemy
+  private readonly launches = new WeakMap<Shot, Point>()
 
   constructor(
     private readonly level: Level,
@@ -236,7 +238,7 @@ export class Board {
     )
     for (const { enemy, pos } of actors)
       drawEnemy(c, this.art, v, enemy, game, time, pos.direction, pos, this.scoped === enemy)
-    drawShots(c, game, v)
+    drawShots(c, game, v, actors, this.launches, fraction)
     if (game.hero?.last && origin) {
       const shot = aim && { ...aim, impact: aim.enemy.hp ? undefined : this.position(v, aim.enemy) }
       drawHeroEffects(c, game, v, origin, fraction, time === 0, actors, shot)
