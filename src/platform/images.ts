@@ -70,8 +70,38 @@ export class ArtLibrary {
     }
   }
 
-  async load(...names: string[]) {
-    await Promise.all(names.map((name) => this.request(name, 'auto')))
+  load(...names: string[]) {
+    return this.loadScene(names)
+  }
+
+  async loadScene(names: readonly string[], signal?: AbortSignal) {
+    await Promise.all(names.map((name) => this.request(name, 'auto', signal)))
+  }
+
+  // 玩家可以继续等待，也可以只重发当前画面还缺的图片，不影响已就绪的资源。
+  retry(names: readonly string[]) {
+    for (const name of names) {
+      const pending = this.pending.get(name)
+      if (!pending) continue
+      // 营地首图还被页面预加载持有。只撤下同一张图的提示，否则浏览器会合并到旧请求。
+      for (const preload of document.querySelectorAll<HTMLLinkElement>('link[rel=preload][as=image]')) {
+        if (preload.href === pending.image.src) preload.remove()
+      }
+      this.restart(name, pending)
+    }
+  }
+
+  private restart(name: string, pending: PendingImage) {
+    const { image } = pending
+    const src = image.src
+    if (!src) return
+    pending.retry = false
+    image.removeAttribute('src')
+    image.fetchPriority = 'auto'
+    // 留出一次事件循环，让浏览器先取消同一地址上的旧请求。
+    setTimeout(() => {
+      if (this.pending.get(name) === pending) image.src = src
+    }, 0)
   }
 
   loadRanks(signal: AbortSignal) {
@@ -96,17 +126,7 @@ export class ArtLibrary {
     this.wanted.add(name)
     if (this.pictures[name]) return Promise.resolve()
     const pending = this.pending.get(name) ?? this.start(name, priority)
-    if (priority === 'auto' && pending.retry) {
-      // 只有在真正超时后主动重试才换传输。预读和撤销操作都不打断共享下载。
-      pending.retry = false
-      const { image } = pending
-      const src = image.src
-      image.removeAttribute('src')
-      image.fetchPriority = priority
-      setTimeout(() => {
-        image.src = src
-      }, 0)
-    }
+    if (priority === 'auto' && pending.retry) this.restart(name, pending)
 
     // 未完成的 Promise 无法移除单个 then。按使用者登记，在离场时立即摘下等待的回调。
     return new Promise<void>((resolve, reject) => {

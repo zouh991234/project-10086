@@ -259,24 +259,46 @@ function banner() {
   return wideCamp.matches ? 'haven' : 'portrait'
 }
 
-// 转屏时立即等待新方向，过时的响应即使一直不返回或加载失败也不阻塞营地。
-function loadCamp() {
-  return new Promise<string>((resolve, reject) => {
-    const request = async () => {
-      const bg = banner()
-      try {
-        await art.load(bg, 'title', 'tokens')
-        if (bg !== banner()) return
-        resolve(bg)
-      } catch (error) {
-        if (bg !== banner()) return
-        reject(error)
-      }
-      wideCamp.removeEventListener('change', request)
+// 弱网仍可等原图到达，只有玩家主动重试才重发本次场景尚未完成的请求。
+async function loadSceneArt(names: string[], orientation?: MediaQueryList) {
+  const status = ui.querySelector('.loading') as HTMLElement
+  const slowImageMs = 8000
+  const controller = new AbortController()
+  const cancel = () => controller.abort()
+  const waiting = status.textContent
+  const offerRetry = () => {
+    status.innerHTML =
+      '<span>插画还在加载</span><button type="button" class="primary" data-act="retry-art">重试加载</button>'
+    const button = status.querySelector('button') as HTMLButtonElement
+    button.onclick = () => {
+      status.textContent = waiting
+      art.retry(names)
+      timer = window.setTimeout(offerRetry, slowImageMs)
     }
-    wideCamp.addEventListener('change', request)
-    void request()
-  })
+  }
+  let timer = window.setTimeout(offerRetry, slowImageMs)
+  orientation?.addEventListener('change', cancel)
+  try {
+    await art.loadScene(names, controller.signal)
+    return !controller.signal.aborted
+  } finally {
+    orientation?.removeEventListener('change', cancel)
+    window.clearTimeout(timer)
+    controller.abort()
+    status.textContent = waiting
+  }
+}
+
+async function loadCamp() {
+  for (;;) {
+    const bg = banner()
+    try {
+      const ready = await loadSceneArt([bg, 'title', 'tokens'], wideCamp)
+      if (ready && bg === banner()) return bg
+    } catch (error) {
+      if (bg === banner()) throw error
+    }
+  }
 }
 
 function reset() {
@@ -431,7 +453,7 @@ async function play(i: number, restore?: ReturnType<Checkpoints['load']>, track?
     const leader = restore?.game.hero.id ?? owner.camp.state.hero
     const pictures = battleLayers(level, leader)
     art.keep(pictures.all)
-    await art.load(...(restore ? pictures.required : pictures.opening))
+    await loadSceneArt(restore ? pictures.required : pictures.opening)
     if (owner !== players.slot || checkpoints.changedSinceLoad()) {
       loading = false
       return await home(owner === players.slot ? changed : undefined)

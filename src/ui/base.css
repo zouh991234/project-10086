@@ -264,6 +264,11 @@ button:not(:disabled):active {
   gap: 12px;
   letter-spacing: 0.06em;
 }
+.loading [data-act="retry-art"] {
+  min-height: 46px;
+  padding: 0.45em 1.6em;
+  font-size: 1em;
+}
 .loading[role="status"]::before {
   content: "";
   width: clamp(60px, 12vmin, 92px);

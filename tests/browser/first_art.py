@@ -182,6 +182,28 @@ def wait_for_restore(game: Opening) -> None:
     expect(game.find("#field")).to_be_hidden()
 
 
+def restore_retry(game: Opening) -> None:
+    wait_for_restore(game)
+    previous = checkpoint(game)
+    assert len(game.ranks) == 3
+    expect(game.find("[data-act=retry-art]")).to_be_visible(timeout=11000)
+    assert checkpoint(game) == previous and len(game.ranks) == 3
+    issued = []
+    game.page.on("request", lambda request: issued.append(request.url.split("/")[-1]))
+    with game.page.expect_request("**/art/ranks.webp"):
+        game.click("[data-act=retry-art]")
+    assert issued == ["ranks.webp"], "续玩只需重取尚未到达的升级图"
+    expect(game.find("#field")).to_be_hidden()
+    assert checkpoint(game) == previous
+    game.deliver(4)
+    game.ranks[2].abort()
+    expect(game.find(THIRD)).to_have_attribute("aria-label", "3 号豆荚连射 2 级")
+    expect(game.find("#cash")).to_have_text("10")
+    expect(game.find(LAUNCH)).to_be_hidden()
+    assert checkpoint(game) == previous, "补图不能改变原有战斗记录"
+    print("通过 续玩等待八秒后原地补图，未刷新，未重复取图，断点与二级塔保持")
+
+
 def restore_blurred(game: Opening) -> None:
     wait_for_restore(game)
     tick = checkpoint(game)["tick"]
@@ -260,6 +282,8 @@ def run(browser: Browser, url: str) -> None:
                     cancel(game, reason)
                 else:
                     retry(game, button, reason)
+                    if button == UPGRADE and reason == "失败":
+                        restore_retry(game)
                 assert not game.errors, game.errors
                 print("通过", "升级" if button == UPGRADE else "开战", reason)
 

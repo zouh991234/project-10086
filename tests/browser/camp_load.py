@@ -49,7 +49,8 @@ def check(browser: Browser, url: str, size: tuple[int, int], expected: str, mode
     held: list[Route] = []
     requests: list[str] = []
     errors: list[str] = []
-    delayed = mode in ("迟到", "失效", "重试")
+    slow = mode in ("原地重取", "继续等图")
+    delayed = slow or mode in ("迟到", "失效", "重试")
     original = "haven" if size == WIDE else "portrait"
 
     def local_only(route: Route) -> None:
@@ -74,7 +75,22 @@ def check(browser: Browser, url: str, size: tuple[int, int], expected: str, mode
         page.on("pageerror", lambda error: errors.append(str(error)))
         page.add_init_script(FIRST_CAMP)
         page.goto(url, wait_until="domcontentloaded")
-        if delayed:
+        if slow:
+            retry = page.locator("[data-act=retry-art]")
+            expect(retry).to_be_hidden()
+            expect(retry).to_be_visible(timeout=11000)
+            assert held and requests == [original], "网络慢时不应自动重发"
+            assert page.evaluate("performance.getEntriesByType('navigation').length") == 1
+            page.evaluate("window.sameCamp = true")
+            if mode == "继续等图":
+                held[0].continue_()
+            else:
+                retry.click()
+                expect(page.locator(START)).to_be_visible()
+                held[0].abort()
+            expect(retry).to_have_count(0)
+            assert page.evaluate("window.sameCamp") is True, "应仅补齐图片，不刷新整个页面"
+        elif delayed:
             assert held and requests == [original], f"未能暂停原方向背景，请求了 {requests}"
             expect(page.locator("#ui .loading[role=status]")).to_be_visible()
             if mode != "重试":
@@ -95,7 +111,8 @@ def check(browser: Browser, url: str, size: tuple[int, int], expected: str, mode
         )
         expect(page.locator(START)).to_be_visible()
         page.wait_for_load_state("load")
-        assert requests == ([original, expected] if delayed else [expected]), f"实际背景请求 {requests}"
+        wanted = [original, expected] if delayed and mode != "继续等图" else [expected]
+        assert requests == wanted, f"实际背景请求 {requests}"
 
         if mode == "回营":
             game = play.Meadow(page, False)
@@ -127,6 +144,8 @@ def run(browser: Browser, url: str) -> None:
         (TALL, "haven", "失效"),
         (WIDE, "haven", "重试"),
         (WIDE, "haven", "回营"),
+        (WIDE, "haven", "原地重取"),
+        (TALL, "portrait", "继续等图"),
     ]
     failed = 0
     for size, expected, mode in cases:
@@ -152,7 +171,7 @@ def main() -> None:
     parser.add_argument("--dist", type=Path, default=play.DIST, help="普通 Web 构建目录")
     dist = parser.parse_args().dist.resolve()
     with patch.object(play, "DIST", dist), play.serve_build() as url, sync_playwright() as driver:
-        with driver.chromium.launch(headless=True, args=["--disable-background-networking"]) as browser:
+        with driver.chromium.launch(headless=True, args=["--disable-background-networking", "--mute-audio"]) as browser:
             print(f"Chromium {browser.version}，本机隔离游客，原生帧")
             run(browser, url)
 
