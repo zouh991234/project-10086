@@ -5,6 +5,7 @@ import json
 import statistics
 import subprocess
 import time
+from pathlib import Path
 
 from playwright.sync_api import expect, sync_playwright
 
@@ -147,6 +148,7 @@ def drag(browser, state, record, width, height, touch, sample):
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--runs", type=int, default=3)
+    ap.add_argument("--output", type=Path, default=OUT / "report.json", help="末波拖动报告 JSON")
     args = ap.parse_args()
     if args.runs < 1:
         ap.error("至少采样一轮")
@@ -170,8 +172,8 @@ def main():
     for row, peak in zip(results, peaks, strict=True):
         row["peakBeforeRelease"] = peak
         print(row)
-    OUT.mkdir(exist_ok=True, parents=True)
-    (OUT / "report.json").write_text(json.dumps(dict(browser=version, renderer=renderer, runs=results), indent=2), encoding="utf-8")
+    args.output.parent.mkdir(exist_ok=True, parents=True)
+    args.output.write_text(json.dumps(dict(browser=version, renderer=renderer, runs=results), indent=2), encoding="utf-8")
 
 
 if __name__ == "__main__":

@@ -184,6 +184,7 @@ def main() -> None:
     parser.add_argument("old", type=Path, help="普通 Web 旧包目录")
     parser.add_argument("new", type=Path, help="普通 Web 新包目录")
     parser.add_argument("--runs", type=int, default=3, help="每个版本、每种屏幕的样本数")
+    parser.add_argument("--output", type=Path, default=OUT, help="冷启动对照报告 JSON")
     args = parser.parse_args()
     if args.runs < 1:
         parser.error("--runs 至少为 1")
@@ -216,8 +217,8 @@ def main() -> None:
     }
     report = {"environment": environment, "builds": {key: value[1] for key, value in builds.items()},
               "runs": args.runs, "medians": medians, "samples": samples}
-    OUT.parent.mkdir(parents=True, exist_ok=True)
-    OUT.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    args.output.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(medians, indent=2))
 
 

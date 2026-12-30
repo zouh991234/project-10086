@@ -11,6 +11,7 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from threading import Thread
 
+import fieldbook
 from play import DIST, ROOT, Meadow
 from playwright.sync_api import BrowserContext, Page, expect, sync_playwright
 
@@ -34,6 +35,11 @@ def build_versions(folder: Path) -> None:
             replacement = script.with_name("index-candidate.js")
             script.rename(replacement)
             html = html.replace(script.name, replacement.name)
+            # 图鉴反向引用入口。保留图鉴的文件名，让两版同一地址对应不同脚本。
+            book, = (source / "assets").glob("fieldbook-*.js")
+            content = book.read_bytes()
+            assert script.name.encode() in content
+            book.write_bytes(content.replace(script.name.encode(), replacement.name.encode()))
             with (source / "sprig.svg").open("a", encoding="utf-8") as icon:
                 icon.write("<!-- two -->")
         tag = f'<meta name="test-version" content="{version}">'
@@ -230,9 +236,32 @@ def reject_broken_update(page: Page, server):
     assert server.requests.count("art/thumbs/mill.webp") == 1
 
 
-def switch(page: Page, neighbor: Page, server, url: str, version: str, saved: dict, before: set[str]) -> Page:
+def check_book(page: Page, url: str, package: Path, saved: dict) -> None:
+    script, = (package / "assets").glob("fieldbook-*.js")
+    style, = (package / "assets").glob("fieldbook-*.css")
+    with (
+        page.expect_response(url + "assets/" + script.name) as js,
+        page.expect_response(url + "assets/" + style.name) as css,
+    ):
+        page.locator(fieldbook.GUIDE).click()
+    for pending, file in ((js, script), (css, style)):
+        response = pending.value
+        assert response.ok and response.from_service_worker and response.body() == file.read_bytes(), file.name
+    expect(page.locator(fieldbook.BOOK + " .fb-top")).to_have_css("display", "grid")
+    page.locator(fieldbook.tab("enemies")).click()
+    page.locator(fieldbook.entry("enemies", "moth")).click()
+    expect(page.locator(fieldbook.PAPER)).to_contain_text("满灯也会落败")
+    page.locator(fieldbook.BACK).click()
+    page.locator(fieldbook.CLOSE).click()
+    expect(page.locator(START)).to_contain_text("继续第 1 波")
+    assert page.evaluate("({...localStorage})") == saved
+
+
+def switch(page: Page, neighbor: Page, server, url: str, version: str, saved: dict,
+           before: set[str], folder: Path) -> Page:
     assert cache_names(page) == before
     old = page.locator('[name="test-version"]').get_attribute("content")
+    assert old and old != version
     # 先记录旧缓存和请求起点，再提供新文件。浏览器主动检查也属于这次升级。
     server.requests.clear()
     server.version = version
@@ -245,6 +274,8 @@ def switch(page: Page, neighbor: Page, server, url: str, version: str, saved: di
     current = cache_names(page)
     assert before < current and len(current - before) == 1, (before, current, old, version)
     expect(page.locator('[name="test-version"]')).to_have_attribute("content", old)
+    # 服务器已换版，旧页第一次翻图鉴仍须从旧缓存读取自己的脚本。
+    check_book(page, url, folder / old, saved)
     prior = open_game(page.context, url, old)
     assert prior.evaluate("({...localStorage})") == saved
     assert prior.evaluate("(async () => !!(await navigator.serviceWorker.ready).waiting)()")
@@ -345,7 +376,7 @@ def verify(folder: Path, server, origin: str):
                 const response = await cache.match(url)
                 await cache.put(url, new Response(new Uint8Array([0]), {headers: response.headers}))
             }""")
-            page = switch(page, neighbor, server, url, "two", saved, before)
+            page = switch(page, neighbor, server, url, "two", saved, before, folder)
             art = sorted(p for p in server.requests if p.endswith(".webp"))
             assert art == ["art/thumbs/mill.webp", "art/thumbs/ruins.webp"], art
             files = [p for p in server.requests if p and p != "sw.js" and (folder / "two" / p).is_file()]
@@ -359,6 +390,23 @@ def verify(folder: Path, server, origin: str):
                 )
                 assert bytes(body) == (folder / "two" / path).read_bytes()
             assert page.evaluate("fetch('sprig.svg').then(r => r.text()).then(s => s.includes('two'))")
+            context.set_offline(True)
+            check_book(page, url, folder / "two", saved)
+            game = Meadow(page, False)
+            game.click(START)
+            expect(game.find("#speed")).to_have_text("2×")
+            expect(game.find('[data-site="2"]')).to_have_attribute("aria-label", "3 号豆荚连射 1 级")
+            expect(game.find("#launch")).to_be_hidden()
+            page.wait_for_timeout(280)
+            game.leave()
+            previous = json.loads(saved["project10086.run"])
+            saved = page.evaluate("({...localStorage})")
+            resumed = json.loads(saved["project10086.run"])
+            assert previous["version"] == resumed["version"] == 4
+            assert resumed["record"][:len(previous["record"])] == previous["record"]
+            assert resumed["tick"] > previous["tick"]
+            print("更新等待期间与换版断网后首开图鉴，脚本和样式分别命中本版，查看蛾王后继续原局并保存 v4")
+            context.set_offline(False)
             server.version = "one"
             # 同一作用域只剩当前页时，通过设置中的按键换包；相邻试玩不受影响。
             page.reload(wait_until="networkidle")
