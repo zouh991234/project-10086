@@ -109,7 +109,7 @@ def exercise(game: PortableGame, label: str) -> None:
     game.leave()
     expect(find(START)).to_contain_text("继续第 1 波")
     saved = game.stored("run")
-    assert saved and saved["speed"] == 2 and game.checkpoint(4, [(20, "guo")]) == 50
+    assert saved and saved["speed"] == 2 and game.checkpoint(5, [(20, "guo")]) == 50
     assert saved["record"] == [
         {"tick": 0, "command": build},
         {"tick": 0, "command": upgrade},
@@ -138,7 +138,7 @@ def exercise(game: PortableGame, label: str) -> None:
     game.leave()
     continued = game.stored("run")
     assert continued and continued["seed"] == saved["seed"] and continued["speed"] == 2
-    assert game.checkpoint(4, [(20, "guo")]) == 80
+    assert game.checkpoint(5, [(20, "guo")]) == 80
     assert continued["record"] == [
         *saved["record"],
         {"tick": 50, "command": {"op": "resume"}},
@@ -222,7 +222,7 @@ def visit(browser: Browser, index: Path, touch: bool) -> None:
                 check_folders(game, index, roots)
                 print("同一浏览器中两个便携目录的来信和塔位独立")
             assert not errors, errors
-            print(f"{label} {'模拟触控' if touch else '鼠标'}通过，游客邮局、图鉴、建塔出招、v4 同局 50 → 80 步")
+            print(f"{label} {'模拟触控' if touch else '鼠标'}通过，游客邮局、图鉴、建塔出招、v5 同局 50 → 80 步")
         except Exception:
             if errors:
                 print(errors, file=sys.stderr)

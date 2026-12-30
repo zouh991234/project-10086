@@ -32,7 +32,7 @@ def exercise(game: HeroGame, size: tuple[int, int]) -> None:
     game.command({"op": "launch"})
     game.until(10)
     game.leave()
-    assert game.checkpoint(4, []) == 20
+    assert game.checkpoint(5, []) == 20
     saved = page.evaluate(RUN)
 
     # 重载后用原生帧查阅小兽、月冠蛾王所在波次和蜂蜜回廊两种点灯时机。

@@ -48,7 +48,7 @@ def meadow_win(game: HeroGame, blocked: tuple[str, ...]) -> dict:
         game.page.evaluate(REFUSE, blocked)
     game.win(2)
     checkpoint = game.page.evaluate("JSON.parse(beforeResult)")
-    assert checkpoint and checkpoint["levelId"] == "meadow" and checkpoint["tick"] > 0
+    assert checkpoint and checkpoint["levelId"] == "meadow" and checkpoint["version"] == 5 and checkpoint["tick"] > 0
     expect(game.find(PAYOUT)).to_contain_text("首次亲守 +1")
     expect(game.find(".prize-strip")).to_be_visible()
     if blocked:
@@ -132,7 +132,7 @@ def pause(game: HeroGame, retry: bool) -> None:
     run = game.stored("run")
     level = run and run["levelId"]
     assert run and level == "mill", f"点击保存回营后实际断点为 {level}，风车麦丘进度丢失"
-    assert run["tick"] == 120 and run["speed"] == 2 and run["version"] == 4 and run["guardian"] == "guo"
+    assert run["tick"] == 120 and run["speed"] == 2 and run["version"] == 5 and run["guardian"] == "guo"
     game.page.reload(wait_until="networkidle")
     medals = game.stored("medals")
     assert medals and medals["medals"]["pod-pair"]["value"] == 2

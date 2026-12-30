@@ -49,7 +49,7 @@ def mill(game: AccountGame) -> bytes:
     return bytes(game.page.evaluate("""async () => {
         const read = window.winner || qaStore()
         const raw = read('run'), run = JSON.parse(raw), watch = read('watch')
-        if (run?.levelId !== 'mill' || run.version !== 4 || run.guardian !== 'guo' ||
+        if (run?.levelId !== 'mill' || run.version !== 5 || run.guardian !== 'guo' ||
             run.tick !== 120 || run.speed !== 2 || !watch?.startsWith('mill:quill-row:') ||
             JSON.parse(read('profile'))?.stars.meadow !== 2 ||
             JSON.parse(read('medals'))?.medals['pod-pair']?.value !== 2) throw Error()

@@ -12,7 +12,7 @@ from playwright.sync_api import BrowserContext, expect, sync_playwright
 import medals
 from campaign import FRAMES
 from hero_payout import REFUSE
-from meadow_retry import BREAK, GOAL, RETRY, MeadowRetry, trials
+from meadow_retry import BREAK, FIRST_LEAK, GOAL, LOSS_BREAK, LOSS_END, RETRY, MeadowRetry, trials
 from play import DIST
 from tracking import START, WATCH, open_goal
 
@@ -89,7 +89,7 @@ def loss_record(miss: dict) -> list[dict]:
 
 def first_leak(game: MeadowRetry, record: list[dict]) -> None:
     game.opening(record)
-    game.until(5432)
+    game.until(FIRST_LEAK)
     expect(game.find(WATCH)).to_have_attribute("data-state", "missed")
     game.click("#retry-goal")
     expect(game.find("#panel-title")).to_have_text("重试挑战")
@@ -110,7 +110,7 @@ def restored_storage(game: MeadowRetry, miss: dict) -> None:
     # 不关闭弹窗，也不经过额外的自动存档。
     game.click(RETRY)
     assert page.evaluate(SNAPSHOT)[0], "恢复写入后首次重打仍未保存前八波"
-    game.check_break(4559, record, cleared=3, gold=644)
+    game.check_break(LOSS_BREAK, record, cleared=3, gold=644)
     assert GOAL in page.evaluate(SNAPSHOT)[1]
 
 
@@ -153,12 +153,12 @@ def pending_payout(game: MeadowRetry, miss: dict) -> None:
         for entry in record:
             game.until(miss["tick"] + entry["tick"])
             game.command(entry["command"])
-        game.until(miss["tick"] + 5459, result=True)
+        game.until(miss["tick"] + LOSS_END, result=True)
         expect(game.find(".outcome.lost")).to_be_visible()
         assert page.evaluate("localStorage.getItem('project10086.camp') === null")
         assert game.find(RETRY).is_enabled(), "前局星露仍在排队，下一局失败战报无法重打"
         game.click(RETRY)
-        game.check_break(4559, record, cleared=3, gold=644)
+        game.check_break(LOSS_BREAK, record, cleared=3, gold=644)
         current = page.evaluate(SNAPSHOT)
     finally:
         page.evaluate("releasePayout()")

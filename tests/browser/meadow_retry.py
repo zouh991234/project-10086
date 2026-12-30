@@ -25,6 +25,10 @@ UPGRADE = "#shop [data-act=upgrade]"
 CARDS = "#build-picker .build-card"
 GOAL = "prism-meadow"
 BREAK = 4549
+# 第四座塔移到 2 号木台的失败路线。第八波结束后回到这里重打，首漏到失守相隔 27 步。
+LOSS_BREAK = 4547
+FIRST_LEAK = 5420
+LOSS_END = 5447
 REST = {"tick": 0, "command": {"op": "guard", "resting": True}}
 
 
@@ -95,7 +99,7 @@ class MeadowRetry(Collector):
         expect(find("#targets [data-can-light]")).to_have_count(4)
         run = self.stored("run")
         assert run == {
-            "version": 4, "guardian": "guo", "levelId": "meadow", "seed": 10086, "tick": tick,
+            "version": 5, "guardian": "guo", "levelId": "meadow", "seed": 10086, "tick": tick,
             "speed": 1, "record": [REST, *record],
         }, run
         if tick == BREAK:
@@ -196,7 +200,9 @@ class MeadowRetry(Collector):
         assert self.stored("profile")["stars"]["meadow"] == 3
         assert self.stored("camp") == paid, "尾波重打重复领取首胜或亲守奖励"
         proof = self.stored("medals")["proofs"][GOAL]
-        assert proof == {"id": GOAL, "levelId": "meadow", "seed": 10086, "tick": win["tick"], "record": replay}, proof
+        assert proof == {
+            "version": 5, "id": GOAL, "levelId": "meadow", "seed": 10086, "tick": win["tick"], "record": replay,
+        }, proof
         self.shot("three-stars")
         self.page.reload(wait_until="networkidle")
         assert self.stored("medals")["proofs"][GOAL] == proof
@@ -205,12 +211,15 @@ class MeadowRetry(Collector):
               f"第 {win['tick']} 步三星，炫彩凭证仅多同一步暂停和恢复，星露仍为 2")
 
     def replay_loss(self, miss: dict) -> None:
-        # 第四座塔改建在 2 号木台，不再升级。第九波首漏后仍有 27 步可以打开重试。
+        # 第四座塔改建在 2 号木台，不再升级。
         find = self.find
         fourth = miss["record"][8]
         prefix = [*miss["record"][:8], {**fourth, "command": {**fourth["command"], "site": 1}}]
         self.opening(prefix)
-        self.until(5432)
+        self.until(FIRST_LEAK - 1)
+        expect(find("#life")).to_have_text("10")
+        self.until(FIRST_LEAK)
+        expect(find("#life")).to_have_text("8")
         expect(find("#wave")).to_have_text("第 9 / 10 波")
         expect(find(WATCH)).to_have_attribute("data-state", "missed")
         self.click("#speed")
@@ -220,7 +229,7 @@ class MeadowRetry(Collector):
         self.shot("first-leak")
         old = self.stored("run")
         watch = self.page.evaluate("localStorage.getItem('project10086.watch')")
-        assert old["tick"] == 5432 and old["speed"] == 2
+        assert old["tick"] == FIRST_LEAK and old["speed"] == 2
         assert watch and GOAL in watch
         self.page.evaluate(REFUSE, ["run"])
         try:
@@ -233,18 +242,20 @@ class MeadowRetry(Collector):
         finally:
             self.page.evaluate("payoutTest.restore()")
         self.click(RETRY)
-        self.check_break(4559, prefix, cleared=3, gold=644)
+        self.check_break(LOSS_BREAK, prefix, cleared=3, gold=644)
         self.page.reload(wait_until="networkidle")
         self.click(START)
-        self.check_break(4559, [*prefix, {"tick": 4559, "command": {"op": "pause"}}], cleared=3, gold=644)
+        paused = [*prefix, {"tick": LOSS_BREAK, "command": {"op": "pause"}}]
+        self.check_break(LOSS_BREAK, paused, cleared=3, gold=644)
         self.page.evaluate("renderStart()")
-        self.until(5459, origin=4559, result=True)
+        self.until(LOSS_END - 1, origin=LOSS_BREAK)
+        self.until(LOSS_END, origin=LOSS_BREAK, result=True)
         expect(find(".outcome.lost")).to_be_visible()
         expect(find(".medal-recap")).to_contain_text("第 9 波首次漏怪")
         self.retry_button()
         self.shot("lost")
         self.click(RETRY)
-        self.check_break(4559, prefix, cleared=3, gold=644)
+        self.check_break(LOSS_BREAK, prefix, cleared=3, gold=644)
         # 同一局补齐两次升级，带着足额余额取消追踪，验证快捷键恢复。
         for _ in range(2):
             self.command({"op": "upgrade", "site": 3})

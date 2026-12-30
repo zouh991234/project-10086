@@ -32,7 +32,7 @@ def cast_and_pause(game: Camp, leader: str = "guo") -> dict:
     game.click("[data-act=speed]")
     game.click("[data-act=pause]")
     current = checkpoint(game)
-    assert current and current["tick"] > 0 and current["version"] == 4 and current["guardian"] == leader and current["speed"] == 2
+    assert current and current["tick"] > 0 and current["version"] == 5 and current["guardian"] == leader and current["speed"] == 2
     return current
 
 
@@ -72,7 +72,7 @@ def stale_pause(browser: Browser, url: str) -> None:
         a.click("[data-act=pause]")
         expect(a.find(HOME)).to_have_text("保存回营")
         original = checkpoint(a)
-        assert original and original["version"] == 4 and original["guardian"] == "guo"
+        assert original and original["version"] == 5 and original["guardian"] == "guo"
         b.page.reload(wait_until="networkidle")
         b.page.evaluate(play.FRAMES)
         b.click(START)
@@ -247,7 +247,7 @@ def cross_level(browser: Browser, url: str) -> None:
         b.click("#hero-skill")
         b.leave()
         current = checkpoint(b)
-        assert current and current["levelId"] == "mill" and current["version"] == 4 and current["guardian"] == "guo"
+        assert current and current["levelId"] == "mill" and current["version"] == 5 and current["guardian"] == "guo"
         choose_xu(b)
         b.click(EQUIP)
         b.saved(hero="xu")
@@ -335,7 +335,7 @@ def replaced_guard_panel(browser: Browser, url: str) -> None:
         b.advance(2)
         b.leave()
         current = checkpoint(b)
-        assert current and current["version"] == 4 and current["guardian"] == "xu"
+        assert current and current["version"] == 5 and current["guardian"] == "xu"
         # 小队只写公告已读，默认英雄还是徐教授，续局已不再锁定唐王郭。
         before = b.saved(hero="xu", noticeRead=False)
         b.open_gift_letter()

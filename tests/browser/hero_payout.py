@@ -1,4 +1,4 @@
-"""实玩魔王郭双式胜局，在结算前一步模拟小队和星级存储容量不足。
+"""实玩魔王郭双狙胜局，在结算前一步模拟小队和星级存储容量不足。
 
 先用 npx --no-install tsx tools/hero-balance.ts 生成输入。
 python -B tests/browser/hero_payout.py --dist dist
@@ -59,7 +59,7 @@ class PayoutGame(HeroGame):
         # king_battle 已通过真实按钮打到末步前，施放过两次狙击，本局尚未结算。
         checkpoint = self.stored("run")
         start = self.stored("camp")
-        assert checkpoint and checkpoint["version"] == 4 and checkpoint["guardian"] == "king" and checkpoint["tick"] < tick
+        assert checkpoint and checkpoint["version"] == 5 and checkpoint["guardian"] == "king" and checkpoint["tick"] < tick
         assert start and start["lastWin"] is None and not start["wins"]["king"]
         assert self.stars() == 0
         self.page.evaluate(REFUSE, self.failed)

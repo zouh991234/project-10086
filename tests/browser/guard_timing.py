@@ -1,6 +1,6 @@
-"""守灯时机回归。合成游客档只到分歧前，随后在同源的两个普通 Web 包间实玩续局。
+"""经典 v4 守灯时机回归。合成游客档只到分歧前，随后在同源的两个普通 Web 包间实玩续局。
 
-python -B tests/browser/guard_timing.py --dist dist --bridge <同规则回退包> [--old-v4 <早期 v4 包>]
+python -B tests/browser/guard_timing.py --dist dist --bridge outputs/v0.9.0/Web [--old-v4 <早期 v4 包>]
 """
 
 import argparse
@@ -116,7 +116,7 @@ def main() -> None:
     parser.add_argument("--dist", type=Path, default=DIST)
     parser.add_argument("--bridge", type=Path, required=True, help="可续玩同规则 v4 的普通 Web 回退包")
     parser.add_argument("--old-v4", type=Path, help="仍按早期普攻规则复演的普通 Web 包")
-    parser.add_argument("--out", type=Path, default=ROOT / "test-results" / "rc080" / "guard-timing")
+    parser.add_argument("--out", type=Path, default=ROOT / "test-results" / "rc0100" / "generation" / "guard-timing")
     args = parser.parse_args()
     builds = {"new": args.dist.resolve(), "bridge": args.bridge.resolve()}
     if args.old_v4:

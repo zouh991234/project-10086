@@ -16,6 +16,41 @@ ACCEPT = '#panel [data-act=rush]'
 DECLINE = '#panel .rush-box [data-act=keep-playing]'
 OUT = play.ROOT / 'test-results' / 'rush'
 
+# 0.9.0 主动清晶路线首次准备合波时的真实指令前缀。取消和错过窗口都应保留 v1。
+# 麦丘采用全投入，环池采用低投入且只在第五波尝试合波。新局仍使用本轮研究生成的全程指令。
+CLASSIC_WINDOWS = {
+    'mill': (897, [
+        (0, dict(op='build', site=0, kind='pod')),
+        (0, dict(op='build', site=2, kind='quill')),
+        (0, dict(op='launch')),
+        (0, dict(op='focus', target=dict(type='crystal', site=6))),
+        (90, dict(op='focus', target=dict(type='crystal', site=7))),
+        (420, dict(op='build', site=4, kind='quill')),
+        (420, dict(op='focus', target=dict(type='crystal', site=8))),
+        (600, dict(op='focus', target=dict(type='crystal', site=9))),
+        (701, dict(op='upgrade', site=0)),
+    ]),
+    'marsh': (2119, [
+        (0, dict(op='build', site=0, kind='prism')),
+        (0, dict(op='build', site=1, kind='pod')),
+        (0, dict(op='build', site=3, kind='pod')),
+        (0, dict(op='launch')),
+        (0, dict(op='focus', target=dict(type='crystal', site=7))),
+        (120, dict(op='focus', target=dict(type='crystal', site=8))),
+        (300, dict(op='build', site=2, kind='nut')),
+        (300, dict(op='focus', target=dict(type='crystal', site=10))),
+        (550, dict(op='build', site=5, kind='pod')),
+        (550, dict(op='focus', target=dict(type='crystal', site=9))),
+        (730, dict(op='upgrade', site=2)),
+        (910, dict(op='launch')),
+        (1120, dict(op='upgrade', site=5)),
+        (1360, dict(op='upgrade', site=1)),
+        (1376, dict(op='launch')),
+        (1736, dict(op='upgrade', site=3)),
+        (1851, dict(op='launch')),
+    ]),
+}
+
 
 def receipt(page):
     return page.evaluate("JSON.parse(localStorage.getItem('project10086.run'))")
@@ -55,9 +90,8 @@ def offer(game, origin, tick, *, accept):
         assert not any(e['command']['op'] == 'rush' for e in receipt(page)['record'])
         return
     run = receipt(page)
-    assert run['version'] == 4 and run['guardian'] == 'guo'
+    assert run['version'] == 5 and run['guardian'] == 'guo'
     assert run['record'][-1] == {'tick': tick, 'command': {'op': 'rush'}}
-    expect(find('#wave')).to_contain_text('＋')
     expect(find('#forecast.rush-ready')).to_have_count(0)
 
 
@@ -89,6 +123,8 @@ def campaign(browser, width, height, plans):
                         page.screenshot(path=OUT/f'{key}-field.png', animations='disabled', scale='css')
                         offer(game, key, tick, accept=False)
                     offer(game, '', tick, accept=True)
+                    wave = plan['joins'][joins]['from']
+                    expect(find('#wave')).to_have_text(f'{wave}、{wave + 1} 波同守')
                     # 读入两次预告会有额外暂停和继续，其他输入必须逐步相同。
                     actual = [e for e in receipt(page)['record'] if e['command']['op'] not in ('pause', 'resume')]
                     assert actual == plan['record'][:j+1], (tick, actual)
@@ -108,12 +144,10 @@ def campaign(browser, width, height, plans):
         assert not errors, errors
 
 
-def check_window(browser, scenario, width, height):
-    key = scenario['id']
-    plan = scenario['single'] if key == 'marsh' else scenario['rush']
-    tick = plan['joins'][0]['tick']
-    run = dict(version=1, levelId=key, seed=scenario['seed'], speed=1, tick=tick,
-               record=[e for e in plan['record'] if e['tick'] <= tick and e['command']['op'] != 'rush'])
+def check_window(browser, key, width, height):
+    tick, orders = CLASSIC_WINDOWS[key]
+    run = dict(version=1, levelId=key, seed=10086, speed=1, tick=tick,
+               record=[dict(tick=t, command=command) for t, command in orders])
     data = medals.initial_state()
     data['origins'][0]['localStorage'].append({'name': 'project10086.run', 'value': json.dumps(run)})
     touch = width < 1000
@@ -189,9 +223,9 @@ def main():
             for w, h in [(1366, 768), (390, 844), (667, 375)]:
                 campaign(browser, w, h, plans)
             for w, h in [(320, 320), (320, 568), (390, 844), (568, 320), (960, 540)]:
-                check_window(browser, cases['marsh', 'low'], w, h)
+                check_window(browser, 'marsh', w, h)
             for w, h in [(1366, 768), (390, 844), (667, 375)]:
-                check_window(browser, cases['mill', 'full'], w, h)
+                check_window(browser, 'mill', w, h)
             print('第二关按住至合波窗口结束，三种尺寸松手不误开波，无多余战斗命令')
             print('第八关合波风险提示、取消、Esc 关闭及 v1 断点保持通过，使用合成进度')
 

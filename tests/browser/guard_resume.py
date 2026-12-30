@@ -1,4 +1,9 @@
-"""草甸实玩断点升级与回退。--old 为 0.7.2，--bridge 为能续玩 v4 的兼容包。"""
+"""草甸守灯、休战和旧局升级。默认检查 v5 重载。
+
+python -B tests/browser/guard_resume.py --dist dist --old outputs/v0.7.2/Web
+传 --classic outputs/v0.9.0/Web 可另查原生 v4，--bridge 仅用于 0.7.3 兼容版回退。
+v5 跨包回退见 affinity_resume.py。
+"""
 
 import argparse
 import json
@@ -38,8 +43,8 @@ class Visitor(HeroGame):
     def king(self, build: str) -> None:
         self.open(build)
         expect(self.find(START)).to_have_text("开始守护")
-        # 两个历史包的首礼按钮沿用旧文案。三个版本都必须显示零元并能选魔王郭。
-        equip_king(self, cast=False, legacy_gift=build in ("old", "bridge"))
+        # 旧版显示零元，新版只写无需付款。两代领取后都能选魔王郭。
+        equip_king(self, cast=False, legacy_gift=build in ("old", "bridge"), price_label=build in ("old", "bridge", "classic"))
         self.click(CLOSE)
         self.click(START)
         self.field("king")
@@ -62,7 +67,7 @@ class Visitor(HeroGame):
         assert raw
         run = json.loads(raw)
         assert (run["tick"], run["speed"], run["levelId"], run["version"]) == (tick, 2, "meadow", version)
-        if version == 4:
+        if version in (4, 5):
             assert run["guardian"] == guardian
         else:
             assert "guardian" not in run
@@ -142,9 +147,10 @@ def legacy(game: Visitor, rollback: str) -> None:
     print("旧包 v1 经新版续玩仍为 v1，旧包 M14 写出 v2，提前点名转 v4 guardian=null，保留 37 血和旧 AWM 追击")
 
 
-def guardian(game: Visitor, rollback: str, old: bool) -> None:
+def guardian(game: Visitor, rollback: str, reject: str | None, source: str = "new") -> None:
     # 不建塔，第一只紫绒球进入终点射程时的掉血只能来自 M14。
-    game.king("new")
+    version = 4 if source == "classic" else 5
+    game.king(source)
     game.at(20)
     game.click("#cycle")
     game.at(400)
@@ -154,7 +160,7 @@ def guardian(game: Visitor, rollback: str, old: bool) -> None:
     game.skill("awm", True, "AWM")
     assert "M14 步枪自动守灯" in game.find(BUTTON).get_attribute("title")
     game.shot("m14")
-    basic = game.save(402, 4, "king")
+    basic = game.save(402, version, "king")
     assert [row["command"]["op"] for row in json.loads(basic)["record"]] == ["launch", "focus", "pause"]
     game.click(HEROES)
     game.click("[data-act=leader-pick][data-hero=guo]")
@@ -172,17 +178,18 @@ def guardian(game: Visitor, rollback: str, old: bool) -> None:
     game.click(BUTTON)
     game.skill("awm", False, "24s")
     # 出招当步保存，狙击尚未结算。回退后应命中第二只，第一只仍由 M14 拦截。
-    fired = game.save(402, 4, "king", basic)
-    if old:
-        game.open("old", fired)
+    fired = game.save(402, version, "king", basic)
+    if reject:
+        game.open(reject, fired)
         expect(game.find("#announcements")).to_contain_text("已保留原档")
+        expect(game.find(START)).not_to_contain_text("继续第")
         game.shot("old-retained")
         game.click(START)
         game.field("guo")
         game.launch()
         game.at(20)
         game.leave()
-        assert game.raw() == fired, "旧包开新局覆盖了 v4"
+        assert game.raw() == fired, f"{reject} 开新局覆盖了 v{version}"
     game.resume(rollback, fired)
     game.skill("awm", False, "24s")
     game.target(2, 65)
@@ -194,7 +201,7 @@ def guardian(game: Visitor, rollback: str, old: bool) -> None:
     game.target(1, 57)
     game.at(418)
     game.target(1, 49)
-    continued = game.save(418, 4, "king", fired)
+    continued = game.save(418, version, "king", fired)
     game.resume("new", continued)
     game.target(1, 49)
     game.at(432)
@@ -202,15 +209,16 @@ def guardian(game: Visitor, rollback: str, old: bool) -> None:
     game.skill("awm", False, "23s")
     game.page.keyboard.press("j")
     game.shot("upgraded")
-    final = game.save(432, 4, "king", continued)
+    final = game.save(432, version, "king", continued)
     casts = [row for row in json.loads(final)["record"] if row["command"]["op"] == "hero"]
     assert casts == [{"tick": 402, "command": {"op": "hero", "hero": "king"}}]
-    print(f"魔王郭首礼、普攻锁人、2× 续玩，新版 402 → {rollback} 418 → 新版 432 步，"
+    print(f"魔王郭首礼、普攻锁人、2× 续玩，{source} v{version} 402 → 新版 402 → {rollback} 418 → 新版 432 步，"
           "M14 扣至 41 血，AWM 击倒第二只且冷却 23 秒")
 
 
-def resting(game: Visitor, rollback: str) -> None:
-    game.open("new")
+def resting(game: Visitor, rollback: str, source: str = "new") -> None:
+    version = 4 if source == "classic" else 5
+    game.open(source)
     game.click(".home [data-act=medals]")
     game.click(".medal-filters [data-filter=prism]")
     game.click(f"[data-act=medal-detail][data-medal={PRISM}]")
@@ -222,7 +230,7 @@ def resting(game: Visitor, rollback: str) -> None:
     game.click("#cycle")
     game.at(402)
     game.target(1, 65)
-    saved = game.save(402, 4, "guo")
+    saved = game.save(402, version, "guo")
     game.resume(rollback, saved, "guo")
     expect(game.find(WATCH)).to_have_attribute("data-state", "tracking")
     game.skill("egg", False, "禁用" if rollback == "bridge" else "休战", locked=True)
@@ -236,7 +244,7 @@ def resting(game: Visitor, rollback: str) -> None:
     game.command({"op": "resume"})
     game.at(418)
     game.target(1, 49)
-    active = game.save(418, 4, "guo", saved)
+    active = game.save(418, version, "guo", saved)
     orders = [row["command"] for row in json.loads(active)["record"]]
     assert not any(cmd["op"] == "hero" for cmd in orders)
     assert [cmd["resting"] for cmd in orders if cmd["op"] == "guard"] == [True, False]
@@ -246,26 +254,29 @@ def resting(game: Visitor, rollback: str) -> None:
     expect(game.find(WATCH)).to_have_attribute("data-state", "tracking")
     expect(game.find(WATCH)).to_contain_text("打碎蜜晶")
     game.shot("prism-released")
-    print("炫彩休战续玩至 416 步仍为 65 血，改追普通奖章后普攻扣至 49 血，续玩保留蜜晶目标")
+    print(f"v{version} 炫彩休战续玩至 416 步仍为 65 血，改追普通奖章后普攻扣至 49 血，续玩保留蜜晶目标")
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dist", type=Path, default=DIST, help="新版普通 Web 包，默认 dist")
     parser.add_argument("--old", type=Path, help="可生成 v1/v2 的旧版普通 Web 包")
-    parser.add_argument("--bridge", type=Path, help="可续玩 v4 的兼容回退版普通 Web 包")
-    parser.add_argument("--out", type=Path, default=ROOT / "test-results" / "rc080" / "recovery")
+    parser.add_argument("--classic", type=Path, help="新开局为 v4 的 0.9.0 普通 Web 包")
+    parser.add_argument("--bridge", type=Path, help="0.7.3 兼容包，能续玩 v4，空档新局为 v1")
+    parser.add_argument("--out", type=Path, default=ROOT / "test-results" / "rc0100" / "generation" / "guard-resume")
     args = parser.parse_args()
-    paths = {"new": args.dist, "old": args.old, "bridge": args.bridge}
+    if args.bridge and not args.classic:
+        args.classic = ROOT / "outputs" / "v0.9.0" / "Web"
+    paths = {"new": args.dist, "old": args.old, "bridge": args.bridge, "classic": args.classic}
     builds = {key: path.resolve() for key, path in paths.items() if path}
     for name, folder in builds.items():
         if not (folder / "index.html").is_file():
             parser.error(f"{name} 缺少 index.html，请传入普通 Web 包目录")
     if not args.old:
-        print("未提供 --old，未测旧版 v1/v2 升级和旧包保留 v4")
+        print("未提供 --old，未测 0.7.2 的 v1/v2 升级和旧包保留原档")
     if not args.bridge:
-        print("未提供 --bridge，未测兼容版回退，仅重载新版")
-    rollback = "bridge" if args.bridge else "new"
+        print("未提供 --bridge，未测 0.7.3 兼容版回退")
+    rollback = next(name for name in ("bridge", "classic", "new") if name in builds)
     errors = []
 
     # 同源隔离游客。只从所选 Web 目录响应页面和静态资源，不启动服务器或访问网络。
@@ -283,22 +294,29 @@ def main() -> None:
 
     scenarios = []
     if args.bridge:
-        scenarios.append((bridge_start,))
+        scenarios.append(("bridge", bridge_start))
     if args.old:
-        scenarios.append((legacy, rollback))
-    scenarios.append((guardian, rollback, bool(args.old)))
-    scenarios.append((resting, rollback))
+        scenarios.append(("legacy", legacy, rollback))
+    if args.classic:
+        scenarios.append(("v4", guardian, rollback, "old" if args.old else None, "classic"))
+        scenarios.append(("v4", resting, rollback, "classic"))
+    # 0.7.3 能接 v4，却不能接 v5。旧包只检查拒读时完整保留，再由当前包继续推进。
+    reject = next((name for name in ("classic", "old") if name in builds), None)
+    scenarios.append(("v5", guardian, "new", reject))
+    scenarios.append(("v5", resting, "new"))
     args.out.mkdir(parents=True, exist_ok=True)
     with sync_playwright() as pw, pw.chromium.launch(headless=True, args=["--mute-audio"]) as browser:
         print(f"Chromium {browser.version}，1366×768，无头静音，受控帧，独立空白游客")
-        for scenario, *params in scenarios:
+        for label, scenario, *params in scenarios:
             with browser.new_context(viewport={"width": 1366, "height": 768}, service_workers="block") as ctx:
                 ctx.route("**/*", serve)
                 ctx.add_init_script(FRAMES)
                 page = ctx.new_page()
                 page.set_default_timeout(7500)
                 page.on("pageerror", lambda _: errors.append("页面脚本异常"))
-                game = Visitor(page, args.out)
+                folder = args.out / label
+                folder.mkdir(exist_ok=True)
+                game = Visitor(page, folder)
                 try:
                     scenario(game, *params)
                     assert not errors, errors

@@ -40,8 +40,10 @@ class HeroGame(Campaign):
     def checkpoint(self, version: int, casts: list[tuple[int, str]]) -> int:
         run = self.stored("run")
         assert run and run["levelId"] == "meadow" and run["version"] == version, run
-        if version == 4:
+        if version in (4, 5):
             assert run["guardian"] == self.leader
+        else:
+            assert "guardian" not in run
         actual = [(row["tick"], row["command"]["hero"]) for row in run["record"]
                   if row["command"]["op"] == "hero"]
         assert actual == casts, (actual, casts)
@@ -138,12 +140,12 @@ def free_hero(browser: Browser, url: str, hero: str, size: tuple[int, int]) -> N
         assert game.stored("run") is None
         game.command({"op": "launch"})
         game.page.keyboard.press("j")
-        assert game.checkpoint(4, []) == 0
+        assert game.checkpoint(5, []) == 0
         game.until(1)
         game.skill(skill, True, "出招")
         game.command({"op": "pause"})
         game.page.keyboard.press("j")
-        assert game.checkpoint(4, []) == 1
+        assert game.checkpoint(5, []) == 1
         game.command({"op": "resume"})
         game.until(120)
         # 灯火牌与技能分开。点生命数不能放招或改变纯塔记录。
@@ -166,7 +168,7 @@ def free_hero(browser: Browser, url: str, hero: str, size: tuple[int, int]) -> N
         game.skill(skill, False, "24s")
         game.page.keyboard.press("j")
         game.click(BUTTON)
-        assert game.checkpoint(4, [(120, hero)]) == 120
+        assert game.checkpoint(5, [(120, hero)]) == 120
         game.until(129 if hero == "wei" else 123)
         game.shot(skill)
         game.until(150)
@@ -175,7 +177,7 @@ def free_hero(browser: Browser, url: str, hero: str, size: tuple[int, int]) -> N
         offset = 0
         if hero == "xu":
             game.leave()
-            offset = game.checkpoint(4, [(120, hero)])
+            offset = game.checkpoint(5, [(120, hero)])
             assert offset == 150
             game.page.reload(wait_until="networkidle")
             game.equip("wei")
@@ -186,11 +188,11 @@ def free_hero(browser: Browser, url: str, hero: str, size: tuple[int, int]) -> N
         game.until(839 - offset)
         game.skill(skill, False, "1s")
         game.page.keyboard.press("j")
-        game.checkpoint(4, [(120, hero)])
+        game.checkpoint(5, [(120, hero)])
         game.until(840 - offset)
         game.skill(skill, True, "出招")
         game.click(BUTTON)
-        assert game.checkpoint(4, [(120, hero), (840, hero)]) == 840
+        assert game.checkpoint(5, [(120, hero), (840, hero)]) == 840
         game.skill(skill, False, "24s")
         print(f"{size} {NAMES[hero]} 首只入场、暂停、出招和 720 步冷却通过")
 
@@ -208,14 +210,14 @@ def tracked_prism(browser: Browser, url: str) -> None:
         game.click(BUTTON)
         expect(game.find("#announcements")).to_contain_text("追踪炫彩时英雄休战，普攻和大招都停用")
         game.page.keyboard.press("j")
-        game.checkpoint(4, [])
+        game.checkpoint(5, [])
         expect(game.find(WATCH)).to_have_attribute("data-state", "tracking")
         game.command({"op": "pause"})
         game.find("#watch-choice").select_option(value="")
         game.command({"op": "resume"})
         game.skill("egg", True, "出招")
         game.page.keyboard.press("j")
-        game.checkpoint(4, [(90, "guo")])
+        game.checkpoint(5, [(90, "guo")])
         game.command({"op": "pause"})
         game.find("#watch-choice").select_option("prism-meadow")
         game.command({"op": "resume"})
@@ -241,9 +243,9 @@ def king_battle(game: HeroGame, plan: dict, *, capture: bool) -> None:
         else:
             game.page.keyboard.press("j")
         casts.append((tick, "king"))
-        assert game.checkpoint(4, casts) == tick
+        assert game.checkpoint(5, casts) == tick
         game.skill("awm", False, "24s")
-        result = "AWM 击倒岩甲龟 · 打掉最后 106 点血" if first else "AWM 命中暮冠兽 · 扣血 160"
+        result = "AWM 击倒岩甲龟 · 打掉最后 86 点血" if first else "AWM 命中暮冠兽 · 扣血 160"
         # 桌面逐步看结算，短横屏一次推进三步，目标离场后仍要报对名字和实扣。
         game.until(tick + (1 if capture else 3))
         game.impact("awm", result)
@@ -337,7 +339,7 @@ def first_gift(browser: Browser, url: str, plan: dict) -> None:
         game.click("[data-act=first-gift]")
         expect(game.find("#panel")).not_to_contain_text("模拟")
         expect(game.find("#panel [data-act=charge-confirm]")).to_have_text("确认入队")
-        expect(game.find("#panel #gift-terms")).to_contain_text("无需付款 ¥0.00")
+        expect(game.find("#panel #gift-terms")).to_contain_text("无需付款 · 每队限领一次")
         game.click("[data-act=charge-confirm]")
         game.click("[data-act=king-equip]")
         game.click("#panel [data-act=close]")
@@ -356,7 +358,7 @@ def first_gift(browser: Browser, url: str, plan: dict) -> None:
         again = game.stored("camp")
         assert again and again["dew"] == won["dew"] and again["wins"] == won["wins"], again
         expect(game.find(".squad-payout")).to_have_count(0)
-        print("免费确认入队，桌面与短横屏 AWM 击倒剩 106 血的岩甲龟、命中暮冠兽扣血 160，两局三星且星露不重复发放")
+        print("免费确认入队，桌面与短横屏 AWM 击倒剩 86 血的岩甲龟、命中暮冠兽扣血 160，两局三星且星露不重复发放")
         last_hit(game)
         king_no_chase(game)
 

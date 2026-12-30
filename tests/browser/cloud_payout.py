@@ -18,7 +18,7 @@ from accounts import AccountGame, local_site
 from campaign import FRAMES
 from camp_accounts import client, open_game
 from cloud_play import CLOSE, GALLERY
-from meadow_retry import GOAL, REST, RETRY as RETRY_WAVE, MeadowRetry, trials
+from meadow_retry import FIRST_LEAK, GOAL, LOSS_BREAK, REST, RETRY as RETRY_WAVE, MeadowRetry, trials
 from payout_recovery import HOME, PAYOUT, RETRY, START
 from play import DIST, ROOT
 from startup import bundle
@@ -68,7 +68,7 @@ def snapshot(game: AccountGame) -> dict:
             revision: camp.revision,
             earned: read('medals')?.medals['pod-pair']?.value === 2,
             mill: run?.levelId === 'mill' && run.tick === 120 && run.speed === 2
-                && run.version === 4 && run.guardian === 'guo'
+                && run.version === 5 && run.guardian === 'guo'
         }
     }""")
 
@@ -114,7 +114,7 @@ class AccountRetry(MeadowRetry):
         for entry in prefix:
             self.until(entry["tick"])
             self.command(entry["command"])
-        self.until(5432)
+        self.until(FIRST_LEAK)
         expect(self.find("#wave")).to_have_text("第 9 / 10 波")
         expect(self.find(WATCH)).to_have_attribute("data-state", "missed")
         self.click("#speed")
@@ -180,15 +180,15 @@ def check(browser: Browser, url: str, files: dict[str, bytes], prefix: list[dict
         assert updated["earned"] and updated["revision"] == paid["revision"]
         if prefix is not None:
             paused = challenge.stored("run")
-            assert paused["tick"] == 5432 and paused["speed"] == 2
-            assert paused["record"] == [REST, *prefix, {"tick": 5432, "command": {"op": "pause"}}]
+            assert paused["version"] == 5 and paused["tick"] == FIRST_LEAK and paused["speed"] == 2
+            assert paused["record"] == [REST, *prefix, {"tick": FIRST_LEAK, "command": {"op": "pause"}}]
             print("首局两星、奖章拒写，第二局第九波漏怪后重打禁用，回包已补存奖章和本局断点")
             expect(game.find("#panel-title")).to_have_text("重试挑战")
             expect(game.find(RETRY_WAVE)).to_be_enabled()
             expect(game.find("#panel .save-warning")).to_have_count(0)
             challenge.retry_button()
             challenge.click(RETRY_WAVE)
-            challenge.check_break(4559, prefix, cleared=3, gold=644)
+            challenge.check_break(LOSS_BREAK, prefix, cleared=3, gold=644)
             assert len(held) == 1 and snapshot(game) == updated
             print("原弹窗恢复重打，第八波结束时的阵容、资源、追踪和完整指令保留，星露仍为 2")
             return

@@ -35,9 +35,11 @@ class Visitor(Meadow):
 
     def check(self, version: int, previous: dict | None = None) -> dict:
         run = json.loads(self.stored())
-        assert (run["levelId"], run["version"], run["speed"]) == ("meadow", 4 if self.guarded else version, 2)
+        assert (run["levelId"], run["version"], run["speed"]) == ("meadow", 5 if self.guarded else version, 2)
         if self.guarded:
             assert run["guardian"] == "guo"
+        else:
+            assert "guardian" not in run
         record = run["record"]
         if previous:
             assert record[:len(previous["record"])] == previous["record"]
@@ -133,7 +135,7 @@ def play(game: Visitor, builds: dict[str, Path]) -> None:
     expect(game.find(RUSH)).to_be_visible()
     game.shot("offer")
     game.click(RUSH)
-    merged = f"{current}＋{current + 1} / 10 波"
+    merged = f"{current}、{current + 1} 波同守"
     expect(game.find("#wave")).to_have_text(merged)
     third = game.check(3, second)
     assert third["tick"] == second["tick"]

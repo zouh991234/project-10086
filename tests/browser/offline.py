@@ -412,10 +412,11 @@ def verify(folder: Path, server, origin: str):
             previous = json.loads(saved["project10086.run"])
             saved = page.evaluate("({...localStorage})")
             resumed = json.loads(saved["project10086.run"])
-            assert previous["version"] == resumed["version"] == 4
+            assert previous["version"] == resumed["version"] == 5
+            assert previous["guardian"] == resumed["guardian"] == "guo"
             assert resumed["record"][:len(previous["record"])] == previous["record"]
             assert resumed["tick"] > previous["tick"]
-            print("更新等待期间与换版断网后首开图鉴，脚本和样式分别命中本版，查看蛾王后继续原局并保存 v4")
+            print("更新等待期间与换版断网后首开图鉴，脚本和样式分别命中本版，查看蛾王后继续原局并保存 v5")
             context.set_offline(False)
             server.version = "one"
             # 同一作用域只剩当前页时，通过设置中的按键换包；相邻试玩不受影响。
