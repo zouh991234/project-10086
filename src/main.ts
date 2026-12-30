@@ -95,11 +95,16 @@ let modal = ''
 let beforeDialog: HTMLElement | null = null
 let forecastScroll = 0
 
+// 旧战报的星露还在写入时，新的战斗仍可重试。只等当前胜局的星级和小队结算。
+function waitingForResult() {
+  return progress.pendingWin || !!victory?.canRetry || (!!session && settlingGame === session.game)
+}
+
 function saveFeedback() {
   const paper = panel.querySelector('.paper')
   if (!paper) return
   const restart = paper.querySelector<HTMLButtonElement>('[data-act="retry-wave"]')
-  if (restart) restart.disabled = !!settlingGame || progress.pendingWin || !!victory?.canRetry
+  if (restart) restart.disabled = waitingForResult()
   const current = paper.querySelector('.save-warning')
   const message = players.slot.warning || victory?.warning || players.slot.syncWarning
   if (!message) {
@@ -587,9 +592,11 @@ let ignorePointerClick = false
 game.addEventListener('pointerdown', (event) => {
   if (!event.isPrimary || event.button !== 0) return
   // 触屏可能把落在灯火数字上的点击吸附到邻近头像。出招必须始于头像触点内。
-  const hero = (event.target as Element).closest('#hero-skill')
-  const outside = hero && !hero.contains(document.elementFromPoint(event.clientX, event.clientY))
-  ignorePointerClick = event.target === world || !!session?.dragging || !!outside
+  const button = (event.target as Element).closest('button')
+  const outside =
+    button?.id === 'hero-skill' && !button.contains(document.elementFromPoint(event.clientX, event.clientY))
+  // 按下时不可用的按钮，即使抬手前刚刚解锁，也要等下一次主动点击。
+  ignorePointerClick = event.target === world || !!session?.dragging || !!button?.disabled || outside
   if (!session || panel.open) return
   fieldPress = { id: event.pointerId, at: event.timeStamp, x: event.clientX, y: event.clientY }
 })
@@ -742,11 +749,10 @@ game.addEventListener('click', (event) => {
     }
     case 'retry-wave': {
       if (!session?.tracking || (modal !== 'result' && modal !== 'retry-goal')) return
-      if (settlingGame || progress.pendingWin || victory?.canRetry) return saveFeedback()
+      if (waitingForResult()) return saveFeedback()
       const { game: run, tracking } = session
       const wave = meadowRetryWave(run, tracking)
       if (!wave) return
-      if (modal === 'retry-goal' && !checkpoints.isCurrent(run)) return saveFeedback()
       const prefix = beforeWave(run, wave)
       if (!prefix || medalStatus(prefix, tracking)?.state !== 'tracking') {
         const reason = panel.querySelector('.medal-recap, .retry-goal p')
