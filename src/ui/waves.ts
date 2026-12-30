@@ -1,5 +1,7 @@
-import { ENEMIES } from '../core/content'
+import { medalStatus } from '../achievements'
+import { ENEMIES, TOWERS } from '../core/content'
 import { type Combat, type EnemyKind, isBoss, type Level, type Wave } from '../core/types'
+import { canClear } from './lesson'
 
 // 区分有不同入口的道路和同一个入口的多条分支。竖屏顺时针旋转，上方入口移动到右侧。
 export function gateNames(level: Level, vertical: boolean): string[] {
@@ -39,6 +41,35 @@ export function nextSwarm(game: Combat) {
   if (!next) return
   const armor = next.groups.reduce((sum, g) => sum + (g.kind === 'turtle' ? g.count : 0), 0)
   if (armor) return `下波共 ${waveSummary(next).count} 只 · ${armor} 只${ENEMIES.turtle.name}`
+}
+
+/** 第八波就给玩家留出攒钱的时间。追踪已失效时只提示如何守住本局。 */
+export function meadowAdvice(game: Combat, tracking?: string): string {
+  const { towers, gold, sparks } = game
+  const goal = tracking && medalStatus(game, tracking)?.state === 'tracking' ? tracking : undefined
+  if (goal === 'prism-meadow') {
+    if (!game.stats.lights && sparks) return '把唯一一次点灯留给暮冠兽'
+    if (!game.stats.lights && canClear(game)) return '波间打碎蜜晶，末波再点灯'
+    return '下波龟群进弯时，手动集火'
+  }
+
+  const [build, upgrade] = TOWERS.nut.ranks
+  const hasCannon = towers.some((t) => t.kind === 'nut')
+  if (hasCannon && !towers.some((t) => t.kind === 'nut' && t.grade >= 2)) {
+    return gold < upgrade.cost ? `攒够 ${upgrade.cost} 金，爆栗炮升二级` : '先把爆栗炮升到二级，拦住龟群'
+  }
+  const vacant = towers.length + game.crystals.length < game.level.sites.length
+  if (!hasCannon && vacant && goal !== 'one-variety') {
+    if (gold >= build.cost) return '下波龟群扎堆，在弯道补爆栗炮'
+    if (game.phase === 'active' || !sparks || !towers.length) return `攒够 ${build.cost} 金，在弯道补爆栗炮`
+  }
+
+  if (sparks) {
+    if (hasCannon) return '下波龟群进弯时，点亮爆栗炮'
+    return sparks > 1 ? '龟群过前后两道弯，分两次点灯' : '等龟群到后弯再点灯'
+  }
+  if (canClear(game)) return '波间打碎蜜晶，攒萤火拦龟群'
+  return hasCannon ? '下波集火龟群中间那只' : '下波优先集火快到终点的岩甲龟'
 }
 
 export function waveSummary(wave: Wave) {

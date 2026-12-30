@@ -5,7 +5,24 @@ import { enemyAnchor } from './actors'
 import type { Board, Preview } from './board'
 import type { Viewport } from './viewport'
 
-/** 各端共用最近命中和前景优先级。不可操作的木台只用于反馈，不能把点击转给旁边的空台。 */
+/** 拖动和点选共用可见塔身的落点。最近木台不合适时也不能穿透到旁边的塔。 */
+export function pickSite(game: Combat, view: Viewport, p: Point) {
+  let proximity = Infinity
+  let site = -1
+  const u = view.scale
+  for (const [i, b] of game.level.sites.entries()) {
+    const built = game.towers.find((t) => t.site === i)
+    const crystal = game.crystals.some((k) => k.site === i)
+    const spot = view.project(b)
+    const d = Math.hypot(p.x - spot.x, p.y - spot.y + (built ? 29 : crystal ? 20 : 0) * u)
+    if (d < Math.max(23, u * (built ? 76 : 65)) && d < proximity) {
+      site = i
+      proximity = d
+    }
+  }
+  return { site, proximity }
+}
+
 export function pickTarget(
   game: Combat,
   board: Board,
@@ -14,24 +31,14 @@ export function pickTarget(
   selection: Preview,
   fraction: number,
 ) {
-  let proximity = Infinity
-  let site = -1
-  let blocked = -1
-  let enemy = -1
+  const { site, proximity } = pickSite(game, view, p)
+  const built = game.towers.find((tower) => tower.site === site)
+  const occupied =
+    (selection.kind && (built || game.crystals.some((crystal) => crystal.site === site))) ||
+    (selection.lighting && (!built || built.kind === 'fan'))
   const u = view.scale
-  for (const [i, b] of game.level.sites.entries()) {
-    const built = game.towers.find((t) => t.site === i)
-    const crystal = game.crystals.some((k) => k.site === i)
-    const spot = view.project(b)
-    const d = Math.hypot(p.x - spot.x, p.y - spot.y + (built ? 29 : crystal ? 20 : 0) * u)
-    if (d < Math.max(23, u * (built ? 76 : 65)) && d < proximity) {
-      const occupied =
-        (selection.kind && (built || crystal)) || (selection.lighting && (!built || built.kind === 'fan'))
-      blocked = occupied ? i : -1
-      site = occupied ? -1 : i
-      proximity = d
-    }
-  }
+  let enemy = -1
+  let closest = proximity
   if (!selection.kind && !selection.lighting) {
     let front = -1
     for (const e of game.enemies) {
@@ -48,15 +55,15 @@ export function pickTarget(
           size * 0.18
       const rank = d <= size * 0.22 || muzzle ? priority : 0
       if (d >= Math.max(23, size * 0.55)) continue
-      if (enemy < 0 && d >= proximity) continue
-      if (rank > front || (rank === front && d < proximity)) {
+      if (enemy < 0 && d >= closest) continue
+      if (rank > front || (rank === front && d < closest)) {
         enemy = e.id
-        proximity = d
+        closest = d
         front = rank
       }
     }
   }
-  return { site, enemy, blocked }
+  return { site: occupied ? -1 : site, enemy, blocked: occupied ? site : -1 }
 }
 
 /** 按钮和快捷键只在当前确实能打到的目标中循环，先给出容易被大群挡住的治疗者。 */

@@ -13,7 +13,7 @@
   --shine: 0 0 0 3px #e89616, 0 0 18px 5px #fff57fcc;
   box-shadow: var(--shine);
 }
-#lesson:is([data-step="upgrade"], [data-step="light"], [data-step="start"], [data-step="spark"])
+#lesson:is([data-step="upgrade"], [data-step="start"], [data-step="spark"])
   .lesson-ring {
   border-radius: 24px;
 }
@@ -41,6 +41,51 @@
   translate: calc((var(--flip-x) - 1) * 50%) calc((var(--flip-y) - 1) * 50%);
   scale: var(--flip-x) var(--flip-y);
   filter: drop-shadow(1px 3px 1px #67360c75);
+}
+.spark-trail,
+.spark-tour {
+  display: none;
+}
+#lesson[data-step="spark"] .spark-trail {
+  display: block;
+  position: absolute;
+  height: 9px;
+  transform-origin: left center;
+  margin-top: -4.5px;
+  background: radial-gradient(circle, #fff9ad 2.2px, #974c1f 2.8px, transparent 3.7px) 0 50% / 16px 9px repeat-x;
+}
+#lesson[data-step="spark"] .lesson-ring > .lesson-glove {
+  display: none;
+}
+#lesson[data-step="spark"] .spark-tour {
+  position: absolute;
+  width: 0;
+  height: 0;
+  display: block;
+  --flip-x: 1;
+  --flip-y: 1;
+}
+.spark-tour .pic {
+  width: calc(0.88 * var(--hand));
+  transform: translate(-50%, -55%);
+  filter: drop-shadow(0 0 4px #fff88c);
+}
+@media (prefers-reduced-motion: no-preference) {
+  #lesson[data-step="spark"] .spark-tour {
+    animation: drag-tour 2.2s ease-in-out 3 forwards;
+  }
+  @keyframes drag-tour {
+    0% { opacity: 0; }
+    8%, 22% { opacity: 1; transform: translate(0,0); }
+    62%, 74% { opacity: 1; transform: translate(var(--to-x),var(--to-y)); }
+    83%, 99% { opacity: 0; transform: translate(var(--to-x),var(--to-y)); }
+    100% { opacity: 1; transform: translate(0,0); }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #lesson[data-step="spark"] .spark-tour {
+    transform: translate(var(--to-x),var(--to-y));
+  }
 }
 .lesson-note {
   position: absolute;
@@ -294,6 +339,9 @@
   }
   .lesson-glove {
     animation: guide-finger 0.92s ease-in-out infinite;
+  }
+  .spark-tour .lesson-glove {
+    animation-iteration-count: 7;
   }
   .lesson-note {
     animation: guide-note 0.2s ease-out;

@@ -36,6 +36,7 @@ test.each([
     game,
     board,
     v,
+    drag: { preview: undefined },
     selection: { site: null, kind: null, lighting: false },
     clock: { fraction: 0 },
     sound: { cue: vi.fn() },

@@ -177,6 +177,8 @@ def run(browser: Browser, dist: Path, touch: bool, neighbors: list[dict]) -> int
                     check_closed(game)
                     game.check_sites()
                     game.click('#wings')
+                    game.spark.closed()
+                    expect(game.find('#charge')).to_have_text("0")
                     for site in sites:
                         game.site(site)
                         overlap = page.evaluate(CHECK, [site, offers, level["gold"]])

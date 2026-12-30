@@ -224,43 +224,13 @@
 .spark-action:where(.bright) .pic {
   filter: drop-shadow(0 0 5px #fff69c);
 }
-.spark-action.chosen {
-  outline: 4px solid #fff888;
-}
 #targets.choosing-light [data-can-light]::after {
   content: "";
   position: absolute;
   inset: -21% -3% 13%;
   border-radius: 50%;
-  border: 3px dashed #fff7a6;
-  box-shadow: 0 0 0 2px #67421a, inset 0 0 0 2px #67421a;
-}
-#shop .spark-prompt.wood {
-  justify-content: center;
-  gap: 0.7em;
-  padding-inline: 0.8em;
-}
-.spark-prompt .pic {
-  width: 2.7em;
-}
-.spark-prompt [role="status"] {
-  text-align: center;
-  font-size: 1.1em;
-  line-height: 1.4;
-}
-.spark-prompt small {
-  display: block;
-  color: #fff4b9;
-  font-size: max(12px, 0.8em);
-}
-.spark-prompt button {
-  min-width: 44px;
-  min-height: 44px;
-}
-@media (max-width: 359px), (max-height: 380px) {
-  .spark-prompt .pic {
-    display: none;
-  }
+  border: 2px dashed #fff9b5;
+  box-shadow: 0 0 0 1.5px #713d18aa;
 }
 .wave-actions {
   height: clamp(74px, calc(7.5 * var(--unit)), 130px);
@@ -290,10 +260,10 @@
   box-shadow: inset 0 0 0 2px #ffe483, 0 3px 0 #4e3618, 0 0 10px #ffdf70;
   text-shadow: 0 1px 1px #104b26;
 }
-#launch.boost-wave .icon {
+:where(#launch.boost-wave) .icon {
   display: none;
 }
-#launch.boost-wave span {
+:where(#launch.boost-wave) span {
   white-space: pre;
   font-size: max(11px, 0.72em);
   line-height: 1.15;
@@ -383,20 +353,11 @@
   padding: 0.35em 0.6em;
   font-size: 0.93em;
 }
-.manage .mini.light {
-  padding-inline: 0.46em;
-  background: linear-gradient(#e4ff9a, #8adf61);
-}
 .manage small {
   display: flex;
   align-items: center;
-  font-size: 0.85em;
+  font-size: max(12px, 0.85em);
   gap: 0 0.25em;
-}
-.manage .light small {
-  color: #214617;
-  font-size: max(11px, 0.84em);
-  font-weight: 850;
 }
 .manage .dismiss {
   min-width: max(44px, 2.4em);
@@ -888,7 +849,7 @@
     height: 2em;
   }
 }
-@media (max-width: 370px), (min-aspect-ratio: 10 / 11) and (max-width: 660px) {
+@media (max-width: 400px), (min-aspect-ratio: 10 / 11) and (max-width: 710px) {
   .resource-bar .resource {
     font-size: 13px;
   }
@@ -903,9 +864,9 @@
     bottom: -0.55em;
   }
 }
-@media (min-width: 551px) and (max-width: 640px) and (min-aspect-ratio: 10 / 11) {
+@media (min-width: 551px) and (max-width: 710px) and (min-aspect-ratio: 10 / 11) {
   .wave-plaque {
-    left: calc(50% + 15px);
+    left: calc(50% + 25px);
     font-size: 14px;
   }
 }

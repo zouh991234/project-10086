@@ -31,8 +31,9 @@ test('木台和蜜晶指路以当前局面为准，升级后不用额外点空�
   expect(view()).toBeUndefined()
   for (let i = 0; i < 68; i++) game.step()
   expect(view()?.id).toBe('spark')
-  expect(view({ ...target(), lighting: true })?.anchor).toBe('#targets [data-site="2"]')
-  expect(view(target(2))?.benefit).toContain('1 座塔射速翻倍 6 秒')
+  expect(view()?.tower).toBe(2)
+  expect(view({ ...target(), lighting: true })).toBeUndefined()
+  expect(view(target(2))?.benefit).toContain('最多 3 座塔 · 双倍射速 6 秒')
   expect(game.gold).toBe(55)
   expect(game.sparks).toBe(1)
   expect(game.stats.lights).toBe(0)
@@ -51,7 +52,7 @@ test('最后一只仍可能漏过，一级豆荚此时点灯能守住首波', ()
     while (game.tick < 392) game.step()
     expect(game.stats.kills).toBe(5)
     expect(game.enemies).toHaveLength(1)
-    expect(nextLesson(game, target(2), 'begin', false)?.id).toBe('light')
+    expect(nextLesson(game, target(2), 'begin', false)?.id).toBe('spark')
     if (light) send(game, { op: 'light', site: 2 })
     while (game.phase === 'active' && game.tick < 720) game.step()
     expect(game.phase).toBe('break')
@@ -59,7 +60,7 @@ test('最后一只仍可能漏过，一级豆荚此时点灯能守住首波', ()
   }
 })
 
-test('草甸空场收起点灯手势，等下波出现再指向确认，不自动扣萤火', () => {
+test('草甸空场收起拖动手势，等下波出现再示范，不自动扣萤火', () => {
   const game = new Battle(meadow)
   send(
     game,
@@ -71,22 +72,18 @@ test('草甸空场收起点灯手势，等下波出现再指向确认，不自�
   const view = (site: number | null) => nextLesson(game, target(site), 'begin', false)
   while (game.tick < 300) game.step()
   expect(game.enemies).toHaveLength(1)
-  expect(view(2)?.id).toBe('light')
+  expect(view(2)?.id).toBe('spark')
   while (game.tick < 350) game.step()
   expect(game.phase).toBe('break')
   expect(view(null)?.id).toBe('reserve')
   expect(view(2)?.id).toBe('reserve')
-  send(
-    game,
-    { op: 'build', kind: 'pod', site: 8 },
-    { op: 'focus', target: { type: 'crystal', site: 7 } },
-  )
-  expect(view(8)?.id).toBe('light')
+  send(game, { op: 'build', kind: 'pod', site: 8 }, { op: 'focus', target: { type: 'crystal', site: 7 } })
+  expect(view(8)?.id).toBe('spark')
   send(game, { op: 'focus', target: null })
   expect(view(2)?.id).toBe('reserve')
   while (game.tick < 490) game.step()
   expect(game.wave).toBe(2)
-  expect(view(2)?.id).toBe('light')
+  expect(view(2)?.id).toBe('spark')
   expect(game.sparks).toBe(1)
   expect(game.stats.lights).toBe(0)
 })
@@ -116,7 +113,8 @@ test('萤火提示适配补塔与不同射程，金线预览不消耗资源', ()
   for (let i = 0; i < 98; i++) game.step()
   expect(game.sparks).toBe(1)
   for (const site of [1, 2])
-    expect(nextLesson(game, target(site), 'lamp', false)?.benefit).toContain('2 座塔')
+    expect(nextLesson(game, target(site), 'lamp', false)?.tower).toBe(site)
+  expect(game.links(1)).toEqual([1, 2])
   expect(game.sparks).toBe(1)
 })
 
@@ -135,10 +133,10 @@ test('草甸进入第八波就分清下波混编总数与龟群只数，选中�
   const game = new Battle(meadow)
   send(game, { op: 'build', site: 2, kind: 'pod' }, { op: 'launch' })
   game.wave = 8
-  expect(hint(game, target(), true, false, 'one-variety')).toBe('下波共 36 只 · 14 只岩甲龟')
+  expect(hint(game, target(), true, false, 'one-variety')).toBe('波间打碎蜜晶，攒萤火拦龟群')
   expect(hint(game, target(2), true, false)).toContain('射程')
   game.phase = 'break'
-  expect(hint(game, target(), true, false, 'one-variety')).toContain('给同种塔留好萤火')
+  expect(hint(game, target(), true, false, 'one-variety')).toContain('攒萤火拦龟群')
   game.wave = 9
   expect(hint(game, target(), true, false)).not.toContain('岩甲龟')
 })

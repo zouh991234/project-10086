@@ -130,12 +130,22 @@ def free_hero(browser: Browser, url: str, hero: str, size: tuple[int, int]) -> N
         game.page.keyboard.press("j")
         assert game.checkpoint(1, []) == 0
         game.until(1)
-        game.skill(skill, True, "技能")
+        game.skill(skill, True, "出招")
         game.command({"op": "pause"})
         game.page.keyboard.press("j")
         assert game.checkpoint(1, []) == 1
         game.command({"op": "resume"})
         game.until(120)
+        # 灯火牌与技能分开。点生命数不能放招或改变纯塔记录。
+        old = game.stored("run")
+        game.click("#life")
+        game.skill(skill, True, "出招")
+        assert game.stored("run") == old
+        assert game.find(BUTTON).evaluate("""e => {
+          const b=e.getBoundingClientRect()
+          const life=document.querySelector('#life').getBoundingClientRect()
+          return b.width>=43.99 && b.height>=43.99 && b.right <= life.left+.5
+        }""")
         if game.touch:
             game.click("#hero-skill .skill-portrait")
         else:
@@ -165,7 +175,7 @@ def free_hero(browser: Browser, url: str, hero: str, size: tuple[int, int]) -> N
         game.page.keyboard.press("j")
         game.checkpoint(2, [(120, hero)])
         game.until(840 - offset)
-        game.skill(skill, True, "技能")
+        game.skill(skill, True, "出招")
         game.click(BUTTON)
         assert game.checkpoint(2, [(120, hero), (840, hero)]) == 840
         game.skill(skill, False, "24s")
@@ -190,7 +200,7 @@ def tracked_prism(browser: Browser, url: str) -> None:
         game.command({"op": "pause"})
         game.find("#watch-choice").select_option(value="")
         game.command({"op": "resume"})
-        game.skill("egg", True, "技能")
+        game.skill("egg", True, "出招")
         game.page.keyboard.press("j")
         game.checkpoint(2, [(90, "guo")])
         game.command({"op": "pause"})

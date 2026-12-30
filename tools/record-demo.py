@@ -7,6 +7,7 @@ import subprocess
 import sys
 from bisect import bisect_left
 from contextlib import contextmanager
+from math import hypot
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -42,6 +43,7 @@ window.live = steps => new Promise((resolve, reject) => {
   }
   nativeFrame(draw);
 });
+window.nextMoveFrame = () => new Promise(resolve => nativeFrame(() => resolve(performance.now())));
 let output, recorder, chunks;
 const connect = AudioNode.prototype.connect;
 AudioNode.prototype.connect = function (...args) {
@@ -151,7 +153,7 @@ def live(page: Page, steps: int):
 
 
 def seek(game: Campaign, record: list[dict], until: int, start: int = 0):
-    """镜头外仅发送原有通关记录中的点击，保留画布命中、经济和战斗判定。"""
+    """镜头外按通关记录实点和拖放，保留画布命中、经济和战斗判定。"""
     tick = start
     for event in record:
         if start <= event["tick"] < until:
@@ -163,13 +165,51 @@ def seek(game: Campaign, record: list[dict], until: int, start: int = 0):
     game.page.wait_for_timeout(1900)  # 等快进期间的音效、波次提示自然消退。
 
 
-def light(game: Campaign, site: int, preview: int):
-    game.site(site)
+def glide(game: Campaign, target: tuple[float, float], steps: int):
+    """沿真实指针轨迹移动，按浏览器墙钟推进同一段战斗，不逐点累加等待时间。"""
+    page = game.page
+    x, y = game.spark.position
+    dx, dy = target[0] - x, target[1] - y
+    # 先移出按键的轻触容差，首局的四分之一速从这次移动开始。
+    start = 12 / hypot(dx, dy)
+    game.spark.move(x + dx * start, y + dy * start)
+    first = page.evaluate("n => { window.travel = live(n); return performance.now() }", steps)
+    while True:
+        now = page.evaluate("nextMoveFrame()")
+        fraction = min(1, (now - first) * FPS / (steps * 1000))
+        progress = start + (1 - start) * fraction * fraction * (3 - 2 * fraction)
+        game.spark.move(x + dx * progress, y + dy * progress)
+        if fraction == 1:
+            break
+    page.evaluate("window.travel")
+
+
+def light(game: Campaign, site: int, preview: int, *, slow: bool = False, count: int | None = None):
+    page = game.page
     charge = int(game.find("#charge").inner_text())
-    live(game.page, preview)
-    game.click("[data-act=light]")
+    game.spark.down()
+    if slow:
+        expect(game.find("#lesson")).to_be_hidden()
+        assert not game.find("#lesson").get_attribute("data-slow")
+    travel = 42 if slow else preview // 2
+    glide(game, game.spark.center(f'#targets [data-site="{site}"]'), travel)
+    game.spark.aim(site, count=count)
+    if slow:
+        expect(game.find("#lesson")).to_have_attribute("data-slow", "true")
+    live(page, preview - travel)
+    expect(game.find("#charge")).to_have_text(str(charge))
+    game.spark.up()
+    game.spark.closed()
     expect(game.find("#charge")).to_have_text(str(charge - 1))
-    game.page.mouse.move(2, 2)
+    expect(game.find("#light-time")).to_have_text("×2 6s")
+    page.mouse.move(2, 2)
+
+
+def check_light(game: Campaign, plan: Plan, tick: int):
+    saved = game.page.evaluate("JSON.parse(localStorage.getItem('project10086.run'))")
+    expected = [e for e in plan.record if e["tick"] <= tick]
+    if not saved or saved["tick"] != tick or saved["record"] != expected:
+        raise RuntimeError(f"{plan.name} 第 {tick} 步的点灯时机或操作记录与通关方案不一致")
 
 
 def finale(rec: Recorder, game: Campaign, plan: Plan):
@@ -277,7 +317,7 @@ def opening(game: Campaign, commands: list[dict]):
 
 
 def lesson(rec: Recorder, game: HeroGame):
-    """从空档连续实点手套指向的操作，只使用游戏自带的选塔慢放。"""
+    """从空档连续跟随手套操作，只使用游戏自带的首次拖动慢放。"""
     page = game.page
     guide = game.find("#lesson")
     timer = game.find("#light-time")
@@ -285,9 +325,8 @@ def lesson(rec: Recorder, game: HeroGame):
     def follow(step: str, frames: int):
         page.mouse.move(2, 2)
         expect(guide).to_have_attribute("data-step", step)
-        expect(guide.locator(".lesson-glove")).to_be_visible()
-        if step in ("pick", "light"):
-            expect(guide).to_have_attribute("data-slow", "true")
+        hand = ".spark-tour" if step == "spark" else ".lesson-ring"
+        expect(guide.locator(f"{hand} .lesson-glove")).to_be_visible()
         live(page, frames)
 
     expect(game.find(".home [data-act=start]")).to_contain_text("开始守护")
@@ -325,21 +364,17 @@ def lesson(rec: Recorder, game: HeroGame):
         expect(game.find('[data-site="8"]')).to_have_attribute("aria-label", "9 号空塔位")
         follow("spark", 52)
 
-        # 开波后 120 步点萤火。初次选塔 4 秒只走 30 个战斗步，按下点灯即恢复原速。
-        game.click("#wings")
-        follow("pick", 56)
-        game.site(2)
-        follow("light", 64)
-        game.click("#shop [data-act=light]")
-        page.mouse.move(2, 2)
+        # 第 120 步拖出萤火，移动和预览共 4 秒，战斗走 30 步。第 150 步松手。
+        light(game, 2, 120, slow=True, count=1)
         expect(guide).to_be_hidden()
+        assert not guide.get_attribute("data-slow")
         expect(game.find("#charge")).to_have_text("0")
         expect(timer).to_have_text("×2 6s")
         live(page, 90)
         expect(timer).to_have_text("×2 3s")
         live(page, 60)
         expect(timer).to_have_text("×2 1s")
-        game.skill("egg", True, "技能")
+        game.skill("egg", True, "出招")
         game.click(BUTTON)
         page.mouse.move(2, 2)
         expect(game.find("#announcements")).to_contain_text("金蛋弹退")
@@ -358,7 +393,7 @@ def lesson(rec: Recorder, game: HeroGame):
         ]
         if not run or run["speed"] != 1 or run["record"] != commands or not game.stored("profile")["taught"]:
             raise RuntimeError("新手指引、点灯时刻或英雄出招与真实续局不一致")
-    print("手套 9 步、初次选塔慢放、6 秒双倍射速和金蛋弹退均已核对", flush=True)
+    print("手套 7 步、初次拖动慢放、第 150 步松手点灯和第 300 步金蛋弹退均已核对", flush=True)
 
 
 def record(rec: Recorder, game: Campaign, plan: Plan):
@@ -389,10 +424,21 @@ def record(rec: Recorder, game: Campaign, plan: Plan):
     expect(game.find("#location")).to_have_text(plan.name)
     page.evaluate("renderStart()")
     if plan.id == "falls":
-        seek(game, plan.record, 3924)
+        seek(game, plan.record, 3780)
         with rec.take(page, "丹枫瀑布"):
+            # 第七波前先看另一组塔，拖回红圈取消。取消不消耗萤火，也不写入战斗记录。
+            live(page, 18)
+            game.spark.down()
+            glide(game, game.spark.center('#targets [data-site="3"]'), 30)
+            game.spark.aim(3)
+            live(page, 30)
+            glide(game, game.spark.center("#spark-cancel"), 30)
+            expect(game.find("#spark-drag")).to_contain_text("松手取消")
+            live(page, 36)
+            game.spark.cancel()
             live(page, 24)
             light(game, 2, 36)
+            check_light(game, plan, 3984)
             live(page, 159)
     elif plan.id == "nocturne":
         seek(game, plan.record, 5214)
@@ -404,6 +450,7 @@ def record(rec: Recorder, game: Campaign, plan: Plan):
         with rec.take(page, "月莲环池"):
             live(page, 48)
             light(game, 5, 30)
+            check_light(game, plan, 5828)
             live(page, 58)
 
 
@@ -467,6 +514,9 @@ def festival(rec: Recorder, game: HeroGame, plan: dict):
     casts = [(i, e["tick"]) for i, e in enumerate(events) if e["command"]["op"] == "hero"]
     if len(casts) != 2 or casts[-1][0] != len(events) - 1:
         raise ValueError("双式路线已变，请重新校准出招和结算镜头")
+    lamp = events[-2]
+    if lamp != {"tick": 5716, "command": {"op": "light", "site": 2}}:
+        raise ValueError("草甸末波的双塔点灯记录已变，请重新校准拖放镜头")
 
     coronation(rec, game)
     game.click("#panel [data-act=leader-play]")
@@ -475,14 +525,20 @@ def festival(rec: Recorder, game: HeroGame, plan: dict):
     with rec.take(page, "魔王郭出战"):
         opening(game, events)
 
-    # 每个出招镜头提前 40 步开拍。镜头外只跳过等待，所有建造、清障和点灯仍由界面输入。
+    # 群袭与末波点灯各提前 40 步开拍。末波从双塔点灯到红弹追击连续录制。
     start = 60
     for n, (index, tick) in enumerate(casts):
         first = n == 0
         skill, following = ("m14", "awm") if first else ("awm", "m14")
-        seek(game, events, tick - 40, start)
+        seek(game, events, (tick if first else lamp["tick"]) - 40, start)
         with rec.take(page, "M14 金蛋群袭" if first else "AWM 红弹追击与三星结算"):
-            live(page, 40)
+            if first:
+                live(page, 40)
+            else:
+                live(page, 16)
+                # 首次拖动的 96 个录制步走 24 个战斗步，松手后恢复正常速度。
+                light(game, lamp["command"]["site"], 96, slow=True, count=2)
+                live(page, tick - lamp["tick"])
             game.skill(skill, True, skill.upper())
             if first:
                 game.click(BUTTON)

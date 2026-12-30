@@ -113,13 +113,15 @@ def checkpoint(browser, touch):
         game.site(8)
         game.click("#launch")
         page.evaluate("renderStart()")
-        page.evaluate("playUntil([170,0,0,0])")
+        assert page.evaluate("playUntil([170,0,0,0])") == [170, ""]
         expect(find("#charge")).to_have_text("1")
         expect(find(WATCH)).to_contain_text("投入 90/720 金 · 点灯 0/1")
-        game.site(2)
-        game.click("[data-act=light]")
+        game.spark.drop(2, count=1)
         expect(find(WATCH)).to_contain_text("投入 90/720 金 · 点灯 1/1")
         game.click("[data-act=pause]")
+        lights = page.evaluate("""() => JSON.parse(localStorage.getItem('project10086.run')).record
+            .filter(row => row.command.op === 'light').map(row => [row.tick, row.command.site])""")
+        assert lights == [[170, 2]], lights
         expect(find(CHOICE)).to_have_value("prism-meadow")
         expect(find(".medal-control")).to_contain_text("开战后不卖塔")
         expect(find(".medal-control")).to_contain_text("投入 90/720 金")

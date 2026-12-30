@@ -8,8 +8,9 @@ import type { Preview } from '../rendering/board'
 export type LessonMode = 'off' | 'begin' | 'lamp'
 
 export type LessonStep = {
-  id: 'site' | 'seed' | 'built' | 'upgrade' | 'crystal' | 'start' | 'spark' | 'pick' | 'light' | 'reserve'
+  id: 'site' | 'seed' | 'built' | 'upgrade' | 'crystal' | 'start' | 'spark' | 'reserve'
   anchor: string
+  tower?: number
   action: string
   benefit: string
 }
@@ -44,8 +45,8 @@ export function reserveSpark(game: Combat) {
 export function lampAdvice(game: Combat) {
   if (game.sparks)
     return game.towers.some((t) => t.kind !== 'fan')
-      ? '选一座攻击塔，按「点灯」让射速翻倍'
-      : '先建一座攻击塔，再点萤火'
+      ? '按住萤火拖到攻击塔上，松手加速'
+      : '先建一座攻击塔，再拖动萤火'
   if (!game.crystals.length) return '本关的萤火已用完'
   if (game.focus?.type === 'crystal') return '塔正在清障 · 打碎后获得萤火'
   if (canClear(game)) return '点蜜晶，打碎后获得萤火 · 点灯让塔射速翻倍'
@@ -60,7 +61,15 @@ export function nextLesson(
   mode: LessonMode,
   selling: boolean,
 ): LessonStep | undefined {
-  if (mode === 'off' || selling || game.paused || game.phase === 'lost' || game.phase === 'won') return
+  if (
+    mode === 'off' ||
+    selling ||
+    choice.lighting ||
+    game.paused ||
+    game.phase === 'lost' ||
+    game.phase === 'won'
+  )
+    return
   const ready = game.phase === 'ready'
   const { towers, sparks, focus, gold, level, crystals } = game
   const chosen = towers.find((tower) => tower.site === choice.site)
@@ -100,42 +109,23 @@ export function nextLesson(
     }
   }
 
-  // 萤火不自动消费。准备和实战中都可以直接从已选塔进入最后一步。
+  // 手套从萤火出发，飞向能一起照亮更多塔的落点。瞄准中只留真实范围与取消区。
   if (sparks) {
-    if (chosen?.kind === 'fan') return
     if (reserveSpark(game))
-      return {
-        id: 'reserve',
-        anchor: chosen ? '#shop [data-act="light"]' : '#wings',
-        action: '萤火先留着',
-        benefit: '等小兽来了再点灯',
-      }
-    if (chosen) {
-      const count = lightTargets(towers, chosen.site, game.tick).filter((link) => !link.from).length
-      return {
-        id: 'light',
-        anchor: '#shop [data-act="light"]',
-        action: '点「点灯」确认加速',
-        benefit: `${count} 座塔射速翻倍 ${seconds} 秒`,
-      }
-    }
-    if (choice.lighting) {
-      // 优先展示能照亮更多邻塔的位置，仍允许玩家点其他塔。
-      const best = attack.reduce((a, b) => (game.links(a.site).length >= game.links(b.site).length ? a : b))
-      const links = game.links(best.site).length
-      return {
-        id: 'pick',
-        anchor: at(best.site),
-        action: '先选塔，再点灯',
-        benefit: links > 1 ? '顺着金线，一起加速' : '选中后再确认，不会误用',
-      }
-    }
+      return { id: 'reserve', anchor: '#wings', action: '萤火先留着', benefit: '等小兽来了再点灯' }
     if (focus?.type === 'enemy' && mode !== 'lamp') return
+    const linked = (site: number) =>
+      lightTargets(towers, site, game.tick).filter((link) => !link.from).length
+    const best =
+      chosen && chosen.kind !== 'fan'
+        ? chosen
+        : attack.reduce((a, b) => (linked(a.site) >= linked(b.site) ? a : b))
     return {
       id: 'spark',
       anchor: '#wings',
-      action: '点萤火，给塔加速',
-      benefit: `射速翻倍 ${seconds} 秒 · 最多 ${LIGHT.limit} 塔`,
+      tower: best.site,
+      action: '按住萤火，拖到塔上',
+      benefit: `最多 ${LIGHT.limit} 座塔 · 双倍射速 ${seconds} 秒`,
     }
   }
   if (focus && !(mode === 'lamp' && focus.type === 'enemy')) {

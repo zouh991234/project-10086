@@ -44,6 +44,61 @@ def stale_hero(browser: Browser, url: str) -> None:
     print("英雄馆保留查看对象，另一页换人后更新出战标记和按钮，开战人选一致")
 
 
+def change_active_hero(browser: Browser, url: str) -> None:
+    with browser.new_context(viewport={"width": 1120, "height": 720}, reduced_motion="reduce") as context:
+        context.add_init_script(play.FRAMES)
+        page = context.new_page()
+        game = Camp(page, False)
+        page.goto(url, wait_until="networkidle")
+        game.click(START)
+        game.click("#launch")
+        game.advance(4)
+        game.click("#hero-skill")
+        game.leave()
+        before = checkpoint(game)
+        assert before and any(c["command"]["op"] == "hero" for c in before["record"])
+        choose_xu(game)
+        game.click(EQUIP)
+        game.click(LEAD)
+        game.click('[data-act=stage][data-index="0"]')
+        game.click(FRESH)
+        expect(game.find("#hero-skill")).to_have_attribute("data-hero", "xu")
+        expect(game.find("#launch")).to_be_visible()
+        assert checkpoint(game) == before
+        game.click("#launch")
+        assert checkpoint(game)["tick"] == 0
+    print("单页换英雄能重新布阵，开波前仍保留上一局出招存档")
+
+
+def delayed_notice(browser: Browser, url: str) -> None:
+    with browser.new_context(viewport={"width": 844, "height": 390}, has_touch=True) as context:
+        page = context.new_page()
+        page.goto(url, wait_until="networkidle")
+        game = Camp(page, True)
+        page.evaluate("""key => new Promise(ready => {
+            navigator.locks.request(key, () => new Promise(release => {
+                window.releaseNotice = release
+                ready()
+            }))
+        })""", KEY)
+        try:
+            game.click('[data-act=bulletin]')
+            game.click('#panel .close')
+            game.click(START)
+            expect(game.find('#launch')).to_be_visible()
+            assert not game.saved()
+        finally:
+            page.evaluate("() => { window.releaseNotice(); delete window.releaseNotice }")
+        game.saved(noticeRead=True)
+        expect(game.find('.home')).to_have_count(0)
+        game.site(2)
+        game.click('[data-kind=pod]')
+        game.click('#launch')
+        expect(game.find('#cash')).to_have_text('90')
+        expect(game.find('#hero-skill')).to_have_attribute("data-ready", "true")
+    print("公告已读排队期间开战，延迟写入后战场仍可建塔开波")
+
+
 def delayed_payout(game: Camp) -> None:
     # 实战两星。小队写入在真实浏览器锁上排队，玩家在星级到账后立即回营。
     game.click(START)
@@ -157,6 +212,8 @@ def main() -> None:
         with driver.chromium.launch(headless=True, args=["--disable-background-networking"]) as browser:
             print(f"Chromium {browser.version}，回环站空游客，双页实操，战斗使用受控帧")
             stale_hero(browser, url)
+            change_active_hero(browser, url)
+            delayed_notice(browser, url)
             same_level(browser, url)
             cross_level(browser, url)
 

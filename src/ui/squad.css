@@ -28,6 +28,23 @@
 .squad-doors .door-noble {
   background: radial-gradient(circle at 50% 28%, #ff9f4c, #d5402b 63%, #752131);
 }
+.camp-dew {
+  position: absolute;
+  top: -0.86em;
+  padding: 0.12em 0.5em 0.18em;
+  font-size: clamp(11px, 0.8em, 19px);
+  line-height: 1.16;
+  border-radius: 1em;
+  color: #fffde1;
+  background: linear-gradient(#358896, #144558);
+  border: 1px solid #fff2a5;
+  box-shadow: 0 0 0 1.5px #68361b, 0 2px #52250f;
+  text-shadow: 0 1px 1px #0c3847;
+}
+.door-noble:has(.camp-dew) .unread {
+  top: 16%;
+  right: -9%;
+}
 .door-leader > .pic {
   width: 115%;
   transform: translateY(-13%);
@@ -239,96 +256,133 @@
   clip-path: polygon(0 6%, 34% 44%, 50% 0, 66% 44%, 100% 6%, 82% 88%, 53% 100%, 18% 88%);
 }
 
-/* 守灯英雄的头像兼作技能按钮，生命数字常驻。 */
-#hero-skill {
-  padding: 0 0.32em 0 1.12em;
-  gap: 0;
-  touch-action: manipulation;
+/* 头像是独立技能键，灯火数字只读。数字变化时不挪动技能触点。 */
+.hud .resource-bar .resource.life {
+  --portrait: clamp(44px, 2.32em, 80px);
+  --portrait-inset: min(0.65em, 15px);
+  padding-inline: calc(var(--portrait) - var(--portrait-inset) + 0.12em) 0.38em;
+  min-width: 0;
+  pointer-events: auto;
 }
-#hero-skill::before {
-  content: "";
+#hero-skill {
   position: absolute;
-  left: -0.6em;
-  right: 0;
+  left: calc(-1 * var(--portrait-inset));
   top: 50%;
-  height: max(100%, 44px);
-  transform: translateY(-50%);
+  translate: 0 -50%;
+  width: var(--portrait);
+  height: var(--portrait);
+  border-radius: 50%;
+  touch-action: manipulation;
 }
 #hero-skill .skill-portrait {
   position: absolute;
-  left: -0.7em;
-  top: 50%;
-  transform: translateY(-50%);
-  width: 2.12em;
+  top: 0;
+  width: 92%;
   aspect-ratio: 1;
   background: linear-gradient(#fffbc1, #f1a135);
   border-radius: 50%;
   border: 2px solid #562613;
-  box-shadow:
-    0 2px 1px #692d1b9e,
-    inset 0 0 0 0.08em #fff48b;
+  box-shadow: 0 2px 1px #692d1b9e, inset 0 0 0 0.08em #fff48b;
 }
 #hero-skill .guard-face {
   position: absolute;
-  inset: -20% auto auto -11%;
-  width: 122%;
+  inset: -10% auto auto -14%;
+  width: 128%;
+  clip-path: circle(38% at 50% 43%);
   transform: none;
+}
+#hero-skill[data-hero="king"] .skill-portrait {
+  background: radial-gradient(#e1653c, #6d1b76);
 }
 #skill-charge {
   display: block;
   position: absolute;
-  top: 72%;
+  top: 68%;
   width: max-content;
   left: 50%;
   transform: translateX(-50%);
-  background: #674529;
   color: #fff5c8;
-  padding: 0.06em 0.38em 0.12em;
+  background: #674529;
+  padding: 0.08em 0.35em 0.13em;
+  line-height: 1.13;
   border: 1px solid #ffda65;
   border-radius: 1em;
-  font-size: clamp(10px, 0.52em, 15px);
+  font-weight: 900;
+  font-size: clamp(11px, 0.56em, 16px);
+  box-shadow: 0 1.5px #642e13;
   text-shadow: 0 1px #42250e;
 }
 #hero-skill[data-ready="true"] .skill-portrait {
-  box-shadow:
-    0 0 0 2px #fffacc,
-    0 0 0.5em 0.13em #ffdb32;
+  background: radial-gradient(#ffe467 45%, #e68313);
+  box-shadow: 0 0 0 2px #fffacc, 0 0 0.46em 0.1em #ffdb32;
 }
 #hero-skill[data-ready="true"] #skill-charge {
-  background: #227143;
+  background: linear-gradient(#369460, #155638);
   color: #fffddb;
 }
 #hero-skill[data-locked="true"] .guard-face {
-  filter: grayscale(0.78);
+  filter: grayscale(0.82);
+}
+#hero-skill[data-cooling] .skill-portrait::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(#fff578 var(--charged), #71351e);
+}
+#hero-skill[data-cooling] .guard-face {
+  filter: saturate(0.62);
+}
+@media (prefers-reduced-motion: no-preference) {
+  #hero-skill[data-ready="true"] .skill-portrait::before {
+    content: "";
+    position: absolute;
+    inset: -4px;
+    border: 3px solid #fff6a4;
+    border-radius: inherit;
+    animation: skill-ready 680ms ease-out 2 both;
+    pointer-events: none;
+  }
+  @keyframes skill-ready {
+    from { opacity: 1; scale: 0.82; }
+    to { opacity: 0; scale: 1.38; }
+  }
 }
 .lamp-count {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 0.04em;
-  padding-left: 0.26em;
+  gap: 0.08em;
+  font-variant-numeric: tabular-nums;
 }
-:where(#hero-skill) .lamp-count .pic {
-  width: 0.96em;
+.lamp-count .pic {
+  width: 0.93em;
   position: static;
 }
-#hero-skill[data-hero="king"] .skill-portrait {
-  background: radial-gradient(#e1653c, #6d1b76);
-}
 @media (max-width: 600px), (max-height: 420px) {
-  #hero-skill .lamp-count .pic {
+  .hud .resource-bar .resource.life {
+    padding-inline-end: 0.22em;
+    --portrait-inset: 9px;
+  }
+  .lamp-count .pic {
     position: absolute;
-    bottom: -0.35em;
-    right: -0.23em;
+    top: -0.7em;
     left: auto;
-    width: 0.87em;
+    right: 0.16em;
+    width: 0.91em;
   }
-  .hud .resource-bar #hero-skill {
-    padding-left: 1.19em;
-    min-width: 3.18em;
+}
+@media (max-width: 359px) {
+  .hud .resource-bar .resource.life {
+    --portrait-inset: 10px;
+    padding-inline: 34px 2px;
   }
-  #hero-skill .skill-portrait {
-    left: -0.5em;
+  .hud .resource-bar .cash, .hud .resource-bar #crystal-goal {
+    margin-left: 0.58em;
+    padding-inline: 0.91em 0.23em;
+  }
+  .hud .resource-bar .cash {
+    min-width: 3.21em;
   }
 }
 .home .player-card.wood {

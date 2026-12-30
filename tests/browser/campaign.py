@@ -132,7 +132,7 @@ class Campaign(Meadow):
     def check_sites(self) -> None:
         # 开场检查全部塔位，包括策略未购买的位置。操作时再由真实点击和结果断言核对。
         self.page.evaluate("""() => {
-          for (const button of document.querySelectorAll('[data-site]')) {
+          for (const button of document.querySelectorAll('#targets [data-site]')) {
             const box = button.getBoundingClientRect();
             const hit = document.elementFromPoint(box.x + box.width/2, box.y + box.height/2);
             if (hit?.id !== 'world') {
@@ -169,7 +169,9 @@ class Campaign(Meadow):
             else:
                 expect(card).to_be_visible()
                 expect(card).to_contain_text("蜜晶")
-        elif op in ("build", "upgrade", "sell", "light"):
+        elif op == "light":
+            self.light(cmd["site"])
+        elif op in ("build", "upgrade", "sell"):
             site = cmd["site"]
             spot = self.find(f'[data-site="{site}"]')
             self.site(site)
@@ -182,14 +184,10 @@ class Campaign(Meadow):
                 self.click("[data-act=upgrade]")
                 expect(self.find(f'[data-site="{site}"][aria-label$=" {grade + 1} 级"]')).to_have_count(1)
                 self.click("[data-act=deselect]")
-            elif op == "sell":
+            else:
                 self.click("[data-act=sell]")
                 self.click("[data-act=sell-now]")
                 expect(spot).to_have_attribute("aria-label", f"{site + 1} 号空塔位")
-            else:
-                charge = int(self.find("#charge").inner_text())
-                self.click("[data-act=light]")
-                expect(self.find("#charge")).to_have_text(str(charge - 1))
         else:
             raise ValueError(f"未支持的操作 {op}")
         expect(self.find("#announcements.bad")).to_be_hidden()

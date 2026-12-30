@@ -1,0 +1,188 @@
+/* 萤火从同一位置拿起、放回；瞄准时不改变控制栏高度和塔位投影。 */
+#wings {
+  touch-action: none;
+  -webkit-touch-callout: none;
+}
+#wings.bright {
+  cursor: grab;
+}
+@media (min-width: 551px) and (min-aspect-ratio: 10/11) {
+  .wave-actions {
+    width: var(--hold-width, auto);
+  }
+}
+#wings .drag-label {
+  display: none;
+}
+.hud #wings.bright:not(.chosen):has(#light-time[hidden]) .drag-label {
+  display: block;
+  position: absolute;
+  bottom: -2px;
+  padding: 1px 0.52em;
+  min-width: 3.1em;
+  font-size: clamp(11px, 0.84em, 18px);
+  color: #fffbd4;
+  background: linear-gradient(#357e51, #174933);
+  border: 1px solid #ffde80;
+  border-radius: 20px;
+  text-shadow: 0 1px #173a23;
+  box-shadow: 0 2px #663316;
+}
+.hud #wings.bright .spark-label {
+  visibility: hidden;
+}
+@media (max-aspect-ratio: 10 / 11), (max-width: 550px) {
+  .hud #wings.bright:not(.chosen) > .pic {
+    transform: translateY(-11%) scale(0.88);
+  }
+}
+#wings.bright:active,
+#wings.chosen {
+  outline: none;
+  transform: none;
+  filter: none;
+  cursor: grabbing;
+}
+#wings.chosen > :not(#spark-cancel, #charge),
+.hud:has(#spark-drag:not([hidden])) :is(.rank-up, #tip, #shop),
+#game:has(#spark-drag:not([hidden])) #announcements:not(.bad) {
+  visibility: hidden;
+}
+.hud #wings.chosen #charge {
+  z-index: 6;
+  background: #63351e;
+  min-width: 1.47em;
+  height: 1.47em;
+  font-size: max(11px, 0.8em);
+}
+#spark-cancel:not([hidden]) {
+  position: absolute;
+  z-index: 5;
+  inset: -4px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  align-items: center;
+  justify-content: center;
+  font-size: clamp(12px, 1.29vw, 21px);
+  font-weight: 900;
+  line-height: 1;
+  color: #fff7da;
+  border: 2px solid #fff2ba;
+  border-radius: 46%;
+  background: linear-gradient(#ff8060, #d34729 60%, #b42c22);
+  text-shadow: 0 2px #7d2620;
+  box-shadow:
+    0 0 0 2px #7b2817,
+    inset 0 -4px #78182055,
+    0 3px 0 2px #682015;
+}
+#spark-cancel .icon {
+  stroke-width: 4;
+  width: 1.4em;
+  height: 1.4em;
+  filter: drop-shadow(0 2px #9c2114);
+}
+#spark-cancel.over {
+  background: #b42c22;
+  box-shadow:
+    0 0 0 3px #8a2919,
+    0 0 0 6px #ffeb9a,
+    0 0 14px 7px #ff7a52c4;
+}
+#spark-drag {
+  position: absolute;
+  inset: 0;
+  z-index: 12;
+  pointer-events: none;
+  text-shadow: 0 2px #4b220a;
+  font-size: clamp(15px, 1.45vw, 23px);
+  color: #fff7ce;
+  text-align: left;
+}
+#spark-drag .spark-tag {
+  display: flex;
+  align-items: center;
+  gap: 0.44em;
+  position: absolute;
+  width: max-content;
+  padding: 0.34em 0.83em 0.42em 0.46em;
+  border-radius: 1.35em;
+  border: 2px solid #ffeba3;
+  box-shadow:
+    0 0 0 2px #683218,
+    0 4px 0 1px #643316,
+    0 8px 12px #48220c65,
+    inset 0 2px #ffffff36;
+  line-height: 1.18;
+  background: linear-gradient(#945323, #572817);
+}
+#spark-drag .pic {
+  width: 2.44em;
+  filter: drop-shadow(0 1px 2px #fff576);
+}
+#spark-drag b {
+  font-weight: 950;
+  letter-spacing: 0.02em;
+}
+#spark-drag small {
+  margin-top: 0.12em;
+  font-size: max(12px, 0.77em);
+  font-weight: 800;
+  display: block;
+  color: #fff3ae;
+}
+#spark-drag[data-state="aim"] .spark-tag {
+  background: linear-gradient(#288954, #12523a);
+  text-shadow: 0 2px #103c21;
+}
+#spark-drag:is([data-state="blocked"], [data-state="cancel"]) .spark-tag {
+  background: linear-gradient(#bf5530, #8c2b1f);
+}
+#spark-drag > i {
+  position: absolute;
+  transform: translate3d(calc(var(--aim-x) - 50%), calc(var(--aim-y) - 50%), 0);
+  will-change: transform;
+  width: clamp(12px, 1.15vw, 20px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #fffde2;
+  border: 2px solid #ffb439;
+  box-shadow:
+    0 0 0 1.5px #71380f,
+    0 0 10px 3px #ffe229;
+}
+#spark-drag[data-state="cancel"] > i {
+  display: none;
+}
+.hud #spark-drag .spark-tag {
+  left: 50%;
+  top: auto;
+  bottom: calc(var(--bottom) + clamp(10px, 1.35vw, 21px));
+  transform: translateX(-50%);
+}
+.hud #spark-drag > i .pic {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 4px);
+  width: clamp(30px, 6.5vmin, 62px);
+  transform: translateX(-50%) rotate(-9deg);
+  filter: drop-shadow(0 1px 2px #ffe68a) drop-shadow(0 0 5px #fff8b4);
+}
+@media (max-aspect-ratio: 10 / 11), (max-width: 550px) {
+  .hud #spark-drag .spark-tag {
+    bottom: calc(var(--bottom) + 57px);
+  }
+}
+@media (max-height: 380px), (max-width: 365px) {
+  #spark-drag {
+    font-size: 14px;
+  }
+  #spark-drag .spark-tag {
+    padding: 3px 10px 4px 6px;
+    gap: 0.26em;
+  }
+  #spark-drag .pic {
+    width: 2.1em;
+  }
+}

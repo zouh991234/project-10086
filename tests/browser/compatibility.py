@@ -1,4 +1,4 @@
-"""在 WebKit、Firefox 的独立上下文实玩晴风草甸。先构建，再运行 python -B tests/browser/compatibility.py。"""
+"""在 WebKit、Firefox 独立上下文实玩晴风草甸。也可用 --engine chromium 单测原生触摸拖放。"""
 
 import argparse
 import hashlib
@@ -44,6 +44,7 @@ def freeze(source: Path) -> Path:
 POINTER = """
 addEventListener('pointerdown', e => {
   if (e.isTrusted && e.target.id === 'world') window.fieldPointer = e.pointerType;
+  if (e.isTrusted && e.target.closest('#wings')) window.sparkPointer = e.pointerType;
 }, true);
 """
 
@@ -97,14 +98,23 @@ class Compatibility(Campaign):
             assert int(self.find(selector).input_value()) < 25
         if selector == "[data-act=retry]" and self.find(".outcome.lost").is_visible():
             self.shot("lost")
-        if selector == "[data-act=light]":
-            self.shot("light")
         super().click(selector)
         if selector in (".middle", "#panel .close"):
             expect(self.find("#panel")).to_be_hidden()
         if selector == ".menu-row [data-act=home]":
             expect(self.find(".home [data-act=start]")).to_be_visible()
             self.page.wait_for_load_state("networkidle")
+
+    def light(self, index: int, count: int | None = None) -> None:
+        def preview():
+            expected = "touch" if self.spark.touch else "mouse"
+            assert self.page.evaluate("window.sparkPointer") == expected, "萤火键未收到预期的可信指针事件"
+            self.page.evaluate("renderCurrentFrame()")
+            # 等破晶飞入动画自然结束，避免 WebKit 截图强制结束动画时把萤火留在左上角。
+            expect(self.find(".spark-flight")).to_have_count(0)
+            self.shot("light")
+
+        self.spark.drop(index, count, preview=preview)
 
     def win(self, stars: int) -> None:
         if self.touch:
@@ -239,7 +249,7 @@ def run(browser: Browser, url: str, directory: Path, mode: str) -> None:
     context = browser.new_context(
         viewport={"width": width, "height": height},
         device_scale_factor=2 if touch else 1, has_touch=touch,
-        is_mobile=touch and browser.browser_type.name == "webkit",
+        is_mobile=touch and browser.browser_type.name != "firefox",
     )
     errors: list[str] = []
 
@@ -312,8 +322,9 @@ def check(engine: str, url: str, output: Path) -> dict:
     with sync_playwright() as driver:
         browser = getattr(driver, engine).launch(headless=True)
         try:
-            print(f"{engine} {browser.version} 无头模式")
-            report = {"engine": engine, "version": browser.version, "cases": {}}
+            drag = "touch" if engine == "chromium" else "mouse"
+            print(f"{engine} {browser.version} 无头模式，触屏用例点击用轻触，萤火拖放用 {drag}")
+            report = {"engine": engine, "version": browser.version, "touchCaseSparkDrag": drag, "cases": {}}
             for mode in ("mouse", "touch", "forecast"):
                 try:
                     run(browser, url, output / engine, mode)
@@ -332,11 +343,14 @@ def main() -> None:
         sys.stderr.reconfigure(encoding="utf-8", line_buffering=True)
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dist", type=Path, default=play.DIST, help="待复制的构建目录，默认 dist")
-    dist = freeze(parser.parse_args().dist.resolve())
+    parser.add_argument("--engine", choices=("chromium", *ENGINES), help="单测指定引擎，默认 WebKit 和 Firefox")
+    args = parser.parse_args()
+    dist = freeze(args.dist.resolve())
     print(f"本地只读副本 {dist.relative_to(play.ROOT)}，胜负用例仅加速 rAF")
     with patch.object(play, "DIST", dist), play.serve_build() as url:
-        reports = [check(engine, url, dist.parent) for engine in ENGINES]
-    (dist.parent / "results.json").write_text(json.dumps(reports, ensure_ascii=False, indent=2), encoding="utf-8")
+        reports = [check(engine, url, dist.parent) for engine in ((args.engine,) if args.engine else ENGINES)]
+    report = dist.parent / (f"results-{args.engine}.json" if args.engine else "results.json")
+    report.write_text(json.dumps(reports, ensure_ascii=False, indent=2), encoding="utf-8")
     if any(result != "通过" for report in reports for result in report["cases"].values()):
         raise SystemExit(1)
 

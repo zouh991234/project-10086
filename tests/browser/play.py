@@ -10,6 +10,8 @@ from threading import Thread
 
 from playwright.sync_api import Browser, Page, expect, sync_playwright
 
+from spark_input import SparkInput
+
 ROOT = Path(__file__).resolve().parents[2]
 DIST = ROOT / "dist"
 FIRST = '[data-act="stage"][data-index="0"]'
@@ -54,6 +56,14 @@ FRAMES = """
     return id;
   };
   window.cancelAnimationFrame = key => queue.delete(key);
+  // 拖到塔上后，画布与提示牌须在同一战斗步取样。
+  window.renderCurrentFrame = () => {
+    for (const key of [...queue.keys()]) {
+      const callback = queue.get(key);
+      queue.delete(key);
+      callback?.(now);
+    }
+  };
   window.advanceFrames = ([limit, selector, minimum]) => {
     for (let frame = 0; frame <= limit; frame++) {
       if (selector) {
@@ -62,11 +72,7 @@ FRAMES = """
       }
       if (frame === limit || queue.size === 0) break;
       now += 250;
-      for (const key of [...queue.keys()]) {
-        const callback = queue.get(key);
-        queue.delete(key);
-        callback?.(now);
-      }
+      window.renderCurrentFrame();
     }
     if (selector) throw Error('未等到 ' + selector + ' ' + (minimum ?? '') +
       '，当前界面 ' + document.querySelector('#game').innerText);
@@ -80,6 +86,7 @@ class Meadow:
         self.page = page
         self.touch = touch
         self.find = page.locator
+        self.spark = SparkInput(page, touch)
 
     def click(self, selector: str) -> None:
         control = self.find(selector)
@@ -116,13 +123,35 @@ class Meadow:
 
     def site(self, index: int) -> None:
         # 塔位按钮用于键盘和无障碍定位。指针必须经过实际画布的命中判断。
-        box = self.find(f'[data-site="{index}"]').bounding_box()
+        box = self.find(f'#targets [data-site="{index}"]').bounding_box()
         assert box, f"找不到 {index + 1} 号塔位"
         x, y = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
         if self.touch:
             self.page.touchscreen.tap(x, y)
         else:
             self.page.mouse.click(x, y)
+
+    def light(self, index: int, count: int | None = None) -> None:
+        # 回退与迁移用例还会实际打开旧 Web 包。须先识别旧萤火键，不能因新页面尚未加载就走旧操作。
+        expect(self.find("#wings")).to_be_visible()
+        legacy = self.find('#wings[aria-label="使用萤火"], #wings[aria-label*="选择点灯的塔"]')
+        if not legacy.count() or self.find("#spark-drag, #spark-cancel").count():
+            self.spark.drop(index, count)
+            return
+        charge = int(self.find("#charge").inner_text())
+        self.site(index)
+        button = self.find("#shop [data-act=light]")
+        expect(button).to_be_visible()
+        if count is not None:
+            expect(self.find("#tip")).to_contain_text(f"{count} 座塔")
+            if button.locator("b").count():
+                expect(button).to_contain_text(f"点灯 · {count} 塔")
+                expect(button).to_contain_text("双倍射速 6 秒")
+            else:
+                expect(self.find("#tip")).to_contain_text("双倍射速")
+                expect(button).to_contain_text("6 秒")
+        self.click("#shop [data-act=light]")
+        expect(self.find("#charge")).to_have_text(str(charge - 1))
 
     def advance(self, frames: int = 120, *, until: str = "", minimum: int | None = None) -> None:
         self.page.evaluate("args => window.advanceFrames(args)", [frames, until, minimum])
@@ -321,12 +350,7 @@ class Meadow:
         expect(self.find("#cash")).to_have_text("45")
         expect(self.find("#charge")).to_have_text("1")
         expect(self.find('[data-site="8"]')).to_have_attribute("aria-label", "9 号空塔位")
-        self.click("#wings")
-        self.site(2)
-        expect(self.find("#tip")).to_contain_text("2 座塔")
-        expect(self.find("[data-act=light]")).to_contain_text("点灯 · 2 塔")
-        expect(self.find("[data-act=light]")).to_contain_text("双倍射速 6 秒")
-        self.click("[data-act=light]")
+        self.light(2, count=2)
         expect(self.find("#charge")).to_have_text("0")
 
         # 首关优先清障。按玩家看到的余额和目标决定下一次点击。

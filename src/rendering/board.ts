@@ -1,4 +1,3 @@
-import { lightTargets } from '../core/abilities'
 import { ENEMIES, TOWERS } from '../core/content'
 import type { HeroId } from '../core/hero'
 import { Path } from '../core/path'
@@ -22,12 +21,14 @@ import { previewLinks } from './link-preview'
 import { drawMarshTrail } from './marsh-trail'
 import { drawMillEntrance, millEntrance } from './mill-entrance'
 import { gauge, type Pen, star, TAU } from './paint'
+import { drawSparkAim, type SparkAim } from './spark-aim'
 import type { Viewport } from './viewport'
 
 export interface Preview {
   site: number | null
   kind: TowerKind | null
   lighting: boolean
+  spark?: SparkAim
   hover?: TowerKind
 }
 
@@ -129,6 +130,7 @@ export class Board {
     if (game.phase === 'ready') this.trail(c, v, time)
     drawMarshTrail(c, v, game, time)
     if (this.entrance) drawMillEntrance(c, v, this.art, this.entrance, game, time)
+    if (selection.spark) drawSparkAim(c, v, selection.spark, time)
     if (site !== null) {
       const tower = game.towers.find((item) => item.site === site)
       const current = tower?.kind ?? selection.hover ?? kind
@@ -141,16 +143,14 @@ export class Board {
       }
       const fan = current === 'fan'
       let links: { tower: Point; from?: Point }[] = []
-      if (tower && (game.sparks > 0 || fan)) {
-        links = fan
-          ? game.towers
-              .filter(
-                (ally) =>
-                  ally.kind !== 'fan' &&
-                  Math.hypot(ally.x - point.x, ally.y - point.y) <= TOWERS.fan.ranks[grade - 1].range,
-              )
-              .map((ally) => ({ tower: ally }))
-          : lightTargets(game.towers, site, game.tick).slice(1)
+      if (tower && fan) {
+        links = game.towers
+          .filter(
+            (ally) =>
+              ally.kind !== 'fan' &&
+              Math.hypot(ally.x - point.x, ally.y - point.y) <= TOWERS.fan.ranks[grade - 1].range,
+          )
+          .map((ally) => ({ tower: ally }))
       } else if (!tower && selection.hover) {
         const proposed = previewLinks(game, site, selection.hover)
         if (proposed) {

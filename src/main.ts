@@ -11,6 +11,7 @@ import './ui/squad.css'
 import './ui/festival.css'
 import './ui/hero-story.css'
 import './ui/field-guide.css'
+import './ui/spark-drag.css'
 import { medalStatus, tracksLevel } from './achievements'
 import { Sound } from './audio/sound'
 import { type GalleryState, gallery, type MedalView, trackAt } from './collection/gallery'
@@ -76,7 +77,10 @@ function loadPlayers() {
 const players = loadPlayers()
 let { progress, checkpoints } = players.slot
 const accounts = new AccountPanel(players, panel, show, paintCamp)
-const campPanel = new CampPanel(players, panel, sound, show, paintCamp)
+const campPanel = new CampPanel(players, panel, sound, show, () => {
+  // 玩家读完公告可以立即开战。排队的已读记录落盘后，不能再用营地替换战场。
+  if (!session && !loading) paintCamp()
+})
 let victory: Victory | undefined
 let settlingGame: Session['game'] | undefined
 let awards: MedalView[] = []
@@ -181,7 +185,7 @@ function openForecast() {
 
 function clearModal() {
   fieldPress = undefined
-  tapOnField = false
+  ignorePointerClick = false
   pressCard = undefined
   previewOnly = false
   accounts.dispose()
@@ -433,9 +437,29 @@ let pressCard:
   | { id: number; button: HTMLButtonElement; at: number; x: number; y: number; dragged: boolean }
   | undefined
 let previewOnly = false
+// 拖动期间只接收发起手势的那根手指。第二个触点会撤销瞄准，不将它交给脚下的塔或弹窗。
+game.addEventListener(
+  'pointerdown',
+  (event) => {
+    if (!session?.aiming) return
+    const held = session.dragging
+    session.cancelSpark()
+    if (held) {
+      ignorePointerClick = true
+      event.preventDefault()
+      event.stopImmediatePropagation()
+    }
+  },
+  true,
+)
 ui.addEventListener('pointerdown', (event) => {
   previewOnly = false
   if (!event.isPrimary || !session) return
+  if (!panel.open && event.button === 0 && (event.target as Element).closest('#wings')) {
+    sound.unlock()
+    session.beginSpark(event)
+    return
+  }
   const button = (event.target as Element).closest<HTMLButtonElement>('[data-cost]')
   if (!button) return
   // 按下时买不起，即使松手前刚好入账也要等下一次主动点选。
@@ -454,6 +478,7 @@ ui.addEventListener('pointerdown', (event) => {
     }
 })
 ui.addEventListener('pointermove', (event) => {
+  if (session?.dragging) return session.moveSpark(event)
   if (!pressCard || event.pointerId !== pressCard.id || pressCard.dragged) return
   if (Math.hypot(event.clientX - pressCard.x, event.clientY - pressCard.y) > 16) {
     pressCard.dragged = true
@@ -463,6 +488,11 @@ ui.addEventListener('pointermove', (event) => {
 ui.addEventListener(
   'touchmove',
   (event) => {
+    // 结束拖放后可以立即再点暂停、倍速或塔位，不能被浏览器当成惯性滑动的制动手势。
+    if (session?.dragging && event.cancelable && (event.target as Element).closest('#wings')) {
+      event.preventDefault()
+      return
+    }
     // 快速拖离塔卡取消时，避免浏览器把紧随其后的原位短按也当成滑动尾声。
     if (
       pressCard?.dragged &&
@@ -474,11 +504,17 @@ ui.addEventListener(
   { passive: false },
 )
 window.addEventListener('pointercancel', (event) => {
+  session?.cancelSpark(event.pointerId)
   if (pressCard?.id === event.pointerId) pressCard = undefined
   if (fieldPress?.id === event.pointerId) fieldPress = undefined
 })
+ui.addEventListener('lostpointercapture', (event) => session?.cancelSpark(event.pointerId))
+ui.addEventListener('contextmenu', (event) => {
+  if ((event.target as Element).closest('#wings')) event.preventDefault()
+})
 // 即使按住期间操作栏切换，抬手仍按原手势处理，不能把旧触摸交给新按钮。
 window.addEventListener('pointerup', (event) => {
+  if (session?.dragging) session.releaseSpark(event)
   if (fieldPress?.id === event.pointerId) {
     fieldPress = { at: event.timeStamp, x: event.clientX, y: event.clientY }
   }
@@ -511,17 +547,20 @@ for (const name of ['pointerover', 'pointerdown', 'focusin', 'pointerout', 'poin
 
 // 从战场松手开始计算连点窗口，长按跨过结算也不能点到新面板。
 let fieldPress: { id?: number; at: number; x: number; y: number } | undefined
-let tapOnField = false
+let ignorePointerClick = false
 game.addEventListener('pointerdown', (event) => {
   if (!event.isPrimary || event.button !== 0) return
-  tapOnField = event.target === world
+  // 触屏可能把落在灯火数字上的点击吸附到邻近头像。出招必须始于头像触点内。
+  const hero = (event.target as Element).closest('#hero-skill')
+  const outside = hero && !hero.contains(document.elementFromPoint(event.clientX, event.clientY))
+  ignorePointerClick = event.target === world || !!session?.dragging || !!outside
   if (!session || panel.open) return
   fieldPress = { id: event.pointerId, at: event.timeStamp, x: event.clientX, y: event.clientY }
 })
 
 game.addEventListener('click', (event) => {
   // 点画布已在 pointerup 结算。触屏的合成 click 可能被投到刚显示的取消集火按钮。
-  if (tapOnField && event.detail > 0) return
+  if (ignorePointerClick && event.detail > 0) return
   if (
     modal === 'result' &&
     event.detail > 0 &&
@@ -618,6 +657,8 @@ game.addEventListener('click', (event) => {
         current.game.hero.id &&
         current.game.hero.id !== players.slot.camp.state.hero
       ) {
+        // load 已复演出新的战斗对象。选关时保留这份已核对的断点，供换局确认继续比对。
+        saved = current
         return show(stageSelect(progress.profile), 'levels')
       }
       return void play(LEVELS.indexOf(current.game.level), current)
@@ -692,6 +733,8 @@ game.addEventListener('click', (event) => {
       return openForecast()
     case 'site':
       return session?.site(Number(site))
+    case 'spark':
+      return session?.action(event.detail === 0 ? 'light' : 'spark')
     default:
       session?.action(act, kind as TowerKind | undefined)
   }
@@ -773,6 +816,7 @@ window.addEventListener('keydown', (e) => {
     panel.querySelector<HTMLButtonElement>('[data-act=code-apply]')?.click()
   }
   if (e.ctrlKey || e.metaKey || e.altKey || panel.open) return
+  if (session?.aimKey(e)) return
   const button = e.target instanceof HTMLButtonElement ? e.target : null
   // 空格的原生点击在抬键时才产生。按下时不可买，途中进账也不能算这次确认。
   if (

@@ -17,6 +17,8 @@ const glove = `<svg class="lesson-glove" viewBox="0 0 80 90" aria-hidden="true">
 export function lessonLayer() {
   return `<div id="lesson" hidden>
     <div class="lesson-ring" aria-hidden="true">${glove}</div>
+    <span class="spark-trail" aria-hidden="true"></span>
+    <span class="spark-tour" aria-hidden="true">${pic('spark')}${glove}</span>
     <aside class="lesson-note">
       ${pic('hero', 'lesson-speaker')}
       <div role="status" aria-atomic="true"><b></b><small></small></div>
@@ -41,6 +43,7 @@ function place(
   spot: HTMLElement,
   board: Viewport,
   step: LessonStep,
+  game: Combat,
 ) {
   const zone = root.getBoundingClientRect()
   const rect = (el: Element) => {
@@ -58,6 +61,22 @@ function place(
   ring.style.top = `${centerY - rimHeight / 2}px`
   ring.style.width = `${rimWidth}px`
   ring.style.height = `${rimHeight}px`
+  const goal = step.tower === undefined ? undefined : board.project(game.level.sites[step.tower])
+  if (goal) {
+    const dx = goal.x - centerX
+    const dy = goal.y - 22 * board.scale - centerY
+    const trail = root.querySelector('.spark-trail') as HTMLElement
+    const start = Math.max(box.width, box.height) / 2 + 13
+    trail.style.left = `${centerX}px`
+    trail.style.top = `${centerY}px`
+    trail.style.width = `${Math.max(0, Math.hypot(dx, dy) - start - Math.max(22, 78 * board.scale))}px`
+    trail.style.transform = `rotate(${Math.atan2(dy, dx)}rad) translateX(${start}px)`
+    const tour = root.querySelector('.spark-tour') as HTMLElement
+    tour.style.left = `${centerX}px`
+    tour.style.top = `${centerY}px`
+    tour.style.setProperty('--to-x', `${dx}px`)
+    tour.style.setProperty('--to-y', `${dy}px`)
+  }
   const controls = Array.from(
     document.querySelectorAll(
       '.hud button:not([data-act=skip-lesson]), .resource-bar, .wave-plaque, #medal-watch, #announcements.bad',
@@ -76,6 +95,17 @@ function place(
     height: 10,
   })
   const sites = Array.from(document.querySelectorAll('#targets [data-site]')).map(rect)
+  // 终点英雄和入口不是 DOM 按钮，按战场投影避开。只在步骤或布局变化时取样。
+  const gates: Box[] = []
+  for (const path of game.level.paths) {
+    const start = board.project(path[0])
+    const size = Math.max(22, board.scale * 62)
+    gates.push({ left: start.x - size, top: start.y - size, width: 2 * size, height: 2 * size })
+  }
+  const path = game.level.paths[0]
+  const end = board.project(path[path.length - 1])
+  const u = board.scale
+  gates.push({ left: end.x - 90 * u, top: end.y - 155 * u, width: 180 * u, height: 202 * u })
   const controlCenters = controls.map(centers)
   const siteCenters = sites.map(centers)
   // 入场动效有短暂缩放，几何避让始终按最终尺寸计算。
@@ -99,6 +129,15 @@ function place(
     for (const obstacle of controls)
       cost += 12 * overlap(label, obstacle, 3) + 120 * overlap(skip, obstacle, 2)
     for (const site of sites) cost += overlap(label, site, 1) * 0.6 + overlap(skip, site, 2) * 24
+    for (const gate of gates) cost += overlap(label, gate) * 14 + overlap(skip, gate) * 70
+    if (goal) {
+      // 尽量让出手套从图标飞往炮塔的路径。
+      for (let i = 1; i <= 9; i++) {
+        const dx = centerX + ((goal.x - centerX) * i) / 10
+        const dy = centerY + ((goal.y - centerY) * i) / 10
+        cost += overlap(label, { left: dx - 13, top: dy - 18, width: 26, height: 36 }) * 3
+      }
+    }
     for (const caption of captions) cost += overlap(label, caption) * 2
     if (cost < pick.cost) pick = { x, y, cost }
   }
@@ -155,7 +194,8 @@ export class FieldGuide {
   private nextExpiry = Infinity
   private focusLeft = 0
   private assisted = false
-  mode: LessonMode
+  private firstSparkWave?: number
+  private mode: LessonMode
 
   constructor(
     game: Combat,
@@ -165,7 +205,7 @@ export class FieldGuide {
     for (const tower of game.towers) this.activeUntil = Math.max(this.activeUntil, tower.litUntil)
   }
 
-  // 只在第一次主动选萤火时给读提示的时间。慢放只分配前台时间，不改战斗步和存档速度。
+  // 第一次拖动时留出看清范围的时间。慢放只分配前台时间，不改战斗步和存档速度。
   beginFocus(game: Combat, tracking?: string) {
     if (
       this.assisted ||
@@ -202,6 +242,11 @@ export class FieldGuide {
     this.hide()
   }
 
+  review(mode: 'begin' | 'lamp') {
+    this.mode = mode
+    this.firstSparkWave = undefined
+  }
+
   get showing() {
     return !this.root.hidden
   }
@@ -210,8 +255,8 @@ export class FieldGuide {
     return this.activeUntil > 0
   }
 
-  private hide() {
-    this.endFocus()
+  private hide(dragging = false) {
+    if (!dragging) this.endFocus()
     if (this.root.hidden) return
     this.stamp = ''
     this.root.hidden = true
@@ -219,15 +264,25 @@ export class FieldGuide {
   }
 
   update(game: Combat, choice: Preview, board: Viewport, sell: boolean, tracking?: string) {
-    // 暂停期间转屏仍会重排战场。等恢复时再按最新投影摆放，保留尚未用完的慢放时间。
+    // 暂停时已撤销拖动。若期间转屏，等恢复后按最新投影摆放手势。
     if (game.paused && !tracking) return
     const mode = this.mode === 'off' && !this.learned && game.sparks ? 'lamp' : this.mode
     const step = tracking ? undefined : nextLesson(game, choice, mode, sell)
-    if (!step) return this.hide()
-    if (step.id !== 'pick' && step.id !== 'light') this.endFocus()
+    if (!step) return this.hide(choice.lighting)
+    if (step.id === 'spark' || step.id === 'reserve') {
+      // 玩家可以攒着不用。自动演示最多占首次有用的这一波和下一波，之后由玩家主动重看。
+      if (step.id === 'spark') this.firstSparkWave ??= game.wave
+      if (
+        this.firstSparkWave !== undefined &&
+        (game.wave > this.firstSparkWave + 1 || (step.id === 'reserve' && game.wave > this.firstSparkWave))
+      )
+        return this.hide()
+    }
+    this.endFocus()
     const signature = [
       step.id,
       step.anchor,
+      step.tower,
       step.benefit,
       game.phase,
       game.towers.length,
@@ -245,7 +300,7 @@ export class FieldGuide {
     this.root.classList.toggle('before-battle', game.phase === 'ready')
     ;(this.note.querySelector('b') as HTMLElement).textContent = step.action
     ;(this.note.querySelector('small') as HTMLElement).textContent = step.benefit
-    place(this.root, this.note, spot, board, step)
+    place(this.root, this.note, spot, board, step, game)
   }
 
   gain(from: Point, board: Viewport, reduced: boolean) {
