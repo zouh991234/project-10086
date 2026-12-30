@@ -1,0 +1,307 @@
+"""森林图鉴。python -B tests/browser/fieldbook.py --dist <本机构建目录>"""
+
+import argparse
+import json
+import sys
+from pathlib import Path
+from urllib.parse import unquote, urlsplit
+
+from playwright.sync_api import Browser, Page, Route, expect, sync_playwright
+
+from campaign import check_lineup_text
+from first_run import check_controls, tower_data
+from play import DIST, ROOT
+
+ORIGIN = "http://fieldbook.test"
+OUT = ROOT / "test-results" / "rc090" / "fieldbook" / "shots"
+GUIDE = ".home [data-act=guide]"
+BOOK = "#panel .fieldbook"
+PAPER = BOOK + " .paper"
+BACK = BOOK + " [data-act=fb-back]"
+CLOSE = BOOK + " [data-act=close]"
+TABS = BOOK + " [data-act=fb-tab]"
+SIZES = ((1366, 768), (390, 844), (844, 390), (320, 320), (320, 568), (568, 320),
+         (375, 667), (768, 1024), (760, 530), (550, 320))
+
+
+def guest(version: int) -> tuple[dict, str]:
+    # 仅在独立上下文放入合成断点，反复查阅后逐字核对。
+    run = dict(version=version, levelId="meadow", seed=10086, speed=2, tick=20,
+               record=[dict(tick=0, command=dict(op="launch")), dict(tick=20, command=dict(op="pause"))])
+    if version == 4:
+        run["guardian"] = "guo"
+    raw = json.dumps(run)
+    profile = dict(version=2, taught=True, stars={},
+                   settings=dict(music=False, sfx=False, musicVolume=0.55, sfxVolume=0.75))
+    items = [{"name": "project10086.profile", "value": json.dumps(profile)},
+             {"name": "project10086.run", "value": raw}]
+    return {"cookies": [], "origins": [{"origin": ORIGIN, "localStorage": items}]}, raw
+
+
+def entry(section: str, value: str) -> str:
+    return f'{BOOK} [data-act=fb-entry][data-section="{section}"][data-id="{value}"]'
+
+
+def tab(section: str) -> str:
+    return f'{TABS}[data-tab="{section}"]'
+
+
+def check_shape(page: Page) -> None:
+    expect(page.locator("#panel-title")).to_have_count(1)
+    expect(page.locator("#panel-title")).to_have_text("森林图鉴")
+    check_controls(page, ".fieldbook .fb-top button")
+    issues = page.locator(BOOK).evaluate("""root => {
+        const all = s => Array.from(root.querySelectorAll(s))
+        const bad = []
+        const paper = root.querySelector('.paper')
+        const box = paper.getBoundingClientRect()
+        const home = root.getBoundingClientRect()
+        if (Math.abs(home.width - innerWidth) > 1 || Math.abs(home.height - innerHeight) > 1)
+            bad.push(['unfilled',home.width,home.height])
+        for (const el of [root,paper,...all('.fb-caption,.fb-notes,.fb-top,button,table,.catalog p,.fb-face')]) {
+            if (el.scrollWidth > el.clientWidth + 1)
+                bad.push([el.className,el.scrollWidth,el.clientWidth])
+        }
+        for (const button of all('button')) {
+            const r = button.getBoundingClientRect()
+            if (r.width < 43.99 || r.height < 43.99 || r.left < -1 || r.right > innerWidth+1)
+                bad.push([button.dataset.act,button.innerText.slice(0,15),r.width,r.height,r.left])
+            if (r.top >= box.top+1 && r.bottom <= box.bottom-1) {
+                const hit = document.elementFromPoint(r.x + r.width/2, r.y + r.height/2)
+                if (!button.contains(hit)) bad.push(['covered',button.innerText.slice(0,15)])
+            }
+        }
+        const face = paper.querySelector('.fb-face')
+        if (getComputedStyle(face).position === 'sticky' && face.scrollHeight > paper.clientHeight+2)
+            bad.push(['left page taller than viewport',face.scrollHeight,paper.clientHeight])
+        return bad
+    }""")
+    assert not issues, (page.viewport_size, issues)
+
+
+def legacy_towers(page: Page) -> None:
+    specs, lineups = tower_data()
+    rows = page.locator(".guide .catalog")
+    expect(rows).to_have_count(len(specs))
+    for kind, spec in specs.items():
+        row = rows.filter(has_text=spec["name"])
+        costs = [r["cost"] for r in spec["ranks"]]
+        expect(row.locator(".tower-costs")).to_have_text(
+            f"建造 {costs[0]} · 升二级 {costs[1]} · 升三级 {costs[2]}")
+        assert row.locator(".tower-costs > span, .tower-stats > span").evaluate_all("""items =>
+            items.length >= 3 && items.every(el => el.getClientRects().length === 1 &&
+                el.parentElement.scrollWidth <= el.parentElement.clientWidth + 1)"""), kind
+        line = row.locator(".tower-stats:not(:has(span)), .tower-stats + p")
+        expect(line).to_have_count(1)
+        assert line.evaluate("""el => {
+            const r = document.createRange()
+            r.selectNodeContents(el)
+            return r.getClientRects().length === 1 && el.scrollWidth <= el.clientWidth + 1
+        }"""), kind
+        stages = row.locator(".tower-stages")
+        stages.scroll_into_view_if_needed()
+        numbers = "、".join(str(i) for i, lineup in enumerate(lineups, 1) if kind in lineup)
+        check_lineup_text(stages, "出战关卡" + numbers)
+
+
+def exercise(page: Page, touch: bool, size: tuple[int, int], output: Path, capture: bool) -> None:
+    w, h = size
+    page.set_viewport_size({"width": w, "height": h})
+    find = page.locator
+
+    def press(selector: str) -> None:
+        control = find(selector)
+        expect(control).to_have_count(1)
+        if touch:
+            control.tap()
+        else:
+            control.click()
+
+    def inspect(name: str) -> None:
+        check_shape(page)
+        if capture:
+            page.screenshot(path=output / f"{w}x{h}-{name}.png", animations="disabled", timeout=15000)
+
+    def restore(selector: str, scroll: int | float, keyboard: bool = False) -> None:
+        if keyboard:
+            page.keyboard.press("Escape")
+        else:
+            press(BACK)
+        expect(find(selector)).to_be_focused()
+        expect(find(selector)).to_be_in_viewport()
+        actual = find(PAPER).evaluate("p=>p.scrollTop")
+        assert abs(actual - scroll) < 2, (size, f"返回 {selector}", scroll, actual)
+
+    if touch:
+        press(GUIDE)
+    else:
+        find(GUIDE).focus()
+        page.keyboard.press("Enter")
+    expect(find(BOOK)).to_be_visible()
+    expect(find(tab("how"))).to_be_focused()
+    expect(find(PAPER)).to_contain_text("用萤火")
+    expect(find(".catalog").filter(has_text="点蜜晶，换金币和新塔位")).to_contain_text("点名小兽会停下清障")
+    inspect("how")
+    if not touch:
+        page.keyboard.press("ArrowRight")
+        expect(find(tab("towers"))).to_be_focused()
+    else:
+        press(tab("towers"))
+    inspect("towers")
+    if size in ((1366, 768), (320, 568), (375, 667)):
+        legacy_towers(page)
+    wax = entry("towers", "wax")
+    # 将入口放在中间，记录跨页前的真正滚动位置。
+    find(wax).evaluate("el=>el.scrollIntoView({block:'center'})")
+    origin = find(PAPER).evaluate("p=>p.scrollTop")
+    if not touch:
+        find(wax).focus()
+        page.keyboard.press("Enter")
+    else:
+        press(wax)
+    expect(find(".fb-ranks")).to_contain_text("每秒灼伤")
+    inspect("wax")
+    snail = entry("enemies", "snail")
+    find(snail).evaluate("el=>el.scrollIntoView({block:'center'})")
+    scrolled = find(PAPER).evaluate("p=>p.scrollTop")
+    press(snail)
+    expect(find(PAPER)).to_contain_text("护甲")
+    inspect("snail")
+    press(entry("hits", "snail"))
+    expect(find(entry("towers", "wax"))).to_contain_text("甲挡 7")
+    press("[data-act=fb-grade][data-choice='3']")
+    expect(find(entry("towers", "wax"))).to_contain_text("扣血 21")
+    inspect("first-hit")
+    press(BACK)
+    expect(find(entry("hits", "snail"))).to_be_focused()
+    restore(snail, scrolled, not touch)
+    restore(wax, origin, not touch)
+    press(tab("enemies"))
+    expect(find(".guide .catalog")).to_have_count(12)
+    inspect("enemies")
+    press(entry("enemies", "moth"))
+    expect(find(PAPER)).to_contain_text("满灯也会落败")
+    press(entry("stages", "sanctum"))
+    expect(find("[data-act=fb-wave][aria-pressed=true]")).to_have_text("10")
+    expect(find(".fb-wave-title")).to_contain_text("月冠蛾王现身")
+    finale = json.loads((ROOT / "data/levels/10-sanctum.json").read_text(encoding="utf-8-sig"))
+    count = sum(group["count"] for group in finale["waves"][-1]["groups"])
+    expect(find(".fb-wave-title")).to_contain_text(f"编队 {count} 只")
+    expect(find(entry("enemies", "bud"))).to_contain_text("召来 4 只")
+    inspect("finale")
+    press("[data-act=fb-wave][data-choice='1']")
+    expect(find(".fb-wave-title")).to_contain_text("树根上的访客")
+    expect(find(entry("enemies", "bud"))).to_have_count(0)
+    if not touch:
+        page.keyboard.press("End")
+        expect(find("[data-act=fb-wave][data-choice='10']")).to_be_focused()
+        press(entry("enemies", "bud"))
+        page.keyboard.press("Escape")
+        expect(find(entry("enemies", "bud"))).to_be_focused()
+        expect(find("[data-act=fb-wave][aria-pressed=true]")).to_have_text("10")
+    press(BACK)
+    expect(find(entry("stages", "sanctum"))).to_be_focused()
+    if size == (390, 844):
+        page.set_viewport_size(dict(width=h, height=w))
+        press(BACK)
+        expect(find(entry("enemies", "moth"))).to_be_focused()
+        expect(find(entry("enemies", "moth"))).to_be_in_viewport()
+        check_shape(page)
+        page.set_viewport_size(dict(width=w, height=h))
+    press(tab("stages"))
+    expect(find(".fb-station")).to_have_count(10)
+    inspect("stages")
+    press(entry("stages", "meadow"))
+    expect(find(entry("enemies", "puff"))).to_contain_text("本关推荐爆栗炮")
+    expect(find(".fb-links button")).to_have_count(3)
+    press(tab("heroes"))
+    expect(find(".fb-hero")).to_have_count(4)
+    inspect("heroes")
+    press(entry("heroes", "king"))
+    expect(find(PAPER)).to_contain_text("160 是理论单发")
+    expect(find(PAPER)).to_contain_text("削盾 80、扣血 80")
+    inspect("king")
+    press(entry("enemies", "crab"))
+    press(entry("hits", "crab"))
+    expect(find(entry("heroes", "king"))).to_contain_text("削盾 80")
+    expect(find(entry("heroes", "king"))).to_contain_text("扣血 80")
+    press(tab("how"))
+    press(entry("how", "armor"))
+    expect(find(PAPER)).to_contain_text("不分地面和飞行")
+    inspect("armor")
+    press(BACK)
+    if touch:
+        press(CLOSE)
+    else:
+        page.keyboard.press("Escape")
+    expect(find(BOOK)).not_to_be_visible()
+    expect(find(GUIDE)).to_be_focused()
+
+
+def verify(browser: Browser, dist: Path, out: Path, sizes: list[tuple[int, int]], touch: bool) -> None:
+    version = 4 if touch else 1
+    state, raw = guest(version)
+    errors, requested = [], []
+
+    def serve(route: Route) -> None:
+        request = route.request
+        path = unquote(urlsplit(request.url).path.lstrip("/")) or "index.html"
+        file = (dist / path).resolve()
+        if request.method == "GET" and request.url.startswith(ORIGIN + "/") and file.is_relative_to(dist) and file.is_file():
+            requested.append(path)
+            route.fulfill(path=file)
+        else:
+            errors.append(f"拦截了非本机构建请求或缺失文件 {path}")
+            route.abort()
+
+    with browser.new_context(
+        has_touch=touch, is_mobile=touch, device_scale_factor=2 if touch else 1,
+        viewport=dict(width=sizes[0][0], height=sizes[0][1]), storage_state=state,
+        service_workers="block", reduced_motion="reduce",
+    ) as context:
+        context.route("**/*", serve)
+        page = context.new_page()
+        page.set_default_timeout(6000)
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.goto(ORIGIN + "/", wait_until="networkidle")
+        expect(page.locator(".home [data-act=start]")).to_contain_text("继续第 1 波")
+        assert page.evaluate("localStorage.getItem('project10086.run')") == raw
+        assert "art/visitors.webp" not in requested and "art/branches.webp" not in requested
+        assert not any(path.startswith("assets/fieldbook-") for path in requested)
+        for size in sizes:
+            try:
+                exercise(page, touch, size, out, size in ((1366, 768), (390, 844), (844, 390), (320, 320)))
+                assert page.evaluate("localStorage.getItem('project10086.run')") == raw
+                expect(page.locator(".home [data-act=start]")).to_contain_text("继续第 1 波")
+                assert not errors, errors
+                print(f"{size[0]}×{size[1]} {'触摸' if touch else '键盘和鼠标'}通过，v{version} 断点未变", flush=True)
+            except Exception:
+                page.screenshot(path=out / f"{size[0]}x{size[1]}-failure.png", animations="disabled")
+                if errors:
+                    print(errors, file=sys.stderr)
+                raise
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--dist", type=Path, default=DIST)
+    parser.add_argument("--out", type=Path, default=OUT)
+    parser.add_argument("--size", action="append", help="按宽x高指定，可重复")
+    args = parser.parse_args()
+    sizes = [tuple(map(int, value.split("x"))) for value in args.size] if args.size else SIZES
+    dist = args.dist.resolve()
+    if not (dist / "index.html").is_file():
+        parser.error("缺少 Web 构建入口")
+    args.out.mkdir(parents=True, exist_ok=True)
+    with sync_playwright() as driver, driver.chromium.launch(headless=True, args=["--mute-audio"]) as browser:
+        print(f"Chromium {browser.version} 静音无头，本地构建，隔离游客，禁止外部请求", flush=True)
+        for touch in (False, True):
+            batch = [size for size in sizes if (size[0] < 1200) == touch]
+            if batch:
+                verify(browser, dist, args.out, batch, touch)
+
+
+if __name__ == "__main__":
+    if sys.platform == "win32" and not sys.stdout.isatty():
+        sys.stdout.reconfigure(encoding="utf-8", line_buffering=True)
+    main()
