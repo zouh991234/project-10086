@@ -62,7 +62,7 @@ export function festival(s: Collection, pose: Pose, claimed = false, message = '
     </div>
     <div class="royal-reward">
       ${CTA}
-      <p id="first-gift-details" role="status">${message || (firstGift ? `${hero === 'king' ? '正在出战' : '已招募'} · 贵族 V${nobleLevel(s)}` : '首充 6 元礼 · 实付 ¥0.00')}</p>
+      <p id="first-gift-details" role="status">${message || (firstGift ? `${hero === 'king' ? '正在出战' : '已招募'} · 贵族 V${nobleLevel(s)}` : '首充 6 元礼 · 无需支付')}</p>
     </div>
     ${swap(pose)}
   `,

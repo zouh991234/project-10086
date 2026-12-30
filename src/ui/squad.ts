@@ -23,8 +23,10 @@ export function squadDoors(s: Collection) {
     <button class="door-leader" data-act="heroes" data-hero="${s.hero}" aria-label="英雄，当前出战${HERO_NAMES[s.hero]}">
       ${pic(s.hero, '', true)}<span>英雄</span>
     </button>
-    <button class="door-noble" data-act="nobles" aria-label="贵族 V${nobleLevel(s)}">
-      ${crown}<span>贵族</span>${card.available ? '<i class="unread"></i>' : ''}
+    <button class="door-noble" data-act="nobles" aria-label="贵族 V${nobleLevel(s)}" aria-description="星露 ${s.dew}，可兑换名片框">
+      ${crown}<span>贵族</span>
+      ${s.dew ? `<b class="camp-dew" title="星露 ${s.dew} · 可换名片框">星露 ${s.dew > 999 ? '999+' : s.dew}</b>` : ''}
+      ${card.available ? '<i class="unread"></i>' : ''}
     </button>
     <button class="door-festival" data-act="festival" aria-label="首期超级活动，魔王郭，${s.firstGift ? '已加入小队' : '首充 6 元礼，免费领取'}">
       ${pic('king', '', true)}<span><b>魔王郭</b><small>${s.firstGift ? '星冠降临' : '免费领取'}</small></span>

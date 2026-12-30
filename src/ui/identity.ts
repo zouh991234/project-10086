@@ -81,7 +81,8 @@ function account(hub: PlayerHub) {
   return frame(
     '游戏账号',
     `${heading(slot)}<div class="account-body">${feedback(slot.user ? slot.state : '')}${actions}
-      <div class="account-links"><button type="button" class="account-link" data-act="noble-code">兑换码</button><button type="button" class="account-link" data-act="privacy">隐私说明</button>
+      <div class="account-links"><button type="button" class="account-link" data-act="noble-frames">星露 ${slot.camp.state.dew} · 换名片框</button>
+      <button type="button" class="account-link" data-act="noble-code">兑换码</button><button type="button" class="account-link" data-act="privacy">隐私说明</button>
       ${slot.user ? '<button type="button" class="account-link" data-act="contact">隐私请求</button>' : ''}</div>
     </div>`,
     'close',
