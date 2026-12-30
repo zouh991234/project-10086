@@ -6,8 +6,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import medals
-from campaign import FRAMES, Campaign
-from first_run import check_lineup_text
+from campaign import FRAMES, Campaign, check_lineup_text
 from play import DIST, ROOT
 from playwright.sync_api import Browser, expect, sync_playwright
 
@@ -81,7 +80,7 @@ def enter(game: Campaign, challenge: bool) -> None:
             for action in (NEXT, INVITE):
                 assert find(action).evaluate("""el => {
                   const r = el.getBoundingClientRect()
-                  return r.height >= 44 && el.contains(document.elementFromPoint(r.x+r.width/2, r.y+r.height/2))
+                  return r.height >= 48 && el.contains(document.elementFromPoint(r.x+r.width/2, r.y+r.height/2))
                 }"""), (width, height, action)
         page.set_viewport_size(original)
     check_lineup_text(find(NEXT + " small"), "爆栗炮替下霜铃花")

@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from play import ROOT, Meadow, serve_build
-from playwright.sync_api import Browser, expect, sync_playwright
+from playwright.sync_api import Browser, Locator, expect, sync_playwright
 
 OUTPUT = ROOT / "test-results" / "campaign"
 STAGE = '[data-act="stage"]'
@@ -262,6 +262,34 @@ class Campaign(Meadow):
         expect(self.find("#panel")).to_be_hidden()
 
 
+def check_lineup_text(label: Locator, expected: str | None = None) -> None:
+    expect(label).to_be_visible()
+    actual = label.inner_text()
+    assert actual.strip(), "缺少换关或出战关卡提示"
+    if expected is not None:
+        assert "".join(actual.split()) == expected, (label.page.viewport_size, expected, actual)
+    # 图鉴允许换行和上下滚动。逐行核对实际文字边界和命中，战报小字应落在下一关按钮内。
+    fits = label.evaluate("""el => {
+        const button = el.closest('button')
+        const box = (button || el.closest('.catalog')).getBoundingClientRect()
+        const paper = el.closest('.paper')
+        const range = document.createRange()
+        range.selectNodeContents(el)
+        const lines = [...range.getClientRects()].filter(r => r.width && r.height)
+        return el.checkVisibility({checkOpacity: true}) && lines.length > 0 &&
+            paper.scrollWidth <= paper.clientWidth+1 && el.scrollWidth <= el.clientWidth+1 &&
+            lines.every(r => r.left >= box.left-1 && r.right <= box.right+1 &&
+                r.top >= box.top-1 && r.bottom <= box.bottom+1 &&
+                [r.left+1, r.x+r.width/2, r.right-1].every(x =>
+                    (button || el).contains(document.elementFromPoint(x, r.y+r.height/2))))
+    }""")
+    assert fits, (label.page.viewport_size, actual, "文字越界或被挡")
+
+
+# 使用同一份胜利战报验证各尺寸，恢复原视口后实际点击进入下一关。
+TOUCH_REPORTS = [(320, 320), (320, 568), (375, 667), (390, 844), (436, 810), (480, 320), (568, 320), (844, 390)]
+
+
 def run(browser: Browser, url: str, plans: list[Plan], *, touch: bool) -> None:
     width, height = (390, 844) if touch else (1366, 768)
     label = f"{width}x{height}-{'touch' if touch else 'mouse'}"
@@ -276,6 +304,7 @@ def run(browser: Browser, url: str, plans: list[Plan], *, touch: bool) -> None:
     page.add_init_script(FRAMES)
     game = Campaign(page, touch)
     prefix = OUTPUT / label
+    report_checks = 0
     try:
         page.goto(url, wait_until="networkidle")
         game.open_stages(plans, 0)
@@ -283,6 +312,15 @@ def run(browser: Browser, url: str, plans: list[Plan], *, touch: bool) -> None:
             prefix = OUTPUT / f"{label}-{index + 1:02}-{plan.id}"
             game.battle(plan, prefix)
             if index + 1 < len(plans):
+                action = game.find(".outcome [data-act=next]")
+                for w, h in (TOUCH_REPORTS if touch else [(width, height)]):
+                    if touch:
+                        page.set_viewport_size({"width": w, "height": h})
+                    expect(action).to_be_enabled()
+                    check_lineup_text(action.locator("small"))
+                    report_checks += 1
+                if touch:
+                    page.set_viewport_size({"width": width, "height": height})
                 game.click(".outcome [data-act=next]")
                 expect(game.find("#location")).to_have_text(plans[index + 1].name)
                 expect(game.find("#launch")).to_have_text("开始战斗")
@@ -296,6 +334,7 @@ def run(browser: Browser, url: str, plans: list[Plan], *, touch: bool) -> None:
             if errors:
                 raise AssertionError(errors)
             print(f"{label} {index + 1}/{len(plans)} {plan.name} {plan.stars} 星，重载后进度已核对")
+        print(f"{label} 提示文字、边界与命中检查 {report_checks} 次")
     except Exception:
         page.screenshot(path=f"{prefix}-failure.png")
         if errors:
@@ -312,7 +351,7 @@ def main() -> None:
     parser.add_argument("plan", type=Path)
     plans = load_plans(parser.parse_args().plan)
     with serve_build() as url, sync_playwright() as playwright:
-        browser = playwright.chromium.launch(headless=True)
+        browser = playwright.chromium.launch(headless=True, args=["--mute-audio"])
         try:
             print(f"Chromium {browser.version} 无头模式，dist，控制 rAF，{len(plans)} 关")
             run(browser, url, plans, touch=False)

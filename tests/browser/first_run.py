@@ -4,7 +4,7 @@ import json
 
 from playwright.sync_api import expect, sync_playwright
 
-from campaign import Campaign, FRAMES
+from campaign import Campaign, FRAMES, check_lineup_text
 from play import ROOT, serve_build
 
 OUT = ROOT / "test-results" / "entry"
@@ -18,28 +18,6 @@ def tower_data():
     lineups = [json.loads(path.read_text(encoding="utf-8-sig"))["available"]
                for path in sorted((ROOT / "data/levels").glob("*.json"))]
     return specs, lineups
-
-
-def check_lineup_text(label, expected):
-    expect(label).to_be_visible()
-    actual = label.inner_text()
-    assert "".join(actual.split()) == expected, (label.page.viewport_size, expected, actual)
-    # 图鉴允许换行和上下滚动。逐行核对实际文字边界和命中，战报小字应落在下一关按钮内。
-    fits = label.evaluate("""el => {
-        const button = el.closest('button')
-        const box = (button || el.closest('.catalog')).getBoundingClientRect()
-        const paper = el.closest('.paper')
-        const range = document.createRange()
-        range.selectNodeContents(el)
-        const lines = [...range.getClientRects()].filter(r => r.width && r.height)
-        return el.checkVisibility({checkOpacity: true}) && lines.length > 0 &&
-            paper.scrollWidth <= paper.clientWidth+1 && el.scrollWidth <= el.clientWidth+1 &&
-            lines.every(r => r.left >= box.left-1 && r.right <= box.right+1 &&
-                r.top >= box.top-1 && r.bottom <= box.bottom+1 &&
-                [r.left+1, r.x+r.width/2, r.right-1].every(x =>
-                    (button || el).contains(document.elementFromPoint(x, r.y+r.height/2))))
-    }""")
-    assert fits, (label.page.viewport_size, actual, "文字越界或被挡")
 
 
 def check_controls(page, selector):
@@ -99,6 +77,13 @@ def first_moves(browser, url):
                 assert row.locator(".tower-costs > span, .tower-stats > span").evaluate_all("""items => {
                     return items.length >= 3 && items.every(el => el.getClientRects().length === 1) &&
                         items.every(el => el.parentElement.scrollWidth <= el.parentElement.clientWidth + 1)
+                }"""), (width, height, kind)
+                details = row.locator(".tower-stats:not(:has(span)), .tower-stats + p")
+                expect(details).to_have_count(1)  # 风车苔范围，或其余塔的攻击间隔
+                assert details.evaluate("""el => {
+                    const line = document.createRange()
+                    line.selectNodeContents(el)
+                    return line.getClientRects().length === 1 && el.scrollWidth <= el.clientWidth + 1
                 }"""), (width, height, kind)
                 stages = row.locator(".tower-stages")
                 stages.scroll_into_view_if_needed()
