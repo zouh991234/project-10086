@@ -299,16 +299,36 @@ function nextButton(index: number) {
   </button>`
 }
 
-export function settlement(
-  game: Combat,
-  index: number,
-  prizes = '',
-  tracking?: string,
-  leader?: HeroId,
-  reward?: Payout,
-) {
+// 两关全星后，允许先看月辉挑战再决定。金色按钮始终是没有附加条件的普通下一关。
+function bridgeDoors() {
+  return `<button class="wood" data-act="retry" aria-label="再试" title="再试">${icon('replay')}<span>再试</span></button>
+    <button class="bridge-invite next-stage" data-act="medal-detail" data-medal="bridge-watch" aria-haspopup="dialog" aria-label="查看第 3 关挑战，三哨守双桥">
+      ${pic('snail')}<span>三塔守桥<small>月辉挑战</small></span>
+    </button>
+    <button class="primary next-stage" data-act="next" aria-label="下一关，莓溪双桥，过桥后第 4 关解锁蜜蜡炉">
+      ${pic(towerArt('wax', 1))}<span>下一关<small>过桥解锁蜜蜡炉</small></span>${icon('arrow')}
+    </button>`
+}
+
+type ResultOptions = {
+  prizes?: string
+  tracking?: string
+  leader?: HeroId
+  reward?: Payout
+  scores?: Profile['stars']
+}
+
+export function settlement(game: Combat, index: number, options: ResultOptions = {}) {
+  const { prizes = '', tracking, leader, reward, scores } = options
   const goal = tracking ? medalStatus(game, tracking) : undefined
   const win = game.phase === 'won'
+  const bridge =
+    win &&
+    game.level.id === 'mill' &&
+    game.stars === 3 &&
+    !tracking &&
+    scores?.meadow === 3 &&
+    !scores.brook
   const retryWave = meadowRetryWave(game, tracking)
   const reuse = !win && !retryWave && !!openingOf(game)
   const total = game.level.sites.filter((site) => site.crystal).length
@@ -321,11 +341,13 @@ export function settlement(
   ] as const
   const stage = stageInfo(game.level.id)
   const failure = advice(game, missed, tracking)
-  const recap =
-    goal &&
-    (retryWave
-      ? `${goal.name}<br>${leakReport(game)}`
-      : `${goal.name} · ${goal.state === 'achieved' ? '本局达标' : (goal.reason ?? '本局未达标')}`)
+  let recap = ''
+  if (goal) {
+    const status = goal.state === 'achieved' ? '本局达标' : (goal.reason ?? '本局未达标')
+    recap = retryWave ? `${goal.name}<br>${leakReport(game)}` : `${goal.name} · ${status}`
+    if (win && tracking === 'bridge-watch' && game.hearts === game.level.hearts && game.crystals.length)
+      recap += '<br>两路汇合前，找能打到两颗蜜晶的木台'
+  }
   return frame(
     win ? '守护成功' : '星灯熄灭了',
     `
@@ -355,15 +377,17 @@ export function settlement(
       </div>
       ${prizes}
       </div>
-      <div class="menu-row"><button class="wood" data-act="home">${icon('home')}回营地</button>
+      <div class="menu-row${bridge ? ' bridge-route' : ''}"><button class="wood" data-act="home" title="回营地" aria-label="回营地">${icon('home')}<span>回营地</span></button>
       ${
-        retryWave
-          ? `<button class="wood" data-act="retry">从头再试</button>${retryWaveButton(retryWave)}`
-          : win
-            ? `<button class="wood" data-act="retry">${icon('replay')}再试</button>${nextButton(index)}`
-            : reuse
-              ? `<button class="wood" data-act="retry">重新布阵</button><button class="primary" data-act="reuse">${icon('replay')}沿用开局</button>`
-              : `<button class="primary" data-act="retry">${icon('replay')}重新挑战</button>`
+        bridge
+          ? bridgeDoors()
+          : retryWave
+            ? `<button class="wood" data-act="retry">从头再试</button>${retryWaveButton(retryWave)}`
+            : win
+              ? `<button class="wood" data-act="retry">${icon('replay')}再试</button>${nextButton(index)}`
+              : reuse
+                ? `<button class="wood" data-act="retry">重新布阵</button><button class="primary" data-act="reuse">${icon('replay')}沿用开局</button>`
+                : `<button class="primary" data-act="retry">${icon('replay')}重新挑战</button>`
       }
       </div>
     </div>`,
@@ -381,7 +405,10 @@ function advice(game: Combat, missed: EnemyKind | null, tracking?: string) {
     if (missed === 'turtle') return '只用一种塔也能过。提前升满弯道的塔，龟群靠近再点灯。'
     return '把同一种塔放在能打到两段路的弯心，快漏怪时点灯。'
   }
-  if (tracking === 'bridge-watch') return '不点灯，优先升级两路都打得到的塔。'
+  if (tracking === 'bridge-watch')
+    return missed === 'turtle'
+      ? '龟群会在汇合处扎堆，提前升满爆栗炮。'
+      : '不点灯，优先升级两路都打得到的塔。'
   const has = (kind: TowerKind) => level.available.includes(kind)
   switch (missed) {
     case 'fox':

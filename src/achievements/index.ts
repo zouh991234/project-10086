@@ -298,7 +298,7 @@ const challenges: Rule<Combat>[] = [
   {
     id: 'bridge-watch',
     name: '三哨守双桥',
-    description: `莓溪双桥最多建 ${bridgeLimit} 座塔，开战后不卖塔、不点灯，三星通关。`,
+    description: `莓溪双桥最多建 ${bridgeLimit} 座塔，开战后不卖塔、不点灯，三星通关。英雄可以出招。`,
     category: 'challenge',
     tier: 'moon',
     target: 1,
@@ -355,9 +355,13 @@ function investment({ towers }: Combat) {
   return towers.reduce((sum, tower) => sum + tower.spent, 0)
 }
 
-/** 开波后卖塔会失去炫彩。仅追踪且仍有资格时，挡住无法撤销的违规购买。 */
-export function prismShop(game: Combat, id?: string) {
-  if (!id?.startsWith('prism-') || game.phase === 'ready' || medalStatus(game, id)?.state !== 'tracking')
+/** 开波后卖塔也会失去资格。追踪限额挑战时，挡住无法撤销的违规购买。 */
+export function purchaseRule(game: Combat, id?: string) {
+  if (
+    (!id?.startsWith('prism-') && id !== 'bridge-watch') ||
+    game.phase === 'ready' ||
+    medalStatus(game, id)?.state !== 'tracking'
+  )
     return
   const count = game.towers.length
   switch (id) {
@@ -369,10 +373,16 @@ export function prismShop(game: Combat, id?: string) {
     case 'prism-grotto':
       return (_kind: TowerKind, grade: number) =>
         grade > grotto.grade ? `挑战最高升到 ${grotto.grade} 级` : ''
+    case 'bridge-watch':
     case 'prism-falls':
     case 'prism-ruins':
     case 'prism-sanctum': {
-      const limit = id === 'prism-falls' ? fallsLimit : id === 'prism-ruins' ? ruinsLimit : sanctum.limit
+      const limit = {
+        'bridge-watch': bridgeLimit,
+        'prism-falls': fallsLimit,
+        'prism-ruins': ruinsLimit,
+        'prism-sanctum': sanctum.limit,
+      }[id]
       return (kind: TowerKind, grade: number) => {
         if (grade !== 1) return ''
         if (count >= limit) return `挑战最多建 ${limit} 座塔`

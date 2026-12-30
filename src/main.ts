@@ -340,7 +340,13 @@ async function saveVictory(result: Victory, retry = false) {
 function showResult(revisit = false) {
   if (!session) return
   show(
-    settlement(session.game, index, prizeStrip(awards), session.tracking, session.leader, victory?.reward),
+    settlement(session.game, index, {
+      prizes: prizeStrip(awards),
+      tracking: session.tracking,
+      leader: session.leader,
+      reward: victory?.reward,
+      scores: progress.profile.stars,
+    }),
     'result',
   )
   if (revisit) panel.querySelector('.outcome')?.classList.add('reviewed')
@@ -606,7 +612,8 @@ game.addEventListener('click', (event) => {
   if (ignorePointerClick && event.detail > 0) return
   if (
     (modal === 'result' ||
-      (modal === 'forecast' && (event.target as Element).closest('[data-act="rush"], [data-act="launch-next"]'))) &&
+      (modal === 'forecast' &&
+        (event.target as Element).closest('[data-act="rush"], [data-act="launch-next"]'))) &&
     event.detail > 0 &&
     fieldPress &&
     event.timeStamp - fieldPress.at < 420 &&
@@ -848,7 +855,15 @@ panel.addEventListener('change', (event) => {
   }
 })
 panel.addEventListener('cancel', (event) => {
+  // 连续返回时浏览器可能要求先关闭原生弹层。此时等 close 后再回到上一级，避免刚画好的战报一起消失。
+  if (!event.cancelable) return
   event.preventDefault()
+  close()
+})
+panel.addEventListener('close', () => {
+  // 主动关闭时 clearModal 已清空 modal，切换到其他弹层时也不再处理旧事件。
+  if (!modal || panel.open) return
+  if (accounts.busy || modal === 'error') return panel.showModal()
   close()
 })
 panel.addEventListener('click', (event) => {

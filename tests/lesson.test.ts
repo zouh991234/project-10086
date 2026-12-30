@@ -112,8 +112,7 @@ test('萤火提示适配补塔与不同射程，金线预览不消耗资源', ()
   )
   for (let i = 0; i < 98; i++) game.step()
   expect(game.sparks).toBe(1)
-  for (const site of [1, 2])
-    expect(nextLesson(game, target(site), 'lamp', false)?.tower).toBe(site)
+  for (const site of [1, 2]) expect(nextLesson(game, target(site), 'lamp', false)?.tower).toBe(site)
   expect(game.links(1)).toEqual([1, 2])
   expect(game.sparks).toBe(1)
 })
@@ -139,6 +138,18 @@ test('草甸进入第八波就分清下波混编总数与龟群只数，选中�
   expect(hint(game, target(), true, false, 'one-variety')).toContain('攒萤火拦龟群')
   game.wave = 9
   expect(hint(game, target(), true, false)).not.toContain('岩甲龟')
+})
+
+test('三哨守双桥只数实际射程内尚在场的蜜晶，长按可分辨升级后才覆盖的木台', () => {
+  const game = new Battle(LEVELS[2])
+  const preview = (site: number, hover: 'nut' | 'quill' | 'pod') =>
+    hint(game, { ...target(site), hover }, true, false, 'bridge-watch')
+  expect(preview(2, 'nut')).toContain('能打 2 颗蜜晶')
+  expect(preview(3, 'nut')).toContain('能打 1 颗蜜晶')
+  expect(preview(5, 'quill')).toContain('能打 0 颗蜜晶，满级 1 颗')
+  expect(preview(2, 'pod')).toContain('能打 1 颗蜜晶，满级 2 颗')
+  game.crystals = game.crystals.filter((crystal) => crystal.site !== 9)
+  expect(preview(2, 'nut')).toContain('能打 1 颗蜜晶')
 })
 
 test('追踪禁点灯的挑战不再推荐使用萤火', () => {

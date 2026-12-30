@@ -3,7 +3,7 @@ import {
   ACHIEVEMENTS,
   evaluateAchievements,
   meadowRetryWave,
-  prismShop,
+  purchaseRule,
   prismStatus,
 } from '../src/achievements'
 import { beforeWave } from '../src/core/opening'
@@ -94,37 +94,37 @@ test('有效的炫彩追踪按本局剩余投入筛选购买，允许恰好花�
   const { pass } = trial('meadow')
   const id = 'prism-meadow'
   const game = resume(pass, 2284)
-  expect(prismShop(game, id)?.('pod', 3)).toBe('')
+  expect(purchaseRule(game, id)?.('pod', 3)).toBe('')
   issue(game, { op: 'upgrade', site: 3 })
   expect(prismStatus(game)?.summary).toContain('720/720')
   advance(game, 1200)
   expect(game.gold).toBeGreaterThan(135)
-  expect(prismShop(game, id)?.('nut', 1)).toContain('720 金')
-  expect(prismShop(game, id)?.('pod', 2)).toContain('720 金')
-  expect(prismShop(game)).toBeUndefined()
-  expect(prismShop(game, 'one-variety')).toBeUndefined()
+  expect(purchaseRule(game, id)?.('nut', 1)).toContain('720 金')
+  expect(purchaseRule(game, id)?.('pod', 2)).toContain('720 金')
+  expect(purchaseRule(game)).toBeUndefined()
+  expect(purchaseRule(game, 'one-variety')).toBeUndefined()
   issue(game, { op: 'upgrade', site: 0 })
   expect(prismStatus(game)?.state).toBe('missed')
-  expect(prismShop(game, id)).toBeUndefined()
+  expect(purchaseRule(game, id)).toBeUndefined()
 })
 
 test('其余炫彩只保护规则内的购买，布阵可重摆、限量不限制升级、限级不限制建造', () => {
   const { pass } = trial('falls')
-  expect(prismShop(new Battle(pass.level), 'prism-falls')).toBeUndefined()
-  const early = prismShop(resume(pass, 1), 'prism-falls')
+  expect(purchaseRule(new Battle(pass.level), 'prism-falls')).toBeUndefined()
+  const early = purchaseRule(resume(pass, 1), 'prism-falls')
   expect(early?.('nut', 1)).toBe('')
   expect(early?.('pod', 1)).toContain('爆栗炮')
   for (const id of ['falls', 'ruins', 'sanctum']) {
     const { pass } = trial(id)
-    const rule = prismShop(resume(pass, pass.tick - 1), `prism-${id}`)
+    const rule = purchaseRule(resume(pass, pass.tick - 1), `prism-${id}`)
     expect(rule?.('nut', 1)).toContain('最多建')
     expect(rule?.('nut', 2)).toBe('')
   }
-  const cave = prismShop(resume(trial('grotto').pass, 3600), 'prism-grotto')
+  const cave = purchaseRule(resume(trial('grotto').pass, 3600), 'prism-grotto')
   expect(cave?.('nut', 1)).toBe('')
   expect(cave?.('nut', 2)).toBe('')
   expect(cave?.('nut', 3)).toContain('2 级')
-  expect(prismShop(resume(trial('marsh').pass, 1000), 'prism-marsh')).toBeUndefined()
+  expect(purchaseRule(resume(trial('marsh').pass, 1000), 'prism-marsh')).toBeUndefined()
 })
 
 test('尾波再战按自己的完整输入回到波间，不继承战报奖励，换点灯时机后按原规则重新验奖', () => {

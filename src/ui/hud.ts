@@ -1,6 +1,7 @@
-import { medalStatus, prismShop } from '../achievements'
+import { medalStatus, purchaseRule } from '../achievements'
 import type { HeroId } from '../core/hero'
 import { ENEMIES, TOWERS } from '../core/content'
+import { within } from '../core/path'
 import { type Combat, HZ, isBoss, type TowerKind } from '../core/types'
 import { towerArt } from '../rendering/atlas'
 import type { Preview } from '../rendering/board'
@@ -175,6 +176,13 @@ export function hint(
     if (selection.hover) {
       const spec = TOWERS[selection.hover]
       const price = `${spec.ranks[0].cost} 金`
+      if (tracking === 'bridge-watch' && game.crystals.length) {
+        const spot = game.level.sites[selection.site]
+        const covered = (range: number) => game.crystals.filter((c) => within(spot, c, range)).length
+        const now = covered(spec.ranks[0].range)
+        const full = covered(spec.ranks[2].range)
+        return `${spec.name} · 能打 ${now} 颗蜜晶${full > now ? `，满级 ${full} 颗` : ''}`
+      }
       const links = previewLinks(game, selection.site, selection.hover)
       if (links && selection.hover === 'fan') {
         const center = game.level.sites[selection.site]
@@ -198,6 +206,7 @@ export function hint(
       }
       return `${spec.name} · ${spec.role} · ${price}`
     }
+    if (tracking === 'bridge-watch' && game.crystals.length) return '长按塔牌，看看能打到几颗蜜晶'
     if (!taught && game.level.id === 'meadow' && selection.site === 2 && !game.towers.length)
       return '选一种塔 · 也可以长按预览射程'
     return '选一种塔 · 点按建造，长按预览'
@@ -209,6 +218,7 @@ export function hint(
     // 蛾王牌已高亮，另有可取消的目标卡，避免下路再叠一层重复提示。
     return game.enemies.some((e) => e.id === id && e.kind === 'moth') ? '' : '已集火 · 再点一次取消'
   }
+  if (game.phase === 'ready' && tracking === 'bridge-watch') return '两路汇合前，找能打到两颗蜜晶的木台'
   if (game.phase === 'ready' && game.level.id !== 'meadow' && !game.towers.length)
     return game.level.objective
   if (game.phase === 'ready' && game.towers.length && game.towers.every((t) => t.kind === 'fan'))
@@ -349,7 +359,7 @@ export class Hud {
       picker.replaceChildren()
     }
     const upgrade = element('shop').querySelector<HTMLButtonElement>('[data-act="upgrade"][data-cost]')
-    const guard = prismShop(game, tracking)
+    const guard = purchaseRule(game, tracking)
     let rule = ''
     if (upgrade && tower) {
       rule = guard?.(tower.kind, tower.grade + 1) ?? ''
@@ -357,7 +367,9 @@ export class Hud {
       if (upgrade.title !== rule) upgrade.title = rule
     }
     if (guard && emptySite && !selection.lighting)
-      rule = game.level.available.map((kind) => guard(kind, 1)).find(Boolean) ?? ''
+      rule = selection.hover
+        ? guard(selection.hover, 1)
+        : game.level.available.map((kind) => guard(kind, 1)).find(Boolean) ?? ''
     const tip = rule
       ? `${rule} · 暂停可取消追踪`
       : hint(game, selection, taught || !!tracking, sell, tracking, leader)

@@ -1,4 +1,4 @@
-import { prismShop, tracksLevel } from '../achievements'
+import { purchaseRule, tracksLevel } from '../achievements'
 import type { Sound } from '../audio/sound'
 import { Battle } from '../core/battle'
 import { FixedClock } from '../core/clock'
@@ -571,7 +571,7 @@ export class Session {
 
   private build(site: number, kind: TowerKind) {
     if (this.game.gold < TOWERS[kind].ranks[0].cost) return
-    const restriction = prismShop(this.game, this.tracking)?.(kind, 1)
+    const restriction = purchaseRule(this.game, this.tracking)?.(kind, 1)
     if (restriction) {
       this.deselect()
       return notice(restriction)
@@ -688,7 +688,7 @@ export class Session {
     }
     const site = this.selection.site
     if (name === 'tower' && kind) {
-      const restriction = prismShop(this.game, this.tracking)?.(kind, 1)
+      const restriction = purchaseRule(this.game, this.tracking)?.(kind, 1)
       if (restriction || this.game.gold < TOWERS[kind].ranks[0].cost) {
         // 改选了不能建的塔，不能让上一次预选在下个木台扣款。
         if (this.selection.kind) this.deselect()
@@ -701,7 +701,7 @@ export class Session {
       if (!tower) return
       const next = TOWERS[tower.kind].ranks[tower.grade]
       if (!next || this.game.gold < next.cost) return
-      const restriction = prismShop(this.game, this.tracking)?.(tower.kind, tower.grade + 1)
+      const restriction = purchaseRule(this.game, this.tracking)?.(tower.kind, tower.grade + 1)
       if (restriction) return notice(restriction)
     }
     if ((name === 'upgrade' || name === 'launch') && this.loadRanks && !this.art.ranks)

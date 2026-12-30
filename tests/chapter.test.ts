@@ -47,6 +47,22 @@ describe('第一章世界地图与章末条件', () => {
     }
   })
 
+  it('前两关三星才给出双桥可选挑战，普通下一关不自动追踪，通关过双桥后不再邀请', () => {
+    const game = new Battle(LEVELS[1])
+    game.phase = 'won'
+    game.stars = 3
+    const options = { scores: { meadow: 3, mill: 3 } }
+    const report = settlement(game, 1, options)
+    expect(report).toContain('data-act="medal-detail" data-medal="bridge-watch"')
+    expect(report).toContain('data-act="next" aria-label="下一关，莓溪双桥，过桥后第 4 关解锁蜜蜡炉"')
+    expect(report).not.toContain('data-act="medal-play"')
+    expect(settlement(game, 1, { scores: { meadow: 2 } })).not.toContain('bridge-invite')
+    expect(settlement(game, 1, { scores: { meadow: 3, brook: 1 } })).not.toContain('bridge-invite')
+    expect(settlement(game, 1, { ...options, tracking: 'one-variety' })).not.toContain('bridge-invite')
+    game.stars = 2
+    expect(settlement(game, 1, options)).not.toContain('bridge-invite')
+  })
+
   it('拒绝缺关、重复关、非法坐标和提前标注的首领', () => {
     const data = structuredClone(chapters)
     const stages = data[0].stages

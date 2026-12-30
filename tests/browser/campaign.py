@@ -176,7 +176,13 @@ class Campaign(Meadow):
             spot = self.find(f'[data-site="{site}"]')
             self.site(site)
             if op == "build":
-                expect(self.find("#tip")).to_contain_text("选一种塔")
+                picker = self.find("#build-picker")
+                expect(picker).to_be_visible()
+                expect(picker).to_have_attribute("data-anchor", str(site))
+                # 追踪时提示会给出当前奖章的塔种、投入或射程要求。普通局仍检查首选提示。
+                if not self.find("#medal-watch").is_visible():
+                    expect(self.find("#tip")).to_contain_text("选一种塔")
+                expect(picker.locator(f'[data-kind="{cmd["kind"]}"]')).to_be_enabled()
                 self.click(f'[data-kind="{cmd["kind"]}"]')
                 expect(self.find(f'[data-site="{site}"][aria-label$=" 1 级"]')).to_have_count(1)
             elif op == "upgrade":
