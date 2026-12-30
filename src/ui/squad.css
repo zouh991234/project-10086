@@ -41,10 +41,6 @@
   box-shadow: 0 0 0 1.5px #68361b, 0 2px #52250f;
   text-shadow: 0 1px 1px #0c3847;
 }
-.door-noble:has(.camp-dew) .unread {
-  top: 16%;
-  right: -9%;
-}
 .door-leader > .pic {
   width: 115%;
   transform: translateY(-13%);
@@ -140,6 +136,10 @@
   border: 2px solid #fff197;
   box-shadow: 0 1px 2px #511424;
   background: radial-gradient(circle at 40% 24%, #fff8ba, #ff5f3b 26%, #d6162d 74%);
+}
+.door-noble:has(.camp-dew) .unread {
+  top: 16%;
+  right: -9%;
 }
 @media (max-aspect-ratio: 10 / 11) {
   .squad-doors {
