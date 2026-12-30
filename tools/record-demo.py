@@ -1,4 +1,4 @@
-"""从 Web 构建和通关指令录制《芽灯小队》实录样片，详见 docs/releases/demo.md。"""
+"""从 Web 构建和通关指令录制《保卫郭郭》实录样片，详见 docs/releases/demo.md。"""
 
 import argparse
 import base64
@@ -145,7 +145,7 @@ class Recorder:
         playlist.write_text("".join(f"file '{p.name}'\n" for p in self.cuts), encoding="utf-8")
         subprocess.run(ffmpeg(
             "-f", "concat", "-i", playlist, "-c:v", "copy", "-af", "volume=8dB", "-c:a", "aac", "-b:a", "192k",
-            "-movflags", "+faststart", "-metadata", "title=芽灯小队 · 游戏实录", output,
+            "-movflags", "+faststart", "-metadata", "title=保卫郭郭 · 游戏实录", output,
         ), check=True, creationflags=HIDDEN)
 
 

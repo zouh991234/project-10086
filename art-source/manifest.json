@@ -90,7 +90,7 @@
   },
   {
     "id": "title",
-    "purpose": "中文标题字标",
+    "purpose": "《保卫郭郭》营地中文标题字标",
     "source": "title.png",
     "original": [
       1983,
@@ -103,13 +103,11 @@
     "alpha": true,
     "quality": 89,
     "compression": 6,
-    "version": "0.2.0",
-    "origin": "内置 image_gen 原创生成",
-    "status": "项目私有使用，发行前复核",
-    "references": [
-      "haven"
-    ],
-    "prompt": "Use case: logo-brand. Single finished original Chinese video game title logo as a die-cut transparent PNG with TRUE alpha background. Wordmark ONLY. Wide horizontal composition around 2.5:1. Exact simplified Chinese text “芽灯小队” in this order as ONE compact arched row of four fully readable characters: 芽 灯 小 队. Verify 灯 is 火丁 and 队 is 阝人. Do not add quotation marks. The logo must be iconic at small size. Custom very bold rounded bouncy playful Chinese display lettering, the four glyphs slightly tilted outward and staggered like hand-made soft wooden toys. Character fronts in bright sunny marigold yellow graduating to honey orange at bottom, wide creamy buttery bevel and thick dark burnt-chestnut brown hand ink outline with dimensional caramel shaded sides. Glossy tiny white highlights on the tops, and gently carved details in the bevels. Two fresh green sprout leaves sprouting from 芽 at top left, a single small glowing golden five-point lantern star nested playfully between the upper edges of the middle characters, a couple of little oak leaves at the bottom right edge. A few tiny glints. Strong continuous dark silhouette behind type. Match the hand-painted storybook atmosphere in the reference, but don't include its scenery, animals or objects. Exquisite polished casual game wordmark asset ready to put directly on a pale sky. No background shapes or sky, no ribbon, no plinth, no outer signboard, no drop shadow on backdrop, no people, no mascot, no extra lettering or English, no watermark, all four characters at equal size dominating the image, tight bounding box but no clipping whatsoever."
+    "version": "0.8.0",
+    "origin": "内置 image_gen 依据项目原字标重绘。原件见提交 0f6553e 的 art-source/title.png（SHA-256 2e2e63df546419b4dc3bbd5340c4780a558c6a58c152c19f66a14fc63f5973d5）",
+    "status": "项目私有使用，正式发行前复核名称与素材权益",
+    "references": [],
+    "prompt": "Use case: logo-brand. 为同一个原创卡通森林塔防游戏的全新名称创作一个精致的透明标题字标。Edit the project's original logo in the attached PNG. Replace ALL lettering. The only four visible characters, in simplified Chinese, must read exactly 保卫郭郭 from left to right in one single line. Four characters 保 卫 郭 郭. No spaces, no quotes, no other text. Must be unmistakably legible. The first is 保 = 亻 and 呆. The second is the simple 卫 with the full bottom horizontal. The last two are TWO identical surname 郭, equal size, each 郭 written as clearly separated 享 (a dot, a horizontal, 口 and 子) plus 阝 on the right; repeat the exact same correct 郭 shape twice. Don't let the star or leaf ornaments cover the strokes. Keep the wide ~2.5:1 horizontal composition with a tight bounding box on ALL sides and true alpha, matching the reference's original handmade thick cocoa outline, playful rounded golden Chinese lettering, bright yellow faces grading into warm orange lower bevels, ivory top edge, caramel extruded shadows, fine glossy highlights. Keep a small fresh leafy sprout above the left, tiny shining five-pointed star in the top center, oak leaves at the lower right. Prioritize correct Chinese and even reading rhythm at phone sizes. No sky, no sign, no background, no border, no sponsor, no watermark, no mascot. All four characters fully in frame and equal in size, fill the canvas with the logo. PNG with true transparent background."
   },
   {
     "id": "ranks",

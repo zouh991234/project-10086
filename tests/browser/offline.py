@@ -1,5 +1,6 @@
 """实测独立试玩包。先 npm run build，再执行 python -B tests/browser/offline.py。"""
 
+import json
 import os
 import shutil
 import subprocess
@@ -110,6 +111,7 @@ def open_game(context: BrowserContext, url: str, version: str, *, offline=False)
     page = context.new_page()
     response = page.goto(url, wait_until="networkidle")
     assert response and response.ok and (not offline or response.from_service_worker)
+    expect(page).to_have_title("保卫郭郭")
     expect(page.locator(START)).to_be_visible()
     expect(page.locator('[name="test-version"]')).to_have_attribute("content", version)
     return page
@@ -128,7 +130,7 @@ def bundle_urls(page: Page) -> list[str]:
     }""", next(iter(names)))
 
 
-def check_bundle(page: Page, url: str, package: Path):
+def check_bundle(page: Page, url: str, package: Path) -> dict:
     page.wait_for_function("!!navigator.serviceWorker.controller")
     assert page.evaluate("navigator.serviceWorker.controller.scriptURL") == url + "sw.js"
     assert page.evaluate("(async () => (await navigator.serviceWorker.ready).scope)()") == url
@@ -138,10 +140,13 @@ def check_bundle(page: Page, url: str, package: Path):
     cdp = page.context.new_cdp_session(page)
     manifest = cdp.send("Page.getAppManifest")
     assert manifest["url"] == url + "manifest.webmanifest" and not manifest["errors"], manifest
+    app = json.loads(manifest["data"])
+    assert app["start_url"] == "./" and app["scope"] == "./" and "id" not in app, app
     errors = cdp.send("Page.getInstallabilityErrors")["installabilityErrors"]
     assert not errors, errors
     cdp.detach()
     print(f"安装清单与 {len(files)} 项目录资源一致，Chromium 安装条件检查通过")
+    return app
 
 
 def status(page: Page, message: str) -> None:
@@ -293,7 +298,9 @@ def verify(folder: Path, server, origin: str):
             status(first, "离线包未就绪")
             server.fault = None
             first.reload(wait_until="networkidle")
-            check_bundle(first, url, folder / "one")
+            # 跨版本回退也会调用 check_bundle，只有这里的两个临时包都来自当前构建。
+            app = check_bundle(first, url, folder / "one")
+            assert app["name"] == app["short_name"] == "保卫郭郭", app
             status(first, "已可离线游玩")
             first.close()
 

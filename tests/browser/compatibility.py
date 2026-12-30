@@ -258,7 +258,7 @@ class Compatibility(Campaign):
         self.leave()
 
 
-def run(browser: Browser, url: str, directory: Path, mode: str) -> None:
+def run(browser: Browser, url: str, directory: Path, mode: str, expected_title: str) -> None:
     touch = mode != "mouse"
     directory = directory / mode
     directory.mkdir(parents=True, exist_ok=True)
@@ -284,13 +284,7 @@ def run(browser: Browser, url: str, directory: Path, mode: str) -> None:
     try:
         page.add_init_script(POINTER)
         game = Compatibility(page, touch, directory)
-        if mode == "forecast":
-            page.goto(url, wait_until="networkidle")
-            game.forecast_rotation()
-            assert not errors, errors
-            print(f"{directory.parent.name} 来袭预告转屏后保留第 10 波通过")
-            return
-        if touch:
+        if mode == "touch":
             # 预加载和插画库可能各发一次请求，直到玩家重试前都应模拟资源不可用。
             title = url + "art/title.webp"
             page.route(title, lambda r: r.fulfill(status=503, headers={"Cache-Control": "no-store"}, body=""))
@@ -303,9 +297,16 @@ def run(browser: Browser, url: str, directory: Path, mode: str) -> None:
             page.wait_for_load_state("networkidle")
         else:
             page.goto(url, wait_until="networkidle")
-        expect(page).to_have_title("芽灯小队")
+        expect(page).to_have_title(expected_title)
+        expect(game.find("main#game")).to_have_accessible_name(expected_title)
+        expect(game.find(".home h1 img")).to_have_attribute("alt", expected_title)
         expect(game.find("html")).to_have_attribute("lang", "zh-CN")
         expect(game.find(".home [data-act=start]")).to_have_text("开始守护")
+        if mode == "forecast":
+            game.forecast_rotation()
+            assert not errors, errors
+            print(f"{directory.parent.name} 来袭预告转屏后保留第 10 波通过")
+            return
         game.shot("camp")
         game.camp()
         game.click("[data-act=settings]")
@@ -343,16 +344,19 @@ def run(browser: Browser, url: str, directory: Path, mode: str) -> None:
         context.close()
 
 
-def check(engine: str, url: str, output: Path) -> dict:
+def check(engine: str, url: str, output: Path, expected_title: str) -> dict:
     with sync_playwright() as driver:
         browser = getattr(driver, engine).launch(headless=True)
         try:
             drag = "touch" if engine == "chromium" else "mouse"
             print(f"{engine} {browser.version} 无头模式，触屏用例点击用轻触，萤火拖放用 {drag}")
-            report = {"engine": engine, "version": browser.version, "touchCaseSparkDrag": drag, "cases": {}}
+            report = {
+                "engine": engine, "version": browser.version, "expectedTitle": expected_title,
+                "touchCaseSparkDrag": drag, "cases": {},
+            }
             for mode in ("mouse", "touch", "forecast"):
                 try:
-                    run(browser, url, output / engine, mode)
+                    run(browser, url, output / engine, mode, expected_title)
                     report["cases"][mode] = "通过"
                 except Exception as error:
                     report["cases"][mode] = str(error) or type(error).__name__
@@ -368,12 +372,14 @@ def main() -> None:
         sys.stderr.reconfigure(encoding="utf-8", line_buffering=True)
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dist", type=Path, default=play.DIST, help="待复制的构建目录，默认 dist")
+    parser.add_argument("--expected-title", default="保卫郭郭", help="默认核对%(default)s，复验旧包时显式指定旧名")
     parser.add_argument("--engine", choices=("chromium", *ENGINES), help="单测指定引擎，默认 WebKit 和 Firefox")
     args = parser.parse_args()
     dist = freeze(args.dist.resolve())
     print(f"本地只读副本 {dist.relative_to(play.ROOT)}，胜负用例仅加速 rAF")
     with patch.object(play, "DIST", dist), play.serve_build() as url:
-        reports = [check(engine, url, dist.parent) for engine in ((args.engine,) if args.engine else ENGINES)]
+        engines = (args.engine,) if args.engine else ENGINES
+        reports = [check(engine, url, dist.parent, args.expected_title) for engine in engines]
     report = dist.parent / (f"results-{args.engine}.json" if args.engine else "results.json")
     report.write_text(json.dumps(reports, ensure_ascii=False, indent=2), encoding="utf-8")
     if any(result != "通过" for report in reports for result in report["cases"].values()):
