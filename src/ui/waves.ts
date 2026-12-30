@@ -74,7 +74,18 @@ export function meadowAdvice(game: Combat, tracking?: string): string {
 }
 
 /** 预告期间战斗冻结，按屏幕方向告知玩家接下来从哪里来、要同时守多少只。 */
-export function rushOffer(game: Combat, vertical: boolean) {
+export function waveActions(game: Combat, vertical: boolean) {
+  if (game.phase === 'break') {
+    // 最后一只小兽可能在玩家点进预告前离场。明确改成普通开波，不写合波指令。
+    const { kind, count } = waveSummary(game.level.waves[game.wave])
+    return `<section class="rush-box" aria-label="波间准备">
+      <div class="rush-line">${pic(kind)}<b>第 ${game.wave} 波已结束 · 下波 ${count} 只</b></div>
+      <div class="rush-choices">
+        <button class="wood" data-act="keep-playing">继续准备</button>
+        <button class="primary" data-act="launch-next">开第 ${game.wave + 1} 波</button>
+      </div>
+    </section>`
+  }
   if (!game.canRush) return ''
   const { level, wave, enemies } = game
   const next = level.waves[wave]

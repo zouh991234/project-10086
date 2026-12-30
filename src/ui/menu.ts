@@ -8,7 +8,7 @@ import type { Payout } from '../player/victory'
 import type { Profile, Settings } from '../storage/profile'
 import { icon, pic, stars } from './icons'
 import { stageInfo } from './route'
-import { rushOffer, waveRoster } from './waves'
+import { waveActions, waveRoster } from './waves'
 
 export function unlocked(index: number, profile: Profile) {
   return index === 0 || (profile.stars[LEVELS[index - 1].id] ?? 0) > 0
@@ -249,10 +249,10 @@ export function audioPanel(
   )
 }
 
-export function forecast(level: Level, first: number, vertical = false, rush?: Combat) {
+export function forecast(level: Level, first: number, vertical = false, battle?: Combat) {
   return frame(
     '来袭预告',
-    `${rush ? rushOffer(rush, vertical) : ''}<div class="forecasts">${level.waves
+    `${battle ? waveActions(battle, vertical) : ''}<div class="forecasts">${level.waves
       .slice(first)
       .map((wave, i) => {
         const enemies = waveRoster(level, wave, vertical)

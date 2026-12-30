@@ -178,7 +178,7 @@ function openForecast() {
       state.level,
       Math.max(0, first),
       banner() === 'portrait',
-      session.offerRush ? state : undefined,
+      session.offerRush || state.phase === 'break' ? state : undefined,
     ),
     'forecast',
   )
@@ -606,7 +606,7 @@ game.addEventListener('click', (event) => {
   if (ignorePointerClick && event.detail > 0) return
   if (
     (modal === 'result' ||
-      (modal === 'forecast' && (event.target as Element).closest('[data-act="rush"]'))) &&
+      (modal === 'forecast' && (event.target as Element).closest('[data-act="rush"], [data-act="launch-next"]'))) &&
     event.detail > 0 &&
     fieldPress &&
     event.timeStamp - fieldPress.at < 420 &&
@@ -792,6 +792,10 @@ game.addEventListener('click', (event) => {
       return location.reload()
     case 'forecast':
       return openForecast()
+    case 'launch-next':
+      if (modal !== 'forecast' || session?.game.phase !== 'break') return
+      close()
+      return session.action('launch')
     case 'rush':
       if (modal !== 'forecast' || !session?.offerRush) return
       clearModal()

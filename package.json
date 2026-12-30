@@ -53,7 +53,7 @@
     "build:accounts": "node tools/account-build.mjs",
     "accounts:local": "node tools/account-local.mjs --port 0",
     "test:accounts": "node --test server/accounts/test.mjs && npm run build:accounts && python tests/browser/accounts.py && python tests/browser/cloud_play.py && python tests/browser/account_switch.py",
-    "test:medals": "tsx tools/achievement-trials.ts && python tests/browser/medals.py && python tests/browser/tracking.py && python tests/browser/prize_navigation.py && python tests/browser/retry_challenge.py && python tests/browser/meadow_retry.py",
+    "test:medals": "tsx tools/achievement-trials.ts && python tests/browser/medals.py && python tests/browser/tracking.py && python tests/browser/prize_navigation.py && python tests/browser/retry_challenge.py && python tests/browser/meadow_retry.py && python tests/browser/meadow_edges.py",
     "test:shortcuts": "python tests/browser/shortcuts.py",
     "test:compat": "python tests/browser/compatibility.py",
     "test:offline": "python tests/browser/offline.py",

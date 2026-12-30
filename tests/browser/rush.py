@@ -149,6 +149,20 @@ def check_window(browser, scenario, width, height):
             expect(game.find(ACCEPT)).to_have_count(0)
             assert receipt(page)['version'] == 1
             assert [e for e in receipt(page)['record'] if e['command']['op'] != 'pause'] == run['record']
+            # 如果入口恰好过期，预告仍能走普通开波。必须再确认，不把错过的合波算入本局。
+            if not game.find('#panel').is_visible():
+                game.click('.wave-plaque')
+            quick = '#panel [data-act=launch-next]'
+            expect(game.find(quick)).to_have_text('开第 3 波')
+            expect(game.find('.rush-line')).to_contain_text('第 2 波已结束')
+            game.click(DECLINE)
+            expect(game.find('#launch')).to_be_visible()
+            game.click('.wave-plaque')
+            game.click(quick)
+            expect(game.find('#wave')).to_have_text('第 3 / 8 波')
+            assert receipt(page)['version'] == 1
+            ops = [e for e in receipt(page)['record'] if e['command']['op'] not in ('pause', 'resume')]
+            assert ops == [*run['record'], {'tick': tick + 23, 'command': {'op': 'launch'}}]
             return
         offer(game, f'{key}-{width}x{height}', tick, accept=False)
         game.click('.wave-plaque')
