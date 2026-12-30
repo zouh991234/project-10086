@@ -77,6 +77,8 @@ function place(
     tour.style.setProperty('--to-x', `${dx}px`)
     tour.style.setProperty('--to-y', `${dy}px`)
   }
+  // 轻点后的手势沿用原提示条，不摆教学气泡和跳过按钮。
+  if (root.hasAttribute('data-tap')) return
   const controls = Array.from(
     document.querySelectorAll(
       '.hud button:not([data-act=skip-lesson]), .resource-bar, .wave-plaque, #medal-watch, #announcements:not([hidden]):not(:empty)',
@@ -211,6 +213,7 @@ export class FieldGuide {
   private focusLeft = 0
   private assisted = false
   private reviewWave = 0
+  private tapTimer = 0
   private mode: LessonMode
 
   constructor(
@@ -263,33 +266,58 @@ export class FieldGuide {
     this.reviewWave = wave
   }
 
-  get showing() {
-    return !this.root.hidden
+  get teaching() {
+    return !this.root.hidden && !this.tapTimer
   }
 
   get running() {
     return this.activeUntil > 0
   }
 
+  cancelTap() {
+    if (this.tapTimer) this.hide()
+  }
+
   private hide(dragging = false) {
     if (!dragging) this.endFocus()
+    if (this.tapTimer) {
+      window.clearTimeout(this.tapTimer)
+      this.tapTimer = 0
+      delete this.root.dataset.tap
+    }
     if (this.root.hidden) return
     this.stamp = ''
     this.root.hidden = true
     delete this.root.dataset.step
   }
 
-  update(game: Combat, choice: Preview, board: Viewport, sell: boolean, tracking?: string) {
+  update(game: Combat, choice: Preview, board: Viewport, sell: boolean, tracking?: string, tapped = false) {
     // 暂停时已撤销拖动。若期间转屏，等恢复后按最新投影摆放手势。
     if (game.paused && !tracking) return
     const mode = this.mode === 'off' && !this.learned && game.sparks ? 'lamp' : this.mode
-    const step = tracking ? undefined : nextLesson(game, choice, mode, sell)
-    if (!step) return this.hide(choice.lighting)
-    if (step.id === 'spark' || step.id === 'reserve') {
+    let step = tracking ? undefined : nextLesson(game, choice, mode, sell)
+    if (step?.id === 'spark' || step?.id === 'reserve') {
       // 包括波间首次破晶。连续游玩和续局都从同一波计时，只有主动重看才重新演示。
       const since = Math.max(game.stats.firstClearWave, this.reviewWave)
-      if (game.wave > since + 1 || (step.id === 'reserve' && game.wave > since)) return this.hide()
+      if (game.wave > since + 1 || (step.id === 'reserve' && game.wave > since)) step = undefined
     }
+    // 主动轻点只演示一轮。点塔时跟随新选择，不延长教学波次或重置慢放。
+    if (step) this.cancelTap()
+    else if (
+      (tapped || this.tapTimer) &&
+      !tracking &&
+      !document.querySelector('#hero-skill[data-invite]')
+    ) {
+      const cue = nextLesson(game, choice, 'lamp', sell)
+      if (cue?.id === 'spark') {
+        step = cue
+        if (!this.tapTimer) {
+          this.root.dataset.tap = ''
+          this.tapTimer = window.setTimeout(() => this.hide(), 2200)
+        }
+      }
+    }
+    if (!step) return this.hide(choice.lighting)
     this.endFocus()
     const signature = [
       step.id,

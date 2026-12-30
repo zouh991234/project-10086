@@ -132,6 +132,7 @@ export class Session {
 
   resize() {
     this.drag.close()
+    this.guide.cancelTap()
     this.guide.endFocus()
     const controls = document.querySelector('.controls') as HTMLElement
     const dock = document.querySelector('.dock') as HTMLElement
@@ -194,6 +195,7 @@ export class Session {
     this.cancelWait()
     this.hud.dispose()
     this.drag.close()
+    this.guide.cancelTap()
     this.layout.disconnect()
     cancelAnimationFrame(this.animation)
     this.ended = true
@@ -262,7 +264,7 @@ export class Session {
     }
   }
 
-  private refresh() {
+  private refresh(tappedSpark = false) {
     this.skillButton()
     this.drag.refresh()
     const choice = this.drag.preview ?? this.selection
@@ -277,7 +279,7 @@ export class Session {
       this.leader,
     )
     if (this.tracking) this.hud.watch(this.game, this.tracking)
-    this.guide.update(this.game, choice, this.v, this.sell, this.tracking)
+    this.guide.update(this.game, choice, this.v, this.sell, this.tracking, tappedSpark)
     this.guide.clock(this.game, true)
     this.lastDraw = 0
   }
@@ -419,7 +421,7 @@ export class Session {
       this.game.wave,
     )
     this.deselect()
-    if (!this.guide.showing) notice(lampAdvice(this.game), false, 3200)
+    if (!this.guide.teaching) notice(lampAdvice(this.game, this.tracking), false, 3200)
   }
 
   private send(cmd: Command) {
@@ -438,6 +440,7 @@ export class Session {
   pause() {
     if (this.ended || this.game.paused) return
     this.cancelWait()
+    this.guide.cancelTap()
     this.cancelSpark()
     this.send({ op: 'pause' })
     cancelAnimationFrame(this.animation)
@@ -501,7 +504,7 @@ export class Session {
     if (!this.aiming || event?.pointerId !== this.drag.pointerId) return
     if (event) this.moveSpark(event)
     else this.drag.refresh()
-    const tap = event && !this.drag.moved
+    const tap = !!event && !this.drag.moved
     const aim = this.drag.preview?.spark
     this.drag.close()
     this.guide.endFocus()
@@ -510,8 +513,8 @@ export class Session {
       this.draw()
       return
     }
-    this.refresh()
-    if (tap && !this.guide.showing) notice(lampAdvice(this.game), false, 2400)
+    this.refresh(tap)
+    if (tap && !this.guide.teaching) notice(lampAdvice(this.game, this.tracking), false, 2400)
   }
 
   aimKey(event: KeyboardEvent) {
@@ -751,13 +754,13 @@ export class Session {
         if (!this.progress.profile.taught) this.guide.review('lamp', this.game.wave)
         this.deselect()
         this.hud.revealCrystals(reduced.matches)
-        notice(lampAdvice(this.game), false, 2700)
+        notice(lampAdvice(this.game, this.tracking), false, 2700)
       } else notice('本关的萤火已用完')
       return
     }
     if (name === 'light' || name === 'spark') {
       if (name === 'light' && this.beginSpark()) return
-      notice(lampAdvice(this.game), false, 2400)
+      notice(lampAdvice(this.game, this.tracking), false, 2400)
       return
     }
     if (name === 'tower' && kind) {

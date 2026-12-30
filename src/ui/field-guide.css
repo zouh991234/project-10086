@@ -87,6 +87,9 @@
   #lesson[data-step="spark"] .spark-tour {
     animation: drag-tour 2.2s ease-in-out 3 forwards;
   }
+  #lesson[data-tap] .spark-tour {
+    animation-iteration-count: 1;
+  }
   @keyframes drag-tour {
     0% { opacity: 0; }
     8%, 22% { opacity: 1; transform: translate(0,0); }
@@ -122,6 +125,9 @@
   white-space: nowrap;
   line-height: 1.3;
   text-align: left;
+}
+#lesson[data-tap] .lesson-note {
+  display: none;
 }
 .lesson-note :is(b, small) {
   display: block;
@@ -278,11 +284,11 @@
   .hud #lesson .lesson-speaker {
     display: none;
   }
-  #game:has(#lesson[data-step]) #announcements:not(.bad, [data-skill], .swarm-note) {
+  #game:has(#lesson[data-step]:not([data-tap])) #announcements:not(.bad, [data-skill], .swarm-note) {
     opacity: 0;
     animation: none;
   }
-  .hud:has(#lesson[data-step]) #tip {
+  .hud:has(#lesson[data-step]:not([data-tap])) #tip {
     opacity: 0;
   }
 }

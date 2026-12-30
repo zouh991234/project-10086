@@ -1,3 +1,4 @@
+import { lampLimit } from '../achievements'
 import { lightTargets } from '../core/abilities'
 import { inRange } from '../core/combat'
 import { TOWERS } from '../core/content'
@@ -42,14 +43,18 @@ export function reserveSpark(game: Combat) {
   return !game.focus && !game.enemies.length && (game.phase === 'break' || game.phase === 'active')
 }
 
-export function lampAdvice(game: Combat) {
-  if (game.sparks)
-    return game.towers.some((t) => t.kind !== 'fan')
-      ? '按住萤火拖到攻击塔上，松手加速'
-      : '先建一座攻击塔，再拖动萤火'
+export function lampAdvice(game: Combat, tracking?: string) {
+  const limit = lampLimit(game, tracking)
+  if (game.sparks) {
+    if (limit) return limit
+    if (!game.towers.some((t) => t.kind !== 'fan')) return '先建一座攻击塔，再拖动萤火'
+    if (reserveSpark(game)) return '萤火先留着，等小兽来了再点灯'
+    return '按住萤火拖到攻击塔上，松手加速'
+  }
   if (!game.crystals.length) return '本关的萤火已用完'
   if (game.focus?.type === 'crystal') return '塔正在清障 · 打碎后获得萤火'
-  if (canClear(game)) return '点蜜晶，打碎后获得萤火 · 点灯让塔射速翻倍'
+  if (canClear(game))
+    return limit ? '点蜜晶，打碎后获得金币和塔位' : '点蜜晶，打碎后获得萤火 · 点灯让塔射速翻倍'
   if (game.level.id === 'meadow' && game.gold < podPrice) return `先攒到 ${podPrice} 金，在蜜晶旁补一座豆荚`
   return '靠近蜜晶建塔，打碎后获得萤火'
 }

@@ -355,6 +355,40 @@ function investment({ towers }: Combat) {
   return towers.reduce((sum, tower) => sum + tower.spent, 0)
 }
 
+/** 只给仍有机会达标的玩家提示。拖放仍由玩家决定，不能替他锁住萤火。 */
+export function lampLimit(game: Combat, id?: string) {
+  if (!id) return
+  const { lights } = game.stats
+  let hint: string | undefined
+  switch (id) {
+    case 'bridge-watch':
+    case 'prism-falls':
+      hint = '当前挑战要求全程不点灯'
+      break
+    case 'prism-meadow':
+    case 'prism-marsh':
+    case 'distant-glow':
+    case 'prism-ruins':
+      if (lights) hint = '本次挑战的 1 次点灯已用完'
+      else if (id === 'prism-ruins') hint = `留到最后 ${LIGHT.ticks / HZ} 秒再点灯`
+      break
+    case 'prism-sanctum':
+      if (lights === 1) {
+        const status = medalStatus(game, id)
+        return status?.state === 'tracking' ? status.summary : undefined
+      }
+      hint = lights ? '本次挑战的 2 次点灯已用完' : `最后 ${sanctum.ticks / HZ} 秒，给不同的塔点灯`
+      break
+    case 'ember-reserve': {
+      const rule = trackingRule(id, game.level)
+      if (rule && game.sparks + game.crystals.length === rule.target)
+        hint = `本次挑战要留下 ${rule.target} 枚萤火`
+      break
+    }
+  }
+  if (hint && medalStatus(game, id)?.state === 'tracking') return hint
+}
+
 /** 开波后卖塔也会失去资格。追踪限额挑战时，挡住无法撤销的违规购买。 */
 export function purchaseRule(game: Combat, id?: string) {
   if (

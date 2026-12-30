@@ -176,6 +176,10 @@ class MeadowRetry(Collector):
         self.until(lamp["tick"], origin=BREAK)
         self.command(lamp["command"])
         expect(find(WATCH)).to_contain_text("点灯 1/1")
+        self.click("#wings")
+        expect(find("#announcements")).to_contain_text("1 次点灯已用完")
+        expect(find("#charge")).to_have_text("3")
+        expect(find("#lesson[data-tap]")).to_have_count(0)
         replay = [*paused, {"tick": BREAK, "command": {"op": "resume"}}, lamp]
         assert self.stored("run")["record"] == replay
         self.shot("light")

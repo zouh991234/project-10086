@@ -1,4 +1,4 @@
-import { medalStatus, purchaseRule } from '../achievements'
+import { lampLimit, medalStatus, purchaseRule } from '../achievements'
 import type { HeroId } from '../core/hero'
 import { ENEMIES, TOWERS } from '../core/content'
 import { within } from '../core/path'
@@ -163,8 +163,8 @@ export function hint(
       ).length
       return n ? `正在为 ${n} 座邻塔加速 · 同类取最高` : '圈内建攻击塔，风车才会生效'
     }
-    if (game.sparks && (tracking === 'bridge-watch' || tracking === 'prism-falls'))
-      return '当前挑战要求全程不点灯'
+    const limit = game.sparks && lampLimit(game, tracking)
+    if (limit) return limit
     if (tower.grade === 3 && game.sparks && !game.stats.lights && !tracking)
       return '已满级 · 拖萤火到塔上加速'
     return tower.grade === 3
@@ -369,7 +369,7 @@ export class Hud {
     if (guard && emptySite && !selection.lighting)
       rule = selection.hover
         ? guard(selection.hover, 1)
-        : game.level.available.map((kind) => guard(kind, 1)).find(Boolean) ?? ''
+        : (game.level.available.map((kind) => guard(kind, 1)).find(Boolean) ?? '')
     const tip = rule
       ? `${rule} · 暂停可取消追踪`
       : hint(game, selection, taught || !!tracking, sell, tracking, leader)

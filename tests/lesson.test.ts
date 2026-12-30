@@ -12,6 +12,19 @@ function send(game: Battle, ...choices: Command[]) {
   for (const cmd of choices) expect(game.command(cmd)).toEqual({ ok: true })
 }
 
+test('追踪三哨守双桥时，没有萤火只建议清晶，有萤火时说明本局挑战限制', () => {
+  const game = new Battle(LEVELS[2])
+  send(game, { op: 'build', site: 2, kind: 'nut' }, { op: 'launch' })
+  expect(lampAdvice(game, 'bridge-watch')).toBe('点蜜晶，打碎后获得金币和塔位')
+  expect(lampAdvice(game)).toContain('点灯让塔射速翻倍')
+  send(game, { op: 'focus', target: { type: 'crystal', site: 6 } })
+  while (!game.sparks && game.tick < 600) game.step()
+  expect(game.sparks).toBeGreaterThan(0)
+  expect(lampAdvice(game, 'bridge-watch')).toContain('全程不点灯')
+  send(game, { op: 'light', site: 2 })
+  expect(game.stats.lights).toBe(1)
+})
+
 test('木台和蜜晶指路以当前局面为准，升级后不用额外点空地', () => {
   const game = new Battle(meadow)
   const view = (sel: Preview = target()) => nextLesson(game, sel, 'begin', false)

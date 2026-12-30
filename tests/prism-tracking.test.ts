@@ -2,6 +2,7 @@ import { beforeAll, expect, test, vi } from 'vitest'
 import {
   ACHIEVEMENTS,
   evaluateAchievements,
+  lampLimit,
   meadowRetryWave,
   purchaseRule,
   prismStatus,
@@ -319,11 +320,23 @@ test('遗迹暂停和续玩保持倒计时，最后一个加速步仍有效', ()
   expect(prismStatus(exact)?.state).toBe('achieved')
 })
 
+test('单灯挑战耗尽次数后提示保留萤火，退出追踪或失去资格后不再误报', () => {
+  for (const id of ['meadow', 'marsh', 'ruins']) {
+    const { pass } = trial(id)
+    const game = resume(pass, pass.tick - 1)
+    expect(lampLimit(game, `prism-${id}`)).toContain('1 次点灯已用完')
+    expect(lampLimit(game)).toBeUndefined()
+    game.hearts--
+    expect(lampLimit(game, `prism-${id}`)).toBeUndefined()
+  }
+})
+
 test('古树第 179 步仍需等待，第 180 步可为另一座塔点灯', () => {
   const { pass } = trial('sanctum')
   const [first, last] = pass.record.slice(-2)
   const game = resume(pass, first.tick)
   expect(prismStatus(game)?.summary).toBe('6 秒后点另一塔 · 剩 12 秒')
+  expect(lampLimit(game, 'prism-sanctum')).toBe('6 秒后点另一塔 · 剩 12 秒')
   advance(game, LIGHT.ticks - 1)
   expect(prismStatus(game)?.summary).toContain('1 秒后')
   game.step()
@@ -333,6 +346,8 @@ test('古树第 179 步仍需等待，第 180 步可为另一座塔点灯', () =
   expect(prismStatus(same)?.reason).toContain('同一座塔')
   issue(game, last.command)
   expect(prismStatus(game)).toMatchObject({ state: 'tracking', summary: '点灯 2/2 · 剩 6 秒' })
+  expect(lampLimit(game, 'prism-sanctum')).toContain('2 次点灯已用完')
+  expect(lampLimit(game, 'ember-reserve')).toContain('留下 3 枚萤火')
 })
 
 test('古树首灯后恰好 12 秒胜利可达成，超过一步便失效', () => {
