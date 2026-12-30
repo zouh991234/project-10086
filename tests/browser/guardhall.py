@@ -119,7 +119,12 @@ def exercise(game: Meadow, out: Path, size: str):
         click(PICK.format(hero))
         expect(find(".dossier")).to_contain_text(attack)
         expect(find(".dossier")).to_contain_text(special)
-        expect(find(".dossier")).to_contain_text("双生菇")
+        rules = find(".guard-rules")
+        expect(rules).not_to_have_attribute("open", "")
+        click(".guard-rules summary")
+        expect(rules).to_contain_text("双生菇")
+        expect(rules).to_contain_text("英雄暂停普攻和大招")
+        click(".guard-rules summary")
         expect(find(".dossier")).to_contain_text("冷却 24 秒")
     assert not saved(), "仅查看英雄写入了小队档案"
     click(EQUIP)

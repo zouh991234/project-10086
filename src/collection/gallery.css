@@ -203,6 +203,8 @@
 
 /* 用原生弹窗的纸页滚动。分类留在架顶，键盘移到下一层时为它留出空间。 */
 .parchment.medal-gallery {
+  --pine: #19645c;
+  container-type: inline-size;
   width: min(
     800px,
     94vw,
@@ -215,15 +217,27 @@
   gap: 0.42em;
   padding-inline: 1em;
 }
+#panel .medal-gallery .close {
+  right: 0;
+}
+@media (max-width: 550px) {
+  #panel .medal-gallery h2 {
+    padding-inline: 0.7em;
+    font-size: clamp(18px, 5.3vw, 22px);
+  }
+  .medal-gallery h2 .pic {
+    display: none;
+  }
+}
 .medal-gallery :where(h2) .pic {
   width: 1.2em;
 }
 .medal-tally {
   padding: 0.22em 0.6em;
   border-radius: 2em;
-  color: #ffdf78;
+  color: var(--honey);
   font-size: 0.72em;
-  background: #623112;
+  background: #532b15;
   box-shadow:
     inset 0 2px #47240c,
     0 1px #e49946;
@@ -232,7 +246,11 @@
   --headroom: clamp(28px, 3vw, 38px);
   --filter-height: 44px;
   padding: 0;
-  scroll-padding-top: calc(var(--headroom) + var(--filter-height) + 12px);
+  scroll-padding-top: calc(var(--headroom) + var(--filter-height) + 10px);
+}
+.medal-gallery .paper:has(> .medal-rack) {
+  background: #123d36;
+  scrollbar-color: #ffcc74 #123d36;
 }
 .medal-filters {
   display: grid;
@@ -242,8 +260,8 @@
   z-index: 1;
   gap: 4px;
   padding: var(--headroom) clamp(6px, 1.25vw, 14px) 8px;
-  background: linear-gradient(#fff7d5, #ffe6a9);
-  box-shadow: 0 2px 0 #bb712d66;
+  background: linear-gradient(#fff9d6, #ffe5a0);
+  box-shadow: inset 0 -3px #e5923d, 0 2px 0 #613716, 0 5px 7px #0f251d66;
 }
 .medal-filters .tab {
   padding: 0;
@@ -257,10 +275,10 @@
 }
 .medal-filters .tab[aria-pressed="true"] {
   color: var(--cream);
-  background: linear-gradient(#247454, #15583e);
+  background: linear-gradient(#2a8470, var(--pine) 60%, #114c45);
   box-shadow:
-    inset 0 0 0 2px #15523c,
-    inset 0 4px 0 #6abc75,
+    inset 0 0 0 2px #16463d,
+    inset 0 4px 0 #77c3a0,
     0 2px 0 #6e411c;
 }
 .medal-filters .tab[aria-pressed="true"]::after {
@@ -271,12 +289,33 @@
   width: 10px;
   height: 10px;
   transform: rotate(45deg);
-  background: #155c42;
+  background: #114c45;
   box-shadow: 2px 2px #6e411c;
 }
+/* 320 宽仍保留一排六个 44px 触点。安全边或滚动条占用更多位置才折行。 */
+@container (max-width: 346px) {
+  .medal-filters {
+    grid-template-columns: repeat(6, minmax(44px, 1fr));
+    gap: 0;
+    padding-inline: 0;
+  }
+  .medal-filters .tab {
+    font-size: 14px;
+  }
+}
+@container (max-width: 277px) {
+  .medal-gallery .paper {
+    --filter-height: 92px;
+  }
+  .medal-filters {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 4px;
+  }
+}
 .medal-rack {
+  position: relative;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(max(20%, 108px), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(max(20%, 112px), 1fr));
   padding: 0;
   margin: 0;
   list-style: none;
@@ -286,7 +325,8 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   position: relative;
-  padding: 6px 5px 17px;
+  padding: 8px 4px 18px;
+  background: linear-gradient(#092f2c 0, #174c44 22%, #20584b 75%, #153c34);
 }
 /* 每层的圆木随名称自动下移，末行的空位也保留承托。 */
 .medal-rack li::after,
@@ -315,28 +355,32 @@
   box-shadow: 0 3px 4px #77380745;
   pointer-events: none;
 }
-@media (min-width: 460px) {
+@container (min-width: 356px) {
   .medal-rack:has(> li:nth-child(6):last-child) {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
-.medal-rack li:last-child::after {
-  width: 500%;
+/* 最后一根木轨以整个架子为定位范围，填满末排的空位。 */
+.medal-rack li:last-child {
+  position: static;
 }
 .medal-slot {
   min-width: 0;
   flex-direction: column;
   justify-content: flex-start;
-  gap: 3px;
-  padding: 4px 2px;
+  gap: 4px;
+  padding: 3px 1px;
   border-radius: 14px;
-  font-size: clamp(14px, 1.55vw, 18px);
+  font-size: clamp(14px, 2.4cqw, 18px);
+  color: var(--cream);
+  text-shadow: 0 2px 1px #142e20;
+  background: radial-gradient(ellipse closest-side at 50% 35%, #fff2a228, transparent);
   white-space: normal;
   overflow-wrap: anywhere;
   text-wrap: balance;
 }
 .medal-slot .medal-badge {
-  font-size: clamp(78px, min(12vw, 16dvh), 114px);
+  font-size: clamp(62px, min(22cqw, 12dvh), 112px);
 }
 .medal-slot strong {
   font-weight: 950;
@@ -344,32 +388,36 @@
 .medal-gallery :is(.tab, .medal-slot):focus-visible {
   outline-offset: 0;
 }
+.medal-gallery .medal-slot:focus-visible {
+  outline-color: var(--honey);
+  box-shadow: none;
+}
 .medal-caption {
   display: flex;
   justify-content: center;
   flex-wrap: wrap;
-  gap: 2px 0.55em;
+  gap: 2px 0.44em;
   align-items: center;
   margin-top: auto;
-  color: #79431d;
+  color: #ffda8d;
   font-size: max(14px, 0.85em);
   font-weight: 700;
 }
-.medal-caption b,
-.medal-progress b {
-  color: var(--ink);
+.medal-caption b {
+  color: #fff6d8;
 }
 .medal-slot[data-earned="true"] b {
-  color: #135b38;
+  color: #aff8c6;
 }
 .medal-slot[data-equipped="true"] {
-  background: radial-gradient(ellipse closest-side at 50% 40%, #fffdf1 30%, #ffe37d 79%, transparent);
+  background: radial-gradient(ellipse closest-side at 50% 38%, #ffdf83a8 30%, #ffdc603d 80%, transparent);
 }
 .medal-slot[data-equipped="true"] b {
   border-radius: 6px;
-  color: var(--cream);
-  background: #196248;
-  padding: 2px 5px;
+  color: var(--ink);
+  background: var(--honey);
+  text-shadow: none;
+  padding: 1px 4px;
 }
 .medal-gallery .medal-empty {
   display: grid;
@@ -382,9 +430,61 @@
   width: clamp(76px, 16dvh, 144px);
 }
 @media (hover: hover) {
-  .medal-slot:hover,
+  .medal-slot:hover {
+    background-color: #ffedb217;
+  }
   .medal-filters .tab[aria-pressed="false"]:hover {
     background-color: #eec16c66;
+  }
+}
+@media (max-height: 610px) {
+  @container (max-width: 346px) {
+    .medal-rack li {
+      padding-block: 3px 15px;
+    }
+    .medal-slot {
+      padding-block: 1px;
+      gap: 3px;
+    }
+    .medal-slot .medal-badge {
+      font-size: clamp(50px, 10.2dvh, 62px);
+    }
+  }
+}
+@media (max-height: 510px) {
+  .medal-gallery .paper {
+    --headroom: 21px;
+  }
+  .medal-rack li {
+    padding-block: 3px 15px;
+  }
+  .medal-slot .medal-badge {
+    font-size: clamp(52px, 17dvh, 78px);
+  }
+  @container (min-width: 396px) {
+    .medal-rack {
+      grid-template-columns: repeat(auto-fill, minmax(158px, 1fr));
+    }
+    .medal-slot {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      align-content: center;
+      gap: 3px;
+      text-align: left;
+      font-size: 14px;
+    }
+    .medal-slot .medal-badge {
+      grid-row: 1 / 3;
+    }
+    .medal-caption {
+      justify-content: flex-start;
+      margin: 0;
+    }
+  }
+  @container (min-width: 490px) {
+    .medal-rack:has(> li:nth-child(6):last-child) {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
   }
 }
 
@@ -393,18 +493,49 @@
   position: absolute;
   z-index: 3;
   top: -15px;
-  left: -7px;
+  left: 0;
   width: 46px;
   height: 46px;
 }
+.medal-gallery .paper:has(> .medal-detail),
 .medal-detail {
-  display: grid;
-  grid-template-columns: minmax(0, 4fr) minmax(0, 6fr);
-  gap: clamp(14px, 2.3vw, 26px);
-  align-items: center;
-  padding: calc(var(--headroom) + 8px) clamp(12px, 2vw, 24px) 26px;
+  display: flex;
+  flex-direction: column;
+  scroll-padding-top: 0;
+}
+.medal-detail {
+  --gutter: clamp(12px, 3.5cqw, 26px);
+  min-height: 0;
+  padding-top: var(--headroom);
   overflow-wrap: anywhere;
-  font-size: clamp(15px, 1.45vw, 18px);
+  font-size: clamp(15px, 2.3cqw, 18px);
+}
+.medal-story {
+  display: grid;
+  grid-template-columns: minmax(0, 38fr) minmax(0, 62fr);
+  grid-template-rows: max-content max-content;
+  grid-template-areas:
+    "art name"
+    "art copy";
+  gap: 8px var(--gutter);
+  align-content: safe center;
+  align-items: center;
+  padding: 12px var(--gutter) 18px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.medal-story:focus-visible {
+  outline: 3px solid var(--pine);
+  outline-offset: -4px;
+  border-radius: 12px;
+}
+.medal-heading {
+  grid-area: name;
+  align-self: end;
+}
+.medal-inscription {
+  grid-area: copy;
+  align-self: start;
 }
 .medal-portrait {
   display: grid;
@@ -418,6 +549,10 @@
   border-radius: 48% 48% 16px 16px / 27% 27% 16px 16px;
   border: 3px solid #925021;
   box-shadow: 0 3px #fffbdc;
+}
+.medal-story .medal-portrait {
+  grid-area: art;
+  font-size: clamp(90px, min(30cqw, 32dvh), 218px);
 }
 .medal-detail:is([data-tier="prism"], [data-tier="moon"]) .medal-portrait {
   background: #443975;
@@ -439,14 +574,23 @@
     repeating-conic-gradient(from 3deg, #fff5bd36 0 9deg, transparent 10deg 22.5deg);
   box-shadow: inset 0 4px 8px #3f212899;
 }
-.medal-inscription h3 {
-  font-size: clamp(23px, 2.6vw, 32px);
+.medal-heading h3 {
+  font-size: clamp(21px, 5cqw, 34px);
   line-height: 1.25;
-  margin: 6px 0;
+  margin: 5px 0 0;
+}
+.medal-heading .medal-stage-name {
+  color: var(--pine);
+  margin-top: 4px;
+  font-size: max(14px, 0.95em);
+}
+.medal-heading .medal-stage-name .pic {
+  width: 1.32em;
 }
 .medal-rank,
 .medal-progress,
-.medal-gate {
+.medal-gate,
+.medal-tip {
   display: flex;
   align-items: center;
   gap: 0.38em;
@@ -462,23 +606,60 @@
   margin-inline-start: 0.17em;
 }
 .medal-rank,
-.medal-inscription time {
+.medal-inscription time,
+.medal-verified,
+.medal-progress,
+.medal-tip {
   font-size: max(14px, 0.93em);
 }
 .medal-detail[data-tier="prism"] .medal-rank,
 .medal-verified {
   color: #653183;
 }
+.medal-inscription time,
+.medal-verified {
+  display: inline-block;
+  margin: 6px 0.8em 0 0;
+}
+#medal-goal p {
+  margin: 0;
+  text-wrap: balance;
+}
+#medal-goal p + p,
+.medal-limits {
+  margin-top: 4px;
+  color: #6e431f;
+  font-size: max(14px, 0.93em);
+}
+.medal-limits {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 1em;
+  padding-left: 1.1em;
+  margin-bottom: 0;
+  line-height: 1.45;
+}
+.medal-limits li::marker {
+  color: var(--pine);
+}
 .medal-progress {
   justify-content: space-between;
   margin-top: 14px;
 }
+.medal-inscription .medal-progress b {
+  color: var(--ink);
+}
+.medal-progress span {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+}
 .medal-inscription progress {
-  --fill: linear-gradient(#a2e669, #338a42 68%, #237045);
+  --fill: linear-gradient(#b4e683, #338f61 65%, #19645c);
   display: block;
   width: 100%;
-  height: 13px;
-  margin: 5px 0 10px;
+  height: 11px;
+  margin: 5px 0 0;
   appearance: none;
   overflow: hidden;
   border-radius: 1em;
@@ -498,86 +679,172 @@
 .medal-detail[data-earned="true"] .medal-progress {
   color: #145f3e;
 }
-.medal-inscription .medal-gate {
-  margin-top: 12px;
+.medal-inscription :is(.medal-gate, .medal-tip) {
+  margin: 10px 0 0;
+  line-height: 1.45;
 }
+.medal-tip {
+  color: var(--pine);
+  text-wrap: balance;
+}
+
+/* 关卡选择与出发键靠在同一块木托上，长条件在上方单独滚动。 */
+.medal-route,
 .medal-actions {
   display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-  margin-top: 16px;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(8px, 2cqw, 16px);
+}
+.medal-route {
+  flex: none;
+  padding: 14px var(--gutter) 21px;
+  background: linear-gradient(#f7d58e, #ffecb9);
+  box-shadow: inset 0 2px #d49345, inset 0 4px #fffbda;
+}
+.medal-route .medal-stage {
+  flex: 1 1 40%;
+  min-width: 0;
+  margin: 0;
+  color: #672f12;
+}
+.medal-route .medal-stage select {
+  background-color: var(--pine);
+  border-color: #123e35;
+  text-overflow: clip;
+}
+.medal-actions {
+  flex: 1 1 54%;
+  min-width: 0;
 }
 .medal-actions button {
+  flex: 1;
   min-height: 46px;
   min-width: 0;
-  padding: 0.5em 0.9em;
+  max-width: 17em;
+  padding: 0.5em 0.45em;
   white-space: normal;
-  font-size: clamp(16px, 1.56vw, 19px);
+  font-size: clamp(16px, 2.6cqw, 19px);
 }
-@media (max-width: 550px) {
-  #panel .medal-gallery h2 {
-    padding-inline: 0.7em;
-  }
-  .medal-gallery h2 .pic {
+.medal-actions .primary {
+  color: var(--ink);
+  background: linear-gradient(#fff8ad, var(--honey) 54%, #ffba41);
+}
+.medal-actions .track-at {
+  white-space: nowrap;
+}
+@container (max-width: 590px) {
+  .medal-actions button:has(.track-at):not(:only-child) .icon {
     display: none;
   }
-  .medal-actions button {
-    flex: 1 1 auto;
+}
+@container (min-width: 421px) and (max-width: 610px) {
+  .medal-route .medal-stage {
+    font-size: 0;
+  }
+  .medal-route .medal-stage select {
+    font-size: 14px;
   }
 }
-@media (max-width: 374px) {
-  .medal-gallery .paper {
-    --filter-height: 92px;
+@container (max-width: 420px) {
+  .medal-story {
+    grid-template-columns: minmax(0, 34fr) minmax(0, 66fr);
+    grid-template-areas:
+      "art name"
+      "copy copy";
+    row-gap: 14px;
   }
-  .medal-filters {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+  .medal-heading {
+    align-self: center;
   }
-}
-@media (max-width: 550px) and (orientation: portrait), (max-width: 470px) {
-  .medal-detail {
-    grid-template-columns: minmax(0, 1fr);
+  .medal-heading h3 {
+    font-size: clamp(20px, 6.7cqw, 27px);
+  }
+  .medal-rank span {
+    margin: 0;
+    padding-inline-start: 0.38em;
+  }
+  .medal-story .medal-portrait {
+    font-size: 26cqw;
+    padding: 7px 0 16px;
+  }
+  .medal-route {
+    flex-direction: column;
+    align-items: stretch;
     gap: 12px;
-    padding-top: var(--headroom);
   }
-  .medal-portrait {
-    font-size: clamp(106px, 21dvh, 176px);
-    padding: 8px 0 16px;
-    border-radius: 60px 60px 14px 14px / 30px 30px 14px 14px;
+  .medal-route .medal-stage,
+  .medal-actions {
+    flex: none;
+  }
+  .medal-actions button:only-child {
+    max-width: none;
   }
 }
 @media (max-height: 510px) {
-  .medal-gallery .paper {
-    --headroom: 21px;
-  }
-  .medal-rack li {
-    padding-block: 3px 15px;
-  }
-  .medal-slot .medal-badge {
-    font-size: clamp(60px, 19dvh, 86px);
-  }
   .medal-detail {
-    padding-block: calc(var(--headroom) + 4px) 16px;
+    font-size: 14px;
   }
-  .medal-portrait {
-    font-size: clamp(104px, 38dvh, 176px);
-    padding-block: 10px 18px;
+  .medal-story {
+    row-gap: 5px;
+    padding-block: 6px 10px;
   }
-  .medal-inscription h3,
-  .medal-inscription p {
-    margin-block: 3px;
+  .medal-story .medal-portrait {
+    font-size: min(26cqw, 28dvh);
+    padding-block: 4px 15px;
   }
-  .medal-progress,
-  .medal-actions {
-    margin-top: 8px;
+  .medal-heading h3 {
+    font-size: 21px;
+    margin-top: 2px;
+  }
+  .medal-progress {
+    margin-top: 6px;
+  }
+  .medal-route {
+    padding-block: 8px 13px;
+  }
+  .medal-actions button {
+    padding-inline: 0.32em;
+    font-size: 16px;
+  }
+  @container (min-width: 421px) {
+    .medal-story {
+      grid-template-columns: minmax(0, 31fr) minmax(0, 69fr);
+    }
+    .medal-story .medal-portrait {
+      position: sticky;
+      top: 0;
+      align-self: start;
+    }
+    .prize-batch ~ .medal-detail .medal-portrait {
+      font-size: min(24cqw, 20dvh);
+    }
+    .medal-heading {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 2px 9px;
+    }
+    .medal-heading h3 {
+      order: -1;
+      margin: 0;
+    }
+    .medal-heading .medal-stage-name {
+      flex-basis: 100%;
+      margin: 0;
+    }
+  }
+}
+@container (min-width: 421px) and (max-width: 485px) {
+  .medal-route:has(.medal-stage) .medal-actions button {
+    font-size: 15px;
+    padding-inline: 0.24em;
   }
 }
 
 /* 本局奖章的位置只随视口变化。长详情单独滚动，佩戴后仍能直接换下一枚。 */
 .medal-gallery .paper:has(> .prize-batch) {
-  display: flex;
-  flex-direction: column;
   height: max(424px, 28em);
-  scroll-padding-top: 0;
 }
 .prize-batch {
   display: flex;
@@ -592,12 +859,10 @@
 }
 .prize-batch ~ .medal-detail {
   flex: 1;
-  min-height: 104px;
-  grid-auto-rows: max-content;
-  align-content: safe center;
-  padding-top: 0.9em;
-  overflow-y: auto;
-  scrollbar-width: thin;
+  padding-top: 0;
+}
+.prize-batch ~ .medal-detail .medal-story {
+  flex: 1;
 }
 .medal-gallery .save-warning {
   margin: calc(var(--headroom) + 5px) 1em 0.25em;
@@ -628,9 +893,9 @@
   .prize-batch strong { display: none; }
   .prize-batch .medal-badge { font-size: 34px; }
 }
-@media (max-width: 550px) and (orientation: portrait), (max-width: 470px) {
+@container (max-width: 420px) {
   .medal-gallery .paper:has(> .prize-batch) {
-    height: 640px;
+    height: 540px;
   }
 }
 @media (max-width: 386px) {
@@ -638,52 +903,16 @@
     flex-basis: 20%;
   }
 }
-@media (min-width: 471px) and (orientation: landscape) and (max-height: 510px) {
-  /* 横屏把关卡和操作放在各自栏底，切换奖章时只让长说明滚动。 */
-  .prize-batch ~ .medal-detail {
-    position: relative;
-    grid-template-rows: minmax(0, 1fr) 46px;
-    row-gap: 8px;
-    padding-block: 6px 12px;
-    overflow: visible;
-  }
-  .prize-batch ~ .medal-detail .medal-portrait {
-    container-type: size;
-    align-self: stretch;
-    padding: 0 0 13px;
-  }
-  .prize-batch ~ .medal-detail .medal-badge {
-    font-size: min(100cqh, 94cqw);
-  }
-  .prize-batch ~ .medal-detail .medal-inscription {
-    align-self: stretch;
-    align-content: safe center;
-    overflow-y: auto;
-    scrollbar-width: thin;
-  }
-  .prize-batch ~ .medal-detail :is(.medal-stage, .medal-stage-name, .medal-actions) {
-    position: absolute;
-    grid-area: 2 / 1 / 3 / 2;
-    inset: 0;
-    justify-content: center;
-    margin: 0;
-  }
-  .prize-batch ~ .medal-detail .medal-actions {
-    grid-column: 2 / 3;
-    justify-content: start;
-    gap: 8px;
-    flex-wrap: nowrap;
-  }
-  .prize-batch ~ .medal-detail .medal-actions button {
-    padding-inline: clamp(0.45em, 3vw - 10px, 0.9em);
-    font-size: clamp(14px, 2.2vw, 16px);
-  }
-  @media (max-width: 700px) {
-    .prize-batch ~ .medal-detail .medal-stage {
-      font-size: 0;
+@media (max-height: 445px) {
+  @container (max-width: 420px) {
+    /* 窄方屏给本局奖章留足两行，出发键随详情滚动。 */
+    .medal-detail {
+      display: block;
+      overflow-y: auto;
+      scrollbar-width: thin;
     }
-    .prize-batch ~ .medal-detail .medal-stage select {
-      font-size: 14px;
+    .medal-story {
+      overflow: visible;
     }
   }
 }

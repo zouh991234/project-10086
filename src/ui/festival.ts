@@ -1,7 +1,10 @@
-import { CHARGE_AMOUNTS, type Collection, nobleLevel } from '../camp/collection'
+import { CHARGE_AMOUNTS, type Collection, FRAMES, nobleLevel } from '../camp/collection'
+import { HERO_NAMES } from '../camp/heroes'
 import { AWM_SNIPE, GUARD_ATTACKS, HERO_COOLDOWN } from '../core/hero'
+import { heroDamage } from '../core/matchups'
 import { HZ } from '../core/types'
 import { icon, pic } from './icons'
+import { damageName, sigil } from './matchup-ui'
 import { closePanel, crown } from './squad'
 
 export type Pose = 'm14' | 'awm'
@@ -45,6 +48,14 @@ function headline() {
 
 export function festival(s: Collection, pose: Pose, nextGame: boolean, claimed: boolean, message: string) {
   const { firstGift, hero } = s
+  const type = heroDamage('king')
+  const cue = claimed
+    ? nextGame
+      ? '本局守灯人不变，可安排下局出战。'
+      : `出战人选仍是${HERO_NAMES[hero]}，可在这里换人。`
+    : pose === 'm14'
+      ? '自动拦截靠近终点的小兽。'
+      : '先点名露珠医，再用大招抢在治疗前开枪。'
   const CTA = !firstGift
     ? '<button class="royal-action" data-act="first-gift" aria-describedby="first-gift-details">免费招募</button>'
     : hero === 'king'
@@ -52,14 +63,14 @@ export function festival(s: Collection, pose: Pose, nextGame: boolean, claimed: 
       : `<button class="royal-action" data-act="king-equip">${nextGame ? '下局出战' : '设为出战'}</button>`
   return royalScene(
     `
-    <div class="royal-brow"><span>${claimed ? '星冠加冕' : '首期超级活动'}</span>${claimed ? '金色英雄入队' : '星冠降临'}</div>
+    <div class="royal-brow"><span>${claimed ? '星冠加冕' : firstGift ? '已招募' : '免费首礼'}</span>${claimed ? '金色英雄入队' : '星冠降临'}</div>
     <button class="event-letter" data-act="bulletin">活动公告${icon('arrow')}</button>
     ${poseArt(pose)}
     ${claimed ? `<div aria-hidden="true" class="crown-burst">${crown}</div>` : ''}
     <div class="royal-copy">
-      <span class="gilded">${firstGift ? '金色英雄' : '星冠首礼 · 金色英雄'}</span>
+      <span class="gilded">${sigil(type)}${damageName(type)} ${sigil('both')}地空 <b>${pose === 'm14' ? `每发 ${GUARD_ATTACKS.king.power} 点` : `单发 ${AWM_SNIPE.power} 点`}</b></span>
       ${headline()}
-      <p class="royal-saying">${claimed ? '贵族升级送星露，攒起来换名片框！' : '“一半已是魔王？今夜，我要加冕！”'}</p>
+      <p class="royal-saying">${cue}</p>
     </div>
     <div class="royal-reward">
       ${CTA}
@@ -74,16 +85,23 @@ export function festival(s: Collection, pose: Pose, nextGame: boolean, claimed: 
 
 export function chargeConfirm(s: Collection, amount: number, message = '') {
   const first = !s.firstGift
+  const current = nobleLevel(s)
   const next = nobleLevel({ ...s, points: s.points + amount })
-  const earn = next - nobleLevel(s)
-  const info = earn ? `升至 V${next}，星露 +${earn}` : `贵族 V${next} · 成长值 +${amount}`
+  const earn = next - current
+  const frames = FRAMES.filter((f) => !f.cost && f.level > current && f.level <= next)
+  const info = first
+    ? `小队成长值 +${amount}${earn ? ` · 星露 +${earn}` : ''}`
+    : earn
+      ? `升至 V${next}，星露 +${earn}`
+      : `贵族 V${next} · 成长值 +${amount}`
   return royalScene(
     `<div class="royal-prompt">
     ${first ? pic('king', 'gift-hero', true) : crown}
     <h3>${first ? '免费招募魔王郭' : `贵族礼包 · ${amount} 成长值`}</h3>
     ${first ? '<p class="gift-name">金色英雄 · M14 普攻与 AWM 大招</p>' : ''}
-    <p>${first && earn ? `成长值 +${amount} · ` : ''}${info}</p>
-    <p class="gift-cost" id="gift-terms">无需付款 <strong>¥0.00</strong><small>${import.meta.env.MODE === 'guest' ? '当前为访客，刷新后进度清空' : '奖励仅保存在本机的当前小队'}</small></p>
+    <p class="gift-gain">${info}</p>
+    ${frames.length ? `<p class="gift-unlock">解锁${frames.map((f) => f.name).join('、')}名片框</p>` : ''}
+    <p class="gift-cost" id="gift-terms"><strong>无需付款</strong>${first ? ' · 每队限领一次' : ''}<small>${import.meta.env.MODE === 'guest' ? '当前为访客，刷新后进度清空' : '奖励仅保存在本机的当前小队'}</small></p>
     <div class="royal-answers">
       <button data-act="charge-cancel" class="royal-back">取消</button>
       <button data-act="charge-confirm" class="royal-action" aria-describedby="gift-terms" data-amount="${amount}" data-revision="${s.revision}">${first ? '确认入队' : '免费领取'}</button>

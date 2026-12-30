@@ -59,34 +59,62 @@ function heading(slot: PlayerSlot) {
   return `<div class="identity" data-frame="${slot.camp.state.frame}">
     <div class="player-portrait">${portraitContents(slot)}</div>
     <div><h3 class="account-name">${escapeText(slot.user?.name ?? '游客')}</h3>
-    <div class="player-stats"><span class="account-stars">${pic('star')}${stats.stars}/${stats.total}</span>
-    <span class="account-earned">${pic('medalLeaf', '', true)}${stats.count}/${slot.album.items().length}</span></div>
+    <div class="player-stats"><span class="account-stars" role="img" aria-label="星星 ${stats.stars} / ${stats.total}">${pic('star')}${stats.stars}/${stats.total}</span>
+    <span class="account-earned" role="img" aria-label="奖章 ${stats.count} / ${slot.album.items().length}">${pic('medalLeaf', '', true)}${stats.count}/${slot.album.items().length}</span></div>
     ${equipped ? `<b class="pinned-name">${escapeText(equipped.name)}</b>` : ''}</div></div>`
+}
+
+function saveScope(hub: PlayerHub) {
+  if (import.meta.env.MODE === 'guest')
+    return '<b>临时访客</b>进度、奖章和小队只留在当前页面。刷新或关闭页面后会清空。'
+  if (import.meta.env.MODE === 'portable')
+    return '<b>本机离线版</b>进度和小队存在当前浏览器里。下次用同一浏览器，从原目录打开。'
+  if (!hub.accounts) return '<b>游客进度只存本机</b>清除本地数据会丢失<span>星级、奖章、续局和小队。</span>'
+  if (!hub.slot.user)
+    return '<b>游客进度只存本机</b>登录后可手动合并星级和奖章。<br>退出登录，就能回到原来的游客档。'
+  return '<b>星级和普通奖章可同步</b>续局、小队和星露只存本机。<br>新炫彩先存本机，云端支持后同步。'
 }
 
 function account(hub: PlayerHub) {
   const slot = hub.slot
+  const warning = slot.warning || slot.camp.warning
   const actions = slot.user
-    ? `
-    <div class="account-row">${action('sync', '同步进度', true)}${action('adopt', '合并游客进度')}</div>
-    <div class="account-row">${action('password', '修改口令')}${action('logout', '退出登录')}</div>
-    <button type="button" class="account-link danger" data-act="delete">注销账号</button>`
+    ? `<div class="account-row">${action('sync', '同步进度', true)}${action('adopt', '合并游客进度')}</div>`
     : hub.accounts
-      ? `
-    <p class="account-description">登录后，可在其他设备继续收集星星和奖章。</p>
-    <div class="account-row">${action('login', '登录', true)}${action('register', '注册账号')}</div>`
-      : import.meta.env.MODE === 'guest'
-        ? '<p class="account-description">当前为访客，刷新或关闭页面后进度将清空。</p>'
-        : '<p class="account-description">本机离线版，进度和奖章保存在这台设备上。</p>'
+      ? `<div class="account-row">${action('login', '登录', true)}${action('register', '注册账号')}</div>`
+      : ''
   return frame(
     import.meta.env.MODE === 'portable' ? '本机档案' : '游戏账号',
-    `${heading(slot)}<div class="account-body">${feedback(slot.user ? slot.state : '')}${actions}
-      <div class="account-links"><button type="button" class="account-link" data-act="noble-frames">星露 <span data-dew>${slot.camp.state.dew}</span> · 换名片框</button>
-      <button type="button" class="account-link" data-act="noble-code">兑换码</button><button type="button" class="account-link" data-act="privacy">隐私说明</button>
-      ${slot.user ? '<button type="button" class="account-link" data-act="contact">隐私请求</button>' : ''}</div>
+    `<div class="account-body account-overview">
+      ${heading(slot)}
+      <div class="account-save">
+        <p class="account-description">${saveScope(hub)}</p>
+        ${warning ? `<p class="danger" role="alert">${escapeText(warning)}</p>` : ''}
+        ${feedback(slot.user ? slot.state : '')}
+      </div>
+      ${actions}
+      <div class="account-links">
+        <button type="button" class="frame-link ${hub.accounts ? 'wood' : 'primary'}" data-act="noble-frames"><span>星露 <b data-dew>${slot.camp.state.dew}</b> · 换名片框</span>${icon('arrow')}</button>
+        <button type="button" class="account-link" data-act="noble-code">兑换码</button>
+        ${
+          slot.user
+            ? `<button type="button" class="account-link" data-act="password">修改口令</button>
+        <button type="button" class="account-link" data-act="logout">退出登录</button>`
+            : ''
+        }
+      </div>
+      <div class="account-privacy">
+        <button type="button" class="account-link" data-act="privacy">${icon('lock')}隐私说明</button>
+        ${
+          slot.user
+            ? `<button type="button" class="account-link" data-act="contact">隐私请求</button>
+        <button type="button" class="account-link danger" data-act="delete">注销账号</button>`
+            : ''
+        }
+      </div>
     </div>`,
     'close',
-    'account-sheet',
+    'account-sheet account-home',
   )
 }
 
@@ -134,6 +162,7 @@ function form(page: 'login' | 'register' | 'password' | 'delete') {
   const creating = page === 'register'
   const title = { register: '注册账号', login: '登录', delete: '注销账号', password: '修改口令' }[page]
   const fields = [
+    page === 'login' ? '<p class="account-hint">登录后切换到账号档，游客进度不会自动合并。</p>' : '',
     page === 'delete'
       ? '<p class="account-description danger">注销会永久删除账号、云端进度、奖章、全部登录状态和这台设备的账号存档。游客存档不受影响。</p>'
       : '',

@@ -1,7 +1,10 @@
-import { tracksLevel } from '../achievements'
-import { LEVELS } from '../core/content'
+import { evaluateAchievements, tracksLevel } from '../achievements'
+import { ENEMIES, LEVELS, TOWERS } from '../core/content'
+import { enemyProfile } from '../core/matchups'
+import { isBoss, type Level } from '../core/types'
 import { frames, type SpriteId } from '../rendering/atlas'
 import { icon, pic } from '../ui/icons'
+import { counterTowers } from '../ui/matchup-ui'
 import { frame } from '../ui/menu'
 
 export type MedalView = {
@@ -25,6 +28,7 @@ export type GalleryState = {
   recent?: readonly MedalView[]
   equipped?: string
   openLevels: readonly string[]
+  stars?: Readonly<Record<string, number>>
   challengeLevel?: string
 }
 
@@ -55,6 +59,29 @@ export function escapeHtml(text: string) {
 
 function earned(item: MedalView) {
   return item.value >= item.target
+}
+
+/** 关名由地图或详情的关卡入口显示。限制和具体数值仍取自判奖说明。 */
+export function medalRules(item: MedalView): string[] {
+  const level = LEVELS.find((entry) => entry.id === item.levelId)
+  if (!level || !tracksLevel(item.id, level)) return [item.description]
+  const rule = item.description.replace(level.name, '')
+  if (item.category === 'prism') {
+    const common = '，开战后不卖塔，英雄不参战，不提前迎战，三星通关。'
+    if (rule.endsWith(common)) {
+      const goal = rule.slice(0, -common.length).replace('（消耗 1 枚萤火）', '')
+      return [goal, '三星通关 · 开战后不卖塔 · 英雄不参战 · 不提前迎战']
+    }
+  }
+  if (item.id === 'bridge-watch') return rule.split('。').filter(Boolean)
+  return [rule]
+}
+
+/** 存档保留单场胜局的最高数值，不能把上局的塔、萤火或蜜晶算进下一局。 */
+export function medalGap(item: MedalView) {
+  return item.category !== 'journey' && item.target > 1 && item.value > 0 && !earned(item)
+    ? `单局最佳 ${item.value}/${item.target} ${item.unit}`
+    : ''
 }
 
 // 章托与绶带共用 100 × 100 坐标。每枚独立嵌入，不依赖页面内唯一的 SVG 渐变或裁剪 ID。
@@ -117,12 +144,15 @@ function slot(item: MedalView, equipped?: string) {
   const status = wearing ? '已佩戴' : won ? '已获得' : '未达成'
   const difficulty = tiers[item.tier].difficulty
   const number = `${item.value}/${item.target}`
+  const order = LEVELS.findIndex((level) => level.id === item.levelId) + 1
+  const location = item.target === 1 && order ? `第 ${order} 关` : ''
+  const preview = location || `${number} ${escapeHtml(item.unit)}`
   const name = escapeHtml(item.name)
   return `<li><button type="button" class="medal-slot" data-act="medal-detail" data-medal="${escapeHtml(item.id)}"
-    data-earned="${won}" data-equipped="${wearing}" aria-label="${name}，${difficulty}，${status}${won ? '' : `，${number} ${escapeHtml(item.unit)}`}">
+    data-earned="${won}" data-equipped="${wearing}" aria-label="${name}，${difficulty}，${status}${won ? '' : `，${number} ${escapeHtml(item.unit)}`}"${location && !won ? ` aria-description="${location}"` : ''}>
     ${badge(item)}
     <strong>${name}</strong>
-    <span class="medal-caption"><span>${difficulty}</span><b>${won ? status : number}</b></span>
+    <span class="medal-caption"><span>${difficulty}</span><b>${won ? status : preview}</b></span>
   </button></li>`
 }
 
@@ -153,12 +183,40 @@ export function trackAt(won: boolean, order: number) {
   return `${won ? '再战' : '追踪'}第 ${order} 关`
 }
 
+// 用原旅程判据试算哪一关补星有效，避免把全章总星数误当成指定地图的星数。
+function journeyGoal(item: MedalView, { stars, openLevels }: GalleryState) {
+  if (item.category !== 'journey' || item.levelId || !stars || earned(item)) return
+  if (evaluateAchievements(stars)[item.id] !== item.value) return
+  const missing = LEVELS.filter(
+    ({ id }) => stars[id] !== 3 && evaluateAchievements({ ...stars, [id]: 3 })[item.id] > item.value,
+  )
+  const playable = missing.filter(({ id }) => openLevels.includes(id))
+  if (item.id === 'first-trio') playable.sort((a, b) => (stars[b.id] ?? 0) - (stars[a.id] ?? 0))
+  return playable[0] ?? missing[0]
+}
+
+// 战报可能来自旧战斗。只预告新开挑战的敌情，不用当前关卡表解释旧局。
+function airTip(level: Level) {
+  if (!level.affinities) return ''
+  const flyers = level.waves.flatMap(({ groups }, i) =>
+    groups.filter(({ kind }) => enemyProfile(kind).layer === 'air').map(({ kind }) => ({ kind, wave: i + 1 })),
+  )
+  const target = flyers.find(({ kind }) => isBoss(kind)) ?? flyers[0]
+  if (!target) return ''
+  const tower = counterTowers(level, target.kind)[0]
+  return `<p class="medal-tip">${icon('crosshair')}新局第 ${target.wave} 波，用${escapeHtml(TOWERS[tower].name)}拦截空中的${escapeHtml(ENEMIES[target.kind].name)}</p>`
+}
+
 function detail(item: MedalView, state: GalleryState) {
   const won = earned(item)
   const wearing = won && state.equipped === item.id
   const tier = tiers[item.tier]
   const value = Math.min(item.value, item.target)
   const count = `${value} / ${item.target} ${escapeHtml(item.unit)}`
+  const gap = medalGap(item)
+  let status = gap ? '未达成' : '单局挑战 · 未达成'
+  if (won) status = `${icon('check')}已获得`
+  else if (item.category === 'journey') status = `还差 ${item.target - value} ${escapeHtml(item.unit)}`
   const eligible = LEVELS.filter((level) => tracksLevel(item.id, level))
   const choices = eligible.filter((level) => state.openLevels.includes(level.id))
   const targeted = choices.length > 0
@@ -166,9 +224,14 @@ function detail(item: MedalView, state: GalleryState) {
     choices.find((l) => l.id === state.challengeLevel) ??
     choices[0] ??
     eligible[0] ??
-    LEVELS.find((l) => l.id === item.levelId)
+    LEVELS.find((l) => l.id === item.levelId) ??
+    journeyGoal(item, state)
   const open = level && state.openLevels.includes(level.id)
   const stage =
+    level && choices.length <= 1
+      ? `<div class="medal-stage-name">${pic('map')}第 ${LEVELS.indexOf(level) + 1} 关 · ${escapeHtml(level.name)}</div>`
+      : ''
+  const picker =
     choices.length > 1
       ? `<label class="medal-stage">挑战关卡<select id="medal-stage" aria-label="挑战关卡">${choices
           .map(
@@ -176,11 +239,9 @@ function detail(item: MedalView, state: GalleryState) {
               `<option value="${l.id}"${l === level ? ' selected' : ''}>第 ${LEVELS.indexOf(l) + 1} 关 · ${escapeHtml(l.name)}</option>`,
           )
           .join('')}</select></label>`
-      : targeted && !item.levelId
-        ? `<div class="medal-stage-name">${pic('map')}第 ${LEVELS.indexOf(level) + 1} 关 · ${escapeHtml(level.name)}</div>`
-        : ''
+      : ''
   const equip = won
-    ? `<button type="button" class="${wearing ? 'wood' : 'primary'}" data-act="medal-equip" data-medal="${escapeHtml(item.id)}" aria-pressed="${wearing}">${wearing ? '从名片卸下' : '佩戴到名片'}</button>`
+    ? `<button type="button" class="${open || wearing ? 'wood' : 'primary'}" data-act="medal-equip" data-medal="${escapeHtml(item.id)}" aria-pressed="${wearing}">${wearing ? '从名片卸下' : '佩戴到名片'}</button>`
     : ''
   let play = ''
   if (open) {
@@ -189,10 +250,10 @@ function detail(item: MedalView, state: GalleryState) {
     if (choices.length > 1)
       label = `<span class="track-at">${trackAt(won, LEVELS.indexOf(level) + 1)}</span>`
     else if (won) label = '再次挑战'
-    play = `<button type="button" class="${won ? 'wood' : 'primary'}" data-act="medal-play" data-level="${escapeHtml(level.id)}"${track}>${icon('play')}${label}</button>`
+    play = `<button type="button" class="primary" data-act="medal-play" data-level="${escapeHtml(level.id)}"${track} aria-describedby="medal-goal">${icon('play')}${label}</button>`
   }
   let gate = ''
-  if ((item.levelId || eligible.length) && !open) {
+  if ((item.levelId || level) && !open) {
     const index = LEVELS.indexOf(level)
     const reason =
       index > 0
@@ -200,23 +261,36 @@ function detail(item: MedalView, state: GalleryState) {
         : '对应关卡暂未开放'
     gate = `<p class="medal-gate">${icon('lock')}${reason}</p>`
   }
+  const rules = medalRules(item)
+    .map((line) => {
+      const parts = line.split(' · ')
+      if (parts.length === 1) return `<p>${escapeHtml(line)}</p>`
+      return `<ul class="medal-limits">${parts.map((part) => `<li>${escapeHtml(part)}</li>`).join('')}</ul>`
+    })
+    .join('')
+  const verified = won && item.tier === 'prism' && item.verified === true
   return `<button type="button" class="medallion medal-back" data-act="medal-back" aria-label="返回奖章架">${icon('back')}</button>
     <article class="medal-detail" data-tier="${item.tier}" data-earned="${won}">
-      <div class="medal-portrait" aria-hidden="true">
-        ${level ? `<img alt="" draggable="false" src="./art/thumbs/${escapeHtml(level.map)}.webp">` : ''}
-        ${badge(item)}
+      <div class="medal-story" role="region" aria-labelledby="medal-name" tabindex="0">
+        <div class="medal-portrait" aria-hidden="true">
+          ${level ? `<img alt="" draggable="false" src="./art/thumbs/${escapeHtml(level.map)}.webp">` : ''}
+          ${badge(item)}
+        </div>
+        <div class="medal-heading">
+          <div class="medal-rank">${tier.name}奖章 <span>难度 · ${tier.difficulty}</span></div>
+          <h3 id="medal-name">${escapeHtml(item.name)}</h3>
+          ${stage}
+        </div>
+        <div class="medal-inscription">
+          <div id="medal-goal">${rules}</div>
+          <div class="medal-progress"><span>${status}</span><b>${gap ? escapeHtml(gap) : count}</b></div>
+          <progress aria-label="达成进度" aria-valuetext="${count}" max="${item.target}" value="${value}"></progress>
+          ${won ? earnedDate(item.earnedAt) : ''}
+          ${verified ? '<span class="medal-verified">服务器验证通过</span>' : ''}
+          ${gate || (targeted && item.levelId && !won ? airTip(level) : '')}
+        </div>
       </div>
-      <div class="medal-inscription">
-        <div class="medal-rank">${tier.name}奖章 <span>难度 · ${tier.difficulty}</span></div>
-        <h3>${escapeHtml(item.name)}</h3>
-        <p>${escapeHtml(item.description)}</p>
-        <div class="medal-progress"><span>${won ? '已获得' : '未达成'}</span><b>${count}</b></div>
-        <progress aria-label="达成进度" aria-valuetext="${count}" max="${item.target}" value="${value}"></progress>
-        ${won ? earnedDate(item.earnedAt) : ''}
-        ${won && item.tier === 'prism' && item.verified === true ? '<p class="medal-verified">服务器验证通过</p>' : ''}
-        ${gate}${stage}
-        ${equip || play ? `<div class="medal-actions">${equip}${play}</div>` : ''}
-      </div>
+      ${equip || play ? `<div class="medal-route">${picker}<div class="medal-actions">${equip}${play}</div></div>` : ''}
     </article>`
 }
 
@@ -231,14 +305,8 @@ function newAwards(item: MedalView, batch?: readonly MedalView[]) {
 
 export function gallery(items: readonly MedalView[], state: GalleryState): string {
   const selected = items.find((item) => item.id === state.selected)
-  if (selected)
-    return frame(
-      '成就收藏室',
-      newAwards(selected, state.recent) + detail(selected, state),
-      'close',
-      'medal-gallery',
-    )
   const count = items.filter(earned).length
   const tally = `<span class="medal-tally" role="img" aria-label="已获得 ${count} 枚，共 ${items.length} 枚">${count}/${items.length}</span>`
-  return frame(`${pic('book')}成就收藏室${tally}`, rack(items, state), 'close', 'medal-gallery')
+  const body = selected ? newAwards(selected, state.recent) + detail(selected, state) : rack(items, state)
+  return frame(`${pic('book')}成就收藏室${tally}`, body, 'close', 'medal-gallery')
 }

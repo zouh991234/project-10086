@@ -40,15 +40,24 @@ def seven_prizes():
     return tower_run(source)
 
 
-def ruins_guest():
-    # 沿用遗迹 A 案的塔位、升级顺序和点灯时机，只建电萤枝。由浏览器完成最后一步和判奖。
-    run = tower_run("""
-        import {simulate} from './tools/strategies.ts';
+def ruins_guest(*, classic: bool = False) -> dict:
+    # 两代分别沿用当时遗迹 A 案的塔位、升级顺序和点灯时机，只建电萤枝。浏览器完成末步判奖。
+    source = """
+        import {CLASSIC_LEVELS} from './src/core/content.ts';
+        const level = CLASSIC_LEVELS.find(l => l.id === 'ruins');
+        const order = [[2],[3],[1],[4],[2,3],[3,3],[1,3],[4,3],[5,3],[11,3]];
+        const lights = [[5,120,2],[6,150,3],[8,180,2],[9,300,4]].map(([wave,offset,site]) => ({wave,offset,site}));
+    """ if classic else """
         import {campaign} from './tools/campaign-plans.ts';
         import {LEVELS} from './src/core/content.ts';
-        const plan = campaign.ruins[0];
-        const purchases = plan.purchases.map(([site, , grade]) => [site, 'volt', grade]);
-        const {seed, ticks, stars, record} = simulate(LEVELS.find(l => l.id === 'ruins'), {...plan, purchases});
+        const level = LEVELS.find(l => l.id === 'ruins');
+        const {purchases: sequence, lights} = campaign.ruins[0];
+        const order = sequence.map(([site, , grade]) => [site, grade]);
+    """
+    run = tower_run(source + """
+        import {simulate} from './tools/strategies.ts';
+        const purchases = order.map(([site, grade]) => [site, 'volt', grade]);
+        const {seed, ticks, stars, record} = simulate(level, {name:'一枝成林', clear:'break', purchases, lights});
         console.log(JSON.stringify({seed, ticks, stars, record}));
     """)
     state = initial_state()
@@ -56,7 +65,8 @@ def ruins_guest():
     profile = json.loads(local[0]["value"])
     del profile["stars"]["ruins"]  # 只预置前八关各一星，不预置奖章。
     local[0]["value"] = json.dumps(profile)
-    checkpoint = dict(version=1, levelId="ruins", seed=run["seed"], speed=1,
+    generation = dict(version=1) if classic else dict(version=5, guardian=None)
+    checkpoint = dict(**generation, levelId="ruins", seed=run["seed"], speed=1,
                       tick=run["ticks"] - 1, record=run["record"])
     local.append({"name": "project10086.run", "value": json.dumps(checkpoint)})
     return state
@@ -197,6 +207,10 @@ def verify_replay(browser, state, touch):
         expect(game.find("#medal-watch")).to_be_visible()
         expect(game.find("#medal-watch")).to_contain_text("一枝成林")
         expect(game.find("#medal-watch")).to_have_attribute("data-state", "tracking")
+        game.command({"op": "launch"})
+        run = page.evaluate("JSON.parse(localStorage.getItem('project10086.run'))")
+        assert run["version"] == 5 and run["guardian"] == "guo"
+        assert run["levelId"] == ("mill" if touch else "ruins")
         size = page.viewport_size
     print(f"{size['width']}×{size['height']} 遗迹三星新获一枝成林，默认第 9 关，改选第 2 关后佩戴和卸下均保留，再战进入{destination}")
 
@@ -204,9 +218,10 @@ def verify_replay(browser, state, touch):
 if __name__ == "__main__":
     OUT.mkdir(exist_ok=True, parents=True)
     run = seven_prizes()
-    guest = ruins_guest()
+    guests = (ruins_guest(classic=True), ruins_guest())
     with sync_playwright() as driver, driver.chromium.launch(headless=True, args=["--mute-audio"]) as chromium:
         print(f"Chromium {chromium.version}，晴风草甸 {run['ticks']} 步，鼠标与模拟触屏各一局")
         for touch in (False, True):
             verify(chromium, run, touch)
-            verify_replay(chromium, guest, touch)
+            for guest in guests:
+                verify_replay(chromium, guest, touch)

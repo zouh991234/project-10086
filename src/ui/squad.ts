@@ -1,19 +1,13 @@
 import { type Collection, cardStatus, hasHero, nobleLevel } from '../camp/collection'
 import { HERO_NAMES, HEROES } from '../camp/heroes'
-import { LEVELS } from '../core/content'
-import {
-  AWM_SNIPE,
-  GUARD_ATTACKS,
-  guardDescription,
-  HERO_COOLDOWN,
-  HERO_IDS,
-  HERO_SKILLS,
-  type HeroId,
-} from '../core/hero'
-import { HZ } from '../core/types'
+import { ENEMIES, LEVELS } from '../core/content'
+import { AWM_SNIPE, GUARD_ATTACKS, HERO_COOLDOWN, HERO_IDS, HERO_SKILLS, type HeroId } from '../core/hero'
+import { heroDamage } from '../core/matchups'
+import { type EnemyKind, HZ } from '../core/types'
 import { artUrl } from '../platform/images'
 import type { CampBattle } from '../storage/checkpoint'
 import { icon, pic } from './icons'
+import { damageName, sigil } from './matchup-ui'
 import { stageInfo } from './route'
 
 export const crown = `<svg class="royal-gem" viewBox="0 0 88 75" aria-hidden="true">
@@ -63,8 +57,37 @@ function growthDoor(s: Collection, chosen: HeroId) {
   </button>`
 }
 
+// 用小兽首次登场的波次示范出招时机。推荐只说明打法，不表示该关已经解锁。
+const specialties = {
+  guo: { role: '击退', title: '击退救急', stage: 'meadow', enemy: 'fox', tip: '快越线时弹回去。' },
+  xu: { role: '增伤', title: '标记增伤', stage: 'falls', enemy: 'crown', tip: '进塔群后标记集火。' },
+  wei: { role: '减速', title: '群体减速', stage: 'mill', enemy: 'seed', tip: '扎堆时瞄准中间。' },
+  king: { role: '狙击', title: '全场狙击', stage: 'nocturne', enemy: 'medic', tip: '刚露面就点名狙击。' },
+} satisfies Record<HeroId, { role: string; title: string; stage: string; enemy: EnemyKind; tip: string }>
+
+function fieldTip(id: HeroId) {
+  const { stage, enemy, tip } = specialties[id]
+  const level = LEVELS.find((item) => item.id === stage)
+  if (!level) return ''
+  const wave = level.waves.findIndex(({ groups }) => groups.some((group) => group.kind === enemy))
+  if (wave < 0) return ''
+  return `<div class="field-tip" data-stage="${stage}">
+    <div class="tip-scene" style="background-image:url('${artUrl(`thumbs/${level.map}`)}')">${pic(enemy)}</div>
+    <div><strong>适合第 ${stageInfo(stage).order} 关 · ${level.name}</strong>
+      <p>第 ${wave + 1} 波，${ENEMIES[enemy].name}${tip}</p>
+    </div>
+  </div>`
+}
+
+function moveType(id: HeroId, special = false) {
+  const control = special && id === 'wei'
+  const type = control ? 'support' : heroDamage(id)
+  return `<span class="move-type" data-damage="${type}">${sigil(type)}${control ? '纯减速' : damageName(type)}
+    <span>${sigil('both')}地空</span></span>`
+}
+
 function guardRecord(wins: string[], levelId: string, locked: boolean) {
-  if (locked) return `<div class="guard-progress gift-hint">${crown}星冠降临 · 首礼免费领</div>`
+  if (locked) return `<div class="guard-progress gift-hint">${crown}首礼免费招募，入队后可出战</div>`
   const { chapter } = stageInfo(levelId)
   const count = chapter.stages.filter((stage) => wins.includes(stage.id)).length
   const total = chapter.stages.length
@@ -96,26 +119,47 @@ export function heroes(s: Collection, chosen: HeroId, run?: CampBattle, message 
       : confirmed
         ? `${HERO_NAMES[chosen]}将守在终点`
         : ''
+  const attack = GUARD_ATTACKS[chosen]
   const special = chosen === 'king' ? AWM_SNIPE : HERO_SKILLS[detail.skill]
-  const legacy = run && !run.hero.guard && !later
+  const legacy = run && !run.level.affinities && !later
+  const status = locked
+    ? '未招募'
+    : guard === chosen
+      ? '本局守灯'
+      : selected
+        ? changed
+          ? '下局出战'
+          : '出战中'
+        : '待出战'
   return `<section class="squad-shell guardhall roster" data-hero="${chosen}" style="background-image:url('${artUrl('lodge')}')">
     ${hallHeader('守灯小队', growthDoor(s, chosen))}
-    <div class="hall-stage" aria-hidden="true">${pic(chosen, 'standee')}</div>
+    <div class="hall-stage">
+      ${pic(chosen, 'standee')}
+      <span class="guard-banner" data-active="${selected}" id="guard-intent">
+        ${locked ? icon('lock') : selected ? icon('check') : ''}${HERO_NAMES[chosen]}<b>${status}</b>
+      </span>
+    </div>
     <div class="hall-book">
       <div class="dossier" tabindex="0" role="region" aria-label="${HERO_NAMES[chosen]}的战技与亲守记录">
         <div class="hall-name">
-          <h3>${HERO_NAMES[chosen]}</h3><span class="hero-tag">${detail.title}</span>
+          <h3>${specialties[chosen].title}</h3><span class="hero-tag">${detail.title}</span>
           ${detail.story ? storyButton(chosen) : ''}
         </div>
-        <q>${detail.line}</q>
-        <article><b><span>普攻</span> ${GUARD_ATTACKS[chosen].name}</b>
-          <p>${guardDescription(chosen)}塔接不住分出的小菇时，会避开未点名的双生菇。</p>
+        ${legacy ? `<p class="classic-note">续局不区分地空与物魔抗性。${run.hero.guard ? '' : `本局没有自动普攻${chosen === 'king' ? '，M14 与 AWM 交替出招' : ''}。`}以下为新局战技。</p>` : ''}
+        ${fieldTip(chosen)}
+        <article>
+          <div class="move-name"><b><span>普攻</span> ${attack.name}</b>${moveType(chosen)}</div>
+          <p>终点自动拦截，每 <strong>${attack.interval / HZ} 秒</strong>打出 <strong>${attack.power} 点</strong>伤害。</p>
         </article>
-        <article><b><span>大招</span> ${special.name}</b>
-          <p>${special.description}${chosen === 'king' ? '战场只播报实际扣除的生命和护盾。' : ''}</p>
+        <article>
+          <div class="move-name"><b><span>大招</span> ${special.name}</b>${moveType(chosen, true)}</div>
+          <p>${special.description}${chosen === 'xu' ? '塔属性不变。' : chosen === 'king' ? '命中后显示实际扣除的血量和护盾。' : ''}</p>
         </article>
-        <p class="skill-use">点底部头像或按 J 放大招，冷却 ${HERO_COOLDOWN / HZ} 秒。追踪炫彩时英雄休战。</p>
-        ${legacy ? `<p class="skill-use">上一局仍按旧规则继续，无自动普攻${chosen === 'king' ? '，M14 与 AWM 交替出招' : ''}。</p>` : ''}
+        <p class="skill-use">点头像或按 <kbd>J</kbd> 放大招，冷却 ${HERO_COOLDOWN / HZ} 秒。</p>
+        <details class="guard-rules"><summary>英雄什么时候会停手？</summary>
+          <p>双生菇被打破会分成两只小菇。附近没有塔能拦小菇时，英雄会先打别的目标。点一下双生菇就能让英雄优先打它。</p>
+          <p>挑战炫彩奖章要靠塔独自过关。开始追踪后，英雄暂停普攻和大招。</p>
+        </details>
         ${guardRecord(s.wins[chosen], run?.level.id ?? LEVELS[0].id, locked)}
       </div>
     </div>
@@ -124,12 +168,12 @@ export function heroes(s: Collection, chosen: HeroId, run?: CampBattle, message 
       ${HERO_IDS.map((id) => {
         const mine = hasHero(s, id)
         const status = id === s.hero ? (changed ? '，下局出战' : '，出战中') : mine ? '' : '，未招募'
-        return `<button class="pick-leader" data-act="leader-pick" data-hero="${id}" aria-pressed="${id === chosen}" aria-label="${HERO_NAMES[id]}${status}"${mine ? '' : ' data-locked'}>
+        return `<button class="pick-leader" data-act="leader-pick" data-hero="${id}" aria-pressed="${id === chosen}" aria-label="${HERO_NAMES[id]}${status}" aria-describedby="role-${id}"${mine ? '' : ' data-locked'}>
           <span class="hall-face">${pic(id, '', true)}</span>${id === s.hero ? icon('check') : mine ? '' : icon('lock')}
-          <span>${HERO_NAMES[id]}</span>
+          <span>${HERO_NAMES[id]}<small id="role-${id}">${specialties[id].role}</small></span>
         </button>`
       }).join('')}
-      <button class="squad-primary primary" data-act="${locked ? 'festival' : selected ? 'leader-play' : 'leader-equip'}">${locked ? '看首礼' : selected ? play : equip}${icon(selected ? 'play' : 'arrow')}</button>
+      <button class="squad-primary primary" aria-describedby="guard-intent" data-act="${locked ? 'festival' : selected ? 'leader-play' : 'leader-equip'}">${locked ? '看首礼' : selected ? play : equip}${icon(selected ? 'play' : 'arrow')}</button>
     </footer>
   </section>`
 }

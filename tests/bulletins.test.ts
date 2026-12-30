@@ -5,6 +5,7 @@ import { LETTERS, type Letter } from '../src/camp/bulletins'
 import { createCollection } from '../src/camp/collection'
 import { CAMP_KEY } from '../src/camp/store'
 import { ENEMIES, LEVELS, TOWERS } from '../src/core/content'
+import { canHit, enemyProfile, towerProfile } from '../src/core/matchups'
 import { HZ, LIGHT } from '../src/core/types'
 import { PlayerSlot } from '../src/player/slot'
 import { inbox, message } from '../src/ui/letters/pages'
@@ -31,46 +32,55 @@ function letter(kind: Letter['kind'], rows = LETTERS) {
 const words = (html: string) => html.replace(/<[^>]*>/g, '')
 
 describe('森林邮局的版本与历史', () => {
-  it('本期公告、试玩说明都跟着运行包走，信封列表不显示版号', () => {
+  it('本期公告、守灯指南都跟着运行包走，信封列表不显示版号', () => {
     expect(VERSION).toBe(version)
     for (const kind of ['update', 'trial'] as const) {
       const item = letter(kind)
       expect(item.id).toContain(VERSION)
       expect(item.version).toBe(VERSION)
-      expect(words(message(item, 'device', false, false))).toContain(`测试版 ${VERSION}`)
+      expect(words(message(item, 'device', false, false))).toContain(`本期 ${VERSION}`)
     }
     expect(words(inbox(() => false))).not.toMatch(/\d+\.\d+\.\d+/)
     expect(letter('festival').id).toBe('star-crown')
   })
 
   it('首礼与旧公告跨包保留原 ID，开发时与当期同号的旧消息只列一次', async () => {
-    for (const build of ['0.8.0', '0.7.2', '0.9.0', '0.9.0-rc.1+BUILD', `0.9.0-${'a'.repeat(100)}`]) {
+    for (const build of [
+      '0.8.0',
+      '0.7.2',
+      '0.9.0',
+      '0.10.0',
+      '0.10.0-rc.1+BUILD',
+      `0.10.0-${'a'.repeat(100)}`,
+    ]) {
       const rows = await lettersFor(build)
       const ids = rows.map(({ id }) => id)
       expect(new Set(ids).size).toBe(rows.length)
       for (const id of ids) expect(id).toMatch(/^[a-z0-9._-]{1,80}$/)
       expect(ids).toContain('star-crown')
+      expect(ids).toContain('version-0.9.0')
       expect(ids).toContain('version-0.8.0')
       expect(ids).toContain('version-0.7.2')
       expect(rows.filter((row) => row.version === build && row.kind !== 'trial')).toHaveLength(1)
     }
   })
 
-  it('测试版区分守灯候选和此前的塔阵轮换，历史例子能从三关配置查到', async () => {
-    const rows = await lettersFor('0.9.0')
+  it('新信先到，往期保留原标识与当时的营地、守灯和塔阵轮换说明', async () => {
+    const rows = await lettersFor('0.10.0')
     expect(rows.map((row) => row.id)).toEqual([
-      'version-0.9.0',
+      'version-0.10.0',
       'star-crown',
-      'trial-0.9.0',
+      'trial-0.10.0',
+      'version-0.9.0',
       'version-0.8.0',
       'version-0.7.2',
     ])
-    const update = message(letter('update', rows), 'device', false, false)
-    expect(update).toContain(LEVELS[3].name)
-    expect(update).toContain('不消耗你的萤火')
-    expect(update).toContain('AWM')
+    const camp = message(letter('camp', rows), 'device', false, false)
+    expect(camp).toContain(LEVELS[3].name)
+    expect(camp).toContain('不消耗你的萤火')
+    expect(camp).toContain('AWM')
     const guard = message(letter('guard', rows), 'device', false, false)
-    expect(guard).toContain('守灯候选版')
+    expect(guard).toContain('守住最后一段路')
     expect(guard).toContain('点名小兽会停下清障')
     expect(guard).toContain('英雄会休战')
     const lineup = message(letter('lineup', rows), 'device', false, false)
@@ -82,11 +92,11 @@ describe('森林邮局的版本与历史', () => {
       const page = message(item, 'device', false, false)
       expect(page.match(/id="panel-title"/g)).toHaveLength(1)
       expect(page).toContain('芽灯小队项目组')
-      expect(page).not.toMatch(/https?:\/\/|20\d\d[年/.-]|上架|上线|发布日|物抗|魔抗|双抗|地空|飞行单位/)
+      expect(page).not.toMatch(/https?:\/\/|20\d\d[年/.-]|上架|上线|发布日|测试|试玩|候选版|调试|开发版/)
     }
   })
 
-  it('试玩说明对应实际章节、波次、星数与当前入口的保存范围', () => {
+  it('指南对应实际章节、波次、星数与当前入口的保存范围', () => {
     const item = letter('trial')
     const local = words(message(item, 'device', false, false))
     const chapter = chapters[0]
@@ -96,27 +106,67 @@ describe('森林邮局的版本与历史', () => {
     expect(local).toContain(`${LEVELS.reduce((total, level) => total + level.waves.length, 0)} 波`)
     expect(local).toContain(`${chapter.stages.length * 3} 颗星`)
     expect(local).toContain(`翻倍 ${LIGHT.ticks / HZ} 秒`)
-    expect(local).toContain('本机试玩')
+    expect(local).toContain('本机存档')
     expect(local).not.toContain('登录')
     const guest = words(message(item, 'guest', false, false))
     expect(guest).toContain('刷新或关闭页面后会清空')
     expect(guest).not.toContain('登录')
     const account = words(message(item, 'account', false, false))
-    expect(account).toContain('同步星级和奖章')
+    expect(account).toContain('同步星级和普通奖章')
+    expect(account).toContain('新炫彩先存本机，待支持后再同步')
     expect(account).toContain('未打完的对局和小队仍留在本机')
   })
 
-  it('更新信中岩甲龟与铆钉螺的例子符合当前小兽配置', () => {
-    const update = words(message(letter('update'), 'device', false, false))
-    expect(update).toContain(`${ENEMIES.turtle.name}生命值高`)
-    expect(update).toContain(`${ENEMIES.snail.name}有护甲`)
-    expect(ENEMIES.turtle.armor ?? 0).toBe(0)
-    expect(ENEMIES.snail.armor ?? 0).toBeGreaterThan(0)
-    expect(ENEMIES.turtle.hp).toBeGreaterThan(ENEMIES.snail.hp)
+  it('信封标出首次飞行预警，三条换塔建议与新局波次、塔种及抗性相符', () => {
+    const update = letter('update')
+    const advice = update.sections
+    const firstFlight = LEVELS.findIndex((level) =>
+      level.waves.some((wave) => wave.groups.some(({ kind }) => enemyProfile(kind).layer === 'air')),
+    )
+    expect(firstFlight).toBe(5)
+    expect(update.summary).toContain(`第 ${firstFlight + 1} 关第 3 波前补${TOWERS.pod.name}`)
+    const examples = [
+      [firstFlight, 3, 'medic', 'pod', 'quill', 'magic'],
+      [0, 5, 'turtle', 'bell', 'pod', 'physical'],
+      [9, 10, 'moth', 'prism', 'nut', 'physical'],
+    ] as const
+    examples.forEach(([index, wave, enemy, better, other, resisted], i) => {
+      const level = LEVELS[index]
+      const [heading, paragraph] = advice[i]
+      expect(level.affinities).toBe(true)
+      expect(level.waves.findIndex((w) => w.groups.some((group) => group.kind === enemy))).toBe(wave - 1)
+      expect(heading).toContain(level.name)
+      expect(heading).toContain(wave === level.waves.length ? '末波前' : `第 ${wave} 波前`)
+      expect(heading).toContain(TOWERS[better].name)
+      expect(paragraph).toContain(ENEMIES[enemy].name)
+      expect(paragraph).toContain(resisted === 'magic' ? '魔抗' : '物抗')
+      expect(enemyProfile(enemy)[resisted]).toBeGreaterThan(0)
+      expect(level.available).toEqual(expect.arrayContaining([better, other]))
+      expect(canHit(better, enemy)).toBe(true)
+      expect(towerProfile(better).damage).toBe(resisted === 'magic' ? 'physical' : 'magic')
+      if (enemyProfile(enemy).layer === 'air') {
+        expect(paragraph).toContain(TOWERS[other].name)
+        expect(canHit(other, enemy)).toBe(false)
+      }
+    })
+    expect(TOWERS.bell.ranks[0].slow).toBeGreaterThan(0)
+    const copy = words(message(update, 'device', false, false))
+    expect(copy).toContain('「地空」')
+    expect(copy).toContain('「仅地」')
+    expect(copy).toContain('旧局')
   })
 })
 
 describe('信封与首礼', () => {
+  it('上期公告沿用已读状态，旧指南不会提前点掉本期红点', async () => {
+    const previous = await lettersFor('0.9.0')
+    const next = await lettersFor('0.10.0')
+    const read = new Set([letter('update', previous).id, letter('trial', previous).id])
+    expect(next.filter(({ id }) => read.has(id)).map(({ kind }) => kind)).toEqual(['camp'])
+    expect(read.has(letter('update', next).id)).toBe(false)
+    expect(read.has(letter('trial', next).id)).toBe(false)
+  })
+
   it('把实际来信交给游客档，旧首礼不重写，其他信读完后重开列表仍全部已读', () => {
     const legacy = JSON.stringify({ ...createCollection(), noticeRead: true })
     const data = new Map([[CAMP_KEY, legacy]])
@@ -157,6 +207,7 @@ describe('信封与首礼', () => {
     const offer = message(item, 'device', false, true)
     expect(offer).toContain('class="letters bulletin"')
     expect(offer).toContain('本次已读状态未保存')
+    expect(offer).toContain('data-act="letter-retry">重试保存')
     expect(offer).toContain('首充 6 元礼 · 本期免费领取')
     expect(offer).toContain('无需付款')
     expect(offer).toContain('每支小队限领一次')

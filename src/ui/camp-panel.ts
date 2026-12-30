@@ -216,6 +216,9 @@ export class CampPanel {
         if (act === 'king-equip') this.resetNavigation()
         const { state, ok, message } = apply({ type: 'hero', hero })
         show(heroes(state, hero, this.resume(), ok ? '' : message, ok), 'heroes')
+        this.panel
+          .querySelector<HTMLElement>(ok ? '.roster .squad-primary' : '.roster .pick-leader[aria-pressed=true]')
+          ?.focus({ preventScroll: true })
         break
       }
       case 'bulletin': {
@@ -328,6 +331,12 @@ export class CampPanel {
         camp.refresh()
         const frame = button.closest<HTMLElement>('.buy')?.dataset.frame
         openNobles(act)
+        if (button.matches('.frame-goal')) {
+          const card = this.panel.querySelector<HTMLButtonElement>(`.frame-card[data-frame="${data.frame}"]`)
+          card?.scrollIntoView({ block: 'nearest' })
+          const focus = card?.disabled ? this.panel.querySelector<HTMLElement>('.noble-content') : card
+          focus?.focus({ preventScroll: true })
+        }
         if (frame) this.panel.querySelector<HTMLElement>(`.frame-card[data-frame="${frame}"]`)?.focus()
         break
       }

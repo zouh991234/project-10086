@@ -14,14 +14,14 @@ export function storySheet(hero: HeroId, story: Story, index: number) {
       <span>${HERO_NAMES[hero]} · ${story.name}</span>
     </div>
     <div class="story-page">
-      <div class="story-prose" tabindex="0" aria-live="polite">
-        <h3>${entry.title}</h3>
+      <div class="story-prose" tabindex="0" role="region" aria-labelledby="story-chapter" aria-live="polite">
+        <h3 id="story-chapter">${entry.title}</h3>
         ${entry.lines.map((line) => `<p>${line}</p>`).join('')}
       </div>
       <nav aria-label="传记翻页">
-        <button class="story-prev" ${index ? link(index - 1) : 'data-act="close"'}>${icon('arrow')}${index ? '上页' : '返回'}</button>
+        <button class="story-prev" ${index ? `${link(index - 1)} aria-label="上页，${story.pages[index - 1].title}"` : 'data-act="close"'}>${icon('arrow')}${index ? '上页' : '返回'}</button>
         <span>${index + 1} / ${story.pages.length}</span>
-        <button class="squad-primary" ${last ? 'data-act="close"' : link(index + 1)}>${last ? '读完' : `下页 ${icon('arrow')}`}</button>
+        <button class="squad-primary" ${last ? 'data-act="close"' : `${link(index + 1)} aria-label="下页，${story.pages[index + 1].title}"`}>${last ? '读完' : `下页 ${icon('arrow')}`}</button>
       </nav>
     </div>
     ${closePanel}

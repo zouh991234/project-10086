@@ -138,14 +138,14 @@ class Reader(Camp):
     def free_offer(self, label: str):
         self.copy()
         expect(self.find(".gift-cost")).to_contain_text("无需付款")
-        expect(self.find(".gift-cost strong")).to_have_text("¥0.00")
+        expect(self.find(".gift-cost")).not_to_contain_text("¥")
         expect(self.find(CONFIRM)).to_have_text(label)
 
 
 def exercise(game: Reader, out: Path, size: str):
     page, click, find = game.page, game.click, game.find
     game.copy(".home")
-    expect(find(".home [data-act=festival]")).to_have_text("免费英雄")
+    expect(find(".home [data-act=festival]")).to_have_text("招募")
     assert not game.saved()
     click(HEROES)
     expect(find(BOOK)).to_have_count(0)
@@ -215,7 +215,7 @@ def exercise(game: Reader, out: Path, size: str):
     expect(find(BULLETIN)).to_be_focused()
     page.reload(wait_until="networkidle")
     expect(find(HEROES)).to_have_attribute("data-hero", "king")
-    expect(find(".home [data-act=festival]")).to_have_text("星冠降临")
+    expect(find(".home [data-act=festival]")).to_have_text("星冠")
     expect(find(BULLETIN + " .unread")).to_be_visible()
     click(HEROES)
     click(BOOK)

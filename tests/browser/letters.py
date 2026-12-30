@@ -1,4 +1,4 @@
-"""本地普通构建的森林邮局回归。python -B tests/browser/letters.py --dist dist [--sizes 320x320]"""
+"""本地普通构建的森林邮局与名片回归。python -B tests/browser/letters.py --dist dist [--sizes 320x320]"""
 
 import argparse
 import json
@@ -9,7 +9,7 @@ from pathlib import Path
 from play import DIST, ROOT, Meadow
 from playwright.sync_api import Browser, Locator, Route, expect, sync_playwright
 from startup import MIME, bundle
-from story import HIT
+from story import COPY, HIT
 
 ORIGIN = "http://127.0.0.1/"
 DOOR = ".home [data-act=bulletin]"
@@ -20,9 +20,12 @@ ROW = LIST + " [data-act=letter-open]"
 BODY = ".letters .letter-text"
 BACK = ".letters [data-act=letter-back]"
 EXIT = ".letters [data-act=close]"
+RETRY = ".letters [data-act=letter-retry]"
 BOOK = '.bulletin [data-act=hero-story][data-hero=king]'
 POSTER = ".bulletin [data-act=festival]"
 GIFT = "star-crown"
+CARD = ".home [data-act=account]"
+SHEET = "#panel .account-sheet"
 SIZES = [(1366, 768), (390, 844), (844, 390), (320, 568), (568, 320), (480, 320),
          (320, 320), (768, 1024), (1024, 768), (2560, 1080)]
 
@@ -50,6 +53,11 @@ LAYOUT = """async root => {
     }
     const nav = root.querySelector('.mail-actions')
     if (nav && rect(box).bottom > rect(nav).top+1) errors.push('操作挡住正文')
+    for (const control of root.querySelectorAll('button')) {
+        if (!control.getClientRects().length) continue
+        if (Math.min(rect(control).width, rect(control).height) < 43.9)
+            errors.push(['触点过小', control.dataset.act])
+    }
     if (box.matches('article')) {
         const style = getComputedStyle(box)
         if (parseFloat(style.fontSize)<14 || box.clientHeight < 2*parseFloat(style.lineHeight))
@@ -105,7 +113,8 @@ def swipe(box: Locator) -> None:
 def exercise(game: Meadow, version: str, guest: bool, folder: Path, size: str) -> None:
     page, find, click = game.page, game.find, game.click
     current, trial = f"version-{version}", f"trial-{version}"
-    history = {"version-0.8.0": "守灯候选版", "version-0.7.2": "棘羽矢替下爆栗炮"}
+    history = {"version-0.9.0": "蜂蜜回廊", "version-0.8.0": "守住最后一段路",
+               "version-0.7.2": "棘羽矢替下爆栗炮"}
     history.pop(current, None)
     keys = [current, GIFT, trial, *history]
 
@@ -115,6 +124,7 @@ def exercise(game: Meadow, version: str, guest: bool, folder: Path, size: str) -
         expect(find("#panel-title")).to_have_count(1)
         issues = find(SCENE).evaluate(LAYOUT)
         assert not issues, (size, name, issues)
+        assert not find(SCENE).evaluate(COPY), (size, name, "含非玩家文案")
         hit(find(BACK if name != "list" else EXIT))
         page.screenshot(path=folder / f"{size}-{name}.png", scale="css", animations="disabled")
 
@@ -141,9 +151,11 @@ def exercise(game: Meadow, version: str, guest: bool, folder: Path, size: str) -
     expect(find(row(current))).to_be_focused()
     page.keyboard.press("Enter")
     check("update")
-    expect(find(".mail-edition")).to_have_text(f"测试版 {version}")
+    expect(find(".mail-edition")).to_have_text(f"本期 {version}")
+    expect(find(BODY + " h4").first).to_have_text("蓝伞夜径 · 第 3 波前补豆荚连射")
+    expect(find(BODY)).to_contain_text("露珠医会飞")
+    expect(find(BODY)).to_contain_text("「地空」")
     expect(find(BODY)).to_contain_text("森林图鉴")
-    expect(find(BODY)).to_contain_text("临时访客试玩" if guest else "本机试玩")
     bottom(find(BODY))
     page.keyboard.press("Escape")
     expect(find(row(current))).to_be_focused()
@@ -190,7 +202,7 @@ def exercise(game: Meadow, version: str, guest: bool, folder: Path, size: str) -
             click(row(key))
         check(key)
         if key == trial:
-            expect(find(".mail-edition")).to_have_text(f"测试版 {version}")
+            expect(find(".mail-edition")).to_have_text(f"本期 {version}")
             expect(find(BODY)).to_contain_text("10 关、87 波")
             expect(find(BODY)).to_contain_text("刷新或关闭页面后会清空" if guest else "保存在这台设备上")
         else:
@@ -262,14 +274,35 @@ def edge_cases(game: Meadow, version: str) -> None:
         expect(find(row(GIFT))).to_be_focused()
     trial = row(f"trial-{version}")
     page.evaluate("""() => {
+        const write = Storage.prototype.setItem
+        window.restoreMailWrite = () => {
+            Storage.prototype.setItem = write
+            delete window.restoreMailWrite
+        }
         Storage.prototype.setItem = () => { throw new DOMException('测试写入失败', 'QuotaExceededError') }
     }""")
     click(trial)
     expect(find(".read-only-letter")).to_have_text("本次已读状态未保存")
+    hit(find(RETRY))
+    assert not find(SCENE).evaluate(LAYOUT)
     expect(find(BODY)).to_contain_text("10 关、87 波")
     bottom(find(BODY))
     click(BACK)
     expect(find(trial)).to_have_attribute("data-read", "false")
+    expect(find(trial)).to_be_focused()
+    click(trial)
+    expect(find(RETRY)).to_be_visible()
+    click(RETRY)
+    expect(find(RETRY)).to_have_attribute("aria-disabled", "false")
+    expect(find(".read-only-letter")).to_have_text("本次已读状态未保存")
+    page.evaluate("window.restoreMailWrite()")
+    body = find(BODY).element_handle()
+    find(RETRY).press("Enter")
+    expect(find(RETRY)).to_be_hidden()
+    expect(find(BODY)).to_be_focused()
+    assert body and body.evaluate("article => article.isConnected")
+    click(BACK)
+    expect(find(trial)).to_have_attribute("data-read", "true")
     expect(find(trial)).to_be_focused()
     click(EXIT)
     expect(find(DOT)).to_be_visible()
@@ -303,6 +336,29 @@ def cross_tab(game: Meadow, version: str) -> None:
         expect(find(".mail-count")).to_have_text(f"{unread-1} 封未读")
         expect(last).to_be_focused()
         assert abs(find(LIST).evaluate("list => list.scrollTop") - before) <= 1
+        # 本页保存失败后，另一页先读完同一封。提示应自行收起，原正文和阅读位置保留。
+        trial = row(f"trial-{version}")
+        page.evaluate("""() => {
+            const write = Storage.prototype.setItem
+            Storage.prototype.setItem = function(name, value) {
+                if (name !== 'project10086.notices') return write.call(this, name, value)
+                Storage.prototype.setItem = write
+                throw new DOMException('已读暂时无法保存', 'QuotaExceededError')
+            }
+        }""")
+        click(trial)
+        expect(find(RETRY)).to_be_visible()
+        original = find(BODY).element_handle()
+        find(RETRY).focus()
+        other.bring_to_front()
+        peer.click(BACK)
+        peer.click(trial)
+        page.bring_to_front()
+        expect(find(RETRY)).to_be_hidden()
+        expect(find(BODY)).to_be_focused()
+        assert original and original.evaluate("body => body.isConnected")
+        click(BACK)
+        expect(find(trial)).to_have_attribute("data-read", "true")
         click(row(GIFT))
         bottom(find(BODY))
         find(POSTER).focus()
@@ -324,6 +380,130 @@ def cross_tab(game: Meadow, version: str) -> None:
         assert page.evaluate("JSON.parse(localStorage.getItem('project10086.camp')).revision") == 2
     finally:
         other.close()
+
+
+def card_layout(game: Meadow, folder: Path, name: str) -> None:
+    sheet = game.find(SHEET)
+    expect(sheet).to_be_visible()
+    assert not sheet.evaluate(COPY), name
+    issues = sheet.evaluate("""sheet => {
+        const errors = []
+        const paper = sheet.querySelector('.paper')
+        const rect = node => node.getBoundingClientRect()
+        const close = sheet.querySelector('.close'), heading = sheet.querySelector('h2')
+        if (rect(close).left < rect(heading).right || rect(heading).top < -1 ||
+            rect(close).right > innerWidth+1 || rect(sheet).bottom > innerHeight+1)
+            errors.push('标题或关闭键越界')
+        if (paper.scrollWidth > paper.clientWidth+1) errors.push('内页横向溢出')
+        for (const el of sheet.querySelectorAll('button,input:not([type=checkbox]),label.consent,.consent label')) {
+            if (Math.min(rect(el).height, rect(el).width) < 43.9) errors.push(['触点不足', el.className])
+            if (rect(el).left < rect(sheet).left-6 || rect(el).right > rect(sheet).right+6)
+                errors.push(['横向越界', el.className])
+        }
+        return errors
+    }""")
+    assert not issues, (name, issues)
+    game.page.screenshot(path=folder / f"{name}.png", scale="css", animations="disabled")
+
+
+def local_card(game: Meadow, folder: Path, size: str, guest: bool) -> None:
+    page, find, click = game.page, game.find, game.click
+    click(CARD)
+    card_layout(game, folder, f"{size}-card")
+    expect(find(".account-name")).to_have_text("游客")
+    expect(find(".account-description")).to_contain_text("刷新或关闭页面后会清空" if guest else "只存本机")
+    expect(find("#panel [data-act=login], #panel [data-act=register]")).to_have_count(0)
+    hit(find(".account-links [data-act=noble-frames]"))
+    click(".account-privacy [data-act=privacy]")
+    expect(find(".privacy-text")).to_be_visible()
+    expect(find(".account-sheet .paper")).to_be_focused()
+    page.keyboard.press("Escape")
+    expect(find(".account-privacy [data-act=privacy]")).to_be_focused()
+    page.keyboard.press("Escape")
+    expect(find(CARD)).to_be_focused()
+
+
+def account_navigation(game: Meadow, folder: Path, size: str, version: str) -> None:
+    """隔离的宿主只提供合成名片和只读回复。不能注册、登录、同步写入或删除任何账号。"""
+    page, find, click = game.page, game.find, game.click
+    page.add_init_script("""(() => {
+        window.calls = []
+        window.yadengAccount = { request: async action => {
+            window.calls.push(action)
+            const user = {id: 'forest-post', name: 'ForestPost_123456789'}
+            const replies = {
+                session: {user}, readSave: {revision: 0, save: null},
+                getPrivacy: {request: {id: 'letter', kind: 'access', createdAt: 0, status: 'open'}}
+            }
+            if (!Object.hasOwn(replies, action)) throw Error('只允许读取合成名片')
+            return {status: 200, data: replies[action]}
+        }}
+    })()""")
+    page.reload(wait_until="networkidle")
+    click(CARD)
+    card_layout(game, folder, f"{size}-visitor")
+    expect(find(".account-description")).to_contain_text("手动合并")
+    click("#panel [data-act=login]")
+    card_layout(game, folder, f"{size}-login")
+    click("form button[type=submit]")
+    expect(find("#account-notice")).to_have_text("请输入口令")
+    expect(find("#account-notice")).to_be_in_viewport()
+    page.keyboard.press("Escape")
+    expect(find("#panel [data-act=login]")).to_be_focused()
+    click("#panel [data-act=register]")
+    card_layout(game, folder, f"{size}-register")
+    name = find("#player-name")
+    name.fill("ForestPost")
+    click("form [data-act=privacy]")
+    page.keyboard.press("Escape")
+    consent = find("input[name=consent]")
+    expect(consent).to_be_focused()
+    expect(consent).not_to_be_checked()
+    expect(name).to_have_value("ForestPost")
+    consent.check()
+    click("form [data-act=privacy]")
+    click(".middle[data-act=privacy-back]")
+    expect(consent).to_be_checked()
+    expect(name).to_have_value("ForestPost")
+    page.keyboard.press("Escape")
+    expect(find("#panel [data-act=register]")).to_be_focused()
+    page.keyboard.press("Escape")
+    click(DOOR)
+    click(row(f"trial-{version}"))
+    expect(find(BODY)).to_contain_text("同步星级和普通奖章")
+    expect(find(BODY)).to_contain_text("新炫彩先存本机")
+    assert page.evaluate("window.calls") == []
+    page.evaluate("""camp => {
+        localStorage.setItem('project10086.current', 'forest-post')
+        localStorage.setItem('project10086.player.forest-post.camp', JSON.stringify({...camp, dew: 123456}))
+    }""", LEGACY)
+    page.reload(wait_until="networkidle")
+    click(CARD)
+    expect(find("#account-notice")).to_have_text("已同步")
+    expect(find(".account-name")).to_have_text("ForestPost_123456789")
+    expect(find(".account-links [data-dew]")).to_have_text("123456")
+    card_layout(game, folder, f"{size}-signed-in")
+    for action in ("adopt", "password", "delete", "contact"):
+        trigger = f".account-home [data-act={action}]"
+        hit(find(trigger))
+        click(trigger)
+        if action == "contact":
+            click(".request-view [data-act=withdraw]")
+            page.keyboard.press("Escape")
+            expect(find(".request-view [data-act=withdraw]")).to_be_focused()
+        elif action == "delete":
+            expect(find("[name=confirmDelete]")).not_to_be_checked()
+            card_layout(game, folder, f"{size}-delete")
+        elif action == "adopt":
+            expect(find(".account-body")).to_contain_text("合并后无法拆分")
+        if action == "adopt":
+            page.touchscreen.tap(2, 2) if game.touch else page.mouse.click(2, 2)
+        else:
+            page.keyboard.press("Escape")
+        expect(find(trigger)).to_be_focused()
+    assert page.evaluate("window.calls") == ["session", "readSave", "getPrivacy"]
+    page.keyboard.press("Escape")
+    expect(find(CARD)).to_be_focused()
 
 
 def visit(browser: Browser, files: dict[str, bytes], out: Path, size: tuple[int, int], version: str, guest: bool):
@@ -358,10 +538,12 @@ def visit(browser: Browser, files: dict[str, bytes], out: Path, size: tuple[int,
                                         "art/journey.webp", "art/journey-tall.webp"})
             game = Meadow(page, touch)
             exercise(game, version, guest, out, f"{w}x{h}")
+            local_card(game, out, f"{w}x{h}", guest)
             if not guest:
                 if size in ((1366, 768), (320, 320)):
                     cross_tab(game, version)
                 edge_cases(game, version)
+                account_navigation(game, out, f"{w}x{h}", version)
             assert not errors, errors
         except Exception:
             page.screenshot(path=out / f"{w}x{h}-failure.png", scale="css", animations="disabled")
@@ -382,7 +564,7 @@ if __name__ == "__main__":
         parser.error("请开启 Python 断言并使用预设视口尺寸")
     package = json.loads((ROOT / "package.json").read_text(encoding="utf-8"))
     data, info = bundle(args.dist.resolve())
-    folder = ROOT / "test-results" / "rc090" / "letters" / ("guest" if args.guest else "local") / args.engine
+    folder = ROOT / "test-results" / "rc0100" / "post" / ("guest" if args.guest else "local") / args.engine
     folder.mkdir(parents=True, exist_ok=True)
     failures = []
     flags = ["--mute-audio"] if args.engine == "chromium" else []

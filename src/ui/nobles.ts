@@ -22,22 +22,44 @@ function levelBenefits(i: number) {
   return `首胜 ${dailyDew(i)} 星露${perk}`
 }
 
-function ranks(s: Collection, n: number) {
+function frameGoal(s: Collection) {
+  const missing = FRAMES.filter((f) => !hasFrame(s, f.id))
+  // 名片框按价格从低到高登记。星露款都集齐后，才提示下一件等级奖励。
+  const frame = missing.find((f) => f.cost) ?? missing[0]
+  if (!frame) return { id: s.frame, title: '名片框已集齐', hint: `共 ${FRAMES.length} 款` }
+  const hint = !frame.cost
+    ? `贵族 V${frame.level} 解锁`
+    : s.dew < frame.cost
+      ? `还差 ${frame.cost - s.dew} 星露`
+      : `可用 ${frame.cost} 星露兑换`
+  return { id: frame.id, title: `${frame.name}名片框`, hint }
+}
+
+function framePreview(s: Collection, portrait: string) {
+  const goal = frameGoal(s)
+  return `<button class="frame-goal" data-act="noble-frames" data-frame="${goal.id}">
+    <span class="player-portrait">${portrait}</span>
+    <span><strong>${goal.title}</strong><small>${goal.hint}</small></span>${icon('arrow')}
+  </button>`
+}
+
+function ranks(s: Collection, n: number, portrait: string) {
   const next = NOBLE_THRESHOLDS[n + 1]
   const total = next ? Math.floor((100 * s.points) / next) : 100
+  const offers = CHARGE_AMOUNTS.filter((amount) => (s.firstGift ? !!next : amount === 6))
   return `<div class="rank-columns">
     <div class="rank-current">
       <h3>${crown}${n === 10 ? '星冠满阶' : `成长值 ${s.points}`}</h3>
       <div class="rank-track"><i style="width:${total}%"></i></div>
-      <p>${next ? `再得 ${next - s.points} 点成长值升至 V${n + 1}` : s.redeemed ? 'V10 · 兑换已生效' : 'V10 · 已达最高等级'}</p>
-      <p>每升一级得 1 星露。${s.firstGift ? '魔王郭已入队。' : '首礼免费送魔王郭。'}</p>
-      <div class="sim-options">${CHARGE_AMOUNTS.filter((a) => (s.firstGift ? !!next : a === 6))
+      <p>${next ? `再得 ${next - s.points} 点升至 <b>V${n + 1}</b>，每升一级送 1 星露` : `每日首胜可得 ${dailyDew(n)} 星露，星冠框已解锁`}</p>
+      ${s.firstGift && next ? '<p class="offer-title">免费成长礼包</p>' : ''}
+      <div class="sim-options">${offers
         .map(
           (amount) =>
-            `<button class="squad-primary" data-act="noble-pay" data-amount="${amount}">${s.firstGift ? `+${amount} 成长值` : '免费领首礼'}</button>`,
+            `<button class="squad-primary" data-act="noble-pay" data-amount="${amount}">${s.firstGift ? `+${amount} 成长值` : `${pic('king', '', true)}免费领首礼 · 魔王郭`}</button>`,
         )
         .join('')}</div>
-      <small>${s.firstGift ? (next ? '成长礼包可免费领取' : '星冠名片框已解锁') : '首礼每支小队限领一次'}</small>
+      ${framePreview(s, portrait)}
     </div>
     <div class="rank-list" role="list" tabindex="0" aria-label="贵族等级与权益">
       ${NOBLE_THRESHOLDS.map((cost, i) => {
@@ -50,7 +72,7 @@ function ranks(s: Collection, n: number) {
   </div>`
 }
 
-function month(s: Collection, n: number, now: number, c: ReturnType<typeof cardStatus>) {
+function month(s: Collection, n: number, now: number, c: ReturnType<typeof cardStatus>, portrait: string) {
   const today = s.lastWin === Math.max(campDay(now), s.lastDay)
   return `<div class="moon-columns">
     <article class="moon-card">
@@ -62,9 +84,9 @@ function month(s: Collection, n: number, now: number, c: ReturnType<typeof cardS
     </article>
     <div class="moon-guide">
       <h3>攒星露，换名片框</h3>
-      <p><span data-daily>${today ? '今日首胜已领取' : `今天首次胜利得 ${dailyDew(n)} 星露`}</span>。每位英雄第一次守住每一关，另得 1 星露。</p>
-      <p>月卡从开通当天起，每天可领 1 星露，北京时间零点更新。漏领可补，到期后手动再开会自动补发。</p>
-      <button class="squad-link" data-act="noble-frames">看看名片框 ${icon('arrow')}</button>
+      <p><b data-daily>${today ? '今日首胜已领取' : `今日首胜 +${dailyDew(n)} 星露`}</b>。每位英雄首次守住一关，另得 1 星露。</p>
+      <p>月卡每天 1 星露，北京时间零点更新。漏领可补，到期后开通下一期会补发上期漏领的星露。</p>
+      ${framePreview(s, portrait)}
     </div>
   </div>`
 }
@@ -77,22 +99,54 @@ export function refreshDew(panel: HTMLElement, state: Collection) {
   const daily = panel.querySelector('[data-daily]')
   if (daily && state.lastWin === Math.max(campDay(Date.now()), state.lastDay))
     daily.textContent = '今日首胜已领取'
-  for (const choice of panel.querySelectorAll<HTMLButtonElement>('.frame-card[data-price]'))
-    choice.disabled = state.dew < Number(choice.dataset.price)
+  const goal = panel.querySelector<HTMLElement>('.frame-goal')
+  if (goal) {
+    const { id, title, hint } = frameGoal(state)
+    goal.dataset.frame = id
+    const name = goal.querySelector('strong')
+    const note = goal.querySelector('small')
+    if (name) name.textContent = title
+    if (note) note.textContent = hint
+  }
+  const count = panel.querySelector('[data-frame-count]')
+  if (count) count.textContent = frameCount(state)
+  for (const choice of panel.querySelectorAll<HTMLButtonElement>('.frame-card')) {
+    const frame = FRAMES.find((item) => item.id === choice.dataset.frame)
+    if (!frame) continue
+    const { label, wearing, disabled, mine } = frameState(state, frame)
+    choice.disabled = disabled
+    choice.setAttribute('aria-pressed', String(wearing))
+    if (mine) delete choice.dataset.price
+    const caption = choice.querySelector('small')
+    if (caption) caption.textContent = label
+  }
+  const rest = panel.querySelector<HTMLElement>('[data-balance-after]')
+  if (rest) rest.textContent = balanceAfter(state.dew, Number(rest.dataset.balanceAfter))
+}
+
+function frameCount(s: Collection) {
+  return `已收藏 ${FRAMES.filter((f) => hasFrame(s, f.id)).length} / ${FRAMES.length}`
+}
+
+function frameState(s: Collection, f: (typeof FRAMES)[number]) {
+  const mine = hasFrame(s, f.id)
+  const wearing = s.frame === f.id
+  const disabled = wearing || (!mine && (!f.cost || f.cost > s.dew))
+  const label = wearing ? '佩戴中' : mine ? '佩戴' : !f.cost ? `V${f.level} 解锁` : `${f.cost} 星露`
+  return { wearing, disabled, mine, label }
 }
 
 function frames(s: Collection, portrait: string) {
-  return `<div class="frame-grid">${FRAMES.map((f) => {
-    const mine = hasFrame(s, f.id)
-    const wearing = s.frame === f.id
-    const disabled = wearing || (!mine && (!f.cost || f.cost > s.dew))
-    const price = !mine && f.cost ? ` data-price="${f.cost}"` : ''
-    const label = wearing ? '佩戴中' : mine ? '佩戴' : f.cost ? `${f.cost} 星露` : `V${f.level} 解锁`
-    return `<button class="frame-card" data-act="frame-pick" data-frame="${f.id}"${price} ${disabled ? 'disabled' : ''} aria-pressed="${wearing}">
+  return `<div class="frame-closet">
+    <div class="frame-summary"><h3>名片框</h3><b data-frame-count>${frameCount(s)}</b></div>
+    <div class="frame-grid">${FRAMES.map((f) => {
+      const { mine, wearing, disabled, label } = frameState(s, f)
+      const price = !mine && f.cost ? ` data-price="${f.cost}"` : ''
+      return `<button class="frame-card" data-act="frame-pick" data-frame="${f.id}"${price} ${disabled ? 'disabled' : ''} aria-pressed="${wearing}">
         <span class="player-portrait">${portrait}</span>
         <span>${f.name}<small>${label}</small></span>
       </button>`
-  }).join('')}</div>`
+    }).join('')}</div></div>`
 }
 
 function voucher(s: Collection) {
@@ -106,13 +160,17 @@ function voucher(s: Collection) {
   </div>`
 }
 
+function balanceAfter(dew: number, cost: number) {
+  return dew >= cost ? `兑换后剩余 ${dew - cost} 星露` : `还差 ${cost - dew} 星露`
+}
+
 function buyFrame(s: Collection, id: FrameId, portrait: string) {
   const f = FRAMES.find((item) => item.id === id)
   if (!f) return frames(s, portrait)
   return `<div class="redeem buy" data-frame="${id}">
     <span class="player-portrait">${portrait}</span>
     <h3>用 ${f.cost} 星露换取「${f.name}」？</h3>
-    <p>兑换完成后会直接戴上，可随时更换。</p>
+    <p><b data-balance-after="${f.cost}">${balanceAfter(s.dew, f.cost)}</b>。换取后直接佩戴，可随时更换。</p>
     <div><button class="squad-link" data-act="noble-frames">取消</button>
     <button data-act="frame-confirm" data-frame="${id}" class="squad-primary">确认兑换</button></div>
   </div>`
@@ -130,9 +188,9 @@ export function nobles(s: Collection, tab: NobleTab, portrait: string, message =
   ] as const
   const content =
     tab === 'nobles'
-      ? ranks(s, n)
+      ? ranks(s, n, portrait)
       : tab === 'noble-card'
-        ? month(s, n, now, card)
+        ? month(s, n, now, card, portrait)
         : tab === 'noble-code'
           ? voucher(s)
           : frame

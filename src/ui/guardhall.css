@@ -120,6 +120,7 @@
 .guardhall .hall-stage {
   --shift: 0vw;
   --figure: min(43vw, 53dvh, 700px);
+  --banner-size: clamp(12px, min(2.65dvh, 3.8vw), 24px);
   position: absolute;
   inset: 0;
   z-index: -1;
@@ -146,6 +147,33 @@
   inset: auto auto calc(29% - var(--figure) * 0.015) calc(29.5% + var(--shift) - var(--figure) / 2);
   width: var(--figure);
   filter: drop-shadow(0 0.2em 0.06em #51231773);
+}
+.guardhall .guard-banner {
+  position: absolute;
+  top: 72%;
+  left: calc(29.5% + var(--shift));
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 0.36em;
+  padding: 0.21em 0.85em;
+  border-radius: 0.65em;
+  background: linear-gradient(#995025, #642c19);
+  border: 2px solid #ffdc7f;
+  color: #fff6cd;
+  font-size: var(--banner-size);
+  line-height: 1.2;
+  text-shadow: 0 1px 2px #39190d;
+  white-space: nowrap;
+  box-shadow:
+    0 0 0 2px #602a12,
+    0 0.24em 0.36em #2d160fb3;
+}
+.guardhall .guard-banner[data-active="true"] {
+  background: linear-gradient(#29815e, #14513c);
+}
+.guardhall .guard-banner b {
+  color: #ffdf74;
 }
 @media (prefers-reduced-motion: no-preference) {
   .guardhall .standee {
@@ -217,6 +245,10 @@
   scrollbar-width: thin;
   scrollbar-color: #b26c32 transparent;
 }
+.guardhall .hall-book > .dossier {
+  padding: 0.8em 1.28em;
+  align-content: safe center;
+}
 .guardhall .hall-name {
   display: flex;
   flex-wrap: wrap;
@@ -241,10 +273,67 @@
 .guardhall .story-button {
   margin-left: auto;
 }
-.guardhall .dossier q {
-  margin: 0.23em 0 0.88em;
-  color: #894829;
-  font-size: max(14px, 0.95em);
+.guardhall .field-tip {
+  display: flex;
+  align-items: center;
+  gap: 0.86em;
+  margin-block: 0.62em 0.74em;
+  padding-block: 0.5em;
+  border-block: 1px solid #d09a5659;
+  background: linear-gradient(100deg, #ffd2635e, #ffe29d6e 68%, transparent);
+}
+.guardhall .tip-scene {
+  flex: none;
+  position: relative;
+  width: 4.8em;
+  aspect-ratio: 1.34;
+  background-size: cover;
+  background-position: center;
+  border: 0.13em solid #fff8d7;
+  border-radius: 0.42em;
+  box-shadow:
+    0 0 0 1px #a76027,
+    0 0.16em 0.18em #7e3f1f7a;
+  transform: rotate(-4deg);
+}
+.guardhall .tip-scene .pic {
+  position: absolute;
+  right: -0.48em;
+  bottom: -0.38em;
+  width: 2.92em;
+  filter: drop-shadow(0 0.12em 0.09em #52180f85);
+}
+.guardhall .field-tip strong {
+  color: var(--hall-accent);
+  font-size: 1.09em;
+}
+.guardhall .move-name,
+.guardhall .move-type,
+.guardhall .move-type > span {
+  display: flex;
+  align-items: center;
+  gap: 0.24em;
+}
+.guardhall .move-name {
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.guardhall .move-type {
+  color: #86391e;
+  font-size: max(14px, 0.94em);
+}
+.guardhall .move-type[data-damage="magic"] {
+  color: #623985;
+}
+.guardhall .move-type[data-damage="support"] {
+  color: #145842;
+}
+.guardhall .move-type > span {
+  margin-left: 0.54em;
+  color: #165370;
+}
+.guardhall .dossier article strong {
+  color: #944211;
 }
 .guardhall .dossier article b {
   display: inline-flex;
@@ -265,19 +354,48 @@
   background: #ab402a;
 }
 .guardhall .dossier p {
-  line-height: 1.48;
-  margin: 0.28em 0 0.8em;
+  line-height: 1.42;
+  margin: 0.2em 0 0.6em;
   font-weight: 600;
 }
+.guardhall .dossier .field-tip p {
+  margin: 0.16em 0 0;
+}
+.guardhall .dossier .classic-note {
+  color: #90321c;
+}
 .guardhall .dossier .skill-use {
-  font-size: max(14px, 0.9em);
+  color: #713915;
+  font-weight: 750;
+}
+.guardhall .skill-use kbd {
+  background: #fffbe1;
+  border: 1px solid #c8874a;
+  border-radius: 0.3em;
+  padding: 0 0.35em;
+  box-shadow: 0 1px #aa642c;
+  font: inherit;
+}
+.guardhall .dossier .guard-rules {
+  font-size: max(14px, 0.86em);
   color: #754229;
+}
+.guard-rules summary {
+  cursor: pointer;
+  min-height: 44px;
+  padding-block: 0.75em;
+  color: #1a6344;
+  line-height: 1.35;
+  font-weight: 850;
+}
+.guard-rules[open] {
+  padding-bottom: 0.5em;
 }
 .guardhall .guard-progress {
   border-top: 2px dashed #c6864275;
   padding-top: 0.65em;
   color: #70411f;
-  font-size: max(13px, 0.89em);
+  font-size: max(14px, 0.91em);
 }
 .guardhall .guard-progress > div,
 .guardhall .gift-hint {
@@ -305,13 +423,14 @@
   margin: 0.55em 0 0;
   padding: 0;
   list-style: none;
+  background: linear-gradient(#d3a964, #b97c39) center / 90% 0.24em no-repeat;
 }
 .guardhall .guard-progress li {
   position: relative;
   display: grid;
   place-items: center;
   height: 1.95em;
-  background: #f2d69a;
+  background: #f6da9f;
   box-shadow:
     inset 0 2px 1px #a968284d,
     0 1px #fffde2;
@@ -319,7 +438,10 @@
 }
 .guardhall .guard-progress li[data-won="true"] {
   color: #fffacb;
-  background: #23734e;
+  background: linear-gradient(#358c5b, #14553c);
+  box-shadow:
+    inset 0 0 0 1px #125438,
+    0 2px #ac7134;
 }
 .guardhall .guard-progress .icon {
   position: absolute;
@@ -386,6 +508,12 @@
     inset 0 1px #f8bd60,
     0 1px #451e0d;
   text-shadow: 0 1px #391811;
+}
+.guardhall .pick-leader small {
+  display: block;
+  margin-top: 0.15em;
+  color: #ffe488;
+  font-size: max(12px, 0.86em);
 }
 .guardhall .pick-leader .icon {
   inset: -0.2em -0.28em auto auto;
@@ -487,8 +615,26 @@
 .guardhall .rank-track {
   margin-bottom: 0.72em;
 }
+.guardhall.nobles .noble-content p b {
+  color: #1e6644;
+}
+.guardhall .offer-title {
+  color: #8a3918;
+  margin: 0.82em 0 0;
+}
+.guardhall .sim-options:empty {
+  display: none;
+}
+.guardhall .sim-options .pic {
+  width: 2.36em;
+}
+.guardhall .sim-options .squad-primary:only-child {
+  padding: 0.24em 0.46em;
+  font-size: 1.08em;
+}
 .guardhall .rank-list {
-  border: none;
+  border-left: 2px dashed #c6864269;
+  padding-left: 1em;
   overflow: auto;
   max-height: max(12em, min(50dvh, 27em));
 }
@@ -524,14 +670,55 @@
 .guardhall .moon-guide h3 {
   margin-bottom: 0.6em;
 }
-.guardhall .moon-guide .squad-link {
-  border: 2px solid #36764e;
-  border-radius: 2em;
-  padding-inline: 1em;
+.guardhall .frame-goal {
+  width: 100%;
+  min-height: 44px;
+  justify-content: flex-start;
+  gap: 1em;
+  text-align: left;
+  color: #28402e;
+  border-radius: 0.88em;
+  background: linear-gradient(115deg, #f0bc6673, #fffce1 46%, #fce8a7);
+  box-shadow:
+    inset 0 0 0 1px #b06f3791,
+    inset 0 3px #fffadc,
+    0 2px #c28047;
+  padding: 0.94em 0.88em;
+  margin: 0.64em 0 0.26em;
+}
+.guardhall .frame-goal small {
+  display: block;
+  margin-top: 0.18em;
+  color: #794122;
+  font-size: max(14px, 0.92em);
+}
+.guardhall .noble-content .frame-goal .icon {
+  margin-left: auto;
+  color: var(--leaf);
+}
+.guardhall .frame-goal .medal-badge {
+  font-size: 2.75em;
+}
+.guardhall .frame-closet {
+  display: flex;
+  flex-direction: column;
+  gap: 0.8em;
+  min-height: 100%;
+}
+.guardhall .frame-summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  color: #1c6045;
+}
+.guardhall .frame-summary h3 {
+  color: var(--ink);
+  font-size: 1.24em;
+  margin: 0;
 }
 .guardhall .frame-grid {
+  flex: 1;
   height: auto;
-  min-height: 100%;
   gap: 0.84em;
 }
 .guardhall .frame-card {
@@ -556,10 +743,16 @@
     0 3px #305d34;
 }
 .guardhall .frame-card .player-portrait {
-  font-size: 1.34em;
+  font-size: 1.49em;
 }
 .guardhall .frame-card small {
-  font-size: max(12px, 0.88em);
+  font-size: max(13px, 0.88em);
+}
+.guardhall .frame-card[data-price]:enabled small {
+  color: #22623f;
+}
+.guardhall .frame-card[data-price]:enabled {
+  background: linear-gradient(#fff8d1, #ffd06c);
 }
 .guardhall .redeem {
   gap: 1.36em;
@@ -624,7 +817,8 @@
   }
 }
 @media (max-width: 860px), (max-height: 600px) {
-  .guardhall .hall-book > div {
+  .guardhall .hall-book > div,
+  .guardhall .hall-book > .dossier {
     padding: 0.78em 1em;
   }
   .guardhall .hall-name h3 {
@@ -634,8 +828,15 @@
     line-height: 1.4;
     margin: 0.19em 0 0.48em;
   }
-  .guardhall .dossier q {
-    margin: 0.21em 0 0.55em;
+  .guardhall .field-tip {
+    margin-block: 0.36em 0.6em;
+    padding-block: 0.36em;
+  }
+  .guardhall .tip-scene {
+    width: 4em;
+  }
+  .guardhall .tip-scene .pic {
+    width: 2.42em;
   }
   .guardhall .rank-columns,
   .guardhall .moon-columns {
@@ -674,9 +875,6 @@
   .guardhall .hall-name {
     gap: 0.4em;
   }
-  .guardhall .dossier q {
-    display: none;
-  }
   .guardhall .dossier article {
     margin-top: 0.45em;
   }
@@ -713,6 +911,55 @@
   }
 }
 
+/* 横排木签在头像旁标出拿手招式。窄屏把字移到头像正下方，保持四个人都可直接选择。 */
+@media (min-width: 750px), (min-width: 560px) and (max-height: 520px) {
+  .guardhall.roster .roster-choices {
+    --coin: clamp(44px, min(8.5vw, 11dvh), 110px);
+    gap: clamp(10px, 2vw, 34px);
+  }
+  .guardhall.roster .pick-leader {
+    width: calc(var(--coin) + 4.05em);
+    font-size: clamp(13px, min(1.8vw, 2.64dvh), 22px);
+    border-radius: 5em 1.1em 1.1em 5em;
+    background: linear-gradient(#bf702c, #803a1c 80%);
+  }
+  .guardhall.roster .pick-leader[aria-pressed="true"] {
+    background: linear-gradient(#379465, #1b5b40);
+  }
+  .guardhall.roster .hall-face {
+    inset: 5% auto 5% 0.25em;
+    aspect-ratio: 1;
+    box-shadow: 0 0 0 0.12em #ffdb79;
+  }
+  .guardhall.roster .pick-leader > span:last-child {
+    left: calc(var(--coin) - 0.12em);
+    right: 0.5em;
+    bottom: auto;
+    padding: 0;
+    border: 0;
+    box-shadow: none;
+    background: none;
+  }
+  .guardhall.roster .pick-leader .icon {
+    inset: -0.25em auto auto -0.14em;
+  }
+}
+@media (max-width: 559px), (max-width: 749px) and (min-height: 521px) {
+  .guardhall.roster .roster-choices {
+    padding-bottom: max(36px, calc(env(safe-area-inset-bottom) + 27px));
+  }
+  .guardhall.roster .roster-choices .squad-primary {
+    top: 0.48em;
+    min-height: max(48px, var(--coin));
+  }
+  .guardhall.roster .pick-leader > span:last-child {
+    top: 69%;
+    bottom: auto;
+    border-radius: 0.62em;
+    line-height: 1.12;
+  }
+}
+
 /* 短屏先看到领取和确认，再往下读权益。 */
 @media (max-height: 440px) {
   .guardhall .rank-current h3,
@@ -735,6 +982,15 @@
   }
   .guardhall .sim-options {
     margin: 0.48em 0 0.66em;
+  }
+  .guardhall .frame-goal {
+    padding: 0.48em 0.68em;
+  }
+  .guardhall .frame-goal .player-portrait {
+    font-size: 0.8em;
+  }
+  .guardhall .frame-closet {
+    gap: 0.46em;
   }
   .guardhall .moon-card {
     align-content: start;
@@ -780,8 +1036,10 @@
   }
   .guardhall .hall-stage {
     --shift: 20.5vw;
-    --figure: min(67vw, calc(35dvh - var(--key) - var(--cap)));
-    height: 50%;
+    /* 名牌从木台的 72% 处开始，给一行文字、金边和阴影留出高度。 */
+    --stage-h: min(50dvh, calc((var(--headroom) - var(--banner-size) * 1.62 - 10px) / 0.72));
+    --figure: min(67vw, calc(var(--stage-h) * 0.7 - var(--key) - var(--cap)));
+    height: var(--stage-h);
     background-size: max(171vw, 89dvh) auto;
     mask-image: linear-gradient(#000 83%, transparent);
   }
@@ -801,6 +1059,8 @@
   }
   .guardhall .rank-list {
     max-height: 32dvh;
+    padding-left: 0;
+    border: none;
   }
 }
 @media (max-aspect-ratio: 10 / 11) and (min-width: 551px) {
@@ -856,6 +1116,19 @@
     padding-inline: 0.36em;
   }
 }
+@media (min-width: 560px) and (max-width: 680px) and (max-height: 520px) {
+  .guardhall.roster .roster-choices {
+    gap: 1.5vw;
+  }
+  .guardhall.roster .roster-choices .squad-primary {
+    margin-left: 0;
+    width: 18vw;
+    font-size: 16px;
+  }
+  .guardhall .roster-choices .squad-primary .icon {
+    display: none;
+  }
+}
 @media (max-width: 550px) {
   .guardhall .hall-title,
   .guardhall .roster-choices .squad-primary .icon {
@@ -877,8 +1150,12 @@
   }
   .guardhall .frame-card {
     gap: 0.68em;
-    font-size: 13px;
+    font-size: 14px;
     padding: 0.3em 0.2em;
+  }
+  .guardhall .rank-list {
+    padding-left: 0;
+    border: none;
   }
   .guardhall .rank-columns,
   .guardhall .moon-columns {
@@ -902,17 +1179,27 @@
     font-size: 12px;
     padding-inline: 0.48em;
   }
-  .guardhall .hall-book > div {
+  .guardhall .hall-book > div,
+  .guardhall .hall-book > .dossier {
     padding: 0.7em 0.72em;
   }
   .guardhall .roster-choices {
     gap: 1.9vw;
+  }
+  .guardhall .tip-scene {
+    width: 3.36em;
+  }
+  .guardhall .move-type > span {
+    margin-left: 0.26em;
   }
   .guardhall .pick-leader > span:last-child {
     padding-inline: 0.4em;
   }
 }
 @media (max-width: 365px) {
+  .guardhall .hall-name h3 {
+    font-size: 1.34em;
+  }
   .guardhall .hall-growth .royal-gem {
     display: none;
   }
@@ -921,14 +1208,35 @@
     height: 2.85em;
   }
   .guardhall .frame-card small {
-    font-size: 11px;
+    font-size: 12px;
+  }
+}
+@media (min-width: 551px) and (max-width: 650px) and (max-height: 520px) {
+  .guardhall .hall-name h3 {
+    font-size: 1.32em;
+  }
+  .guardhall .hall-name .hero-tag {
+    padding-inline: 0.32em;
+    font-size: 12px;
+  }
+  .guardhall .story-button .pic {
+    display: none;
   }
 }
 @media (max-height: 520px) and (max-width: 550px) and (aspect-ratio > 10 / 11) {
   .guardhall .hall-stage {
     --shift: -10vw;
     --figure: min(36vw, 44dvh);
+    height: 87%;
     background-size: max(116vw, 166dvh) auto;
+  }
+  .guardhall .guard-banner {
+    padding-inline: 0.4em;
+    gap: 0.2em;
+  }
+  .guardhall .tip-scene,
+  .guardhall .guard-banner .icon {
+    display: none;
   }
   .guardhall.roster .hall-book {
     width: 58%;
@@ -951,6 +1259,7 @@
   }
   .guardhall .guard-progress ol {
     grid-template-columns: repeat(5, minmax(0, 1fr));
+    background: none;
   }
   .guardhall .noble-tabs button {
     flex-direction: row;

@@ -9,6 +9,7 @@ type Reading = {
   top: number
   action?: string
   failed: boolean
+  saving: boolean
 }
 
 export class Letters {
@@ -34,6 +35,10 @@ export class Letters {
 
   handle(act: string, button: HTMLButtonElement): boolean {
     if (act === 'letter-back') return this.back()
+    if (act === 'letter-retry') {
+      if (this.reading?.failed && !this.reading.saving) void this.remember(this.reading)
+      return true
+    }
     if (act !== 'letter-open') return false
     const letter = LETTERS.find((entry) => entry.id === button.dataset.letter)
     if (letter) {
@@ -61,8 +66,7 @@ export class Letters {
     if (this.reading) {
       if (this.reading.failed && this.isRead(this.reading.letter.id)) {
         this.reading.failed = false
-        const status = root.querySelector('.read-only-letter')
-        if (status) status.textContent = ''
+        this.receipt(this.reading)
       }
       const offer = root.querySelector('.mail-actions [data-act=festival] span')
       if (offer) offer.textContent = offerLabel(this.camp().firstGift)
@@ -113,7 +117,7 @@ export class Letters {
   }
 
   private openLetter(letter: Letter) {
-    const reading = { letter, top: 0, failed: false }
+    const reading = { letter, top: 0, failed: false, saving: false }
     this.reading = reading
     this.detail(reading)
     if (!this.isRead(letter.id)) void this.remember(reading)
@@ -125,6 +129,7 @@ export class Letters {
     this.show(message(reading.letter, channel, this.camp().firstGift, reading.failed), 'letters')
     const body = this.panel.querySelector<HTMLElement>('.letters .letter-text')
     if (!body) return
+    if (reading.failed) this.receipt(reading)
     body.scrollTop = reading.top
     const actions = this.panel.querySelectorAll<HTMLButtonElement>('.mail-actions button')
     let focus: HTMLElement = body
@@ -139,17 +144,29 @@ export class Letters {
     focus.focus({ preventScroll: true })
   }
 
+  private receipt(reading: Reading) {
+    const bar = this.panel.querySelector<HTMLElement>('.letters .mail-recovery')
+    if (!bar || this.reading !== reading) return
+    if (!reading.failed && bar.contains(bar.ownerDocument.activeElement))
+      this.panel.querySelector<HTMLElement>('.letter-text')?.focus({ preventScroll: true })
+    bar.hidden = !reading.failed
+    const status = bar.querySelector('.read-only-letter')
+    if (status) status.textContent = !reading.failed ? '' : reading.saving ? '正在保存…' : SAVE_WARNING
+    bar.querySelector('button')?.setAttribute('aria-disabled', String(reading.saving))
+  }
+
   private async remember(reading: Reading) {
     const { id } = reading.letter
+    reading.saving = true
+    if (reading.failed) this.receipt(reading)
     try {
       reading.failed = !(await this.mark(id))
     } catch {
       reading.failed = true
     }
-    if (this.reading === reading && reading.failed && !this.isRead(id)) {
-      const status = this.panel.querySelector('.letters .read-only-letter')
-      if (status) status.textContent = SAVE_WARNING
-    }
+    reading.saving = false
+    if (this.isRead(id)) reading.failed = false
+    this.receipt(reading)
     // 已退回列表时以此刻的小队为准。新打开的正文不接收上一封信的结果。
     if (!this.reading) this.refresh()
   }
