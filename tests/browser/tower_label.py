@@ -59,7 +59,9 @@ def inspect(game, kind, grade):
     if kind == "nut":
         values = " → ".join(str(rank["radius"]) for rank in spec["ranks"][grade - 1:grade + 1])
         assert metric == f"{grade} 级 · 爆炸半径 {values}", metric
-        expect(find(".manage .light")).to_be_visible()
+    expect(find(".manage [data-act=light], .manage .light")).to_have_count(0)
+    expect(find("#wings")).to_be_visible()
+    expect(find("#wings")).to_have_attribute("aria-pressed", "false")
     upgrade = find(".manage [data-act=upgrade]")
     if grade < 3:
         expect(upgrade.locator("small")).to_have_text(str(spec["ranks"][grade]["cost"]))
