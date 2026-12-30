@@ -1,17 +1,29 @@
-"""构建后运行 python -B tests/browser/prize_navigation.py，离线从空档打出七枚奖章。"""
+"""构建后运行 python -B tests/browser/prize_navigation.py，核对草甸七枚奖章和遗迹战报再战。"""
 
 import json
+import os
 import subprocess
+from contextlib import contextmanager
 
 from playwright.sync_api import expect, sync_playwright
 
 from campaign import FRAMES
 from first_run import START, check_controls
-from medals import Collector, EQUIP, ORIGIN, PLAY, serve
+from medals import Collector, EQUIP, ORIGIN, PLAY, initial_state, serve
 from play import ROOT
 
 OUT = ROOT / "test-results" / "gallery53"
 BATCH = ".prize-batch button"
+
+
+def tower_run(source):
+    run = json.loads(subprocess.check_output(
+        ["node", "--import", "tsx", "--input-type=module", "-e", source], cwd=ROOT,
+        env={**os.environ, "TSX_DISABLE_CACHE": "1"},
+        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+    ))
+    assert run["stars"] == 3
+    return run
 
 
 def seven_prizes():
@@ -25,10 +37,29 @@ def seven_prizes():
         const {ticks, stars, record} = simulate(LEVELS[0], {name: '七枚奖章', purchases, lights, clear: 'break'});
         console.log(JSON.stringify({ticks, stars, record}));
     """
-    run = json.loads(subprocess.check_output(
-        ["node", "--import", "tsx", "--input-type=module", "-e", source], cwd=ROOT))
-    assert run["stars"] == 3
-    return run
+    return tower_run(source)
+
+
+def ruins_guest():
+    # 沿用遗迹 A 案的塔位、升级顺序和点灯时机，只建电萤枝。由浏览器完成最后一步和判奖。
+    run = tower_run("""
+        import {simulate} from './tools/strategies.ts';
+        import {campaign} from './tools/campaign-plans.ts';
+        import {LEVELS} from './src/core/content.ts';
+        const plan = campaign.ruins[0];
+        const purchases = plan.purchases.map(([site, , grade]) => [site, 'volt', grade]);
+        const {seed, ticks, stars, record} = simulate(LEVELS.find(l => l.id === 'ruins'), {...plan, purchases});
+        console.log(JSON.stringify({seed, ticks, stars, record}));
+    """)
+    state = initial_state()
+    local = state["origins"][0]["localStorage"]
+    profile = json.loads(local[0]["value"])
+    del profile["stars"]["ruins"]  # 只预置前八关各一星，不预置奖章。
+    local[0]["value"] = json.dumps(profile)
+    checkpoint = dict(version=1, levelId="ruins", seed=run["seed"], speed=1,
+                      tick=run["ticks"] - 1, record=run["record"])
+    local.append({"name": "project10086.run", "value": json.dumps(checkpoint)})
+    return state
 
 
 def win(game, run):
@@ -96,9 +127,10 @@ def review(game, width, height):
     print(f"{width}×{height} 七枚原坐标连续点击、佩戴与换章通过，首枚中心 {points[0]}")
 
 
-def verify(browser, run, touch):
-    sizes = [(390, 844), (320, 568), (568, 320), (360, 780), (844, 390)] if touch else [(1280, 720)]
-    with browser.new_context(viewport=dict(zip(("width", "height"), sizes[0])),
+@contextmanager
+def visitor(browser, touch, state=None):
+    size = (390, 844) if touch else (1280, 720)
+    with browser.new_context(storage_state=state, viewport=dict(zip(("width", "height"), size)),
                              has_touch=touch, is_mobile=touch, service_workers="block") as context:
         context.route("**/*", serve)
         page = context.new_page()
@@ -107,19 +139,74 @@ def verify(browser, run, touch):
         page.on("pageerror", lambda error: errors.append(str(error)))
         page.add_init_script(FRAMES)
         page.goto(ORIGIN + "/", wait_until="networkidle")
-        game = Collector(page, touch)
+        yield Collector(page, touch)
+        assert not errors, errors
+
+
+def verify(browser, run, touch):
+    sizes = [(390, 844), (320, 568), (568, 320), (360, 780), (844, 390)] if touch else [(1280, 720)]
+    with visitor(browser, touch) as game:
         win(game, run)
         for width, height in sizes:
             review(game, width, height)
         game.click("#panel .close")
         expect(game.find("#panel-title")).to_have_text("守护成功")
-        assert not errors, errors
+
+
+def check_replay(game, level, order):
+    expect(game.find("#medal-stage")).to_have_value(level)
+    expect(game.find(".medal-portrait > img")).to_have_attribute("src", f"./art/thumbs/{level}.webp")
+    expect(game.find(PLAY)).to_have_attribute("data-track", "one-variety")
+    expect(game.find(PLAY)).to_have_attribute("data-level", level)
+    expect(game.find(PLAY)).to_contain_text(f"再战第 {order} 关")
+
+
+def verify_replay(browser, state, touch):
+    with visitor(browser, touch, state) as game:
+        page = game.page
+        expect(game.find(START)).to_contain_text("继续第 9 波")
+        game.click(START)
+        expect(game.find("#location")).to_have_text("星晷遗迹")
+        page.evaluate("renderStart()")
+        assert page.evaluate("playUntil([1, 0, 0, 0])") == [1, "result"]
+        expect(game.find(".outcome h3")).to_have_text("星晷遗迹")
+        expect(game.find(".criterion.pass")).to_have_count(3)
+        expect(game.find(".prize-strip")).to_have_attribute("data-medal", "one-variety")
+        game.click(".prize-strip")
+        expect(game.find(".medal-detail h3")).to_have_text("一枝成林")
+        check_replay(game, "ruins", 9)
+
+        game.find("#medal-stage").select_option("mill")
+        check_replay(game, "mill", 2)
+        for pressed in ("true", "false"):
+            game.click(EQUIP)
+            expect(game.find(EQUIP)).to_have_attribute("aria-pressed", pressed)
+            check_replay(game, "mill", 2)
+
+        # 换章后重新取本局关次。同一枚奖章只因佩戴重绘时，应沿用刚才手选的关次。
+        if not touch:
+            game.click(BATCH + '[data-medal="honey-harvest"]')
+            expect(game.find(".medal-detail h3")).to_have_text("蜜晶满筐")
+            expect(game.find("#medal-stage")).to_have_value("ruins")
+            game.click(BATCH + '[data-medal="one-variety"]')
+            check_replay(game, "ruins", 9)
+        destination = "风车麦丘" if touch else "星晷遗迹"
+        game.click(PLAY)
+        expect(game.find("#location")).to_have_text(destination)
+        expect(game.find("#launch")).to_have_text("开始战斗")
+        expect(game.find("#medal-watch")).to_be_visible()
+        expect(game.find("#medal-watch")).to_contain_text("一枝成林")
+        expect(game.find("#medal-watch")).to_have_attribute("data-state", "tracking")
+        size = page.viewport_size
+    print(f"{size['width']}×{size['height']} 遗迹三星新获一枝成林，默认第 9 关，改选第 2 关后佩戴和卸下均保留，再战进入{destination}")
 
 
 if __name__ == "__main__":
     OUT.mkdir(exist_ok=True, parents=True)
     run = seven_prizes()
-    with sync_playwright() as driver, driver.chromium.launch(headless=True) as chromium:
+    guest = ruins_guest()
+    with sync_playwright() as driver, driver.chromium.launch(headless=True, args=["--mute-audio"]) as chromium:
         print(f"Chromium {chromium.version}，晴风草甸 {run['ticks']} 步，鼠标与模拟触屏各一局")
         for touch in (False, True):
             verify(chromium, run, touch)
+            verify_replay(chromium, guest, touch)
