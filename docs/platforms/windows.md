@@ -8,9 +8,9 @@ last_updated: "2026-12-30"
 
 # 《芽灯小队》Windows 试玩版
 
-> 版本: v1.8 | 状态: 试玩 | 维护人: Project 10086 制作组 | 最后更新: 2026/12/30
+> 版本: v1.9 | 状态: 试玩 | 维护人: Project 10086 制作组 | 最后更新: 2026/12/30
 
-**0.6.2 提供未签名的 Windows x64 便携试玩版。** 解压后保留同目录的 `yadeng-xiaodui.exe`、`WebView2Loader.dll` 和 `THIRD-PARTY-NOTICES.txt`，双击 EXE。电脑须已有 [Microsoft Edge WebView2 Runtime](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/distribution)。关卡、插画与战斗都在本机运行，游客可直接游玩。安装包和签名仍待完成。
+**0.7.0 已生成未签名的 Windows x64 便携包，当前版本尚未实窗试玩。** 解压后保留同目录的 `yadeng-xiaodui.exe`、`WebView2Loader.dll` 和 `THIRD-PARTY-NOTICES.txt`，双击 EXE。电脑须已有 [Microsoft Edge WebView2 Runtime](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/distribution)。关卡、插画与战斗都在本机运行，游客可直接游玩。安装包和签名仍待完成。
 
 [账号包](windows-account.md)可通过同一游戏账号在 Web 和 Windows 间同步最高星、奖章与佩戴状态。退出程序后需重新登录。战斗断点、英雄、贵族、星露、名片框、声音设置和教学标记留在各自设备，详见[存档说明](../development/saves.md)。
 
@@ -45,6 +45,12 @@ Get-Item -LiteralPath src-tauri/target/release/yadeng-xiaodui.exe, src-tauri/tar
 2. 在 100%、125% 和 150% 系统缩放下反复缩放窗口、切换全屏。确认点击命中、Esc 单次操作和切回桌面暂停，恢复后没有补算敌人移动。
 3. 完成胜负各一局，调整音量，退出重启后核对星级和设置。按[验收矩阵](../testing/acceptance.md)另测冷启动、密集波帧时间和连续重开内存。构建成功只说明程序已生成。
 4. 安装、覆盖升级、回退与签名另行验证。回退前备份进度，旧版本无法识别新存档时停止降级。
+
+## 0.7.0 Windows x64 便携包
+
+- 构建 `94aa0e6`。普通 Web 资源 53 项，启用[固定 HTTPS 账号入口](windows-account.md)。Rust GNU 工具链锁定依赖离线构建，宿主单元测试 8/8。格式核对使用同机现有 MSVC 工具链的 rustfmt。
+- PE 头确认 AMD64、Windows 图形子系统，产品和文件版本均为 0.7.0。程序 22,854,144 字节，SHA-256 前 16 位 `53d80c01e077f1ee`。第三方声明汇集 242 个 Cargo 依赖和 WebView2Loader 的资料，163 份不同文本，脚本未报告未决项。仍须独立核查下文注明的范围外许可。
+- 便携包 14,954,455 字节，摘要前 16 位 `3c6f846c8752c953`。逐一解压比对程序、DLL、第三方声明和中文说明。未启动本版游戏窗口，不沿用 0.6.2 的窗口、保存、启动和帧时间结果。安装升级、签名和实机界面仍待测试。
 
 ## 0.6.2 Windows x64 便携包
 
@@ -143,6 +149,7 @@ Playwright 1.62.0 驱动前台窗口，内容区 1280 × 720 CSS 像素，144 DP
 
 | 日期 | 版本 | 修改内容 |
 | --- | --- | --- |
+| 2026/12/30 | v1.9 | 登记 0.7.0 编译、依赖、归档核验和实窗缺口。 |
 | 2026/12/30 | v1.8 | 补入 0.6.2 解压实测、拖回再点灯、独立性能与重启续玩，并标注实窗会占用桌面。 |
 | 2026/12/30 | v1.7 | 记录 0.6.1 发出技能后的恢复、实窗操作与连续重开。 |
 | 2026/12/30 | v1.6 | 补入 0.6.0 解压实测、技能断点和性能取样。 |
