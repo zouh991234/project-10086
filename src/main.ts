@@ -232,8 +232,29 @@ function unavailable(message: string) {
   if (detail) detail.textContent = message
 }
 
+const wideCamp = window.matchMedia('(min-aspect-ratio: 10/11)')
 function banner() {
-  return window.innerHeight > window.innerWidth * 1.1 ? 'portrait' : 'haven'
+  return wideCamp.matches ? 'haven' : 'portrait'
+}
+
+// 转屏时立即等待新方向，过时的响应即使一直不返回或加载失败也不阻塞营地。
+function loadCamp() {
+  return new Promise<string>((resolve, reject) => {
+    const request = async () => {
+      const bg = banner()
+      try {
+        await art.load(bg, 'title', 'tokens')
+        if (bg !== banner()) return
+        resolve(bg)
+      } catch (error) {
+        if (bg !== banner()) return
+        reject(error)
+      }
+      wideCamp.removeEventListener('change', request)
+    }
+    wideCamp.addEventListener('change', request)
+    void request()
+  })
 }
 
 function reset() {
@@ -336,8 +357,7 @@ async function home(message?: string) {
   try {
     // 先停下离场前的预读，已有图片等确定续玩关卡后再筛选。
     art.keep()
-    const bg = banner()
-    await art.load(bg, 'title', 'tokens')
+    const bg = await loadCamp()
     cover.style.backgroundImage = `url("./art/${bg}.webp")`
     game.className = 'camp'
     paintCamp()

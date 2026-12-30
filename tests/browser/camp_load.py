@@ -1,0 +1,161 @@
+"""营地背景的预载边界、加载中转屏和回营。python -B tests/browser/camp_load.py [--dist dist]"""
+
+import argparse
+import sys
+from pathlib import Path
+from unittest.mock import patch
+
+import play
+from playwright.sync_api import Browser, Page, Route, expect, sync_playwright
+
+WIDE = (844, 390)
+TALL = (390, 844)
+START = ".home [data-act=start]"
+
+# 在玩家第一次能看见主按钮时取样，避免等旧背景显示后再换图也能通过。
+FIRST_CAMP = """
+(() => {
+  function sample() {
+    const error = document.querySelector('#ui .loading[role=alert]')
+    if (error) {
+      window.firstCamp = {error: error.innerText}
+      return
+    }
+    const start = document.querySelector('.home [data-act=start]:enabled')
+    if (start?.getClientRects().length && +getComputedStyle(start.closest('.home')).opacity > 0) {
+      const cover = getComputedStyle(document.querySelector('#cover')).backgroundImage
+      const loaded = performance.getEntriesByType('resource')
+        .some(entry => entry.responseEnd && entry.decodedBodySize && cover.includes(entry.name))
+      window.firstCamp = {cover, loaded}
+      return
+    }
+    requestAnimationFrame(sample)
+  }
+  requestAnimationFrame(sample)
+})()
+"""
+
+
+def rotate(page: Page, size: tuple[int, int]) -> None:
+    # 让浏览器派发真实的 resize 后再放行旧方向响应。
+    page.evaluate("window.addEventListener('resize', () => window.turned = true, {once: true})")
+    page.set_viewport_size({"width": size[0], "height": size[1]})
+    page.wait_for_function("window.turned === true")
+    page.evaluate("window.turned = false")
+
+
+def check(browser: Browser, url: str, size: tuple[int, int], expected: str, mode: str) -> None:
+    backgrounds = {f"{url}art/{name}.webp": name for name in ("haven", "portrait")}
+    held: list[Route] = []
+    requests: list[str] = []
+    errors: list[str] = []
+    delayed = mode in ("迟到", "失效", "重试")
+    original = "haven" if size == WIDE else "portrait"
+
+    def local_only(route: Route) -> None:
+        request = route.request
+        if request.method != "GET" or not request.url.startswith(url):
+            errors.append("出现非本机构建请求")
+            return route.abort()
+        name = backgrounds.get(request.url)
+        if name:
+            requests.append(name)
+            if delayed and name == original and not held:
+                held.append(route)
+                return
+        route.continue_()
+
+    with browser.new_context(
+        viewport={"width": size[0], "height": size[1]}, service_workers="block", reduced_motion="reduce",
+    ) as context:
+        context.set_default_timeout(7500)
+        context.route("**/*", local_only)
+        page = context.new_page()
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.add_init_script(FIRST_CAMP)
+        page.goto(url, wait_until="domcontentloaded")
+        if delayed:
+            assert held and requests == [original], f"未能暂停原方向背景，请求了 {requests}"
+            expect(page.locator("#ui .loading[role=status]")).to_be_visible()
+            if mode != "重试":
+                rotate(page, TALL if size == WIDE else WIDE)
+            if mode == "迟到":
+                held[0].continue_()
+            else:
+                held[0].fulfill(status=503, body="", headers={"Cache-Control": "no-store"})
+            if mode == "重试":
+                expect(page.locator("#ui [role=alert]")).to_contain_text(f"无法载入插画 {original}")
+                page.locator("[data-act=reload]").click()
+                expect(page.locator(START)).to_be_visible()
+
+        first = page.wait_for_function("window.firstCamp").json_value()
+        assert not first.get("error"), first.get("error")
+        assert first["cover"] == f'url("{url}art/{expected}.webp")' and first["loaded"], (
+            f"主按钮出现时应已载入 {expected}，实测 {first}"
+        )
+        expect(page.locator(START)).to_be_visible()
+        page.wait_for_load_state("load")
+        assert requests == ([original, expected] if delayed else [expected]), f"实际背景请求 {requests}"
+
+        if mode == "回营":
+            game = play.Meadow(page, False)
+            rotate(page, TALL)
+            expect(page.locator("#cover")).to_have_css("background-image", f'url("{url}art/portrait.webp")')
+            page.wait_for_function(
+                "url => performance.getEntriesByName(url).some(e => e.decodedBodySize > 0)",
+                arg=f"{url}art/portrait.webp",
+            )
+            game.click(START)
+            expect(page.locator("#location")).to_have_text("晴风草甸")
+            rotate(page, WIDE)
+            game.leave()
+            expect(page.locator(START)).to_be_visible()
+            expect(page.locator("#cover")).to_have_css("background-image", f'url("{url}art/haven.webp")')
+        assert not errors, errors
+
+
+def run(browser: Browser, url: str) -> None:
+    cases = [
+        ((1000, 1100), "haven", "边界"),
+        ((999, 1100), "portrait", "边界"),
+        ((1001, 1100), "haven", "边界"),
+        ((1000, 1099), "haven", "边界"),
+        ((1000, 1101), "portrait", "边界"),
+        (WIDE, "portrait", "迟到"),
+        (TALL, "haven", "迟到"),
+        (WIDE, "portrait", "失效"),
+        (TALL, "haven", "失效"),
+        (WIDE, "haven", "重试"),
+        (WIDE, "haven", "回营"),
+    ]
+    failed = 0
+    for size, expected, mode in cases:
+        label = f"{size[0]}×{size[1]} {mode} → {expected}"
+        try:
+            check(browser, url, size, expected, mode)
+        except AssertionError as error:
+            failed += 1
+            print("失败", label, error)
+        else:
+            print("通过", label)
+    if failed:
+        raise AssertionError(f"{failed}/{len(cases)} 项营地背景检查失败")
+
+
+def main() -> None:
+    if sys.platform == "win32" and not sys.stdout.isatty():
+        sys.stdout.reconfigure(encoding="utf-8", line_buffering=True)
+        sys.stderr.reconfigure(encoding="utf-8")
+    if not __debug__:
+        raise SystemExit("请开启 Python 断言")
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--dist", type=Path, default=play.DIST, help="普通 Web 构建目录")
+    dist = parser.parse_args().dist.resolve()
+    with patch.object(play, "DIST", dist), play.serve_build() as url, sync_playwright() as driver:
+        with driver.chromium.launch(headless=True, args=["--disable-background-networking"]) as browser:
+            print(f"Chromium {browser.version}，本机隔离游客，原生帧")
+            run(browser, url)
+
+
+if __name__ == "__main__":
+    main()
