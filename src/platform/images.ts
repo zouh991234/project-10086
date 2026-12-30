@@ -49,9 +49,11 @@ export function battleLayers(level: Level, leader?: HeroId) {
   return { all, required, opening, motion }
 }
 
+type PendingImage = { task: Promise<void>; image: HTMLImageElement; timeout?: AbortSignal }
+
 export class ArtLibrary {
   readonly pictures: Pictures = {}
-  private pending = new Map<string, Promise<void>>()
+  private pending = new Map<string, PendingImage>()
   private wanted = new Set<string>()
 
   keep(names = Object.keys(this.pictures)) {
@@ -63,6 +65,10 @@ export class ArtLibrary {
 
   async load(...names: string[]) {
     await Promise.all(names.map((name) => this.request(name, 'auto')))
+  }
+
+  loadRanks(timeout: AbortSignal) {
+    return this.request('ranks', 'auto', timeout)
   }
 
   // 营地预读和动作图一次只取一张。切换场景后，不再发出上一批剩余的请求。
@@ -78,13 +84,28 @@ export class ArtLibrary {
     }
   }
 
-  private request(name: string, priority: 'auto' | 'low') {
+  private request(name: string, priority: 'auto' | 'low', timeout?: AbortSignal) {
     this.wanted.add(name)
     if (this.pictures[name]) return Promise.resolve()
     const pending = this.pending.get(name)
-    if (pending) return pending
+    if (pending) {
+      if (priority === 'low') return pending.task
+      // 超时后仍可收下迟到的图。玩家重试才取消旧传输，下一轮再用同一地址取图，
+      // 避免浏览器合并到挂起的请求。预读和当前操作仍共用同一张图。
+      if (pending.timeout?.aborted) {
+        const { image } = pending
+        const src = image.src
+        image.removeAttribute('src')
+        image.fetchPriority = priority
+        setTimeout(() => {
+          image.src = src
+        }, 0)
+      }
+      pending.timeout = timeout
+      return pending.task
+    }
+    const image = new Image()
     const task = new Promise<void>((resolve, reject) => {
-      const image = new Image()
       image.fetchPriority = priority
       image.onload = () => {
         // 迟到的图片只有在当前场景也需要时才保留。
@@ -94,7 +115,7 @@ export class ArtLibrary {
       image.onerror = () => reject(new Error(`无法载入插画 ${name}`))
       image.src = new URL(`art/${name}.webp`, document.baseURI).href
     }).finally(() => this.pending.delete(name))
-    this.pending.set(name, task)
+    this.pending.set(name, { task, image, timeout })
     return task
   }
 }

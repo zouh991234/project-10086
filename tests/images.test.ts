@@ -10,9 +10,17 @@ function setup() {
     onerror!: () => void
     fetchPriority = 'auto'
     name = ''
+    private url = ''
+    get src() {
+      return this.url
+    }
     set src(url: string) {
+      this.url = url
       this.name = new URL(url).pathname.replace('/game/art/', '').replace('.webp', '')
       requests.push(this)
+    }
+    removeAttribute(name: string) {
+      if (name === 'src') this.url = ''
     }
   }
   vi.stubGlobal('Image', Picture)
@@ -134,4 +142,32 @@ test('必需图失败时拒绝进入战场，重试只请求缺少的图片', as
   requests[2].onload()
   await retry
   expect(requests).toHaveLength(3)
+})
+
+test('升级图连续超时后只在玩家重试时重新下载，预读和新操作共用结果', async () => {
+  const { art, requests } = setup()
+  const preload = art.preload(['ranks', 'stride'])
+  const url = requests[0].src
+  let wait = new AbortController()
+  const attempts = [art.loadRanks(wait.signal)]
+  for (let count = 1; count <= 2; count++) {
+    wait.abort()
+    const passive = art.preload(['ranks'])
+    expect(requests).toHaveLength(count)
+    expect(requests[count - 1].src).toBe(url)
+    wait = new AbortController()
+    attempts.push(passive, art.loadRanks(wait.signal))
+    expect(requests[count - 1].src).toBe('')
+    await new Promise((done) => setTimeout(done, 0))
+    expect(requests).toHaveLength(count + 1)
+    expect(requests[count].src).toBe(url)
+    expect(art.pictures.ranks).toBeUndefined()
+  }
+  requests[2].onload()
+  await Promise.all(attempts)
+  expect(art.pictures.ranks).toBe(requests[2])
+  expect(requests[3].name).toBe('stride')
+  requests[3].onload()
+  await preload
+  expect(requests).toHaveLength(4)
 })

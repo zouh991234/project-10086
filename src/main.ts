@@ -90,6 +90,7 @@ let saved: ReturnType<Checkpoints['preview']>
 let session: Session | undefined
 let index = 0
 let loading = false
+let windowFocused = true
 let modal = ''
 let beforeDialog: HTMLElement | null = null
 let forecastScroll = 0
@@ -422,11 +423,12 @@ async function play(i: number, restore?: ReturnType<Checkpoints['load']>, track?
       restore,
       track ?? restore?.tracking,
       leader,
-      () => art.load('ranks'),
+      (timeout) => art.loadRanks(timeout),
     )
     void art.preload(['ranks', ...pictures.motion])
     saved = undefined
-    if (document.hidden) pause()
+    // 等续局插画时窗口可能已失焦，首帧推进前先冻结，避免玩家回来时已经漏怪。
+    if (document.hidden || (!windowFocused && session.game.phase !== 'ready')) pause()
   } catch (error) {
     field.hidden = true
     unavailable(error instanceof Error ? error.message : '战场加载失败')
@@ -965,9 +967,14 @@ window.addEventListener('pagehide', () => {
   pause()
   sound.suspend()
 })
+window.addEventListener('focus', () => {
+  windowFocused = true
+})
 window.addEventListener('blur', () => {
+  windowFocused = false
   pointer = undefined
   if (session?.game.phase === 'active' || session?.game.phase === 'break') pause()
+  else session?.cancelWait()
 })
 window.addEventListener('resize', () => {
   if (session) {

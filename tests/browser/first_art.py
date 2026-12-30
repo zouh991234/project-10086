@@ -53,6 +53,15 @@ class Opening(play.Meadow):
         expect(self.find(LAUNCH)).to_be_visible()
         assert self.page.evaluate("localStorage.getItem('project10086.run') === null"), "布阵时已开战"
 
+    def blur(self) -> None:
+        assert self.page.evaluate("""() => {
+          window.dispatchEvent(new Event('blur'))
+          return !document.hidden
+        }"""), "此处只模拟窗口失焦，页面仍应可见"
+
+    def refocus(self) -> None:
+        self.page.evaluate("window.dispatchEvent(new Event('focus'))")
+
     def wait_for_art(self, button: str, keyboard: bool) -> None:
         assert len(self.ranks) == 1, "进入布阵应只有一次未完成的升级图请求"
         keys = self.page.keyboard
@@ -110,6 +119,8 @@ def cancel(game: Opening, reason: str) -> None:
     elif reason == "卖出":
         game.click("[data-act=sell]")
         game.click("[data-act=sell-now]")
+    elif reason == "失焦":
+        game.blur()
     else:
         game.leave()
         expect(game.find(START)).to_have_text("开始守护")
@@ -122,6 +133,11 @@ def cancel(game: Opening, reason: str) -> None:
         game.ready()
     else:
         game.before_action()
+        if reason == "失焦":
+            game.refocus()
+            game.before_action()
+            game.click(LAUNCH)
+            game.launched_once(False)
 
 
 def retry(game: Opening, button: str, reason: str) -> None:
@@ -131,21 +147,28 @@ def retry(game: Opening, button: str, reason: str) -> None:
     expect(game.find(NOTICE)).to_contain_text("点原按钮重试")
     expect(game.find(BUSY)).to_have_count(0)
     game.before_action()
-    if reason == "超时":
+    if reason in ("超时", "挂起"):
         duration = game.page.evaluate("window.busyDuration")
         assert duration is not None and 3900 <= duration <= 5500, f"等待时长异常 {duration} ms"
-        print(f"按钮等待 {duration:.0f} ms，超时后才放行图片")
+        print(f"按钮等待 {duration:.0f} ms")
+    if reason == "超时":
         game.deliver()
         game.before_action()
-    game.click(button)
-    if reason == "失败":
+        game.click(button)
+        assert len(game.ranks) == 1, "重试前已到达的升级图应直接复用"
+    else:
+        # 挂起时始终不放行第一张图，只有玩家再次点击才能触发新的网络请求。
+        with game.page.expect_request("**/art/ranks.webp"):
+            game.click(button)
         expect(game.find(button)).to_have_attribute("aria-busy", "true")
         game.before_action()
         game.deliver(2)
     game.launched_once(button == UPGRADE)
+    if reason == "挂起":
+        game.ranks[0].abort()
 
 
-def restore(game: Opening) -> None:
+def wait_for_restore(game: Opening) -> None:
     game.advance(4)
     game.leave()
     game.page.reload(wait_until="domcontentloaded")
@@ -157,6 +180,32 @@ def restore(game: Opening) -> None:
         .some(entry => entry.decodedBodySize > 0))""", polling=25)
     expect(game.find("#ui .loading[role=status]")).to_be_visible()
     expect(game.find("#field")).to_be_hidden()
+
+
+def restore_blurred(game: Opening) -> None:
+    wait_for_restore(game)
+    tick = checkpoint(game)["tick"]
+    game.blur()
+    game.deliver(2)
+    expect(game.find("#panel-title")).to_have_text("第 1 关 · 晴风草甸")
+    expect(game.find("#panel")).to_be_visible()
+    paused = checkpoint(game)
+    assert paused["tick"] == tick and paused["record"][-1]["command"]["op"] == "pause"
+    game.advance(100)
+    assert checkpoint(game) == paused, "失焦后补齐图片仍在推进战斗"
+    game.refocus()
+    game.advance(10)
+    expect(game.find("#panel")).to_be_visible()
+    assert checkpoint(game) == paused, "窗口重新获得焦点后自动恢复了战斗"
+    game.page.keyboard.press("Escape")
+    expect(game.find("#panel")).to_be_hidden()
+    game.advance(6)
+    game.click("[data-act=pause]")
+    assert checkpoint(game)["tick"] > tick, "主动恢复后战斗没有继续"
+
+
+def restore(game: Opening) -> None:
+    wait_for_restore(game)
     game.deliver(2)
     expect(game.find("#world")).to_be_visible()
     expect(game.find(THIRD)).to_have_attribute("aria-label", "3 号豆荚连射 2 级")
@@ -177,14 +226,14 @@ def restore(game: Opening) -> None:
 
 def run(browser: Browser, url: str) -> None:
     for button in (UPGRADE, LAUNCH):
-        cancellations = ("改选", "暂停") if button == UPGRADE else ("卖出", "回营")
-        for reason in ("到达", *cancellations, "失败", "超时"):
+        cancellations = ("改选", "暂停") if button == UPGRADE else ("卖出", "回营", "失焦")
+        for reason in ("到达", *cancellations, "失败", "超时", "挂起"):
             with browser.new_context(
                 viewport={"width": 1366, "height": 768}, service_workers="block", reduced_motion="reduce",
             ) as context:
                 context.set_default_timeout(7500)
                 game = Opening(context.new_page(), url)
-                if reason == "超时":
+                if reason in ("超时", "挂起"):
                     # 在页面记录忙碌状态的起止，不把自动化轮询间隔计入四秒等待。
                     game.find(button).evaluate("""button => {
                       let start
@@ -204,6 +253,9 @@ def run(browser: Browser, url: str) -> None:
                     if button == UPGRADE:
                         restore(game)
                         print("通过 冷启动续局等待升级图，落败后沿用二级塔开局")
+                    else:
+                        restore_blurred(game)
+                        print("通过 续局加载中失焦，补图后暂停，主动恢复后继续")
                 elif reason in cancellations:
                     cancel(game, reason)
                 else:
@@ -222,7 +274,7 @@ def main() -> None:
     parser.add_argument("--dist", type=Path, default=play.DIST, help="普通 Web 构建目录")
     dist = parser.parse_args().dist.resolve()
     with patch.object(play, "DIST", dist), play.serve_build() as url, sync_playwright() as driver:
-        with driver.chromium.launch(headless=True, args=["--disable-background-networking"]) as browser:
+        with driver.chromium.launch(headless=True, args=["--disable-background-networking", "--mute-audio"]) as browser:
             print(f"Chromium {browser.version}，本机隔离游客，受控战斗帧，真实请求与超时")
             run(browser, url)
 
