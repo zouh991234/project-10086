@@ -39,7 +39,8 @@
   cursor: grabbing;
 }
 #wings.chosen > :not(#spark-cancel, #charge),
-.hud:has(#spark-drag:not([hidden])) :is(.rank-up, #tip, #shop),
+#targets.choosing-light .rank-up,
+.hud:has(#spark-drag:not([hidden])) :is(#tip, #shop),
 #game:has(#spark-drag:not([hidden])) #announcements:not(.bad) {
   visibility: hidden;
 }
@@ -94,6 +95,31 @@
   font-size: clamp(15px, 1.45vw, 23px);
   color: #fff7ce;
   text-align: left;
+}
+#game:has(#spark-drag[data-state="aim"]:not([hidden])) #targets.choosing-light [data-can-light]::after {
+  content: none;
+}
+.spark-boosts span {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  display: grid;
+  place-items: center;
+  min-width: 2.02em;
+  height: 1.43em;
+  border-radius: 1em;
+  font: 1000 clamp(11px, 1.35vw, 21px) / 1 system-ui, sans-serif;
+  letter-spacing: -0.03em;
+  color: #fffaad;
+  background: linear-gradient(#994614, #73290f);
+  border: max(1.5px, 0.12em) solid #ffef72;
+  text-shadow: 0 1px #491b0b;
+  box-shadow: 0 0 0 1px #66280d, 0 0.12em 0.2em #5b261299;
+}
+.spark-boosts .relay {
+  color: #fff4fe;
+  background: linear-gradient(#a13178, #641a62);
+  border-color: #ffc0f3;
+  box-shadow: 0 0 0 1px #571d58, 0 0.12em 0.2em #581c5999;
 }
 #spark-drag .spark-tag {
   display: flex;

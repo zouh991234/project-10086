@@ -35,6 +35,7 @@ def exercise(browser, url, root, w, h):
 
         def intact():
             drag.closed()
+            expect(get("[data-boost-site]")).to_have_count(0)
             expect(get('#charge')).to_have_text('1')
             expect(get('#light-time')).to_be_hidden()
             expect(get('.manage')).to_have_count(0)
@@ -83,9 +84,22 @@ def exercise(browser, url, root, w, h):
         drag.down()
         drag.aim(2, 2)
         expect(get("#lesson")).to_be_hidden()
+        badges = get("[data-boost-site]")
+        expect(badges).to_have_count(2)
+        assert sorted(badges.evaluate_all("nodes => nodes.map(n=>n.dataset.boostSite)")) == ["2", "3"]
+        for badge in badges.all():
+            expect(badge).to_have_text("×2")
+            expect(badge).to_be_in_viewport(ratio=1)
+        primary = get('[data-boost-site="2"]').bounding_box()
+        firefly = get('#spark-drag > i .pic').bounding_box()
+        assert primary and firefly
+        overlap_x = min(primary["x"] + primary["width"], firefly["x"] + firefly["width"]) - max(primary["x"], firefly["x"])
+        overlap_y = min(primary["y"] + primary["height"], firefly["y"] + firefly["height"]) - max(primary["y"], firefly["y"])
+        assert min(overlap_x, overlap_y) <= 1, (primary, firefly)
         shot("link")
         drag.site(0)
         expect(get("#spark-drag")).to_have_attribute("data-state", "empty")
+        expect(get('[data-boost-site]')).to_have_count(0)
         shot("empty")
         drag.up()
         intact()
@@ -195,7 +209,7 @@ if __name__ == '__main__':
     root.mkdir(parents=True, exist_ok=True)
     sizes = [tuple(map(int, s.split('x'))) for s in args.sizes] if args.sizes else SIZES
     with patch.object(play, 'DIST', args.dist.resolve()), play.serve_build() as url, sync_playwright() as pw:
-        with pw.chromium.launch(headless=True) as browser:
+        with pw.chromium.launch(headless=True, args=['--mute-audio']) as browser:
             print(browser.version)
             for width, height in sizes:
                 exercise(browser, url, root, width, height)

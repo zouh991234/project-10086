@@ -12,6 +12,7 @@ export class SparkDrag {
   private readonly cancel = document.getElementById('spark-cancel') as HTMLElement
   private readonly title = this.tip.querySelector('b') as HTMLElement
   private readonly effect = this.tip.querySelector('small') as HTMLElement
+  private readonly boosts = this.tip.querySelector('.spark-boosts') as HTMLElement
   private origin!: DOMRect
   private bounds!: DOMRect
   private from?: { id: number; x: number; y: number }
@@ -118,7 +119,7 @@ export class SparkDrag {
     const count = links.filter((link) => !link.from).length
     const relay = links.length - count
     const waiting = this.game.phase === 'break' && !this.game.focus
-    const key = [state, aim?.site, count, relay, waiting].join('/')
+    const key = [state, aim?.site, count, relay, waiting, ...links.map(({ tower }) => tower.site)].join('/')
     if (this.lastKey !== key) {
       this.lastKey = key
       this.tip.dataset.state = state
@@ -127,7 +128,26 @@ export class SparkDrag {
       if (aim?.site != null) this.tip.dataset.site = String(aim.site)
       else delete this.tip.dataset.site
       this.cancel.classList.toggle('over', state === 'cancel')
+      this.boosts.replaceChildren()
       if (state === 'aim') {
+        // 和金圈共用同一次选塔结果，避免圈缘的塔看起来也能获得加速。
+        const u = this.view.scale
+        for (const { tower, from } of links) {
+          const target = this.view.project(tower)
+          const badge = document.createElement('span')
+          badge.dataset.boostSite = String(tower.site)
+          if (from) badge.className = 'relay'
+          // 主塔还要避开指尖上方的萤火，小屏不能只按世界比例缩放。
+          const dx =
+            tower.site === aim?.site
+              ? Math.max(33, 54 * u, Math.min(62, Math.min(this.view.width, this.view.height) * 0.07))
+              : 46 * u
+          const side = target.x + dx + 24 > this.view.width ? -1 : 1
+          badge.style.left = `${target.x + side * dx}px`
+          badge.style.top = `${target.y - 78 * u}px`
+          badge.textContent = '×2'
+          this.boosts.append(badge)
+        }
         const release = this.keyboard ? `${(aim?.site ?? 0) + 1} 号塔 · 回车点灯` : '松手点灯'
         this.title.textContent = waiting ? `${release} · 记得开波` : release
         this.effect.textContent = `${count} 座塔 · 双倍射速 ${seconds} 秒${relay ? ` · 余光 +${relay}` : ''}`
@@ -160,6 +180,7 @@ export class SparkDrag {
     this.lastPoint = undefined
     this.lastKey = ''
     this.tip.hidden = true
+    this.boosts.replaceChildren()
     this.cancel.hidden = true
     delete this.tip.dataset.site
     if (id !== undefined && this.button.hasPointerCapture(id)) this.button.releasePointerCapture(id)

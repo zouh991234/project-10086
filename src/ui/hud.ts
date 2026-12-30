@@ -84,6 +84,7 @@ export function hud(levelName: string, night = false, leader: HeroId = 'guo') {
     </div>
     <div class="location" id="location">${levelName}</div>
     <div id="spark-drag" hidden>
+      <div class="spark-boosts" aria-hidden="true"></div>
       <div class="spark-tag">${pic('spark')}<span role="status" aria-atomic="true"><b></b><small></small></span></div>
       <i aria-hidden="true">${pic('spark')}</i>
     </div>
