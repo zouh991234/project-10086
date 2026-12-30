@@ -46,7 +46,7 @@ function headline() {
 export function festival(s: Collection, pose: Pose, nextGame: boolean, claimed: boolean, message: string) {
   const { firstGift, hero } = s
   const CTA = !firstGift
-    ? '<button class="royal-action" data-act="first-gift" aria-describedby="first-gift-details">免费领取</button>'
+    ? '<button class="royal-action" data-act="first-gift" aria-describedby="first-gift-details">免费招募</button>'
     : hero === 'king'
       ? '<button class="royal-action" data-act="heroes" data-hero="king">查看我的英雄</button>'
       : `<button class="royal-action" data-act="king-equip">${nextGame ? '下局出战' : '设为出战'}</button>`
@@ -86,7 +86,7 @@ export function chargeConfirm(s: Collection, amount: number, message = '') {
     <p class="gift-cost" id="gift-terms">无需付款 <strong>¥0.00</strong><small>${import.meta.env.MODE === 'guest' ? '当前为访客，刷新后进度清空' : '奖励仅保存在本机的当前小队'}</small></p>
     <div class="royal-answers">
       <button data-act="charge-cancel" class="royal-back">取消</button>
-      <button data-act="charge-confirm" class="royal-action" aria-describedby="gift-terms" data-amount="${amount}" data-revision="${s.revision}">免费领取</button>
+      <button data-act="charge-confirm" class="royal-action" aria-describedby="gift-terms" data-amount="${amount}" data-revision="${s.revision}">${first ? '确认入队' : '免费领取'}</button>
     </div>
     <small role="status">${message}</small>
   </div>`,

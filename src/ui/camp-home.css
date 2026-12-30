@@ -26,8 +26,17 @@
   height: 100%;
   display: grid;
   place-content: center;
+  text-align: center;
+  gap: 1em;
   background: #224b3d;
   color: var(--cream);
+}
+
+#panel .book-loading .close {
+  position: static;
+  width: auto;
+  height: auto;
+  min-height: 44px;
 }
 
 /* 旅程、出发按钮和四个去处各自留出一片树林。 */
@@ -243,7 +252,7 @@
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
   .camp-paths .wood:hover > .pic { transform: translateY(-6%) rotate(-4deg) }
 }
-@media (max-aspect-ratio: 10 / 11) {
+@media (aspect-ratio < 10/11) {
   .home {
     --path-foot: max(calc(var(--bottom) + 27px), 6.3%);
     --path-size: clamp(53px, min(18vw, 10.1dvh), 124px);
@@ -300,11 +309,24 @@
   .star-invite {right: max(6vw, var(--right)); bottom: 36%; width: clamp(58px, 15vw, 72px)}
   .home .star-invite > span:last-child {font-size: 11px; padding-inline: 0.55em}
 }
-@media (max-aspect-ratio: 10 / 11) and (max-height: 620px) {
+@media (aspect-ratio < 10/11) and (max-height: 620px) {
   .home { --path-size: clamp(47px, 15vw, 64px); --path-gap: max(12px, 4vw); --path-foot: max(calc(var(--bottom) + 21px), 8.8%) }
   .trail-choice {font-size: 20px; width: 81vw; bottom: calc(var(--path-size) + var(--path-foot) + 25px)}
   .trail-choice .start {min-height: 49px}
   .trail-stop {font-size: 12px}
   .star-invite { bottom: max(44%, 212px); width: 58px }
   .home .star-invite > span:last-child {font-size: 11px}
+}
+/* 接近正方形的矮竖屏，在上方留出栗栗的眼睛和星灯。 */
+@media (aspect-ratio < 10/11) and (max-height: 450px) {
+  #game.camp #cover { background-position: 50% 57% }
+  .trailhead h1 { width: min(54vw, 36dvh); inset: max(60px, calc(var(--top) + 51px)) auto auto 5% }
+  .trail-choice {
+    width: min(86vw, 310px);
+    font-size: 18px;
+    bottom: calc(var(--path-size) + var(--path-foot) + 20px);
+  }
+  .trail-choice .start { min-height: 44px }
+  .trail-banner { font-size: 11px }
+  .star-invite { bottom: 54% }
 }

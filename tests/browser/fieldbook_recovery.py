@@ -56,6 +56,17 @@ def exercise(browser: Browser, root: Path, ext: str, mode: str) -> None:
                 find(GUIDE if not index else RETRY).tap()
             expect(find(LOADING)).to_be_visible()
             assert len(pending) == 1
+            if mode == "slow":
+                retry_slow = find(LOADING + " [data-act=retry-book]")
+                expect(retry_slow).to_be_hidden()
+                expect(retry_slow).to_be_visible(timeout=11000)
+                block = False
+                retry_slow.tap()
+                expect(find(BOOK + " .fb-top")).to_have_css("display", "grid")
+                assert seen.count(urlsplit(pending[0].request.url).path.lstrip("/")) == 2
+                # 原请求在新书已打开后失败，必须留在当前页，不得退回重试页。
+                pending.pop().abort()
+                break
             if mode != "retry":
                 find(LOADING + " [data-act=close]").tap()
                 expect(find(GUIDE)).to_be_focused()
@@ -77,7 +88,8 @@ def exercise(browser: Browser, root: Path, ext: str, mode: str) -> None:
                 find(".letters [data-act=close]").tap()
                 expect(find(".home [data-act=bulletin]")).to_be_focused()
         block = False
-        find(RETRY if mode == "retry" else GUIDE).tap()
+        if mode != "slow":
+            find(RETRY if mode == "retry" else GUIDE).tap()
         expect(find(BOOK + " .fb-top")).to_have_css("display", "grid")
         find(tab("enemies")).tap()
         find(entry("enemies", "moth")).tap()
@@ -97,5 +109,5 @@ if __name__ == "__main__":
     with sync_playwright() as driver, driver.chromium.launch(headless=True, args=["--mute-audio"]) as chromium:
         print("Chromium", chromium.version)
         for suffix in ("js", "css"):
-            for scenario in ("retry", "late-success", "late-failure"):
+            for scenario in ("retry", "late-success", "late-failure", "slow"):
                 exercise(chromium, args.dist.resolve(strict=True), suffix, scenario)

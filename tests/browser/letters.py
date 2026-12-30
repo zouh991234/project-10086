@@ -172,7 +172,7 @@ def exercise(game: Meadow, version: str, guest: bool, folder: Path, size: str) -
         expect(find(overlay)).to_be_visible()
         expect(find(SCENE)).to_have_count(0)
         if selector == POSTER:
-            expect(find(".poster [data-act=first-gift]")).to_have_text("免费领取")
+            expect(find(".poster [data-act=first-gift]")).to_have_text("免费招募")
         page.keyboard.press("Escape")
         expect(find(selector)).to_be_focused()
         assert abs(find(BODY).evaluate("el => el.scrollTop") - top) <= 1, "返回后正文跳动"

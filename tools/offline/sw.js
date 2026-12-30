@@ -129,8 +129,10 @@ async function serve(url, request) {
 self.addEventListener('fetch', (event) => {
   const { request } = event
   if (request.method !== 'GET' || request.headers.has('range')) return
-  // 仅已登记的图集允许手动重试复用本版缓存。未命中时照原地址发起独立下载。
+  // 图集和图鉴手动重取时可复用已登记的同版缓存。未命中仍按原请求独立下载。
   let url = request.mode === 'navigate' && request.url === scope ? `${scope}index.html` : request.url
   if (url.startsWith(`${scope}art/`)) url = url.replace(/(\.webp)\?retry=[1-9]\d*$/, '$1')
+  if (url.startsWith(`${scope}assets/fieldbook-`))
+    url = url.replace(/(\.(?:js|css))\?retry=[1-9]\d*$/, '$1')
   if (resources.has(url)) event.respondWith(serve(url, request))
 })

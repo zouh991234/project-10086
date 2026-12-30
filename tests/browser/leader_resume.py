@@ -39,7 +39,7 @@ def check_layout(game: HeroGame, *, panel: bool) -> None:
 def equip_king(game: HeroGame, *, cast: bool) -> None:
     game.click(FESTIVAL)
     game.click(CLAIM)
-    expect(game.find(CONFIRM)).to_have_text("免费领取")
+    expect(game.find(CONFIRM)).to_have_text("确认入队")
     expect(game.find("#panel .gift-cost")).to_contain_text("¥0.00")
     game.click(CONFIRM)
     expect(game.find(EQUIP_KING)).to_have_text("下局出战" if cast else "设为出战")

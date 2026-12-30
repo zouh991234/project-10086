@@ -139,13 +139,13 @@ class Reader(Camp):
         self.copy()
         expect(self.find(".gift-cost")).to_contain_text("无需付款")
         expect(self.find(".gift-cost strong")).to_have_text("¥0.00")
-        expect(self.find(CONFIRM)).to_have_text("免费领取")
+        expect(self.find(CONFIRM)).to_have_text("确认入队")
 
 
 def exercise(game: Reader, out: Path, size: str):
     page, click, find = game.page, game.click, game.find
     game.copy(".home")
-    expect(find(".home [data-act=festival]")).to_have_text("免费领取")
+    expect(find(".home [data-act=festival]")).to_have_text("免费英雄")
     assert not game.saved()
     click(HEROES)
     expect(find(BOOK)).to_have_count(0)
@@ -190,7 +190,7 @@ def exercise(game: Reader, out: Path, size: str):
     expect(find(".bulletin .letter-text")).to_be_focused()
     click(".bulletin [data-act=festival]")
     game.copy()
-    expect(find(".royal-reward button")).to_have_text("免费领取")
+    expect(find(".royal-reward button")).to_have_text("免费招募")
     click("#panel [data-act=first-gift]")
     game.free_offer()
     click("#panel [data-act=charge-cancel]")

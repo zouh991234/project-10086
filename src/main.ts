@@ -100,6 +100,7 @@ let settlingGame: Session['game'] | undefined
 let awards: MedalView[] = []
 let shelf: GalleryState = { filter: 'all', openLevels: [] }
 let shelfScroll = 0
+let choice: { page: string; stage: number; track?: string; scroll: number } | undefined
 let saved: ReturnType<Checkpoints['preview']>
 let session: Session | undefined
 let index = 0
@@ -177,13 +178,24 @@ function campPage(kind: string) {
   if (kind === 'heroes' || kind === 'letters' || kind === 'guide') return kind
 }
 
+const slowLoadMs = 8000
 let fieldBook: import('./ui/fieldbook').FieldBook | undefined
 
-async function openGuide(tab?: string) {
+async function openGuide(tab?: string, renew = false) {
   if (fieldBook) return fieldBook.open(tab)
-  show('<section class="book-loading"><h2 id="panel-title" role="status">正在翻开森林图鉴…</h2><button class="wood close" data-act="close">返回</button></section>', 'guide')
+  show(`<section class="book-loading">
+    <h2 id="panel-title" role="status">正在翻开森林图鉴…</h2>
+    <button class="primary" data-act="retry-book" hidden>重新加载</button>
+    <button class="wood close" data-act="close">回营地</button>
+  </section>`, 'guide')
   const waiting = panel.firstElementChild
-  const book = await loadBook().catch(() => undefined)
+  const timer = window.setTimeout(() => {
+    if (!waiting?.isConnected) return
+    const retry = waiting.querySelector<HTMLElement>('[data-act=retry-book]')
+    if (retry) retry.hidden = false
+  }, slowLoadMs)
+  const book = await loadBook(renew).catch(() => undefined)
+  window.clearTimeout(timer)
   // 加载期间可能已返回或切换档案。旧请求只服务发起它的那次打开。
   if (!waiting?.isConnected) return
   if (!book) {
@@ -260,6 +272,7 @@ function clearModal() {
   if (panel.open) panel.close()
   delete panel.dataset.page
   campPanel.resetNavigation()
+  choice = undefined
   panel.replaceChildren()
   modal = ''
   // 更换英雄会重画营地，关闭弹窗时把焦点交给对应的新按钮。
@@ -296,7 +309,7 @@ function close() {
     return
   }
   if (modal === 'error') return
-  if (!session && modal === 'switch') return show(stageSelect(progress.profile), 'levels')
+  if (!session && modal === 'switch') return returnToChoice()
   if (!session && campPanel.back(modal)) return
   clearModal()
   session?.resume()
@@ -318,7 +331,6 @@ function banner() {
 // 弱网仍可等原图到达，只有玩家主动重试才重发本次场景尚未完成的请求。
 async function loadSceneArt(names: string[], orientation?: MediaQueryList) {
   const status = ui.querySelector('.loading') as HTMLElement
-  const slowImageMs = 8000
   const controller = new AbortController()
   const cancel = () => controller.abort()
   const waiting = status.textContent
@@ -329,10 +341,10 @@ async function loadSceneArt(names: string[], orientation?: MediaQueryList) {
     button.onclick = () => {
       status.textContent = waiting
       art.retry(names)
-      timer = window.setTimeout(offerRetry, slowImageMs)
+      timer = window.setTimeout(offerRetry, slowLoadMs)
     }
   }
-  let timer = window.setTimeout(offerRetry, slowImageMs)
+  let timer = window.setTimeout(offerRetry, slowLoadMs)
   orientation?.addEventListener('change', cancel)
   try {
     await art.loadScene(names, controller.signal)
@@ -485,7 +497,7 @@ function showGallery(selected?: string) {
   shelf = {
     ...shelf,
     challengeLevel:
-      modal === 'medals' && selected === shelf.selected
+      (modal === 'medals' || modal === 'switch') && selected === shelf.selected
         ? shelf.challengeLevel
         : session && awards.some((item) => item.id === selected)
           ? session.game.level.id
@@ -501,8 +513,33 @@ function showGallery(selected?: string) {
 function startSelected(i: number, track?: string) {
   if (!LEVELS[i] || !unlocked(i, progress.profile)) return
   if (track && !tracksLevel(track, LEVELS[i])) return
-  if (saved) return show(newBattlePrompt(saved.game, i, players.slot.camp.state.hero, track), 'switch')
-  return void play(i, undefined, track)
+  if (!saved) return void play(i, undefined, track)
+  // 别页换人会原地更新确认框，只有首次进入时才记录来源。
+  if (modal !== 'switch') {
+    choice = { page: modal, stage: i, track, scroll: panel.querySelector('.paper')?.scrollTop ?? 0 }
+  }
+  show(newBattlePrompt(saved.game, i, players.slot.camp.state.hero, track), 'switch')
+}
+
+function returnToChoice() {
+  const from = choice
+  choice = undefined
+  let button: HTMLElement | null
+  if (from?.page === 'medals') {
+    showGallery(shelf.selected)
+    button = panel.querySelector('.medal-actions [data-act=medal-play]')
+  } else if (from?.page === 'chapter-trials') {
+    show(chapterTrials(progress.profile, players.slot.album.items()), 'chapter-trials')
+    button = panel.querySelector(`.trial [data-track="${from.track}"]`)
+  } else {
+    show(stageSelect(progress.profile), 'levels')
+    button = panel.querySelector(`.level[data-index="${from?.stage}"]`)
+  }
+  const paper = panel.querySelector('.paper')
+  if (paper && from) paper.scrollTop = from.scroll
+  button?.focus({ preventScroll: true })
+  // 旋转后原位置可能已经看不见该按钮。
+  button?.scrollIntoView({ block: 'nearest' })
 }
 
 async function home(message?: string) {
@@ -889,6 +926,8 @@ game.addEventListener('click', (event) => {
       return
     case 'guide':
       return void openGuide(tab)
+    case 'retry-book':
+      return void openGuide(tab, true)
     case 'stage':
       return startSelected(Number(control.dataset.index))
     case 'fresh':

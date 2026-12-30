@@ -76,8 +76,8 @@ export function titleScreen(
       <button data-act="guide" class="wood">${pic('book')}<span>图鉴</span></button>
       ${medals}
     </nav>
-    <button class="star-invite" data-act="festival" aria-label="星冠降临，魔王郭，${camp.firstGift ? '已加入小队' : '金色英雄，免费领取'}">
-      ${pic('king', '', true)}<span>${camp.firstGift ? '星冠降临' : '免费领取'}</span>
+    <button class="star-invite" data-act="festival" aria-label="星冠降临，魔王郭，${camp.firstGift ? '已加入小队' : '免费英雄，查看招募活动'}">
+      ${pic('king', '', true)}<span>${camp.firstGift ? '星冠降临' : '免费英雄'}</span>
     </button>
     <div class="glints" aria-hidden="true">${Array.from(
       { length: 16 },
@@ -130,7 +130,6 @@ export function newBattlePrompt(run: CampBattle, next: number, hero: HeroId, goa
     `<p>已保留「${run.level.name}」第 ${resumeWave(run)} 波。${handoff}「${LEVELS[next].name}」开波并保存成功后，才会替换这份进度。</p>
     <div class="menu-row"><button class="wood" data-act="fresh" data-index="${next}" data-hero="${hero}" ${track ? `data-track="${track}"` : ''}>${track ? '开始挑战' : '重新布阵'}</button>
     <button class="primary" data-act="start">继续旧局</button></div>`,
-    'levels',
   )
 }
 

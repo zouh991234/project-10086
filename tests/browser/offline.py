@@ -165,7 +165,10 @@ def check_offline(context: BrowserContext, url: str, folder: Path) -> dict:
     # 同一张图换重试序号仍应读到本版原图，不能为每次重试多存一份。
     assert page.evaluate("navigator.serviceWorker.controller.scriptURL") == url + "sw.js"
     before = bundle_urls(page)
-    for path in ("art/haven.webp", "art/haven.webp?retry=1", "art/thumbs/mill.webp?retry=12"):
+    book = [f"assets/{file.name}" for file in (folder / "one" / "assets").glob("fieldbook-*")]
+    assert len(book) == 2 and {Path(name).suffix for name in book} == {".js", ".css"}
+    for path in ("art/haven.webp", "art/haven.webp?retry=1", "art/thumbs/mill.webp?retry=12",
+                 *(name + "?retry=2" for name in book)):
         with page.expect_response(url + path) as pending:
             page.evaluate("async path => { await (await fetch(path)).arrayBuffer() }", path)
         image = pending.value
@@ -174,6 +177,7 @@ def check_offline(context: BrowserContext, url: str, folder: Path) -> dict:
     for path in (
         "art/haven.webp?other=1", "art/haven.webp?retry=0", "art/haven.webp?retry=01",
         "art/haven.webp?retry=-1", "art/haven.webp?retry=1&x=2", "sprig.svg?retry=1",
+        book[0] + "?retry=0", book[1] + "?retry=3&x=1", "assets/fieldbook-missing.js?retry=1",
     ):
         assert not page.evaluate("path => fetch(path).then(r => r.ok, () => false)", path), path
     assert bundle_urls(page) == before

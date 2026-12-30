@@ -48,7 +48,7 @@ LAYOUT = r"""async (home, full) => {
     }
     const logo = home.querySelector('h1 img')
     check(logo, '保卫郭郭')
-    const icons = {levels:'选关', heroes:'小队', guide:'图鉴', medals:'成就', festival:'免费领取'}
+    const icons = {levels:'选关', heroes:'小队', guide:'图鉴', medals:'成就', festival:'免费英雄'}
     const required = ['account','bulletin','settings','start', ...Object.keys(icons)]
     const buttons = [...home.querySelectorAll('button')]
     for (const name of required)

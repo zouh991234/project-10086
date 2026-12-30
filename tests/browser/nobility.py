@@ -108,7 +108,7 @@ class Camp(Meadow):
             self.click("#panel [data-act=first-gift]")
         expect(self.find(CONFIRM)).to_have_attribute("data-amount", "6")
         expect(self.find("#panel .gift-cost")).to_contain_text("¥0.00")
-        expect(self.find(CONFIRM)).to_have_text("免费领取")
+        expect(self.find(CONFIRM)).to_have_text("确认入队" if first else "免费领取")
         assert self.saved() == before, "尚未确认就改变了小队档案"
 
     def redeem(self, points: int, dew: int) -> None:
