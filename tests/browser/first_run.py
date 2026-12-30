@@ -289,6 +289,36 @@ def quick_income(browser, url):
         print("触控拖萤火瞄准、转屏中止与拖回取消、升级与建塔保留原价、足额恢复后再次点按通过")
 
 
+def check_swarm_warning(page, size, alternate):
+    warning = page.locator("#announcements.swarm-note")
+    expect(warning).to_have_text("第 8 波 下波共 36 只 · 14 只岩甲龟")
+    expect(page.locator(".wave-plaque")).to_have_accessible_description("第 8 / 10 波")
+    expect(page.locator("#forecast")).to_have_attribute("aria-label", "下波共 36 只 · 14 只岩甲龟，查看预告")
+    # 横屏波次牌在顶部，竖屏和窄分屏在底部。转屏后按实际位置检查，再回原尺寸继续操作。
+    for width, height in (size, alternate, size):
+        viewport = dict(width=width, height=height)
+        if page.viewport_size != viewport:
+            page.set_viewport_size(viewport)
+            page.wait_for_function("document.querySelector('#world').width === innerWidth", polling=25)
+        expect(warning).to_be_visible()
+        expect(warning).to_have_css("opacity", "1")
+        issues = warning.evaluate("""el => {
+            const r = el.getBoundingClientRect()
+            const issues = []
+            if (r.left < 0 || r.top < 0 || r.right > innerWidth || r.bottom > innerHeight)
+                issues.push(['预警越界', r.toJSON()])
+            for (const item of document.querySelectorAll('.resource-bar, .controls, .hud button, .wave-plaque > .pic, .bonus-star')) {
+                const b = item.getBoundingClientRect()
+                if (b.width && b.height && r.left < b.right && r.right > b.left && r.top < b.bottom && r.bottom > b.top)
+                    issues.push([item.id || item.className, r.toJSON(), b.toJSON()])
+            }
+            return issues
+        }""")
+        assert not issues, (viewport, issues)
+        if (width, height) == alternate:
+            page.screenshot(path=OUT / f"turtle-alert-{width}.png", animations="disabled")
+
+
 def last_touch(browser, url, held=False):
     study = json.loads((ROOT / "test-results/campaign.json").read_text(encoding="utf8"))
     plan = study["plans"][0]
@@ -312,17 +342,7 @@ def last_touch(browser, url, held=False):
             assert page.evaluate("n => playUntil([n,0,0,0])", step) == [step, ""]
             if not checked_warning and find("#wave").text_content() == "第 8 / 10 波":
                 checked_warning = True
-                warning = find("#announcements.swarm-note")
-                expect(warning).to_be_visible()
-                expect(warning).to_have_css("opacity", "1")
-                expect(warning).to_have_text("第 8 波 下波共 36 只 · 14 只岩甲龟")
-                expect(find(".wave-plaque")).to_have_accessible_description("第 8 / 10 波")
-                assert warning.evaluate("""el => {
-                    const r = el.getBoundingClientRect()
-                    const plaque = document.querySelector('.wave-plaque').getBoundingClientRect()
-                    return r.top >= plaque.bottom && r.left >= 0 && r.right <= innerWidth
-                }""")
-                expect(find("#forecast")).to_have_attribute("aria-label", "下波共 36 只 · 14 只岩甲龟，查看预告")
+                check_swarm_warning(page, size, (1366, 768) if held else (393, 852))
                 page.screenshot(path=OUT / f"turtle-alert-{size[0]}.png", animations="disabled")
             game.command(entry["command"])
             if held and entry["command"].get("target") == {"type": "crystal", "site": 7}:

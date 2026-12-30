@@ -200,6 +200,19 @@ def guide_flow(browser, url, root, w, h):
             expect(guide).to_have_attribute('data-slow','true')
             expect(find('#charge')).to_have_text('1')
             shot('aim',False)
+            if check_reward:
+                # 同一破晶瞬间先放回红圈，再重拖到 3 号塔，验证仅真正确认的那次入账。
+                game.spark.move(*game.spark.center("#spark-cancel"), steps=4)
+                expect(find("#spark-cancel.over")).to_be_visible()
+                expect(find("#spark-drag")).to_have_attribute("data-state", "cancel")
+                shot('red-ring', False)
+                game.spark.up()
+                game.spark.closed()
+                expect(find("#charge")).to_have_text("1")
+                expect(find("#light-time")).to_be_hidden()
+                shot('returned', False)
+                game.spark.down()
+                game.spark.aim(2, count=1)
             game.spark.up()
             game.spark.closed()
             expect(find('#charge')).to_have_text('0')
@@ -208,6 +221,11 @@ def guide_flow(browser, url, root, w, h):
             page.evaluate('playUntil([78,0,0,0])')
             expect(find('#light-time')).to_contain_text("×2")
             shot('boost',False)
+            if check_reward:
+                saved = page.evaluate("JSON.parse(localStorage.getItem('project10086.run'))")
+                lights = [entry for entry in saved["record"] if entry["command"]["op"] == "light"]
+                assert len(lights) == 1 and lights[0]["tick"] == 68 and lights[0]["command"]["site"] == 2
+                print("412 方屏破晶第 68 步，轻点、选塔、取消后仍有 1 枚，确认后只扣 1 枚。")
             page.evaluate('playUntil([249,0,0,0])')
             expect(find('#light-time')).to_be_hidden()
             assert not errors,errors
