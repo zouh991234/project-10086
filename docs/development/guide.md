@@ -27,8 +27,10 @@ npm run dev
 | --- | --- | --- |
 | 普通 Web | `npm run build` 后运行 `npm run preview`，访问预览地址 | 读取 `dist/`。[loadPlayers](../../src/main.ts) 使用本地存储。没有账号通道也能以游客身份保存 |
 | 临时试玩页 | `npm run build:guest` 生成 `dist-guest/` | `guest` 模式使用页内 `Map`，刷新即重置。测续玩、换版和跨页写入要用普通 Web |
+| 便携离线版 | `npm run build:portable` 后双击 `dist-portable/index.html`。`npm run test:portable` 断网回归 | [独立配置](../../tools/portable.vite.ts)将图鉴和样式随入口装入，不使用 HTTP 模块或接入账号。[存储适配](../../src/platform/portable.ts)按目录隔离断点、补领与已读状态。请保留整个目录和浏览器配置。移动文件前看[使用限制](../testing/0.9.0.md#离线便携版) |
 | 关卡工坊 | 开发地址下的 `/editor.html`，或 `npm run build:editor` 生成的 `dist-editor/editor.html` | [试跑](../../src/editor/trial.ts)在副本上开波，无守灯普攻，不写玩家成绩或断点 |
 | 风羽试炼 | `npm run build:lab` 后打开 `dist-lab/index.html` | [独立实验](../../experiments/affinities/main.ts)用草甸路线和六个塔位对照地空与抗性规则。没有主线存档、奖章和续玩入口 |
+| 潮汐邮港 | `npm run build:tide` 后打开 `dist-tide/index.html`。`npm run test:tide` 复查三封信 | [独立规则](../game-design/chapters/tide.md)和首章共用战斗逻辑。不保存亲守、星露、星级或成就。首两封的提示按来敌和不出招结果判断，两岸急件须保留两路都能赢的解 |
 
 ### 排查营地分页与旅程
 

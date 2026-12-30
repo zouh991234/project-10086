@@ -24,6 +24,7 @@ import { LEVELS } from './core/content'
 import { beforeWave, openingOf } from './core/opening'
 import type { TowerKind } from './core/types'
 import { ArtLibrary, artUrl, battleLayers } from './platform/images'
+import { portableFiles } from './platform/portable'
 import { gameTransport } from './player/client'
 import { lastPlayer, PlayerHub } from './player/hub'
 import { Victory } from './player/victory'
@@ -58,8 +59,10 @@ const panel = document.querySelector('#panel') as HTMLDialogElement
 const world = document.querySelector('#world') as HTMLCanvasElement
 const sound = new Sound()
 const art = new ArtLibrary()
+const portable = import.meta.env.MODE === 'portable' ? portableFiles(location.href) : undefined
 // 嵌入式试玩页明确使用临时游客。独立网页仍然读写本地档，存储故障照常提示。
 function loadPlayers() {
+  if (portable) return new PlayerHub(portable.port)
   if (import.meta.env.MODE === 'guest') {
     const data = new Map<string, string>()
     return new PlayerHub({
@@ -1266,11 +1269,12 @@ function checkAccount() {
 }
 
 window.addEventListener('storage', (event) => {
-  if (event.key === lastPlayer || event.key === null) checkAccount()
+  const change = portable ? portable.change(event) : event
+  if (change.key === lastPlayer || change.key === null) checkAccount()
   // 只改状态和提示，保留玩家正在调节的音量与键盘焦点。
-  if (session && modal === 'pause' && (event.key === players.slot.runKey || event.key === null))
+  if (session && modal === 'pause' && (change.key === players.slot.runKey || change.key === null))
     updatePauseSave()
-  if (!loading && !session && (event.key === players.slot.campKey || event.key === players.slot.noticesKey || event.key === null))
+  if (!loading && !session && (change.key === players.slot.campKey || change.key === players.slot.noticesKey || change.key === null))
     paintCamp()
 })
 window.addEventListener('pageshow', checkAccount)
