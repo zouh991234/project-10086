@@ -456,6 +456,74 @@ test.each([0, 1])('新局无法写入时不能清理上一局，关卡下标 %i'
   expect(store.data.has(key)).toBe(false)
 })
 
+test.each(['原页结算', '原页续打', '第三页接替', '已经发现冲突'] as const)(
+  '换关首次写入失败，%s 后只在原断点已清空时补存同一新局',
+  (action) => {
+    const store = storage()
+    const previous = new Checkpoints(store)
+    const other = new Checkpoints(store)
+    const first = opened()
+    previous.save(first, 1, 'one-variety')
+    expect(other.preview()?.game.level.id).toBe('meadow')
+    const next = new Battle(LEVELS[1])
+    issue(next, launch)
+    store.setItem.mockImplementationOnce(() => {
+      throw new Error('暂时无法写入')
+    })
+    other.save(next, 2)
+    expect(other.warning).toContain('无法保存新战斗')
+    next.step()
+    if (action === '原页续打' || action === '已经发现冲突') {
+      first.step()
+      previous.save(first, 1)
+      if (action === '已经发现冲突') {
+        other.save(next, 2)
+        expect(other.warning).toContain('其他页面')
+        previous.clear(first)
+      }
+    } else {
+      previous.clear(first)
+      if (action === '第三页接替') new Checkpoints(store).save(opened(), 2, 'one-variety')
+    }
+    const before = [...store.data]
+    other.save(next, 2, 'quill-row')
+    if (action === '原页结算') {
+      expect(other.warning).toBe('')
+      const run = new Checkpoints(store).load()
+      expect(run?.game.level.id).toBe('mill')
+      expect(run?.game.tick).toBe(next.tick)
+      expect(run?.speed).toBe(2)
+      expect(run?.tracking).toBe('quill-row')
+    } else {
+      expect(other.warning).toContain('其他页面')
+      expect([...store.data]).toEqual(before)
+    }
+  },
+)
+
+test('续玩原局或另一场新局不得利用首次拒写复活已经被别页清理的断点', () => {
+  for (const resume of [true, false]) {
+    const store = storage()
+    const original = new Checkpoints(store)
+    const other = new Checkpoints(store)
+    const game = opened()
+    original.save(game, 1)
+    const run = other.load()
+    if (!run) throw new Error('缺少首关断点')
+    const fresh = resume ? run.game : opened()
+    fresh.step()
+    store.setItem.mockImplementationOnce(() => {
+      throw new Error('暂时无法保存')
+    })
+    other.save(fresh, 2)
+    expect(other.warning).toContain('无法保存')
+    original.clear(game)
+    other.save(resume ? fresh : opened(), 2)
+    expect(other.warning).toContain('其他页面')
+    expect(store.data.has(key)).toBe(false)
+  }
+})
+
 test('回到营地时读取失败，新开的战斗不能顶掉没有展示给玩家的旧局', () => {
   const store = storage()
   const slot = new Checkpoints(store)

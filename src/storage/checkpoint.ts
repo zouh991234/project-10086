@@ -185,6 +185,7 @@ export class Checkpoints {
   // 原文用来发现别页改动。即使同关同种子，只有恢复或写入成功的那一局才能清理它。
   private owner?: Battle
   private prepared?: Run
+  private failedReplacement?: Battle
 
   constructor(private readonly port: RunStorage) {}
 
@@ -207,6 +208,7 @@ export class Checkpoints {
   load(allowed?: (level: Level) => boolean): Run | undefined {
     const prepared = this.prepared
     this.prepared = undefined
+    this.failedReplacement = undefined
     this.owner = undefined
     this.savedMark = null
     const raw = this.read()
@@ -266,11 +268,20 @@ export class Checkpoints {
     return run
   }
 
-  private unchanged() {
+  private unchanged(retry?: Battle) {
     if (this.previous === undefined) return false
     const raw = this.read()
     if (raw === undefined) return false
     if (raw === this.previous) return true
+    // 换局首次落盘失败后，原页可能刚结算并清空旧栏。只让这场新战斗补写空栏，
+    // 不复活已经结算的续局。发现别页接替过就停止重试，即使后来再次变空。
+    if (raw === null && retry && retry === this.failedReplacement) {
+      this.previous = null
+      this.owner = undefined
+      this.savedMark = null
+      return true
+    }
+    this.failedReplacement = undefined
     this.warning = '其他页面已更新战斗进度，请回营地重新载入'
     return false
   }
@@ -304,7 +315,8 @@ export class Checkpoints {
   }
 
   save(game: Battle, speed: 1 | 2, tracking?: string): void {
-    if (!inProgress(game) || !this.unchanged()) return
+    if (!inProgress(game) || !this.unchanged(game)) return
+    this.failedReplacement = undefined
     this.prepared = undefined
     const { level, tick, seed, record } = game
     if (!LEVELS.includes(level) || !integer(seed, 0xffffffff) || (speed !== 1 && speed !== 2)) {
@@ -342,10 +354,10 @@ export class Checkpoints {
         if (!this.watchWarning) this.savedTracking = tracking
       }
     } catch {
-      this.warning =
-        this.owner && this.owner !== game
-          ? '无法保存新战斗，已保留上一局进度'
-          : '无法保存战斗进度，请检查本机存储'
+      if (this.owner && this.owner !== game) this.failedReplacement = game
+      this.warning = this.failedReplacement
+        ? '无法保存新战斗，已保留上一局进度'
+        : '无法保存战斗进度，请检查本机存储'
     }
   }
 
@@ -354,6 +366,7 @@ export class Checkpoints {
     this.prepared = undefined
     try {
       this.port.removeItem(RUN_KEY)
+      this.failedReplacement = undefined
       this.previous = null
       this.owner = undefined
       this.warning = ''

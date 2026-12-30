@@ -254,10 +254,21 @@ def tabs(game: AccountGame) -> None:
 def other_page(game: AccountGame, case: str) -> None:
     # 先获胜的页面排在写锁前面。第二页也等着补同一份，实际只能拿到 0。
     with queued_win(game, game.page):
+        if case == "other-run":
+            # 把结算页和补领页隔开，强制旧断点先清空，再放行麦丘补存。
+            game.page.evaluate("""key => {
+                navigator.locks.request(key, async () => {
+                    const until = performance.now() + 3000
+                    while (winner('run') !== null && performance.now() < until)
+                        await new Promise(resolve => setTimeout(resolve, 20))
+                    window.clearedBeforeRetry = winner('run') === null
+                })
+            }""", KEY)
         other = open_game(game.page.context, game.page.url)
-        other.page.wait_for_function("""async key =>
-            (await navigator.locks.query()).pending.filter(lock => lock.name === key).length >= 2""",
-            arg=KEY, polling=25, timeout=4000)
+        count = 3 if case == "other-run" else 2
+        other.page.wait_for_function("""async ([key, count]) =>
+            (await navigator.locks.query()).pending.filter(lock => lock.name === key).length >= count""",
+            arg=[KEY, count], polling=25, timeout=4000)
         assert other.page.evaluate("qaStore().waiting()")
         if case == "other-card":
             other.account()
@@ -282,6 +293,7 @@ def other_page(game: AccountGame, case: str) -> None:
         expect(other.find(BALANCE)).to_be_focused()
         print("胜局由另一页入账，名片原位同步余额且保留焦点")
     else:
+        assert game.page.evaluate("window.clearedBeforeRetry === true")
         expect(other.find(HOME)).to_have_text("保存回营")
         expect(other.find("#panel .save-warning")).to_have_count(0)
         original = mill(other)
