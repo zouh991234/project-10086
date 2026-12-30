@@ -1,80 +1,230 @@
-/* 横竖构图分别绘制，木台坐标跟随各自插画的山路。*/
-#panel:has(.chapter-map) {
-  width: min(96vw, 163dvh, 1480px);
+/* 营地路由与战报弹出的地图共用同一片完整场景。 */
+#panel:has(> .chapter-map, > .chapter-trials) {
+  inset: 0;
+  width: 100%;
+  height: 100%;
   max-width: none;
-  max-height: 100dvh;
+  max-height: none;
+  margin: 0;
   padding: 0;
-  border-radius: 25px;
-  margin: auto;
+  overflow: hidden;
+  animation: none;
 }
-#panel:has(.chapter-map)::backdrop {
-  background: #112535de;
-  backdrop-filter: blur(4px);
+#panel:has(> .chapter-map, > .chapter-trials)::backdrop {
+  background: #203d43;
+  backdrop-filter: none;
 }
-.chapter-map {
+.chapter-map,
+.chapter-trials {
+  --cap: clamp(10px, 2.7vmin, 30px);
+  --upper: max(var(--cap), env(safe-area-inset-top));
+  --lower: max(var(--cap), env(safe-area-inset-bottom));
+  --west: max(3vw, env(safe-area-inset-left));
+  --east: max(3vw, env(safe-area-inset-right));
   position: relative;
   width: 100%;
-  aspect-ratio: 1672 / 941;
-  border-radius: inherit;
+  height: 100%;
+  overflow: hidden;
   isolation: isolate;
-  background: #416945;
-  box-shadow:
-    0 0 0 3px #ffe794,
-    0 0 0 6px #8b451c,
-    0 6px 0 6px #4d2b19,
-    0 18px 48px #03192e82;
-  container-type: inline-size;
+  color: var(--cream);
+  background: linear-gradient(#173862, #3a7555 65%, #264b32);
 }
+.journey-horizon,
 .journey-paint,
 .journey-paint img,
+.trail-lights,
 .journey-stages {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
-  border-radius: inherit;
+  pointer-events: none;
 }
-.journey-paint {
+.journey-horizon {
+  --view: var(--panorama);
+  z-index: -1;
   overflow: hidden;
+  transform: scale(1.06);
+}
+/* 屏幕超出原画时只取两端的天空、草木做远景，避免重复山路。 */
+.chapter-map .journey-horizon {
+  --edge: 100% 540%;
+  /* 两侧借用同一张画。图片在页内解析，避免随分块样式表落到 assets/art/。 */
+  background-size: 0 0;
+  display: flex;
+  flex-direction: column;
+  filter: blur(clamp(12px, 2.5vmin, 28px)) brightness(0.74);
+}
+.chapter-map .journey-horizon::before,
+.chapter-map .journey-horizon::after {
+  content: "";
+  flex: 1;
+  background-image: inherit;
+  background-repeat: no-repeat;
+  background-size: var(--edge);
+}
+.chapter-map .journey-horizon::after {
+  background-position: 100% 100%;
+}
+.chapter-map::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    radial-gradient(circle at 28% 24%, #ffedacb0 1px, #ffea8b36 3px, transparent 7px) 0 0 / 204px 175px,
+    radial-gradient(circle at 74% 72%, #fffae19e 1px, transparent 3px) 0 0 / 147px 121px,
+    radial-gradient(ellipse, transparent 43%, #14264a8c);
 }
 .journey-paint::after {
   content: "";
   position: absolute;
   inset: 0;
-  border-radius: inherit;
-  box-shadow:
-    inset 0 0 0 2px #8c562eb8,
-    inset 0 0 30px #20321566;
+  pointer-events: none;
+  background: linear-gradient(#1a204751, transparent 17%, transparent 79%, #10313363);
 }
-#panel .chapter-map h2 {
+/* 原图、灯点和按钮在同一个等比画幅中。只在画幅外有余量的方向羽化边缘。 */
+.journey-land {
   position: absolute;
-  top: 2.75%;
+  top: 50%;
+  left: 50%;
+  width: min(106%, 100dvh * 1672 / 941);
+  aspect-ratio: 1672 / 941;
+  transform: translate(-50%, -50%);
+  container-type: inline-size;
+}
+.journey-paint {
+  --axis: to bottom;
+  --feather: clamp(0px, 100dvh - 100%, 6%);
+  mask-image: linear-gradient(var(--axis), transparent, #000 var(--feather), #000 calc(100% - var(--feather)), transparent);
+}
+@media (aspect-ratio > 1672 / 941), (941 / 1672 < aspect-ratio <= 10 / 11) {
+  .chapter-map .journey-horizon {
+    --edge: 540% 100%;
+    flex-direction: row;
+  }
+  .journey-paint {
+    --axis: to right;
+    --feather: clamp(0px, 100vw - 100%, 5%);
+  }
+}
+.trail-lights {
+  fill: none;
+  stroke: #fffbd2;
+  stroke-width: 8;
+  stroke-linecap: round;
+  stroke-dasharray: 0 25;
+  filter: drop-shadow(0 2px 1px #b55602) drop-shadow(0 0 5px #ffa600);
+}
+.trail-lights.tall {
+  display: none;
+}
+.region-name {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  display: flex;
+  align-items: center;
+  gap: 0.38em;
+  padding: 0.36em 1.3em;
+  background: linear-gradient(90deg, transparent, var(--tint) 15% 85%, transparent);
+  color: #fff5cb;
+  font-size: clamp(16px, 1.8cqw, 32px);
+  font-weight: 900;
+  white-space: nowrap;
+  text-shadow: 0 2px 2px #402310;
+  pointer-events: none;
+}
+.region-name small {
+  font-size: 0.68em;
+  color: #ffe596;
+}
+.region-name::before {
+  content: "";
+  width: 0.68em;
+  height: 0.68em;
+  border-radius: 50%;
+}
+.region-name.morning {
+  --tint: #38491fda;
+  left: 29%;
+  top: 91%;
+}
+.region-name.morning::before {
+  background: #fff7ad;
+  box-shadow: 0 0 0 0.09em #ffa636, 0 0 0.48em #ffce3f;
+}
+.region-name.moon {
+  --tint: #182756da;
+  left: 64%;
+  top: 21%;
+}
+.region-name.moon::before {
+  box-shadow: inset 0.22em -0.13em #ffed96;
+  transform: rotate(-16deg);
+}
+#panel :is(.chapter-map, .chapter-trials) h2 {
+  position: absolute;
+  top: var(--upper);
+  left: 50%;
   transform: translateX(-50%);
-  font-size: clamp(18px, 2.32cqw, 34px);
   display: flex;
   align-items: center;
   gap: 0.55em;
-  padding: 0.3em 1.12em 0.34em;
-  border-radius: 1.2em;
+  padding: 0.3em 1.1em 0.38em;
+  font-size: clamp(18px, min(2.55vw, 4.3dvh), 40px);
+  line-height: 1.2;
+  border-radius: 12% 12% 18% 18% / 34%;
+  border: 3px solid #562710;
+  background:
+    radial-gradient(100% 35% at 30% 12%, transparent 48%, #ffcc7033 52% 57%, transparent 60%),
+    linear-gradient(#bf702b, #8b3917);
   box-shadow:
-    inset 0 0 0 2px #eda852,
-    inset 0 5px #ffe292,
+    inset 0 0 0 2px #efad53,
+    inset 0 5px #ffe294,
     0 4px #5b2e16,
-    0 7px 10px #16221e5c;
+    0 7px 10px #16221e66;
   pointer-events: none;
+}
+#panel :is(.chapter-map, .chapter-trials) h2::before,
+#panel :is(.chapter-map, .chapter-trials) h2::after {
+  content: "";
+  position: absolute;
+  width: 0.22em;
+  top: calc(-1 * var(--upper) - 5px);
+  bottom: 64%;
+  background: linear-gradient(90deg, #9f5321, #ffdd93 40%, #bd732b);
+  border: 1.5px solid #653313;
+  border-radius: 0 0 6px 6px;
+  box-shadow: 0 2px #80340e;
+}
+#panel :is(.chapter-map, .chapter-trials) h2::before {
+  left: 0.44em;
+}
+#panel :is(.chapter-map, .chapter-trials) h2::after {
+  right: 0.44em;
 }
 .chapter-map :where(h2) small {
   color: #ffe779;
-  font-size: 0.67em;
-  line-height: 1;
+  font-size: 0.62em;
   padding-right: 0.75em;
   border-right: 2px solid #ffce7ac9;
 }
 #panel .chapter-map .close {
-  top: 2.4%;
-  right: 1.4%;
-  width: clamp(44px, 4.5cqw, 62px);
-  height: clamp(44px, 4.5cqw, 62px);
+  top: var(--upper);
+  right: var(--east);
+  width: clamp(44px, 7.2vmin, 64px);
+  height: clamp(44px, 7.2vmin, 64px);
+}
+.journey-target {
+  display: none;
+  position: absolute;
+  background: #432416ec;
+  color: #ffea9e;
+  padding: 0.22em 0.68em;
+  border-radius: 1em;
+  font-size: 12px;
+  white-space: nowrap;
+  pointer-events: none;
 }
 .journey-stars,
 .trail-note {
@@ -92,11 +242,12 @@
   line-height: 1;
 }
 .journey-stars {
-  top: 4%;
-  left: 3.8%;
+  z-index: 2;
+  top: var(--upper);
+  left: calc(var(--west) + 0.5em);
   gap: 0.3em;
-  font-size: clamp(16px, 2.1cqw, 28px);
-  padding: 0.27em 0.7em 0.27em 1.14em;
+  font-size: clamp(14px, min(2.15vw, 3.65dvh), 32px);
+  padding: 0.28em 0.72em 0.3em 1.14em;
 }
 .journey-stars span {
   font-size: 0.78em;
@@ -108,20 +259,32 @@
   left: -0.66em;
   transform: rotate(-10deg);
 }
+.journey-stars small {
+  position: absolute;
+  font-size: max(12px, 0.62em);
+  white-space: nowrap;
+  top: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  text-shadow: 0 1px 3px #341706;
+  padding: 0.3em 0.7em 0.38em;
+  border-radius: 0.8em;
+  background: #472614db;
+}
 .journey-corner {
   position: absolute;
   z-index: 2;
   display: flex;
   align-items: center;
-  gap: 3.6cqw;
+  gap: 3.6vmin;
   pointer-events: none;
-  bottom: 4.4%;
-  right: 3%;
+  bottom: max(4vmin, var(--lower));
+  right: var(--east);
 }
 .trials-link {
   pointer-events: auto;
   padding: 0.25em 0.88em 0.25em 0.42em;
-  font-size: clamp(15px, 1.65cqw, 24px);
+  font-size: clamp(15px, min(1.7vw, 3dvh), 24px);
 }
 .trials-link .pic {
   width: 2em;
@@ -130,7 +293,7 @@
 }
 .trail-note {
   position: relative;
-  font-size: clamp(15px, 1.7cqw, 26px);
+  font-size: clamp(15px, min(1.7vw, 3dvh), 26px);
   padding: 0.46em 1em 0.46em 2.66em;
   color: white;
   background: linear-gradient(130deg, #62347b, #312a65ee);
@@ -147,7 +310,7 @@
   margin-bottom: 0.4em;
 }
 .journey-stages {
-  --diameter: clamp(40px, 5.35cqw, 84px);
+  --diameter: clamp(36px, 5.2cqw, 90px);
   z-index: 1;
 }
 .waypoint {
@@ -163,18 +326,27 @@
   place-items: center;
   line-height: 1;
   color: #fff6ce;
-  transition:
-    filter 0.12s,
-    scale 0.12s;
+  pointer-events: auto;
+  transition: filter 140ms;
+}
+.waypoint.current,
+.waypoint:focus-visible {
+  z-index: 1;
+}
+#panel .waypoint:focus-visible {
+  outline: 3px solid #fffc94;
+  outline-offset: 4px;
+  box-shadow: 0 0 0 8px #146451;
 }
 .waypoint[data-rank="boss"] {
-  --diameter: clamp(45px, 6.5cqw, 94px);
+  --diameter: clamp(41px, 6.25cqw, 102px);
 }
-#panel .waypoint:active {
+#panel .waypoint:not(:disabled):active {
   transform: translate(-50%, -46%);
 }
 .station {
   position: relative;
+  pointer-events: none;
   font-size: var(--diameter);
   width: 1em;
   height: 0.92em;
@@ -209,9 +381,17 @@
     inset 0 0.025em 0.02em #ffe1a1,
     inset 0 0 0 0.071em #c79866;
 }
-.waypoint:disabled b,
-.waypoint.current b,
-.waypoint[data-rank="boss"] b {
+.waypoint:disabled:where([data-region="moon"]) .station {
+  background: radial-gradient(ellipse at 44% 16%, #787297, #473f64 80%);
+  border-color: #372a45;
+  box-shadow:
+    0 0.06em #46365b,
+    0 0.11em #321f35,
+    0 0.16em 0.06em #18193588,
+    inset 0 0.035em #f2deff,
+    inset 0 0 0 0.07em #ab9bca;
+}
+.waypoint:where(:disabled, .current, [data-rank="boss"]) b {
   color: #fffbda;
   text-shadow: 0 0.05em 0.04em #502209;
 }
@@ -243,7 +423,11 @@
     0 0 0.23em #f9d92d,
     inset 0 0 0.18em #fff46e;
   border-radius: 50%;
-  animation: call-next 1.75s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .waypoint.current .station::before {
+    animation: call-next 1.75s ease-in-out infinite;
+  }
 }
 @keyframes call-next {
   0%,
@@ -296,6 +480,10 @@
   bottom: 83%;
   filter: drop-shadow(0 0.025em #582b21);
 }
+.waypoint[data-rank="boss"] .guardian {
+  left: -0.34em;
+  bottom: 76%;
+}
 .station:has(.guardian) .stars {
   bottom: -0.57em;
   top: auto;
@@ -314,13 +502,14 @@
   width: 1.68em;
 }
 .station:has(.guardian) .choose-mark {
-  display: none;
+  left: 77%;
+  bottom: 48%;
+  font-size: 0.32em;
 }
 .waypoint strong {
   position: absolute;
   top: 107%;
   width: max-content;
-  max-width: 17cqw;
   font-size: clamp(12px, 1.34cqw, 20px);
   line-height: 1.23;
   padding: 0.18em 0.48em;
@@ -335,18 +524,27 @@
   top: 122%;
 }
 #panel .waypoint em {
-  display: none;
+  display: block;
+  color: #ffdc8b;
   margin: 0;
-}
-.waypoint.current strong {
-  color: #482310;
-  background: #ffdb6a;
-  border-color: #fff6bd;
-  text-shadow: none;
 }
 .waypoint[data-rank="boss"] strong {
   background: #682153;
-  color: #fff3d6;
+}
+.waypoint.current strong {
+  color: #482310;
+  background: linear-gradient(#ffed8a, #ffbf36);
+  border: 2px solid #fff6bd;
+  box-shadow: 0 0 0 2px #793610, 0 4px #653009;
+  text-shadow: none;
+}
+#panel .waypoint.current em {
+  color: #7a3119;
+}
+.waypoint :where(strong) .icon {
+  width: 0.8em;
+  height: 0.8em;
+  margin-right: 0.24em;
 }
 @media (hover: hover) {
   .waypoint:not(:disabled):hover .station {
@@ -354,181 +552,328 @@
     filter: brightness(1.1);
   }
 }
+/* 竖图把日夜分在山路下、上两端。月光下的古树不能被返回键压住。 */
 @media (max-aspect-ratio: 10 / 11) {
-  #panel:has(.chapter-map) {
-    width: min(94vw, 53dvh, 765px);
+  .journey-horizon {
+    --view: var(--vertical);
   }
-  .chapter-map {
+  .journey-land {
+    width: min(105%, 100dvh * 941 / 1672);
     aspect-ratio: 941 / 1672;
   }
+  .trail-lights.wide,
+  .trail-note {
+    display: none;
+  }
+  .trail-lights.tall {
+    display: block;
+  }
   .journey-stages {
-    --diameter: clamp(38px, 10.45cqw, 68px);
+    --diameter: clamp(36px, 10.9cqw, 80px);
   }
   .waypoint {
     left: var(--vx);
     top: var(--vy);
   }
   .waypoint[data-rank="boss"] {
-    --diameter: clamp(43px, 12cqw, 80px);
-  }
-  #panel .chapter-map h2 {
-    font-size: clamp(17px, 4.5cqw, 27px);
-    padding: 0.36em 0.58em;
-    top: 2.1%;
-  }
-  #panel .chapter-map .close {
-    width: 42px;
-    height: 42px;
-    min-height: 42px;
-    top: 1.5%;
-    right: 2.4%;
-  }
-  .journey-stars {
-    font-size: clamp(13px, 3.7cqw, 19px);
-    top: 2.5%;
-    left: 4.7%;
-  }
-  .journey-corner {
-    bottom: 1.6%;
-  }
-  .trials-link {
-    font-size: clamp(15px, 4.4cqw, 23px);
-  }
-  .trail-note {
-    display: none;
+    --diameter: clamp(41px, 12cqw, 90px);
   }
   .waypoint strong {
-    max-width: 32cqw;
-    font-size: clamp(11px, 3cqw, 18px);
-  }
-  #panel .waypoint[data-rank="boss"] em {
-    color: #fff099;
-    display: block;
-    font-style: normal;
+    font-size: clamp(11px, 3.15cqw, 20px);
   }
   .waypoint[data-index="0"] strong {
-    top: 99%;
+    top: 102%;
   }
   .waypoint[data-rank="boss"] .guardian {
-    left: -0.48em;
-    bottom: 72%;
-    width: 1.03em;
+    left: -0.12em;
+    width: 1em;
   }
-}
-@media (max-aspect-ratio: 10 / 11) and (max-width: 355px),
-  (max-aspect-ratio: 10 / 11) and (max-height: 605px) {
+  .waypoint[data-rank="elite"] .guardian {
+    width: 1em;
+    left: -0.22em;
+  }
+  .waypoint[data-rank="elite"] strong {
+    top: 18%;
+    left: 119%;
+  }
+  .waypoint[data-index="2"] strong {
+    top: 22%;
+    left: 119%;
+  }
+  .region-name {
+    font-size: clamp(13px, 3.6cqw, 24px);
+    padding-inline: 0.9em;
+  }
+  .region-name.morning {
+    left: 34%;
+    top: 77.8%;
+  }
+  .region-name.moon {
+    left: 25%;
+    top: 12%;
+  }
   #panel .chapter-map h2 {
-    font-size: 15px;
+    font-size: clamp(16px, min(4.65vw, 3dvh), 32px);
   }
   .journey-stars {
-    font-size: 12px;
+    font-size: clamp(13px, 3.7vw, 21px);
   }
-}
-@media (max-aspect-ratio: 10 / 11) and (max-height: 580px) {
   .journey-corner {
-    left: calc(18% - 33px);
-    right: auto;
-    bottom: 4%;
+    bottom: var(--lower);
   }
   .trials-link {
-    width: clamp(44px, 21cqw, 56px);
-    aspect-ratio: 1;
-    padding: 0 0.2em;
-    border-radius: 16px;
+    font-size: clamp(15px, 4vw, 24px);
+  }
+}
+@media (max-width: 400px) {
+  #panel .chapter-map h2 {
+    font-size: clamp(15px, 4.45vw, 18px);
+    padding-inline: 0.92em;
+    gap: 0.36em;
+    left: 53%;
+  }
+  .journey-stars {
+    font-size: 13px;
+  }
+  .journey-stars small {
+    font-size: 11px;
+  }
+}
+@media (max-aspect-ratio: 10 / 11) and (max-height: 770px) {
+  .region-name small {
+    display: none;
+  }
+  .region-name.moon {
+    left: 20%;
+    top: 14.8%;
+  }
+  .region-name {
+    font-size: 12px;
+  }
+  .trials-link {
+    font-size: 14px;
+    padding-inline: 0.5em 0.75em;
+  }
+}
+@media (max-aspect-ratio: 10 / 11) and (max-height: 575px) {
+  .waypoint:not(.current) strong {
+    display: none;
+  }
+  .journey-corner {
+    left: var(--west);
+    right: auto;
+    bottom: var(--lower);
+  }
+  .trials-link {
+    width: 52px;
+    height: 48px;
+    padding: 0 0.25em;
+    border-radius: 15px;
     white-space: normal;
     text-wrap: balance;
   }
   .trials-link .pic {
     display: none;
   }
-}
-/* 短竖图两侧有留白，星数和关闭键可以跨过木框，避开古树。 */
-@media (max-aspect-ratio: 10 / 11) and (max-height: 540px) {
-  .journey-stars {
-    left: calc(50% - 141px);
-  }
-  #panel .chapter-map .close {
-    right: calc(50% - 148px);
-    width: 44px;
-    height: 44px;
-  }
-  .waypoint[data-rank="elite"] strong {
-    top: 24%;
-    left: 124%;
+  .waypoint[data-index="0"] strong {
+    left: 117%;
+    top: 26%;
   }
   .waypoint[data-rank="boss"] .guardian {
-    left: -0.14em;
+    left: -0.06em;
+    width: 0.82em;
+    bottom: 70%;
+  }
+  .waypoint[data-rank="elite"] .guardian {
+    width: 0.78em;
+    bottom: 70%;
+  }
+  .waypoint[data-rank="boss"] .choose-mark {
+    left: -34%;
+    bottom: 43%;
   }
 }
-@media (max-aspect-ratio: 10 / 11) and (max-height: 455px) {
+@media (max-aspect-ratio: 10 / 11) and (max-height: 500px) {
   #panel .chapter-map h2 {
-    top: 1%;
-    padding: 0.2em 0.6em;
+    font-size: 15px;
+    top: 5px;
+    padding-block: 0.2em;
   }
-  #panel .chapter-map h2 small,
-  .waypoint strong {
+  .chapter-map h2 small {
     display: none;
   }
 }
-@media (aspect-ratio > 10 / 11) and (max-width: 900px),
-  (aspect-ratio > 10 / 11) and (max-height: 540px) {
-  .waypoint strong {
-    font-size: clamp(10px, 1.5cqw, 13px);
+@media (max-aspect-ratio: 10 / 11) and (max-height: 460px) {
+  .journey-target {
+    display: block;
+    right: var(--east);
+    bottom: var(--lower);
   }
-  .waypoint:disabled:where(:not([data-rank="boss"])) strong {
+  .waypoint strong {
     display: none;
   }
+  .region-name {
+    writing-mode: vertical-rl;
+    font-size: 12px;
+    padding: 0.85em 0.32em;
+    background: linear-gradient(transparent, var(--tint) 15% 85%, transparent);
+  }
+  .region-name.morning {
+    left: calc(50% - 50vw + 18px);
+    top: 63%;
+  }
+  .region-name.moon {
+    left: calc(50% + 50vw - 18px);
+    top: 38%;
+  }
+  .waypoint[data-index="2"] .choose-mark,
+  .waypoint[data-index="8"] .choose-mark {
+    left: -0.25em;
+    bottom: 50%;
+  }
+  .waypoint[data-index="8"] .stars {
+    top: auto;
+    bottom: -0.68em;
+  }
+  .waypoint[data-rank="boss"] .guardian {
+    width: 0.76em;
+    bottom: 67%;
+    left: 0.34em;
+  }
+  .waypoint[data-rank="elite"] .guardian {
+    left: -0.28em;
+    width: 0.78em;
+  }
+  .waypoint[data-rank="elite"] .choose-mark {
+    bottom: 32%;
+  }
+}
+@media (aspect-ratio > 10 / 11) {
+  .waypoint[data-index="7"] .choose-mark {
+    left: -0.44em;
+    bottom: 61%;
+  }
+  @container (max-width: 1000px) {
+    .waypoint strong {
+      font-size: clamp(11px, 1.45cqw, 14px);
+    }
+    .waypoint:disabled:where([data-rank="normal"]) strong,
+    .waypoint[data-index="8"]:not(.current) strong {
+      display: none;
+    }
+    .waypoint[data-index="8"].current strong {
+      top: 38%;
+      right: 111%;
+    }
+    .station .guardian {
+      width: 1em;
+      left: -0.04em;
+    }
+    .region-name {
+      font-size: clamp(14px, 1.93cqw, 18px);
+    }
+  }
+  @container (max-width: 745px) {
+    .waypoint[data-index="2"] strong {
+      left: 115%;
+      top: 20%;
+    }
+    .waypoint[data-index="6"] strong {
+      right: 115%;
+      top: -38%;
+    }
+    .waypoint:not(.current) strong,
+    .region-name small {
+      display: none;
+    }
+    #panel .waypoint em {
+      display: none;
+    }
+    .station .guardian {
+      width: 0.9em;
+      bottom: 75%;
+    }
+    .waypoint[data-rank="boss"] .guardian {
+      left: -0.2em;
+    }
+    .region-name.moon {
+      top: 21%;
+      left: 61%;
+    }
+    .region-name.morning {
+      left: 32%;
+    }
+  }
+}
+@media (aspect-ratio > 10 / 11) and (max-height: 465px),
+  (aspect-ratio > 10 / 11) and (max-width: 670px) {
   .trail-note {
-    font-size: 13px;
-  }
-  .waypoint[data-index="8"] strong {
     display: none;
-  }
-  .station .guardian {
-    width: 0.97em;
-    left: 0;
-  }
-}
-@media (aspect-ratio > 10 / 11) and (max-height: 411px),
-  (aspect-ratio > 10 / 11) and (max-width: 660px) {
-  .journey-stages {
-    --diameter: 35px;
-  }
-  .waypoint:not(.current) strong {
-    display: none;
-  }
-  #panel .chapter-map h2 {
-    font-size: 16px;
-    top: 2%;
-    padding: 0.26em 0.7em;
-  }
-  .journey-stars {
-    font-size: 13px;
   }
   #panel .chapter-map .close {
     top: auto;
-    right: 2.5%;
-    bottom: 4%;
+    bottom: var(--lower);
     width: 44px;
     height: 44px;
-    min-height: 44px;
   }
   .journey-corner {
-    bottom: 4%;
-    right: calc(2.5% + 58px);
+    bottom: var(--lower);
+    right: calc(var(--east) + 58px);
   }
-  .trail-note {
+}
+/* 最小方屏把推荐关名移到章名下方，错开挤在一起的两段回弯。 */
+@media (aspect-ratio > 10 / 11) and (max-width: 518px) {
+  .waypoint strong,
+  .trail-lights.wide {
     display: none;
   }
-  .station .guardian {
-    width: 0.82em;
-    bottom: 79%;
+  .region-name.morning,
+  .region-name.moon {
+    font-size: 12px;
+    padding-block: 0.1em;
+    left: calc(50% - 50vw + 4.5em);
+    top: calc(50% + 50dvh - var(--lower) - 33px);
   }
-  .waypoint[data-rank="boss"] .guardian {
-    left: -0.32em;
-    bottom: 68%;
-    width: 0.86em;
+  .region-name.moon {
+    top: calc(50% + 50dvh - var(--lower) - 10px);
   }
+  .journey-target {
+    display: block;
+    top: calc(var(--upper) + 3.5em);
+    left: 50%;
+    transform: translateX(-50%);
+  }
+  .journey-stages {
+    --diameter: 34px;
+  }
+  .waypoint[data-rank="boss"] {
+    --diameter: 38px;
+  }
+  .choose-mark {
+    font-size: 0.3em;
+    left: 45%;
+    bottom: 74%;
+  }
+  .station:has(.guardian) .choose-mark {
+    font-size: 0.26em;
+    left: 66%;
+    bottom: 48%;
+  }
+  .waypoint[data-index="4"] { left: 46%; top: 67%; }
+  .waypoint[data-index="5"] { left: 55%; top: 51%; }
+  .waypoint[data-index="6"] { left: 65%; top: 38%; }
+  .waypoint[data-index="7"] { left: 75%; top: 51%; }
+  .waypoint[data-index="8"] { left: 78%; top: 27%; }
+}
+@media (aspect-ratio > 10 / 11) and (max-width: 385px) {
+  .waypoint[data-index="1"] { left: 17.5%; top: 49%; }
+  .waypoint[data-index="2"] { left: 26%; top: 27.5%; }
+  .waypoint[data-index="3"] { left: 34%; top: 50%; }
+  .waypoint[data-index="4"] { left: 45%; top: 71%; }
+  .waypoint[data-index="5"] { left: 55%; top: 52.5%; }
+  .waypoint[data-index="6"] { left: 65%; top: 34%; }
+  .waypoint[data-index="7"] { left: 75.5%; top: 53%; }
+  .waypoint[data-index="8"] { left: 77%; top: 19%; }
 }
 
 /* 结算时可以直接回到路线选关，关卡序号不随昼夜变化重置。 */
@@ -547,96 +892,78 @@
   width: 1em;
   color: #9c4d13;
 }
-.start[data-route]::before {
-  content: attr(data-route);
-  position: absolute;
+/* 木牌与返回键固定，只有奖章长卷滚动。 */
+.chapter-trials {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(12px, 2.8vmin, 26px);
+  padding: var(--upper) max(14px, var(--east)) max(18px, var(--lower)) max(14px, var(--west));
+}
+.chapter-trials .journey-horizon {
+  background-position: center;
+  background-size: cover;
+  filter: blur(4px) brightness(0.64);
+}
+.chapter-trials header {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: min(100%, 968px);
+  flex: none;
+  min-height: clamp(44px, min(5.3vw, 9.2dvh), 82px);
+}
+#panel .chapter-trials h2 {
   top: 0;
-  transform: translateY(-73%);
-  border-radius: 1em;
-  padding: 0.18em 1.02em 0.26em;
-  background: linear-gradient(#397753, #20513e);
-  color: #fff5cb;
-  border: 2px solid #ffdf75;
-  box-shadow: 0 2px #784419;
-  font-size: clamp(13px, 0.42em, 20px);
-  font-weight: 850;
-  -webkit-text-stroke: 0;
-  text-shadow: 0 1px #144431;
+  font-size: clamp(21px, min(2.55vw, 4.3dvh), 40px);
 }
-@media (max-height: 540px) and (orientation: landscape) {
-  .start[data-route]::before {
-    display: none;
-  }
-}
-@media (min-width: 910px) and (min-height: 540px) {
-  #panel .waypoint[data-rank="elite"] em {
-    display: inline;
-    color: #ffdc8b;
-    padding-right: 0.36em;
-  }
-  #panel .waypoint.current[data-rank="elite"] em {
-    color: #7a3119;
-  }
-}
-@media (aspect-ratio > 10 / 11) and (max-width: 520px) {
-  .waypoint[data-index="4"] { left: 46%; top: 67%; }
-  .waypoint[data-index="5"] { left: 55%; top: 51%; }
-  .waypoint[data-index="6"] { left: 65%; top: 38%; }
-  .waypoint[data-index="7"] { left: 75%; top: 51%; }
-  .waypoint[data-index="8"] { left: 78%; top: 27%; }
-  .waypoint[data-index="9"] { left: 91%; }
-}
-/* 小方屏留白在地图下方，给第五关的星级与名称留出空间。 */
-@media (aspect-ratio > 10 / 11) and (max-width: 440px) {
-  #panel:has(.trials-link) {
-    padding-bottom: 62px;
-  }
-  .journey-corner {
-    bottom: -56px;
-    right: 3%;
-  }
-}
-
-/* 最窄方屏让章名与总星退到木框上缘，树冠段的实际点击中心仍相距至少 44px。 */
-@media (aspect-ratio > 10 / 11) and (max-width: 371px) {
-  #panel:has(.chapter-map) {
-    padding-top: 38px;
-  }
-  .chapter-map {
-    aspect-ratio: 1.56;
-  }
-  #panel .chapter-map h2 {
-    top: -36px;
-    left: 57%;
-    font-size: 15px;
-  }
-  .journey-stars { top: -33px; }
-  .waypoint[data-index="1"] { left: 17.5%; top: 49%; }
-  .waypoint[data-index="2"] { left: 26%; top: 27.5%; }
-  .waypoint[data-index="3"] { left: 34%; top: 50%; }
-  .waypoint[data-index="4"] { left: 45%; top: 71%; }
-  .waypoint[data-index="5"] { left: 55%; top: 52.5%; }
-  .waypoint[data-index="6"] { left: 65%; top: 34%; }
-  .waypoint[data-index="7"] { left: 75.5%; top: 53%; }
-  .waypoint[data-index="8"] { left: 77.4%; top: 18.5%; }
-  .waypoint[data-index="9"] { left: 92%; top: 24%; }
-}
-
-/* 关卡小册与奖章详情共用插画章托，长条件跟随纸页滚动。 */
-.parchment.chapter-trials {
-  width: min(800px, 94vw);
+#panel .chapter-trials header .medallion {
+  position: relative;
+  top: auto;
+  right: auto;
+  width: clamp(44px, 7.2vmin, 64px);
+  height: clamp(44px, 7.2vmin, 64px);
 }
 .chapter-trials .paper {
-  padding: clamp(27px, 3vw, 36px) clamp(12px, 2vw, 24px) 8px;
-  scroll-padding-block: 32px 12px;
+  width: min(100%, 960px);
+  min-height: 0;
+  max-height: none;
+  padding: 0 clamp(12px, 2.6vw, 38px) 6px;
+  font-size: clamp(15px, 1.35vw, 19px);
+  color: var(--ink);
+  background:
+    linear-gradient(90deg, #c8803326, transparent 4% 96%, #c8803326),
+    linear-gradient(145deg, #ffedbb, #fff5d6 35%, #ffe9b5);
+  border-radius: clamp(12px, 3vmin, 30px);
+  border: 3px solid #a1501f;
+  box-shadow:
+    inset 0 0 0 2px #fff7d6,
+    0 0 0 3px #f9b45e,
+    0 0 0 6px #632f19,
+    0 9px 0 3px #4e2818,
+    0 14px 30px #191e2766;
+  scroll-padding-block: 12px;
 }
-.chapter-trials .trial-back {
-  position: absolute;
-  top: -15px;
-  left: -7px;
-  z-index: 3;
-  width: 44px;
-  height: 44px;
+.trial-progress {
+  display: flex;
+  align-items: center;
+  gap: 0.85em;
+  color: #7e3f1c;
+  padding-block: 0.91em;
+  font-size: max(14px, 0.9em);
+}
+.trial-progress b {
+  font-size: 1.2em;
+  color: #653516;
+  order: -2;
+}
+.trial-progress::after {
+  content: "";
+  order: -1;
+  flex: 1;
+  height: 2px;
+  background: linear-gradient(90deg, #c7843296, #c7843233);
 }
 .trial {
   display: grid;
@@ -653,7 +980,7 @@
 }
 .trial .medal-portrait {
   grid-area: art;
-  font-size: clamp(68px, 10vw, 104px);
+  font-size: clamp(66px, 10vw, 114px);
   padding: 5px 0 16px;
   border-width: 2px;
 }
@@ -710,6 +1037,21 @@
 .trial-action button {
   font-size: clamp(16px, 1.5vw, 18px);
 }
+.trial:only-of-type {
+  padding-block: clamp(12px, 5vh, 80px);
+}
+@media (max-height: 430px) {
+  .trial,
+  .trial:only-of-type {
+    padding-block: 9px;
+  }
+  .trial-progress {
+    padding-block: 0.54em;
+  }
+  .chapter-trials .paper {
+    font-size: 14px;
+  }
+}
 @media (max-width: 540px) {
   .trial {
     grid-template-columns: 33% minmax(0, 1fr);
@@ -725,5 +1067,20 @@
   .trial-action {
     flex-direction: row;
     justify-content: space-between;
+  }
+}
+@media (max-width: 540px) and (max-height: 430px) {
+  .trial-progress {
+    display: none;
+  }
+  .trial {
+    row-gap: 6px;
+  }
+  .trial .medal-portrait {
+    font-size: 54px;
+    padding: 2px 0 7px;
+  }
+  .trial p {
+    line-height: 1.4;
   }
 }
