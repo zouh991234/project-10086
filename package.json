@@ -33,7 +33,7 @@
     "balance:rush": "tsx tools/rush-study.ts",
     "test:rush": "python tests/browser/rush.py && python tests/browser/rush_resume.py",
     "test:dock": "python tests/browser/dock.py",
-    "test:loading": "python tests/browser/camp_load.py && python tests/browser/first_art.py",
+    "test:loading": "python tests/browser/camp_load.py && python tests/browser/first_art.py && python tests/browser/retained_art.py",
     "test:keys": "python tests/browser/key_repeat.py",
     "balance:heroes": "tsx tools/hero-balance.ts",
     "balance:lesson": "tsx tools/lesson-balance.ts",

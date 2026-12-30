@@ -84,7 +84,7 @@ export class Session {
   private lastPhase = ''
   private keyboardSite: number | null = null
   private watched?: string
-  private waiting?: { button: HTMLButtonElement; timer: number }
+  private waiting?: { button: HTMLButtonElement; timer: number; controller: AbortController }
 
   constructor(
     level: Level,
@@ -96,7 +96,7 @@ export class Session {
     resume?: { game: Battle; speed: 1 | 2 },
     tracking?: string,
     readonly leader: HeroId = 'guo',
-    private readonly loadRanks?: (timeout: AbortSignal) => Promise<void>,
+    private readonly loadRanks?: (signal: AbortSignal) => Promise<void>,
   ) {
     this.game = resume?.game ?? new Battle(level)
     if (tracking && tracksLevel(tracking, level)) this.watched = tracking
@@ -638,13 +638,15 @@ export class Session {
 
   cancelWait() {
     if (!this.waiting) return
-    window.clearTimeout(this.waiting.timer)
-    this.waiting.button.removeAttribute('aria-busy')
+    const { timer, button, controller } = this.waiting
     this.waiting = undefined
+    window.clearTimeout(timer)
+    button.removeAttribute('aria-busy')
+    controller.abort()
   }
 
   // 只有新布阵可能先于升级图到达。等待同一个请求，改选、暂停或离场即撤销原操作。
-  private async prepare(name: 'upgrade' | 'launch', load: (timeout: AbortSignal) => Promise<void>) {
+  private async prepare(name: 'upgrade' | 'launch', load: (signal: AbortSignal) => Promise<void>) {
     const button = document.querySelector<HTMLButtonElement>(`.hud [data-act="${name}"]`)
     if (!button || this.waiting?.button === button) return
     this.cancelWait()
@@ -654,18 +656,19 @@ export class Session {
       notice('炮塔插画未加载，点原按钮重试', true, 3600)
     }
     // 连接迟迟没有响应时撤销操作，迟到的插画只补图，不再自动开战或扣款。
-    const timeout = new AbortController()
+    const controller = new AbortController()
     const request = {
       button,
+      controller,
       timer: window.setTimeout(() => {
-        timeout.abort()
+        controller.abort(new DOMException('等待炮塔插画超时', 'TimeoutError'))
         fail()
       }, 4000),
     }
     this.waiting = request
     button.setAttribute('aria-busy', 'true')
     try {
-      await load(timeout.signal)
+      await load(controller.signal)
     } catch {
       return fail()
     }

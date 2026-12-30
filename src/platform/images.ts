@@ -49,14 +49,21 @@ export function battleLayers(level: Level, leader?: HeroId) {
   return { all, required, opening, motion }
 }
 
-type PendingImage = { task: Promise<void>; image: HTMLImageElement; timeout?: AbortSignal }
+type PendingImage = {
+  image: HTMLImageElement
+  waiters: Set<(error?: Error) => void>
+  retry: boolean
+}
 
 export class ArtLibrary {
   readonly pictures: Pictures = {}
   private pending = new Map<string, PendingImage>()
   private wanted = new Set<string>()
+  private scene = new AbortController()
 
   keep(names = Object.keys(this.pictures)) {
+    this.scene.abort()
+    this.scene = new AbortController()
     this.wanted = new Set(names)
     for (const key of Object.keys(this.pictures)) {
       if (!this.wanted.has(key)) delete this.pictures[key]
@@ -67,55 +74,73 @@ export class ArtLibrary {
     await Promise.all(names.map((name) => this.request(name, 'auto')))
   }
 
-  loadRanks(timeout: AbortSignal) {
-    return this.request('ranks', 'auto', timeout)
+  loadRanks(signal: AbortSignal) {
+    return this.request('ranks', 'auto', signal)
   }
 
   // 营地预读和动作图一次只取一张。切换场景后，不再发出上一批剩余的请求。
   async preload(names: string[]) {
-    const scene = this.wanted
+    const { signal } = this.scene
     for (const name of names) {
-      if (this.wanted !== scene) return
+      if (signal.aborted) return
       try {
-        await this.request(name, 'low')
+        await this.request(name, 'low', signal)
       } catch (error) {
         console.warn(error instanceof Error ? error.message : error)
       }
     }
   }
 
-  private request(name: string, priority: 'auto' | 'low', timeout?: AbortSignal) {
+  private request(name: string, priority: 'auto' | 'low', signal?: AbortSignal) {
+    if (signal?.aborted) return Promise.resolve()
     this.wanted.add(name)
     if (this.pictures[name]) return Promise.resolve()
-    const pending = this.pending.get(name)
-    if (pending) {
-      if (priority === 'low') return pending.task
-      // 超时后仍可收下迟到的图。玩家重试才取消旧传输，下一轮再用同一地址取图，
-      // 避免浏览器合并到挂起的请求。预读和当前操作仍共用同一张图。
-      if (pending.timeout?.aborted) {
-        const { image } = pending
-        const src = image.src
-        image.removeAttribute('src')
-        image.fetchPriority = priority
-        setTimeout(() => {
-          image.src = src
-        }, 0)
-      }
-      pending.timeout = timeout
-      return pending.task
-    }
-    const image = new Image()
-    const task = new Promise<void>((resolve, reject) => {
+    const pending = this.pending.get(name) ?? this.start(name, priority)
+    if (priority === 'auto' && pending.retry) {
+      // 只有在真正超时后主动重试才换传输。预读和撤销操作都不打断共享下载。
+      pending.retry = false
+      const { image } = pending
+      const src = image.src
+      image.removeAttribute('src')
       image.fetchPriority = priority
-      image.onload = () => {
-        // 迟到的图片只有在当前场景也需要时才保留。
-        if (this.wanted.has(name)) this.pictures[name] = image
-        resolve()
+      setTimeout(() => {
+        image.src = src
+      }, 0)
+    }
+
+    // 未完成的 Promise 无法移除单个 then。按使用者登记，在离场时立即摘下等待的回调。
+    return new Promise<void>((resolve, reject) => {
+      const finish = (error?: Error) => {
+        pending.waiters.delete(finish)
+        signal?.removeEventListener('abort', cancel)
+        if (error) reject(error)
+        else resolve()
       }
-      image.onerror = () => reject(new Error(`无法载入插画 ${name}`))
-      image.src = new URL(`art/${name}.webp`, document.baseURI).href
-    }).finally(() => this.pending.delete(name))
-    this.pending.set(name, { task, image, timeout })
-    return task
+      const cancel = () => {
+        if (signal?.reason?.name === 'TimeoutError') pending.retry = true
+        finish()
+      }
+      pending.waiters.add(finish)
+      signal?.addEventListener('abort', cancel, { once: true })
+    })
+  }
+
+  private start(name: string, priority: 'auto' | 'low') {
+    const image = new Image()
+    const pending: PendingImage = { image, waiters: new Set(), retry: false }
+    const settle = (error?: Error) => {
+      this.pending.delete(name)
+      image.onload = image.onerror = null
+      for (const finish of pending.waiters) finish(error)
+    }
+    image.fetchPriority = priority
+    image.onload = () => {
+      if (this.wanted.has(name)) this.pictures[name] = image
+      settle()
+    }
+    image.onerror = () => settle(new Error(`无法载入插画 ${name}`))
+    this.pending.set(name, pending)
+    image.src = new URL(`art/${name}.webp`, document.baseURI).href
+    return pending
   }
 }

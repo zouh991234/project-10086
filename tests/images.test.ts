@@ -144,6 +144,40 @@ test('必需图失败时拒绝进入战场，重试只请求缺少的图片', as
   expect(requests).toHaveLength(3)
 })
 
+test('切场和撤销立即解除各自的等待，下一局仍可共用迟到的图', async () => {
+  const { art, requests } = setup()
+  const scene = art.preload(['ranks', 'stride'])
+  const control = new AbortController()
+  const action = art.loadRanks(control.signal)
+  const stillNeeded = art.load('ranks')
+  control.abort()
+  art.keep(['ranks'])
+  await Promise.all([action, scene])
+  expect(art.pictures.ranks).toBeUndefined()
+  expect(requests).toHaveLength(1)
+  const next = art.loadRanks(new AbortController().signal)
+  expect(requests[0].src).toContain('ranks.webp')
+  requests[0].onload()
+  await Promise.all([stillNeeded, next])
+  expect(art.pictures.ranks).toBe(requests[0])
+  expect(requests).toHaveLength(1)
+})
+
+test('操作撤销后图片失败，仍在等待的请求能获知错误并重试', async () => {
+  const { art, requests } = setup()
+  const control = new AbortController()
+  const action = art.loadRanks(control.signal)
+  const active = art.load('ranks')
+  control.abort()
+  await action
+  requests[0].onerror()
+  await expect(active).rejects.toThrow('无法载入插画 ranks')
+  const retry = art.load('ranks')
+  requests[1].onload()
+  await retry
+  expect(art.pictures.ranks).toBe(requests[1])
+})
+
 test('升级图连续超时后只在玩家重试时重新下载，预读和新操作共用结果', async () => {
   const { art, requests } = setup()
   const preload = art.preload(['ranks', 'stride'])
@@ -151,7 +185,7 @@ test('升级图连续超时后只在玩家重试时重新下载，预读和新�
   let wait = new AbortController()
   const attempts = [art.loadRanks(wait.signal)]
   for (let count = 1; count <= 2; count++) {
-    wait.abort()
+    wait.abort(new DOMException('等待炮塔插画超时', 'TimeoutError'))
     const passive = art.preload(['ranks'])
     expect(requests).toHaveLength(count)
     expect(requests[count - 1].src).toBe(url)

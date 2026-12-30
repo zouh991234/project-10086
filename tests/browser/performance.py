@@ -7,6 +7,7 @@ import time
 from pathlib import Path
 
 from playwright.sync_api import sync_playwright
+from heap_metrics import heap_summary
 from play import Meadow, serve_build
 
 MEASURE = """
@@ -48,7 +49,7 @@ def wait_and_release(page, selector):
     element.dispose()
 
 
-def report(browser, url, width, height, touch, seconds, restarts):
+def report(browser, url, width, height, touch, seconds, restarts, *, snapshots=False):
     ctx = browser.new_context(viewport={'width':width,'height':height},has_touch=touch,
                               device_scale_factor=2 if touch else 1, is_mobile=touch)
     page = ctx.new_page()
@@ -99,7 +100,10 @@ def report(browser, url, width, height, touch, seconds, restarts):
             controls.click('[data-act=retry]')
             wait_and_release(page, '[data-site]')
             if n in [0, 1, restarts//2, restarts] or (n + 1) % 30 == 0:
-                samples.append({'restart':n+1,**memory()})
+                sample = {'restart': n + 1, **memory()}
+                if snapshots and n in (0, 29, restarts//2, restarts):
+                    sample.update(heap_summary(perf))
+                samples.append(sample)
             if n!=restarts:
                 controls.site(2)
                 controls.click('[data-kind=nut]')
@@ -116,14 +120,15 @@ def report(browser, url, width, height, touch, seconds, restarts):
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--seconds',type=int,default=12)
-    parser.add_argument('--restarts',type=int,default=12)
+    parser.add_argument('--restarts',type=int,default=12, help='首轮基线之后再重开多少次，总次数为该值加一')
     parser.add_argument('--output',type=Path,default=Path('test-results/performance.json'))
+    parser.add_argument('--heap-summary', action='store_true', help='在首次、第 30 次、中点和最后一次重开后统计对象数量与自身字节数')
     args=parser.parse_args()
     with serve_build() as url, sync_playwright() as pw:
-        browser=pw.chromium.launch(headless=True)
+        browser=pw.chromium.launch(headless=True, args=['--mute-audio'])
         try:
             data={'browser':browser.version, 'scenario':'首关第一波，弯道双豆荚，原速，重新挑战后强制 GC',
-                  'runs':[report(browser,url,w,h,touch,args.seconds,args.restarts)
+                  'runs':[report(browser,url,w,h,touch,args.seconds,args.restarts,snapshots=args.heap_summary)
                           for w,h,touch in [(1366,768,False),(390,844,True)]]}
         finally:
             browser.close()

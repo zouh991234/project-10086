@@ -441,7 +441,7 @@ async function play(i: number, restore?: ReturnType<Checkpoints['load']>, track?
       restore,
       track ?? restore?.tracking,
       leader,
-      (timeout) => art.loadRanks(timeout),
+      (signal) => art.loadRanks(signal),
     )
     void art.preload(['ranks', ...pictures.motion])
     saved = undefined
