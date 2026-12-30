@@ -36,7 +36,7 @@ function ranks(s: Collection, n: number) {
       <h3>${n === 10 ? '星冠满阶' : `成长值 ${s.points}`}</h3>
       <div class="rank-track"><i style="width:${total}%"></i></div>
       <p>${next ? `V${n + 1} · ${next} 成长值解锁` : s.redeemed ? 'V10 · 兑换已生效' : 'V10 · 已达最高等级'}</p>
-      <p>每升一级得 1 星露。${s.firstGift ? '魔王郭已入队。' : '首充 6 元礼送魔王郭。'}</p>
+      <p>每升一级得 1 星露。${s.firstGift ? '魔王郭已入队。' : '首礼免费送魔王郭。'}</p>
       <div class="sim-options">${CHARGE_AMOUNTS.filter((a) => (s.firstGift ? !!next : a === 6))
         .map(
           (amount) =>

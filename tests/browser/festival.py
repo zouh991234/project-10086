@@ -102,7 +102,7 @@ def visit(browser: Browser, dist: Path, out: Path, width: int, height: int, fail
             click("festival",False)
             shot("poster")
             expect(page.locator(".poster [data-act=first-gift]")).to_have_text("免费领取")
-            expect(page.locator("#first-gift-details")).to_have_text("无需支付 · 首充 6 元礼")
+            expect(page.locator("#first-gift-details")).to_have_text("无需支付 · 每队限领一次")
             expect(page.locator(".skill-switch p")).to_contain_text("双式交替")
             assert not state()
             page.locator('#panel [data-pose=awm]').click()

@@ -28,7 +28,7 @@ export function squadDoors(s: Collection) {
       ${s.dew ? `<b class="camp-dew" title="星露 ${s.dew} · 可换名片框">星露 ${s.dew > 999 ? '999+' : s.dew}</b>` : ''}
       ${card.available ? '<i class="unread"></i>' : ''}
     </button>
-    <button class="door-festival" data-act="festival" aria-label="首期超级活动，魔王郭，${s.firstGift ? '已加入小队' : '首充 6 元礼，免费领取'}">
+    <button class="door-festival" data-act="festival" aria-label="首期超级活动，魔王郭，${s.firstGift ? '已加入小队' : '金色英雄，免费领取'}">
       ${pic('king', '', true)}<span><b>魔王郭</b><small>${s.firstGift ? '星冠降临' : '免费领取'}</small></span>
     </button>
   </nav>`
