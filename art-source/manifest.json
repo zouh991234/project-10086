@@ -89,6 +89,29 @@
     "prompt": "Use case: illustration-story. Compose a vertical 9:16 PORTRAIT mobile version of this original woodland game key art. Preserve our gorgeous hand drawn style, lighting, moss and flowers, turquoise sky, honey light, character identities, dark tapered ink and glossy cel shading. Redraw the arrangement for a tall phone. Center the same joyous round ivory sprig squirrel, with green double leaf, flowing red scarf and striped curly chestnut tail holding the same glowing yellow five point star lamp, on the middle of a mossy stump. FULL head, star and paws are in the central band from 31 to 66 percent height! The squirrel's face should be at about y=47%, center x=50%. One small horned purple fluffy creature peeks in from side near shoulder. Keep the upper 30% open pale turquoise sky with soft white clouds between canopy corners for a future logo, and the lower 27% a soft simple mossy grass foreground with toadstools and ferns framing the very edges for future buttons. Keep the acorn village and windmill in the distance. Charming sunbeams and acorn lanterns on side tree branches. NO text, NO symbols, no interface elements, no labels, no borders, no logo. Portrait image."
   },
   {
+    "id": "lodge",
+    "purpose": "小队英雄馆与成长树屋背景",
+    "source": "lodge.png",
+    "original": [
+      1672,
+      941
+    ],
+    "release": [
+      1672,
+      941
+    ],
+    "alpha": false,
+    "quality": 85,
+    "compression": 6,
+    "version": "0.9.0",
+    "origin": "内置 image_gen 依据自有森林营地画风原创生成",
+    "status": "项目私有使用，发行前复核",
+    "references": [
+      "haven"
+    ],
+    "prompt": "为该原创森林塔防游戏绘制一张新的横屏角色选人场景底图。Use the attached studio-owned game image solely for art style, palette and brushwork continuity. Create a new fully illustrated 16:9 landscape BACKGROUND PLATE of the inside of a cosy forest ranger guild treehouse at blue-hour sunset. No characters. A little branch-lined round room from inside, curved organic carved walnut wood columns, crisp rounded silhouettes, honey-gold trim, hanging acorn lanterns with warm gold light, little sprout emblems and a few rich teal hanging cloth pennants near the upper edges. On the LEFT at 30% from the left and 43% down a LARGE rounded open circular treetop window framing soft turquoise twilight forest, pale apricot clouds, two tiny distant mushroom cottages, isolated firefly specks. This window casts a warm sunbeam downwards to a low round wooden stump dais at x 30%, top at 71% from the top, its wood rings softly lit with an ochre star inlay. Keep this dais EMPTY for compositing our character. On the RIGHT and towards the margins put darker curved shelves of books, scrolls, little jars and simple leafy details. Take care that the silhouette of the dark, quiet right 44% is simple, as it will sit behind a character sheet. Bottom 16% clear dark wood floorboards. Low to medium detail except architectural trim, airy and clean, confident tapered dark brown ink linework, luminous colors, tactile hand-painted cel shading like the reference, gentle natural depth, deeply shaded outer corners. Do not include the squirrel, any people, creatures or objects on the central dais. No lettering, writing, words, symbols as text, text boxes, cards, UI, interface, buttons, menus or visible logo. The entire image should be an immersive 2D game environment, uncluttered, polished, playful. Full bleed."
+  },
+  {
     "id": "title",
     "purpose": "《保卫郭郭》营地中文标题字标",
     "source": "title.png",
