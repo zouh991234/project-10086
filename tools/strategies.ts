@@ -46,7 +46,7 @@ function issue(game: Combat, command: Command) {
 }
 
 // 依次存够下一笔钱，不跨过贵塔去捡便宜升级。每秒最多作一次布阵决策。
-function invest(game: Combat, plan: Strategy) {
+export function invest(game: Combat, plan: Strategy) {
   for (const [site, kind, grade = 1] of plan.purchases) {
     if (game.crystals.some((c) => c.site === site)) return
     let tower = game.towers.find((t) => t.site === site)

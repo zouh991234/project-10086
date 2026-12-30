@@ -5,7 +5,7 @@ import { evaluateAchievements, prismStatus } from '../src/achievements'
 import { Battle } from '../src/core/battle'
 import { inRange } from '../src/core/combat'
 import { LEVELS, TOWERS } from '../src/core/content'
-import { HERO_COOLDOWN, HERO_IDS, type HeroSkill } from '../src/core/hero'
+import { HERO_COOLDOWN, HERO_IDS, type HeroId, type HeroSkill } from '../src/core/hero'
 import { type Command, HZ, type Level, type RecordEntry } from '../src/core/types'
 import { readMedalProof } from '../src/player/proof'
 import { prismTrials } from './achievement-trials'
@@ -42,8 +42,8 @@ function issue(game: Battle, command: Command) {
   }
 }
 
-function play(level: Level, seed: number, decide: Decision) {
-  const game = new Battle(level, seed)
+function play(level: Level, seed: number, decide: Decision, leader?: HeroId) {
+  const game = new Battle(level, seed, 'current', leader)
   while (game.phase !== 'won' && game.phase !== 'lost') {
     const tick = game.tick
     assert(tick < 1800 * HZ, `${level.name} 模拟超过 30 分钟`)
@@ -55,12 +55,17 @@ function play(level: Level, seed: number, decide: Decision) {
   return game
 }
 
-function fromRecord(level: Level, seed: number, record: RecordEntry[], extra?: Decision) {
+function fromRecord(level: Level, seed: number, record: RecordEntry[], extra?: Decision, leader?: HeroId) {
   let cursor = 0
-  const game = play(level, seed, (battle) => {
-    while (record[cursor]?.tick === battle.tick) issue(battle, record[cursor++].command)
-    extra?.(battle)
-  })
+  const game = play(
+    level,
+    seed,
+    (battle) => {
+      while (record[cursor]?.tick === battle.tick) issue(battle, record[cursor++].command)
+      extra?.(battle)
+    },
+    leader,
+  )
   assert.equal(cursor, record.length, `${level.name} 种子 ${seed} 有未执行的指令`)
   return game
 }
@@ -68,7 +73,7 @@ function fromRecord(level: Level, seed: number, record: RecordEntry[], extra?: D
 // 复演只读正式关卡、种子、成功指令。不再调用策略，连同步号、资源、飞弹与英雄状态一起核对。
 function checked(game: Battle) {
   const { level, seed, record, tick, phase, stars, hearts, gold, sparks, stats, hero } = game
-  const replay = fromRecord(level, seed, record)
+  const replay = fromRecord(level, seed, record, undefined, hero.guard?.leader)
   assert.deepEqual(replay, game, `${level.name} 种子 ${seed} 第 ${tick} 步复演不一致`)
   return {
     levelId: level.id,
@@ -263,6 +268,10 @@ if (import.meta.main) {
   const chapter = firstChapter()
   const timing = meadowTiming(meadow)
   const combo = seeds.map((seed) => kingCombo(meadow, seed))
+  // 相同的两次手动输入分别交给旧双式和新单发，终局步号由各自模型独立跑出。
+  const snipe = checked(fromRecord(meadow, 10086, combo[0].record, undefined, 'king'))
+  assert.equal(snipe.stars, 3)
+  assert.equal(snipe.casts, 2)
   const prism = prismChecks()
   const summary = teams.map((team) => {
     const maps = chapter.filter((run) => run.hero === team)
@@ -275,7 +284,7 @@ if (import.meta.main) {
       草甸配对数: trials.length,
     }
   })
-  const samples = chapter.length + timing.length + combo.length + prism.length * 3
+  const samples = chapter.length + timing.length + combo.length + prism.length * 3 + 1
   const output = 'test-results/hero-balance.json'
   const rules = {
     version,
@@ -286,13 +295,19 @@ if (import.meta.main) {
     seconds,
     chapter: '种子 10086。主副策略与空场对照，技能就绪且有小兽已走满 320 时出手。',
     timing: '720 金，末波第 9 秒点 2 号塔。每局最多出手一次，不出手对照每个种子重复配对 21 次。',
-    combo: '魔王郭第 9 波第 7 秒群袭，第 10 波第 19 秒追击暮冠兽。点灯按实际开波时刻计算。',
+    snipe: '现行 M14 自动守灯，按相同步号主动施放两次 AWM。另见 guardian-study 的全章对照。',
+    combo: '旧局魔王郭第 9 波第 7 秒群袭，第 10 波第 19 秒追击暮冠兽。点灯按实际开波时刻计算。',
     prism: '每项各跑原正例、原反例和正例胜利前一步使用徐教授。仅种子 10086 验凭证格式。',
   }
   mkdirSync('test-results', { recursive: true })
-  writeFileSync(output, `${JSON.stringify({ rules, samples, summary, chapter, timing, combo, prism })}\n`)
+  writeFileSync(
+    output,
+    `${JSON.stringify({ rules, samples, summary, chapter, timing, combo, snipe, prism })}\n`,
+  )
   console.table(summary)
-  console.log('草甸每组 4 种子 × 21 个时机。未出手对照按时机重复配对，魔王郭单次只用 M14。')
-  console.log(`魔王郭两式连用 ${combo.length} 局三星。炫彩 ${prism.length} 组三方对照均符合预期。`)
+  console.log('旧局草甸每组 4 种子 × 21 个时机。未出手对照按时机重复配对，魔王郭单次只用 M14。')
+  console.log(
+    `新局双狙第 ${snipe.tick} 步三星。旧局两式连用 ${combo.length} 局三星。炫彩 ${prism.length} 组三方对照均符合预期。`,
+  )
   console.log(`${samples} 局均按成功指令独立复演一致。结果已写入 ${output}`)
 }
