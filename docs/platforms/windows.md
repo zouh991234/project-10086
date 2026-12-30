@@ -8,9 +8,9 @@ last_updated: "2026-12-30"
 
 # 《芽灯小队》Windows 试玩版
 
-> 版本: v1.10 | 状态: 试玩 | 维护人: Project 10086 制作组 | 最后更新: 2026/12/30
+> 版本: v1.11 | 状态: 试玩 | 维护人: Project 10086 制作组 | 最后更新: 2026/12/30
 
-**0.7.1 已生成未签名的 Windows x64 便携包，当前版本尚未实窗试玩。** 解压后保留同目录的 `yadeng-xiaodui.exe`、`WebView2Loader.dll` 和 `THIRD-PARTY-NOTICES.txt`，双击 EXE。电脑须已有 [Microsoft Edge WebView2 Runtime](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/distribution)。关卡、插画与战斗都在本机运行，游客可直接游玩。安装包和签名仍待完成。
+**0.7.2 已生成未签名的 Windows x64 便携包，当前版本尚未实窗试玩。** 解压后保留同目录的 `yadeng-xiaodui.exe`、`WebView2Loader.dll` 和 `THIRD-PARTY-NOTICES.txt`，双击 EXE。电脑须已有 [Microsoft Edge WebView2 Runtime](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/distribution)。关卡、插画与战斗都在本机运行，游客可直接游玩。安装包和签名仍待完成。
 
 [账号包](windows-account.md)可通过同一游戏账号在 Web 和 Windows 间同步最高星、奖章与佩戴状态。退出程序后需重新登录。战斗断点、英雄、贵族、星露、名片框、声音设置和教学标记留在各自设备，详见[存档说明](../development/saves.md)。
 
@@ -45,6 +45,12 @@ Get-Item -LiteralPath src-tauri/target/release/yadeng-xiaodui.exe, src-tauri/tar
 2. 在 100%、125% 和 150% 系统缩放下反复缩放窗口、切换全屏。确认点击命中、Esc 单次操作和切回桌面暂停，恢复后没有补算敌人移动。
 3. 完成胜负各一局，调整音量，退出重启后核对星级和设置。按[验收矩阵](../testing/acceptance.md)另测冷启动、密集波帧时间和连续重开内存。构建成功只说明程序已生成。
 4. 安装、覆盖升级、回退与签名另行验证。回退前备份进度，旧版本无法识别新存档时停止降级。
+
+## 0.7.2 Windows x64 便携包
+
+从 `0f6553e` 的 53 件普通 Web 文件构建。Tauri 2.13.0、Rust GNU、锁定依赖离线编译，宿主测试 8 项通过。核对 AMD64 图形子系统、文件及产品版本 0.7.2、入口脚本文件名和已批准的 HTTPS 账号地址。程序 22,870,528 字节，SHA-256 前 16 位 `5f8015a17341c37f`。
+
+`yadeng-0.7.2-windows-x64.zip` 共四件，14,957,937 字节，摘要前缀 `8525647f0b0265d9`。解压还原每件文件，第三方声明核对 242 个 Cargo 依赖、163 份不同文本。未启动本版真实窗口，未签名、未验收安装与升级。旧版实窗结果不能代替本版。
 
 ## 0.7.1 Windows x64 便携包
 
@@ -155,6 +161,7 @@ Playwright 1.62.0 驱动前台窗口，内容区 1280 × 720 CSS 像素，144 DP
 
 | 日期 | 版本 | 修改内容 |
 | --- | --- | --- |
+| 2026/12/30 | v1.11 | 更新塔阵轮换便携包的宿主检测与压缩包校验。 |
 | 2026/12/30 | v1.10 | 登记 0.7.1 的宿主编译、便携包校验和实窗边界。 |
 | 2026/12/30 | v1.9 | 登记 0.7.0 编译、依赖、归档核验和实窗缺口。 |
 | 2026/12/30 | v1.8 | 补入 0.6.2 解压实测、拖回再点灯、独立性能与重启续玩，并标注实窗会占用桌面。 |

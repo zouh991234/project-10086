@@ -8,7 +8,7 @@ last_updated: "2026-12-30"
 
 # 工程文档导航
 
-> 版本: v1.7 | 状态: 当前实现 | 维护人: Project 10086 制作组 | 最后更新: 2026/12/30
+> 版本: v1.8 | 状态: 当前实现 | 维护人: Project 10086 制作组 | 最后更新: 2026/12/30
 
 第一次运行先看[项目说明](../README.md)。当前进度以[路线图](../ROADMAP.md)和[变更记录](../CHANGELOG.md)为准。先区分设计提案、已提交代码、本机测试与正式发行。
 
@@ -22,7 +22,7 @@ last_updated: "2026-12-30"
 | 替换素材与声音 | [视觉规范](../DESIGN.md)、[素材台账](art/assets.md)、[配乐与声音](art/audio.md) |
 | 游客、账号与老存档如何衔接 | [存档兼容](development/saves.md)、[账号架构](architecture/accounts.md)、[账号服务](development/account-server.md)、[隐私请求](development/privacy.md) |
 | 如何寻找开发者看不到的问题 | [盲测办法](testing/blind-play.md)、[玩家首局与复测](testing/first-contact.md) |
-| 怎么测、掉帧从哪里查 | [验收矩阵](testing/acceptance.md)、[0.7.1 验收](testing/0.7.1.md)、[0.7.0 验收](testing/0.7.0.md)、[0.6.2 验收](testing/0.6.2.md)、[0.6.1 验收](testing/0.6.1.md)、[0.6.0 验收](testing/0.6.0.md)、[0.5.3 验收](testing/0.5.3.md)、[压力测试](testing/load.md)、[0.5.0 至 0.5.2 验收](testing/0.5.0.md)、[0.4.0 历史验收](testing/0.4.0.md) |
+| 怎么测、掉帧从哪里查 | [验收矩阵](testing/acceptance.md)、[0.7.2 验收](testing/0.7.2.md)、[0.7.1 验收](testing/0.7.1.md)、[0.7.0 验收](testing/0.7.0.md)、[0.6.2 验收](testing/0.6.2.md)、[0.6.1 验收](testing/0.6.1.md)、[0.6.0 验收](testing/0.6.0.md)、[0.5.3 验收](testing/0.5.3.md)、[压力测试](testing/load.md)、[0.5.0 至 0.5.2 验收](testing/0.5.0.md)、[0.4.0 历史验收](testing/0.4.0.md) |
 | 如何做其他平台 | [离线试玩](platforms/offline.md)、[微信小游戏](platforms/wechat.md)、[移动应用](platforms/mobile.md)、[Windows](platforms/windows.md)、[Windows 联网](platforms/windows-account.md) |
 | 如何录制实机样片 | [录制单与复录方法](releases/demo.md) |
 | 如何交付、回退和报错 | [贡献流程](../CONTRIBUTING.md)、[安全报告](../SECURITY.md)、[发布手册](operations/release.md) |
@@ -31,6 +31,7 @@ last_updated: "2026-12-30"
 
 | 日期 | 版本 | 修改内容 |
 |---|---|---|
+| 2026/12/30 | v1.8 | 加入塔阵轮换和双桥邀请的小屏验收。 |
 | 2026/12/30 | v1.7 | 补充 0.7.1 换版、英雄命中、转屏重试和实测入口。 |
 | 2026/12/30 | v1.6 | 加入 0.7.0 双波同守、实战对照和跨版本回退。 |
 | 2026/12/30 | v1.5 | 关联拖动点灯、续局保护、跨端复测和原声演示。 |
