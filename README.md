@@ -1,95 +1,149 @@
-# 芽灯小队
+<h1 align="center">
+  <img src="docs/showcase/starwood.webp" width="100%" alt="芽灯小队 · 第一章 星灯归林。飞鼠栗栗抱着星灯，坐在林间营地的树桩上。">
+</h1>
 
-飞鼠栗栗在护送一盏会让种子发芽的星灯。沿路搭起森林小炮，找准空档敲开蜜晶，为最需要火力的弯道点灯。
+<p align="center">
+  <strong>单机塔防</strong> · 10 关 · 87 波 · 8 种塔
+</p>
 
-这是 Project 10086 的独立私有研发仓库。名称为工作名。代码与原创资源保留权利，公开分发前须完成名称和素材审查。
+<p align="center">
+  <a href="#本地试玩"><strong>本地试玩</strong></a>　<a href="#第一场守护">玩法</a>　<a href="#守灯英雄">英雄</a>　<a href="#炫彩挑战">挑战</a>　<a href="#开发导航">开发</a>
+</p>
 
-![营地与守灯英雄](docs/screenshots/camp-61.webp)
+<p align="center">
+  <picture>
+    <source media="(min-width: 720px) and (prefers-reduced-motion: no-preference)" srcset="docs/showcase/woods-action.webp">
+    <source media="(min-width: 600px)" srcset="docs/showcase/woods.webp">
+    <img src="docs/showcase/falls.webp" width="100%" alt="丹枫瀑布的弯道上，三座塔同时点亮，拦住涌入林间的兽群。宽屏右侧是蓝伞夜径的最后一波。">
+  </picture>
+  <br>
+  <sub><a href="docs/showcase/woods-action.webp">实战动图</a>　·　<a href="docs/showcase/nocturne.webp">蓝伞夜径</a>　·　<a href="docs/releases/demo.md">0.6.1 录制单</a></sub>
+</p>
 
-**0.6.1「星冠降临」包含完整第一章《星灯归林》。** 10 关沿一条山路推进，共 87 波、30 颗星。第五关在丹枫瀑布迎战精英暮冠兽，入夜后继续穿过菌林。第十关必须拦住月冠蛾王。蛾王降到半血会召来四只小菇，一旦抵达古树就会熄灭整盏灯。
+小兽把星灯当成了熟果，咬一口，灯就暗一点。跟着飞鼠栗栗走过[晨光森林和月露菌林](docs/screenshots/stages.webp)，在弯道架起炮塔，把能让种子发芽的星灯送回古树。
 
-八种防御塔各有三级。十二种小兽会加速、举盾、分裂或给同伴治疗。完成全部波次、星灯无伤、清光蜜晶各得一星。收藏室有 [28 项成就](docs/game-design/achievements.md)，其中六枚炫彩需要特殊打法。佩戴奖章只改变名片。
+## 本地试玩
 
-**想换个打法再来一关？** 选关时打开「关卡挑战」，或在收藏室选一枚精通、挑战或炫彩奖章。20 枚单局奖章可以主动追踪。暂停页显示实际关名，可随时切换目标，通关仍按本局完整操作判定。当红色条幅显示已失去资格时，点[「重试」](docs/screenshots/retry-61.webp)可以沿用开局、重新布阵或继续本局。已获奖章仍能再战。
-
-## 带谁一起守灯
-
-在营地打开「英雄」，唐王郭能把小兽弹回去，徐教授让围攻更有效，摸鱼伟能拖慢一群快敌。三人开局任选。点头像或按 `J` 出招。没有选中其他目标时也能直接点终点的英雄。普通三星可以用技能，六枚炫彩只认纯塔通关。
-
-![魔王郭活动页与两种招式](docs/screenshots/coronation-61.webp)
-
-[星冠降临](docs/game-design/first-festival.md)的金色英雄魔王郭有两式。第一招 M14 金蛋群袭，第二招 AWM 锁定一只追击。招式交替，间隔 24 秒。营地公告和英雄馆都能翻阅三页[传记《纸冠上的星》](docs/screenshots/paper-crown.webp)，未招募也能看。
-
-「首充 6 元」是活动档位，确认页实付 ¥0.00，免费领取。没有支付、扣款或自动续费。名片或贵族页输入公开游戏码 `YADENG-V10` 可在本机直升 V10，仍需另领魔王郭。双倍速始终免费。装扮、首胜、每位英雄的首次守关和月卡见[小队成长](docs/game-design/first-festival.md#小队成长与装扮)。
-
-## 开始试玩
-
-使用 Node.js 24.9 或更新的 24.x 版本及 npm 11。在仓库根运行下列命令，按终端显示的本机地址进入。Windows 如限制 PowerShell 的 npm 脚本可用 `npm.cmd`。
+使用 **Node.js 24.x**（24.9 起）和 **npm 11**，在仓库根目录运行下面两条命令。PowerShell 若拦截脚本，改用 `npm.cmd`。
 
 ```sh
 npm ci
 npm run dev
 ```
 
-![跟着手套在弯道上建第一座塔](docs/screenshots/first-watch-61.webp)
+打开终端显示的本机地址，点 **开始守护**。游客就能玩完十关，随时开两倍速。普通网页把进度保存在当前浏览器，清除站点数据会丢失本机存档。
 
-点「开始守护」，跟着手套点木台上的加号。选「豆荚连射」，再点刚建好的塔，升级后开始战斗。金币不够的塔保留原价并置灰。长按塔章看射程或协同，松手不买。首局指引可跳过，换一种摆法也能继续。
+## 第一场守护
 
-点资源栏里的蜜晶数字能找到还没清掉的位置。点地图上的蜜晶让附近的塔转火，再点一次取消。打碎蜜晶后点[「萤火」](docs/screenshots/first-light-61.webp)，第一次选塔有短暂慢放。选一座攻击塔看金线，按「点灯」才消耗一枚。选中的塔和最多两座邻塔获得六秒双倍射速。空场时可以留到小兽入场再点。加速还没结束就进入波间，可按[「趁亮开波」](docs/screenshots/early-wave-61.webp)立即迎战，等待时加速也会倒计时。
+1. **180 金怎么花？** 点弯道旁木台的加号。两座「豆荚连射」正好花完，分守两段路。也可以花 90 金建一座，再花 80 金升到二级。第一波出发前卖塔全额退还。
+2. **什么时候清障？** 点射程内的蜜晶，再按「开始战斗」。如果小兽快冲过弯道，再点一次蜜晶可以取消集火。打碎蜜晶后，收下金币和一枚萤火，原地还能建塔。
+3. **一枚萤火给谁？** 选弯道中间的攻击塔，让它和最多两座邻塔获得 **6 秒双倍射速**。第九波有 14 只岩甲龟，等它们走进交叉火力再用。
 
-点波次牌看预告，点精英或首领牌集火。首关[第八波](docs/screenshots/surge-61.webp)就能看到下一波的混编规模。切换页面会暂停。进攻中暂停可「保存回营」，点「重新挑战」会清除本局续玩记录。换关时，新局成功保存后才替换旧局。开波前留有塔的败局，可以在结算页选「沿用开局」重新布阵。结算时点关名上方的地图回看路线，或直接前往下一关。
+**怎么点灯？** 0.6.2 按住萤火拖到塔上，看金圈选中了哪几座塔。松手点亮，拖回红圈取消。0.6.1 则先点[「萤火」](docs/screenshots/first-light-61.webp)，选塔后按「点灯」。
 
-**游客可以玩完第一章。** 普通网页构建只使用本机存档。接入服务的网页版和 Windows 试玩包可点左上角名片自愿注册，跨设备同步星级、奖章和佩戴状态。游客档需主动合并。英雄、贵族、星露、名片框、局中续玩、追踪、音量和教学状态只在原设备的对应小队上保存。退出登录保留本机档，注销会删除账号和关联云端记录。通过「游戏账号」查看隐私说明、提交或撤回隐私请求。当前没有口令找回功能。
+守住全部波次就能前往下一关，星灯无伤、蜜晶全清各加一星，全章共 **30 星**。第十关的[月冠蛾王](docs/game-design/finale.md)半血时会召来四只小菇，记得留一枚萤火。
 
-本机联调可在 Web 构建后执行 `npm run build:accounts` 和 `npm run accounts:local`，打开终端输出的回环地址。临时库在进程退出后清空。部署、存档边界与更新方法见[账号服务](docs/development/account-server.md)、[存档说明](docs/development/saves.md)和[离线试玩](docs/platforms/offline.md)。
+<details>
+<summary><strong>操作速查</strong> · 选塔、点名、快捷键与续玩</summary>
 
-[第一章路线](docs/screenshots/stages.webp) · [历史画面 · 竖屏选关](docs/screenshots/stages-tall.webp) · [首关](docs/screenshots/meadow.webp) · [手机竖屏](docs/screenshots/portrait.webp) · [蛾王召援](docs/screenshots/sanctum.webp) · [三星结算](docs/screenshots/victory.webp) · [局中追踪](docs/screenshots/tracking.webp) · [炫彩收藏](docs/screenshots/medals.webp) · [纪念画](docs/screenshots/keepsake.webp)
+- 鼠标悬停预览射程和协同。触屏长按塔章预览，松手不购买。金币不足的塔会置灰。首次开波后，卖塔返还总投入的 75%，向下取整。
+- 点波次牌看预告，点小兽、精英或首领牌集中火力。点资源栏的蜜晶数字可以找出还没清掉的蜜晶。
+- 键盘按 `L` 拿起萤火，方向键选塔，`Enter` 释放，`Esc` 取消。加速期间遇到波间休息，点「趁亮开波」可立即迎敌，等待也会消耗加速时间。
+- 切到后台自动暂停。进攻中暂停后可「保存回营」。选「重新挑战」会放弃本局进度。若开波前已有塔，败局可选「沿用开局」。
+- 支持[离线试玩](docs/platforms/offline.md)的版本可在营地设置中检查更新。
 
-## 构建与验证
+</details>
+
+## 守灯英雄
+
+<picture>
+  <source media="(max-width: 539px)" srcset="docs/showcase/guardians-compact.webp">
+  <img src="docs/showcase/guardians.webp" width="100%" alt="唐王郭、徐教授、摸鱼伟和金色英雄魔王郭">
+</picture>
+
+营地里有三位初始英雄可选。战斗中点左上头像或按 `J` 出招，冷却 24 秒。
+
+- **唐王郭**把冲到终点前的小兽弹回去。
+- **徐教授**用粉笔标记目标，让炮塔集火打出额外伤害。
+- **摸鱼伟**一次拖慢最多四只小兽，给爆栗炮争取时间。
+
+[**魔王郭**](docs/screenshots/coronation-61.webp)是首期活动「星冠降临」的金色英雄。M14 先打成群的小兽，下一招换 AWM 追击单个目标。未招募也能翻开三页传记[《纸冠上的星》](docs/screenshots/paper-crown.webp)。
+
+<details>
+<summary><strong>免费首礼、兑换码与存档范围</strong></summary>
+
+「首充 6 元」是活动档位，确认页实付 **¥0.00**。首礼、礼包和月卡均免费，没有真实支付或自动续费。名片或贵族页输入 `YADENG-V10` 可让当前小队升至 V10，魔王郭仍需单独领取。更多玩法见[小队成长与装扮](docs/game-design/first-festival.md#小队成长与装扮)。
+
+接入账号服务的 Web 与 Windows 版本可从名片自愿注册。跨设备同步各关最高星、奖章和佩戴状态。游客成绩需主动合并。英雄、贵族、星露、名片框、对局断点、追踪、声音与教学记录保留在原设备对应的小队。
+
+退出登录保留本机档。注销会删除账号及关联云端记录。在「游戏账号」可查看隐私说明、提交或撤回请求。目前没有找回口令的功能。详见[存档兼容](docs/development/saves.md)与[隐私请求](docs/development/privacy.md)。
+
+</details>
+
+## 炫彩挑战
+
+**如果第一关只能点一次灯，你会留给第九波的龟群，还是最后的暮冠兽？**
+
+想拿到「一萤守草甸」，建塔和升级合计最多花 **720 金**，全局恰好点灯一次。六枚炫彩都要求三星通关、开波后不卖塔、全程不用英雄技能。普通三星可以出招。
+
+28 枚奖章中有 20 枚可在局内追踪。从「成就」或「关卡挑战」选目标，暂停时也能换，判定仍从开局算起。失去资格后可以继续玩，或点[「重试」](docs/screenshots/retry-61.webp)沿用开局。已获奖章能再战，佩戴只改变名片。
+
+[奖章条件](docs/game-design/achievements.md) · [收藏室](docs/screenshots/medals.webp) · [十关打法](docs/balancing/campaign.md)
+
+## 开发导航
+
+战斗用纯 TypeScript 按每秒 30 步推进，Canvas 2D 负责绘制。关卡、塔和敌人从 [JSON 配置](data/) 读取。详见[架构总览](docs/architecture/overview.md)。
+
+- **内容**　[游戏设计](docs/game-design/GDD.md) · [开发手册](docs/development/guide.md) · [关卡工坊](docs/development/editor.md)
+- **视听**　[视觉规范](DESIGN.md) · [美术清单](docs/art/assets.md) · [音效](docs/art/audio.md)
+- **验证**　[验收矩阵](docs/testing/acceptance.md) · [性能](docs/testing/load.md) · [独立试玩](docs/testing/first-contact.md)
+- **移植**　[Windows](docs/platforms/windows.md) · [移动端](docs/platforms/mobile.md) · [微信小游戏](docs/platforms/wechat.md)
+
+<details>
+<summary><strong>构建、预览与账号联调</strong></summary>
 
 ```sh
 npm run check
 npm run balance
-npm run balance:lesson
-npm run balance:heroes
 npm run build
 npm run preview
 ```
 
-`dist` 是静态 Web 包，使用 HTTP 提供整个目录。`npm run build:editor` 另生成 `dist-editor/editor.html`。设计、修改与导出见[工坊说明](docs/development/editor.md)。Python 3.13 与 Playwright 用于自动化，在隔离环境执行以下命令。测试自行管理本机服务器，运行前先构建。
+`dist/` 是静态 Web 包，须用 HTTP 提供整个目录。`npm run build:editor` 单独生成 `dist-editor/editor.html`。如需账号联调，完成 Web 构建后另开终端执行下列命令，打开它输出的回环地址。临时库随进程退出清空，详见[账号服务](docs/development/account-server.md)。
 
 ```sh
-python -m pip install -r tests/browser/requirements.txt
-python -m playwright install chromium
-npm run test:e2e
-npm run test:first
-npm run test:picker
-npm run test:lesson
-npm run test:festival
-npm run test:story
-npm run test:heroes
-npm run test:nobility
-npm run test:camp-accounts
-npm run test:placement
-npm run test:quality
-npm run test:shortcuts
-npm run test:journey
-npm run test:campaign
-npm run test:finale
-npm run test:medals
-npm run test:accounts
-npm run test:editor
-npm run test:audio
-npm run test:offline
-npm run test:perf
+npm run build:accounts
+npm run accounts:local
 ```
 
-WebKit 与 Firefox 另装对应的 Playwright 浏览器，再执行 `npm run test:compat`。微信小游戏实验包用 `npm run test:wechat` 核对宿主替身，Windows 真实窗口按[桌面手册](docs/platforms/windows.md)验收。已验证范围、性能和限制见[0.6.1 验收记录](docs/testing/0.6.1.md)。[实机录制单](docs/releases/demo.md)列出三段演示的镜头、复录命令和预置进度范围。
+</details>
 
-## 工程导航
+<details>
+<summary><strong>浏览器回归与专项检查</strong></summary>
 
-- [路线图与已知问题](ROADMAP.md) · [变更记录](CHANGELOG.md) · [文档导航](docs/README.md) · [协作入口](AGENTS.md)
-- [游戏设计](docs/game-design/GDD.md) · [十关数值复现](docs/balancing/campaign.md) · [素材清单](docs/art/assets.md) · [开发手册](docs/development/guide.md)
-- [独立模拟试玩](docs/testing/first-contact.md) · [首关画风试验](docs/research/visual-trial.md) · [首局与压力测试](docs/testing/load.md)
-- [研究依据](docs/research/references.md) · [架构总览](docs/architecture/overview.md) · [架构决策](docs/adr/0001-web-first.md) · [测试](docs/testing/acceptance.md)
-- [微信小游戏](docs/platforms/wechat.md) · [Android / iOS](docs/platforms/mobile.md) · [Windows x64](docs/platforms/windows.md) · [交付和回退](docs/operations/release.md)
+先运行 `npm run build`。在 Python 3.13 隔离环境中依次执行 `python -m pip install -r tests/browser/requirements.txt` 和 `python -m playwright install chromium`。测试自行管理本机服务。
+
+```sh
+npm run test:e2e
+npm run test:campaign
+```
+
+专项脚本均用 `npm run <脚本名>` 运行，完整清单见 [package.json](package.json)。
+
+| 范围 | 脚本名 |
+| --- | --- |
+| 首局、建塔和教学 | `test:first`、`test:picker`、`test:placement`、`test:lesson`、`test:shortcuts` |
+| 关卡、结局和成就 | `test:journey`、`test:finale`、`test:medals`、`test:editor` |
+| 英雄、活动与账号 | `test:heroes`、`test:festival`、`test:story`、`test:nobility`、`test:camp-accounts`、`test:accounts` |
+| 画质、声音、性能与离线 | `test:quality`、`test:audio`、`test:perf`、`test:offline` |
+| 数值与跨端 | `balance:lesson`、`balance:heroes`、`test:wechat`、`test:compat` |
+
+`test:compat` 还需安装 Playwright 的 Firefox 和 WebKit。`test:wechat` 只覆盖宿主模拟，手机与微信真机进展见[路线图](ROADMAP.md)。各版实测记录收在[文档导航](docs/README.md)。
+
+</details>
+
+[文档](docs/README.md) · [更新](CHANGELOG.md) · [协作](CONTRIBUTING.md) · [发布](docs/operations/release.md) · [AI 入口](AGENTS.md)
+
+<sub>Project 10086 · 《芽灯小队》为暂定名。私有研发仓库，代码和原创素材保留权利，公开分发前须完成名称与素材审查。</sub>
+
+<!-- 首页展示素材仅用于项目文档，不随游戏打包。starwood 使用清单中的 haven 与 title，guardians 两种版式复用同名精灵图集。丹枫瀑布与蓝伞夜径取自 0.6.1《星灯归林》实录的 17.8 至 21.9 秒及 25 秒处。原画来源与使用范围见 art-source/manifest.json。 -->
