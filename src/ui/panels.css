@@ -224,6 +224,25 @@
 .evolution .pic {
   width: 33%;
 }
+/* 标题占据木框上沿，预告从标题下方开始滚动。转屏时仍由 .paper 保存阅读位置。 */
+#panel[open]:has(.forecasts),
+.parchment:has(.forecasts) {
+  display: flex;
+  flex-direction: column;
+}
+.parchment:has(.forecasts) {
+  min-height: 0;
+  padding-top: 0;
+}
+#panel:has(.forecasts) h2 {
+  position: static;
+  align-self: center;
+  transform: none;
+  margin: -0.9em 0 0.48em;
+}
+.paper:has(> .forecasts) {
+  padding-top: 5px;
+}
 .forecasts article > div,
 :where(.forecasts article > div) > span {
   display: flex;
