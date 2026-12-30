@@ -25,6 +25,13 @@ def earn(game: AccountGame, url: str, plan: dict) -> None:
         tick = entry["tick"]
         assert battle.page.evaluate("n => playUntil([n, 0, 0, 0])", tick) == [tick, ""]
         battle.command(entry["command"])
+        if tick == 0 and entry["command"]["op"] == "launch":
+            # 首怪在入口，爆栗炮尚未覆盖它。玩家先点名，上传只应包含能实际集火的时刻。
+            assert battle.page.evaluate("playUntil([22,0,0,0])") == [22, ""]
+            battle.page.keyboard.press("q")
+            expect(battle.find("#target-card")).to_have_attribute("data-aim", "waiting")
+            assert battle.page.evaluate("playUntil([70,0,0,0])") == [70, ""]
+            expect(battle.find("#target-card")).to_have_attribute("data-aim", "active")
     # 仅观察完成后的自动写入。不能预置奖章、手工提交证明或代替游戏写入进度。
     with battle.page.expect_response(
         lambda r: r.request.method == "PUT" and r.url == url + "api/v1/save",

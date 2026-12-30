@@ -317,7 +317,6 @@ def opening(game: Campaign, commands: list[dict]):
     live(page, 30)
     game.command(launch["command"])
     page.mouse.move(2, 2)
-    live(page, 60)
 
 
 def lesson(rec: Recorder, game: HeroGame):
@@ -395,7 +394,8 @@ def lesson(rec: Recorder, game: HeroGame):
             {"tick": 150, "command": {"op": "light", "site": 2}},
             {"tick": 300, "command": {"op": "hero", "hero": "guo"}},
         ]
-        if not run or run["speed"] != 1 or run["record"] != commands or not game.stored("profile")["taught"]:
+        if (not run or run["version"] != 4 or run["guardian"] != "guo" or run["speed"] != 1
+                or run["record"] != commands or not game.stored("profile")["taught"]):
             raise RuntimeError("新手指引、点灯时刻或英雄出招与真实续局不一致")
     print("手套 7 步、初次拖动慢放、第 150 步松手点灯和第 300 步金蛋弹退均已核对", flush=True)
 
@@ -451,7 +451,8 @@ def rush_and_bridge(rec: Recorder, game: Campaign):
         current = page.evaluate("JSON.parse(localStorage.getItem('project10086.run'))")
         orders = [row for row in current["record"] if row["command"]["op"] not in ("pause", "resume")]
         lamp = {"tick": 3290, "command": {"op": "light", "site": 2}}
-        if current["version"] != 3 or orders != [*run["record"][:-1], lamp, run["record"][-1]]:
+        if (current["version"] != 4 or current["guardian"] != "guo"
+                or orders != [*run["record"][:-1], lamp, run["record"][-1]]):
             raise RuntimeError("长坡齐射与本版操作序列不一致")
         live(page, 226)
         expect(find(".outcome .earned")).to_have_count(3)
@@ -485,8 +486,8 @@ def rush_and_bridge(rec: Recorder, game: Campaign):
         live(page, 75)
     commands = [{"tick": tick, "command": order} for tick, order in STEPS]
     seek(game, commands, 4554, start=75)
-    actual = page.evaluate("JSON.parse(localStorage.getItem('project10086.run')).record")
-    if actual != commands:
+    actual = page.evaluate("JSON.parse(localStorage.getItem('project10086.run'))")
+    if actual["version"] != 4 or actual["guardian"] != "guo" or actual["record"] != commands:
         raise RuntimeError("三哨守双桥的实际操作与成功线路不符")
     with rec.take(page, "接过月辉"):
         live(page, 165)
@@ -513,6 +514,7 @@ def record(rec: Recorder, game: Campaign, plan: Plan):
             expect(game.find("#location")).to_have_text(plan.name)
             page.evaluate("renderStart()")
             opening(game, plan.record)
+            live(page, 60)
         seek(game, plan.record, 462, start=60)
         with rec.take(page, "击碎蜜晶"):
             live(page, 20)
@@ -561,10 +563,10 @@ def record(rec: Recorder, game: Campaign, plan: Plan):
 
 def festival_plan(path: Path) -> dict:
     study = json.loads(path.read_text(encoding="utf-8-sig"))
-    plan = next((row for row in study["combo"] if row["seed"] == 10086), None)
-    if (not plan or plan["levelId"] != "meadow" or plan["hero"] != "king"
+    plan = study.get("snipe")
+    if (not plan or plan["seed"] != 10086 or plan["levelId"] != "meadow" or plan["hero"] != "king"
             or plan["stars"] != 3 or plan["casts"] != 2 or plan["phase"] != "won"):
-        raise ValueError("需要种子 10086 的草甸三星双式记录，请检查 --hero-plan")
+        raise ValueError("需要种子 10086 的草甸三星双狙记录，请用 npm run balance:heroes 更新 --hero-plan")
     return plan
 
 
@@ -613,65 +615,91 @@ def coronation(rec: Recorder, game: HeroGame):
             raise RuntimeError("魔王郭未设为出战")
 
 
-def festival(rec: Recorder, game: HeroGame, plan: dict):
+def festival(rec: Recorder, game: HeroGame, plan: dict) -> None:
+    from advance_focus import first_puff
+
     page = game.page
-    events = plan["record"]
+    # 在双狙方案的开波后多实点一次首只紫绒球。它仍是首座爆栗炮的首个目标。
+    lock = {"tick": 22, "command": {"op": "focus", "target": {"type": "enemy", "id": 1}}}
+    events = [*plan["record"][:2], lock, *plan["record"][2:]]
     casts = [(i, e["tick"]) for i, e in enumerate(events) if e["command"]["op"] == "hero"]
-    if len(casts) != 2 or casts[-1][0] != len(events) - 1:
-        raise ValueError("双式路线已变，请重新校准出招和结算镜头")
+    if casts != [(len(events) - 3, 4909), (len(events) - 1, 6016)] or plan["tick"] != 6270:
+        raise ValueError("双狙路线已变，请重新校准守灯、出招和结算镜头")
     lamp = events[-2]
     if lamp != {"tick": 5716, "command": {"op": "light", "site": 2}}:
         raise ValueError("草甸末波的双塔点灯记录已变，请重新校准拖放镜头")
 
+    def snipe(index: int, tick: int, damage: int) -> None:
+        game.skill("awm", True, "AWM")
+        game.click(BUTTON)
+        page.mouse.move(2, 2)
+        game.skill("awm", False, "24s")
+        run = game.stored("run")
+        if (not run or run["version"] != 4 or run["guardian"] != "king" or run["levelId"] != plan["levelId"]
+                or run["tick"] != tick or run["speed"] != 1 or run["seed"] != plan["seed"]
+                or run["record"] != events[:index + 1]):
+            raise RuntimeError(f"第 {tick} 步 AWM 出招时的断点与双狙及点名记录不一致")
+        live(page, 13)
+        game.impact("awm", f"AWM 狙击 · {damage} 伤害")
+
     coronation(rec, game)
     game.click("#panel [data-act=leader-play]")
     game.field("king")
-    game.skill("m14", False, "M14")
-    with rec.take(page, "魔王郭出战"):
+    game.skill("awm", False, "AWM")
+    with rec.take(page, "魔王郭出战与提前点名"):
         opening(game, events)
+        live(page, lock["tick"])
+        first_puff(game)
+        page.mouse.move(2, 2)
+        card = game.find("#target-card")
+        expect(card).to_contain_text("紫绒球")
+        expect(card).to_contain_text("已锁定 · 等入射程")
+        live(page, 69 - lock["tick"])
+        expect(card).to_have_attribute("data-aim", "waiting")
+        live(page, 1)
+        expect(card).to_have_attribute("data-aim", "active")
+        expect(card).to_contain_text("集火中")
+        live(page, 65)
+        expect(card).to_be_hidden()
 
-    # 群袭与末波点灯各提前 40 步开拍。末波从双塔点灯到红弹追击连续录制。
-    start = 60
-    for n, (index, tick) in enumerate(casts):
-        first = n == 0
-        skill, following = ("m14", "awm") if first else ("awm", "m14")
-        seek(game, events, (tick if first else lamp["tick"]) - 40, start)
-        with rec.take(page, "M14 金蛋群袭" if first else "AWM 红弹追击与三星结算"):
-            if first:
-                live(page, 40)
-            else:
-                live(page, 16)
-                # 首次拖动的 96 个录制步走 24 个战斗步，松手后恢复正常速度。
-                light(game, lamp["command"]["site"], 96, slow=True, count=2)
-                live(page, tick - lamp["tick"])
-            game.skill(skill, True, skill.upper())
-            if first:
-                game.click(BUTTON)
-                page.mouse.move(2, 2)
-            else:
-                page.keyboard.press("j")
-            game.skill(following, False, "24s")
-            run = game.stored("run")
-            if (not run or run["version"] != 2 or run["tick"] != tick or run["speed"] != 1
-                    or run["seed"] != plan["seed"] or run["record"] != events[:index + 1]):
-                raise RuntimeError(f"{skill.upper()} 出招时的战斗断点与实战方案不一致")
-            if first:
-                live(page, 62)
-                start = tick + 62
-                continue
-            live(page, plan["tick"] - tick - 1)
-            expect(game.find(".outcome")).to_have_count(0)
-            live(page, 1)
-            expect(game.find("#panel-title")).to_have_text("守护成功")
-            expect(game.find(".criterion.pass")).to_have_count(3)
-            expect(game.find(".squad-payout")).to_contain_text("首次亲守 +1")
-            expect(game.find(".squad-payout")).to_contain_text("今日首胜 +1")
-            page.wait_for_function("!localStorage.getItem('project10086.run')", polling=20)
-            won = game.stored("camp")
-            if won["wins"]["king"] != ["meadow"] or game.stored("profile")["stars"].get("meadow") != 3:
-                raise RuntimeError("草甸三星或魔王郭亲守成绩未入档")
-            page.wait_for_timeout(2850)
-    print(f"草甸第 {plan['tick']} 步三星，已核对 {len(events)} 条指令", flush=True)
+    first, last = casts
+    seek(game, events, first[1] - 40, start=135)
+    with rec.take(page, "AWM 首次狙击"):
+        live(page, 40)
+        snipe(*first, 106)
+        live(page, 49)
+
+    # 冷却时点头像只展开守灯范围。小兽进入终点圆后，M14 在 5409、5424、5439 步自动开火。
+    seek(game, events, 5355, start=first[1] + 62)
+    with rec.take(page, "M14 自动守灯"):
+        live(page, 39)
+        game.skill("awm", False, "8s")
+        game.click(BUTTON)
+        page.mouse.move(2, 2)
+        live(page, 87)
+        game.skill("awm", False, "5s")
+
+    seek(game, events, lamp["tick"] - 40, start=5481)
+    with rec.take(page, "双塔点灯、AWM 破晓狙击与三星结算"):
+        live(page, 16)
+        # 首次拖动的 96 个录制步走 24 个战斗步，松手后恢复正常速度。
+        light(game, lamp["command"]["site"], 96, slow=True, count=2)
+        live(page, last[1] - lamp["tick"])
+        snipe(*last, 160)
+        live(page, plan["tick"] - last[1] - 13 - 1)
+        expect(game.find(".outcome")).to_have_count(0)
+        live(page, 1)
+        expect(game.find("#panel-title")).to_have_text("守护成功")
+        expect(game.find(".criterion.pass")).to_have_count(3)
+        expect(game.find(".squad-payout")).to_contain_text("首次亲守 +1")
+        expect(game.find(".squad-payout")).to_contain_text("今日首胜 +1")
+        page.wait_for_function("!localStorage.getItem('project10086.run')", polling=20)
+        won = game.stored("camp")
+        if won["wins"]["king"] != ["meadow"] or game.stored("profile")["stars"].get("meadow") != 3:
+            raise RuntimeError("草甸三星或魔王郭亲守成绩未入档")
+        page.wait_for_timeout(2850)
+    print(f"草甸第 {plan['tick']} 步三星，已核对双狙路线 {len(plan['record'])} 条指令和 1 次提前点名，"
+          "两发 AWM 实扣 106、160", flush=True)
 
 
 @contextmanager
@@ -707,7 +735,7 @@ def main():
     parser.add_argument("--dist", type=Path, default=ROOT / "dist")
     parser.add_argument("--plan", type=Path, default=ROOT / "test-results/campaign.json")
     modes = parser.add_mutually_exclusive_group()
-    modes.add_argument("--festival", action="store_true", help="空白游客档实录首期活动、魔王郭双式和草甸三星")
+    modes.add_argument("--festival", action="store_true", help="空白游客档实录首礼、M14 自动守灯、AWM 狙击和草甸三星")
     modes.add_argument("--rush", action="store_true", help="第二关提前迎战、末波长坡齐射与第三关三哨守双桥")
     modes.add_argument("--lesson", action="store_true", help="空白游客档实录建塔、升级、清障、点灯和英雄出招")
     parser.add_argument("--hero-plan", type=Path, default=BALANCE, help="活动实战方案，默认 test-results/hero-balance.json")

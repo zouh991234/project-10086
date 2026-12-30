@@ -19,6 +19,9 @@ PRISM = "prism-meadow"
 
 
 class Visitor(Meadow):
+    # 没有外部旧包时，从当前默认的守灯局走同一条两波合并路径。
+    guarded = False
+
     def open(self, build: str) -> None:
         url = ORIGIN + build + "/"
         if self.page.url == url:
@@ -32,7 +35,9 @@ class Visitor(Meadow):
 
     def check(self, version: int, previous: dict | None = None) -> dict:
         run = json.loads(self.stored())
-        assert (run["levelId"], run["version"], run["speed"]) == ("meadow", version, 2)
+        assert (run["levelId"], run["version"], run["speed"]) == ("meadow", 4 if self.guarded else version, 2)
+        if self.guarded:
+            assert run["guardian"] == "guo"
         record = run["record"]
         if previous:
             assert record[:len(previous["record"])] == previous["record"]
@@ -49,10 +54,11 @@ class Visitor(Meadow):
         self.click(START)
         expect(self.find("#speed")).to_have_text("2×")
         expect(self.find("#launch")).to_be_hidden()
-        if saved["version"] >= 2:
+        replay = [entry["command"]["op"] for entry in saved["record"]]
+        if "hero" in replay:
             expect(self.find("#hero-skill")).to_have_attribute("data-hero", "guo")
             expect(self.find("#hero-skill")).to_have_attribute("data-ready", "false")
-        if saved["version"] == 3:
+        if "rush" in replay:
             expect(self.find(WATCH)).to_contain_text("打碎蜜晶")
             expect(self.find("#charge")).to_have_text("3")
             expect(self.find("#light-time")).to_be_visible()
@@ -75,7 +81,9 @@ class Visitor(Meadow):
 
 def play(game: Visitor, builds: dict[str, Path]) -> None:
     # 第一波真等到波间再按开波。新版读取旧档后应从普通第二波开始。
-    game.open("old" if "old" in builds else "new")
+    initial = next(key for key in ("old", "bridge", "new") if key in builds)
+    game.guarded = initial == "new"
+    game.open(initial)
     expect(game.find(START)).to_have_text("开始守护")
     game.click(START)
     game.ready()
@@ -168,7 +176,7 @@ def play(game: Visitor, builds: dict[str, Path]) -> None:
         game.leave()
         updated = game.check(3, saved)
         assert updated["tick"] > saved["tick"]
-        print(f"{build} 续玩 {merged}，v3 从 {saved['tick']} 步推进到 {updated['tick']} 步")
+        print(f"{build} 续玩 {merged}，v{updated['version']} 从 {saved['tick']} 步推进到 {updated['tick']} 步")
         saved = updated
 
 
