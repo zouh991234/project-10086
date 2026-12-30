@@ -115,7 +115,14 @@ export function waveActions(game: Combat, vertical: boolean, armed = false) {
   else if (front.remaining < 350) risk = '有小兽快到终点了'
   else if (isBoss(kind)) risk = '暮冠兽半血后加速'
   else if (level.id === 'mill' && wave === 4) risk = `${vertical ? '左路' : '下路'}的第二扇门也会开`
-  else if (nextSwarm(game)) risk = '龟群将至，留一枚萤火给爆栗炮'
+  else if (level.id === 'hive' && wave === 7 && game.sparks) {
+    // 图鉴里的双炮布阵只有在两座炮真能同时点亮时才适用。
+    const pair = [4, 8].every((site) => game.towers.some((tower) => tower.site === site && tower.kind === 'nut'))
+    const turn = vertical ? '右下弯' : '右上弯'
+    risk = pair && game.links(4).includes(8)
+      ? `等领头龟到${turn}，点亮两座炮`
+      : '两波一起守，等龟群进火力圈再点灯'
+  } else if (nextSwarm(game)) risk = '龟群将至，留一枚萤火给爆栗炮'
   return `<section class="rush-box${risk ? ' risky' : ''}" aria-label="两波同守">
     <div class="rush-line">${pic(front.kind)}<b>场上 ${enemies.length} 只</b>${icon('speed')}${pic(kind)}<b>第 ${wave + 1} 波 · ${count} 只</b></div>
     <p id="rush-rule">下一波立即入场，两波一起守</p>
