@@ -332,14 +332,15 @@ function prism(
   return {
     id: `prism-${levelId}`,
     name,
-    description: `${condition}，开战后不卖塔，不用英雄技能，三星通关。`,
+    description: `${condition}，开战后不卖塔，不用英雄技能或提前迎战，三星通关。`,
     category: 'prism',
     tier: 'prism',
     target: 1,
     unit: '次',
     levelId,
     icon,
-    measure: (game) => !game.hero?.casts && game.stars === 3 && keptTowers(game) && meets(game),
+    measure: (game) =>
+      !game.lastRush && !game.hero?.casts && game.stars === 3 && keptTowers(game) && meets(game),
   }
 }
 
@@ -489,7 +490,8 @@ export function medalStatus(game: Combat, id: string): PrismStatus | undefined {
   function report(summary: string, reason?: string): PrismStatus {
     const info = { id, name, description, summary }
     if (achieved) return { ...info, state: 'achieved' }
-    if (category === 'prism' && game.hero?.casts) reason = '已使用英雄技能'
+    if (category === 'prism' && game.lastRush) reason = '已提前迎战'
+    else if (category === 'prism' && game.hero?.casts) reason = '已使用英雄技能'
     else if (noSales && phase !== 'ready' && !keptTowers(game)) reason = '开战后卖过塔'
     else if (phase === 'lost') reason = '星灯已熄灭，未能通关'
     else if (threeStars && game.hearts < level.hearts) reason = '星灯已受损，无法获得三星'

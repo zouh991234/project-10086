@@ -140,7 +140,7 @@ export type Command =
   | { op: 'build'; site: number; kind: TowerKind }
   | { op: 'upgrade' | 'sell' | 'light'; site: number }
   | { op: 'focus'; target: Target | null }
-  | { op: 'launch' | 'pause' | 'resume' }
+  | { op: 'launch' | 'rush' | 'pause' | 'resume' }
 
 export type EffectKind =
   | 'build'
@@ -202,6 +202,10 @@ export interface Combat {
   paused: boolean
   wave: number
   readonly launchedAt: number
+  /** 已清晶且本波出齐一秒后可请求提前迎战。暂停只允许查看，不能提交指令。 */
+  readonly canRush: boolean
+  /** 最近一次被提前唤来的波次，0 表示全程按普通节奏开波。 */
+  readonly lastRush: number
   breakLeft: number
   gold: number
   hearts: number

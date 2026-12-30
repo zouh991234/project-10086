@@ -42,6 +42,7 @@ export class Battle implements Combat {
   phase: Phase = 'ready'
   paused = false
   wave = 0
+  lastRush = 0
   breakLeft = 0
   gold: number
   hearts: number
@@ -73,6 +74,7 @@ export class Battle implements Combat {
   private nextSpawn = 0
   private nextId = 1
   private waveStart = 0
+  private rushAt = 0
   private random: number
 
   constructor(
@@ -131,6 +133,12 @@ export class Battle implements Combat {
       case 'launch':
         if (this.phase === 'active') return '本波还未结束'
         this.launch()
+        return
+      case 'rush':
+        if (!this.canRush) return '当前不能提前迎战'
+        // 只替换已经出齐的编队。沿用场上小兽、目标、弹道、剩余加速和技能冷却。
+        this.launch()
+        this.lastRush = this.wave
         return
       case 'focus': {
         const target = input.target
@@ -231,12 +239,17 @@ export class Battle implements Combat {
     return this.waveStart - 1
   }
 
+  get canRush() {
+    return this.phase === 'active' && this.rushAt > 0 && this.tick >= this.rushAt
+  }
+
   private launch() {
     const wave = this.level.waves[this.wave]
     this.wave++
     this.phase = 'active'
     this.breakLeft = 0
     this.waveStart = this.tick + 1
+    this.rushAt = 0
     this.nextSpawn = 0
     this.schedule = []
     for (const { at, count, gap, kind, path } of wave.groups) {
@@ -537,6 +550,16 @@ export class Battle implements Combat {
         this.phase = 'break'
         this.breakLeft = this.level.breakTicks
       }
+    } else if (
+      !this.rushAt &&
+      this.lastRush !== this.wave &&
+      this.wave < this.level.waves.length &&
+      this.nextSpawn === this.schedule.length &&
+      !this.crystals.length &&
+      this.stats.cleared > 0
+    ) {
+      // 等玩家看清最后一批来敌。合波后先守完这一组，不能连续叠第三波。
+      this.rushAt = this.tick + HZ
     }
   }
 }
