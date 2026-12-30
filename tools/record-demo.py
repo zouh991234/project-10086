@@ -22,6 +22,7 @@ from hero_skills import BALANCE, BUTTON, HeroGame
 from medals import EQUIP, WEARING, proofs
 
 FPS = 30
+HIDDEN = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 # 沿用十关回归的帧队列。镜头外按步快进，镜头内按浏览器实际经过时间推进。
 # 计数是宿主的 1/30 秒，与游戏内部倍速独立。仅旁接本页游戏音频的输出节点。
@@ -127,7 +128,7 @@ class Recorder:
                    f"afade=t=in:d=0.04,afade=t=out:st={seconds-fade}:d={fade}",
             "-c:a", "pcm_s16le", "-movie_timescale", "30000", "-video_track_timescale", "30000", clip,
         )
-        with subprocess.Popen(command, stdin=subprocess.PIPE) as process:
+        with subprocess.Popen(command, stdin=subprocess.PIPE, creationflags=HIDDEN) as process:
             for i in range(count):
                 at = start + i * 1000 / FPS
                 j = bisect_left(stamps, at)
@@ -145,7 +146,7 @@ class Recorder:
         subprocess.run(ffmpeg(
             "-f", "concat", "-i", playlist, "-c:v", "copy", "-af", "volume=8dB", "-c:a", "aac", "-b:a", "192k",
             "-movflags", "+faststart", "-metadata", "title=芽灯小队 · 游戏实录", output,
-        ), check=True)
+        ), check=True, creationflags=HIDDEN)
 
 
 def live(page: Page, steps: int):
@@ -158,7 +159,10 @@ def seek(game: Campaign, record: list[dict], until: int, start: int = 0):
     for event in record:
         if start <= event["tick"] < until:
             game.page.evaluate("n => advance(n)", event["tick"] - tick)
-            game.command(event["command"])
+            if event["command"]["op"] == "rush":
+                meet_wave(game)
+            else:
+                game.command(event["command"])
             tick = event["tick"]
     game.page.evaluate("n => advance(n)", until - tick)
     game.page.mouse.move(2, 2)
@@ -396,6 +400,107 @@ def lesson(rec: Recorder, game: HeroGame):
     print("手套 7 步、初次拖动慢放、第 150 步松手点灯和第 300 步金蛋弹退均已核对", flush=True)
 
 
+def meet_wave(game: Campaign, *, show=False):
+    page = game.page
+    trigger = game.find("#forecast.rush-ready")
+    expect(trigger).to_be_visible()
+    if show:
+        trigger.hover()
+        page.wait_for_timeout(700)
+    game.click("#forecast")
+    if show:
+        expect(game.find(".rush-risk")).to_contain_text("第二扇门")
+        page.wait_for_timeout(3400)
+    game.click("#panel [data-act=rush]")
+    expect(game.find("#wave")).to_contain_text("＋")
+    page.evaluate("renderStart()")
+    page.mouse.move(2, 2)
+
+
+def rush_and_bridge(rec: Recorder, game: Campaign):
+    """第一关三星后从第二关开局。复用两条正式测试路线，战报、切关和奖章都由游戏自己产生。"""
+    from bridge_route import STEPS, INVITE
+
+    study = json.loads(subprocess.check_output(
+        ["node", "--import", "tsx", "tools/rush-study.ts", "--json"],
+        cwd=ROOT, creationflags=HIDDEN,
+    ))
+    run = next(row["rush"] for row in study["cases"]
+               if row["id"] == "mill" and row["seed"] == 10086 and row["route"] == "主动清晶"
+               and row["budget"] == "full")
+    if [pair["tick"] for pair in run["joins"]] != [897, 1417, 2361]:
+        raise RuntimeError("麦丘合波时机已改变，请按正式模拟结果更新录制单")
+    page, find = game.page, game.find
+    game.click(".home [data-act=start]")
+    expect(find("#location")).to_have_text("风车麦丘")
+    page.evaluate("renderStart()")
+    seek(game, run["record"], 1327)
+    with rec.take(page, "第二扇门"):
+        live(page, 90)
+        meet_wave(game, show=True)
+        expect(find("#wave")).to_have_text("4＋5 / 8 波")
+        live(page, 210)
+
+    seek(game, run["record"], 3198, start=1627)
+    with rec.take(page, "长坡齐射"):
+        live(page, 20)
+        light(game, 2, 72, count=3)
+        live(page, 117)
+        game.command({"op": "upgrade", "site": 1})
+        page.mouse.move(2, 2)
+        current = page.evaluate("JSON.parse(localStorage.getItem('project10086.run'))")
+        orders = [row for row in current["record"] if row["command"]["op"] not in ("pause", "resume")]
+        lamp = {"tick": 3290, "command": {"op": "light", "site": 2}}
+        if current["version"] != 3 or orders != [*run["record"][:-1], lamp, run["record"][-1]]:
+            raise RuntimeError("长坡齐射与本版操作序列不一致")
+        live(page, 226)
+        expect(find(".outcome .earned")).to_have_count(3)
+        expect(find(".criterion").first).to_contain_text("合波 3 次")
+        expect(find(".results")).to_contain_text("拦下 147 只")
+        page.wait_for_timeout(2900)
+
+    with rec.take(page, "挑战双桥"):
+        game.click(INVITE)
+        expect(find(".medal-detail h3")).to_have_text("三哨守双桥")
+        page.wait_for_timeout(3200)
+        game.click("[data-act=medal-play]")
+        expect(find("#location")).to_have_text("莓溪双桥")
+        expect(find("#medal-watch")).to_contain_text("三哨守双桥")
+        page.evaluate("renderStart()")
+        live(page, 57)
+        game.site(2)
+        live(page, 15)
+        card = find("#build-picker [data-kind=nut]")
+        card.hover()
+        expect(find("#tip")).to_contain_text("能打 2 颗蜜晶")
+        live(page, 66)
+        card.click()
+        live(page, 24)
+        game.site(4)
+        live(page, 24)
+        game.click("#build-picker [data-kind=pod]")
+        live(page, 24)
+        game.click("#launch")
+        page.mouse.move(2, 2)
+        live(page, 75)
+    commands = [{"tick": tick, "command": order} for tick, order in STEPS]
+    seek(game, commands, 4554, start=75)
+    actual = page.evaluate("JSON.parse(localStorage.getItem('project10086.run')).record")
+    if actual != commands:
+        raise RuntimeError("三哨守双桥的实际操作与成功线路不符")
+    with rec.take(page, "接过月辉"):
+        live(page, 165)
+        expect(find(".outcome .earned")).to_have_count(3)
+        expect(find(".results")).to_contain_text("拦下 159 只")
+        expect(find(".prize-strip")).to_have_attribute("data-medal", "bridge-watch")
+        page.wait_for_timeout(3000)
+        game.click("[data-act=prizes]")
+        expect(find(".medal-detail")).to_have_attribute("data-earned", "true")
+        expect(find(".medal-detail h3")).to_have_text("三哨守双桥")
+        page.wait_for_timeout(3100)
+    print("麦丘三次合波，第 3290 步一灯三塔，双桥 14 条指令、两关三星与月辉奖章均已核对", flush=True)
+
+
 def record(rec: Recorder, game: Campaign, plan: Plan):
     page = game.page
     if plan.id == "meadow":
@@ -603,27 +708,37 @@ def main():
     parser.add_argument("--plan", type=Path, default=ROOT / "test-results/campaign.json")
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--festival", action="store_true", help="空白游客档实录首期活动、魔王郭双式和草甸三星")
+    modes.add_argument("--rush", action="store_true", help="第二关提前迎战、末波长坡齐射与第三关三哨守双桥")
     modes.add_argument("--lesson", action="store_true", help="空白游客档实录建塔、升级、清障、点灯和英雄出招")
     parser.add_argument("--hero-plan", type=Path, default=BALANCE, help="活动实战方案，默认 test-results/hero-balance.json")
     parser.add_argument("--output", type=Path, help="指定未占用的 MP4 文件名")
     args = parser.parse_args()
     default = "lamp-film/lesson.mp4" if args.lesson else "trailer/demo.mp4"
+    if args.rush:
+        default = "rush-film/dual.mp4"
     output = (args.output or ROOT / "test-results" / default).resolve()
     if output.exists():
         raise FileExistsError(f"请为复录指定新的 --output 文件名，已有 {output.name}")
     output.parent.mkdir(parents=True, exist_ok=True)
     play.DIST = args.dist.resolve()
     hero = festival_plan(args.hero_plan) if args.festival else None
-    campaign = not (args.lesson or args.festival)
+    campaign = not (args.lesson or args.festival or args.rush)
     plans = load_plans(args.plan) if campaign else []
     if campaign and len(plans) != 10:
         raise ValueError("需要完整十关的通关指令")
     with TemporaryDirectory(dir=output.parent) as folder, play.serve_build() as url, sync_playwright() as pw:
         rec = Recorder(Path(folder))
-        browser = pw.chromium.launch(headless=True)
+        browser = pw.chromium.launch(headless=True, args=["--mute-audio"])
         print(f"Chromium {browser.version}，1920×1080，{FPS} fps", flush=True)
         try:
-            if args.lesson:
+            if args.rush:
+                profile = {
+                    "version": 2, "stars": {"meadow": 3}, "taught": True,
+                    "settings": {"music": True, "sfx": True, "musicVolume": 0.55, "sfxVolume": 0.75},
+                }
+                with recording_page(browser, url, profile) as page:
+                    rush_and_bridge(rec, Campaign(page, False))
+            elif args.lesson:
                 with recording_page(browser, url) as page:
                     lesson(rec, HeroGame(page, False))
             elif hero:
