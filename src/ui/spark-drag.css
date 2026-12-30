@@ -6,7 +6,7 @@
 #wings.bright {
   cursor: grab;
 }
-@media (min-width: 551px) and (min-aspect-ratio: 10/11) {
+@media (min-width: 551px) and (aspect-ratio > 10 / 11) {
   .wave-actions {
     width: var(--hold-width, auto);
   }
@@ -169,9 +169,41 @@
   transform: translateX(-50%) rotate(-9deg);
   filter: drop-shadow(0 1px 2px #ffe68a) drop-shadow(0 0 5px #fff8b4);
 }
+/* 窄屏拖动时借用开波、切换目标所在的位置，保留当前波次、集火对象和首领血条。 */
+@media (max-aspect-ratio: 10 / 11), (max-width: 960px) {
+  .hud:has(#spark-drag:not([hidden])) .wave-actions {
+    visibility: hidden;
+  }
+}
 @media (max-aspect-ratio: 10 / 11), (max-width: 550px) {
   .hud #spark-drag .spark-tag {
-    bottom: calc(var(--bottom) + 57px);
+    left: auto;
+    right: var(--right);
+    bottom: max(10px, var(--bottom));
+    transform: none;
+    height: 42px;
+    padding: 2px 0.68em;
+    font-size: 14px;
+  }
+  .hud #spark-drag .spark-tag .pic {
+    width: 30px;
+  }
+}
+@media (max-width: 470px) {
+  .hud:has(#spark-drag:not([hidden])) #mini-wave {
+    display: none;
+  }
+}
+@media (max-width: 429px) {
+  .hud #spark-drag .spark-tag {
+    padding-inline: 0.42em;
+    font-size: 13px;
+  }
+  .hud #spark-drag .spark-tag .pic {
+    display: none;
+  }
+  .hud #spark-drag small {
+    font-size: 11px;
   }
 }
 @media (max-height: 380px), (max-width: 365px) {

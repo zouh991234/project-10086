@@ -864,10 +864,14 @@
     bottom: -0.55em;
   }
 }
-@media (min-width: 551px) and (max-width: 710px) and (min-aspect-ratio: 10 / 11) {
+@media (min-width: 551px) and (max-width: 710px) and (aspect-ratio > 10 / 11) {
   .wave-plaque {
-    left: calc(50% + 25px);
+    left: calc(50% + 32px);
     font-size: 14px;
+  }
+  /* 进攻时收起小兽预告。右侧让出首领血条，左侧仍容得下四位金币。 */
+  .wave-plaque:has(#mini-wave[hidden]) {
+    left: calc(50% + 15px);
   }
 }
 @media (min-width: 551px) and (max-height: 390px) {
@@ -962,6 +966,12 @@
   }
   #game.playing:has(#threat:not([hidden])) #announcements:not(:empty) {
     bottom: calc(var(--threat-bottom) + 44px);
+  }
+}
+@media (max-width: 370px) {
+  .hud .wave-plaque {
+    font-size: clamp(11px, 3.25vw, 12px);
+    padding-right: 0.64em;
   }
 }
 @media (max-width: 345px) {

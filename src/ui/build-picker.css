@@ -102,7 +102,7 @@
 }
 
 /* 未选塔时保持塔位和波次操作不动，留出战场下沿。 */
-@media (min-width:551px) and (min-aspect-ratio:10/11) {
+@media (min-width:551px) and (aspect-ratio > 10/11) {
   #shop-wrap:has(#shop:empty) {
     width: 40vw;
     min-height: 4.9em;

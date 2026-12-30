@@ -5,7 +5,7 @@ import subprocess
 import sys
 
 from campaign import FRAMES
-from medals import Collector, ORIGIN, initial_state, serve
+from medals import Collector, ORIGIN, OUTPUT, initial_state, serve
 from play import ROOT
 from playwright.sync_api import expect, sync_playwright
 
@@ -44,6 +44,57 @@ def inspect(game: Collector, phase: str) -> None:
     assert not issues, f"首领牌与控件重叠 {issues}"
 
 
+def check_aim(game: Collector, label: str):
+    game.page.evaluate("renderStart()")
+    issues = game.find('#spark-drag .spark-tag').evaluate("""tag => {
+        const a = tag.getBoundingClientRect()
+        const issues = []
+        if (a.top < 0 || a.left < 0 || a.bottom > innerHeight || a.right > innerWidth)
+            issues.push('屏外')
+        for (const el of document.querySelectorAll(
+            '.wave-plaque, #threat, #target-card, #spark-cancel, #forecast, #cycle, #launch'
+        )) {
+            if (getComputedStyle(el).visibility === 'hidden') continue
+            const b = el.getBoundingClientRect()
+            if (Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 &&
+                Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1)
+                issues.push(el.id || el.dataset.act)
+        }
+        return issues
+    }""")
+    game.shot(label)
+    assert not issues, (label, issues)
+
+
+def try_aim(game: Collector, width: int, height: int, *, waiting: bool):
+    site = int(game.find('#targets [data-can-light]').first.get_attribute("data-site"))
+    charge = game.find('#charge').inner_text()
+    game.spark.down()
+    game.spark.aim(site)
+    if waiting:
+        expect(game.find('#spark-drag')).to_contain_text('余光 +1')
+        expect(game.find('#spark-drag')).to_contain_text('记得开波')
+        check_aim(game, f"aim-break-{width}x{height}")
+    else:
+        expect(game.find('#target-card')).to_be_visible()
+        expect(game.find('#threat.finale')).to_be_visible()
+        check_aim(game, f"aim-finale-{width}x{height}")
+    game.spark.cancel()
+    if waiting:
+        game.page.keyboard.press('l')
+        expect(game.find('#spark-drag')).to_contain_text('回车点灯')
+        check_aim(game, f"aim-key-{width}x{height}")
+        game.page.keyboard.press('Escape')
+        game.reachable("#launch")
+        if width <= 470:
+            expect(game.find('#mini-wave')).to_be_visible()
+        expect(game.find('#wave')).to_contain_text('下波 10 / 10')
+    else:
+        expect(game.find('#threat')).to_have_attribute("aria-pressed", "true")
+        game.reachable("#cycle")
+    expect(game.find('#charge')).to_have_text(charge)
+
+
 def run(browser, plan: dict, touch: bool):
     start = (390, 844) if touch else (1366, 768)
     with browser.new_context(
@@ -64,9 +115,23 @@ def run(browser, plan: dict, touch: bool):
         def advance(n: int, phase: str = ""):
             assert page.evaluate("n => playUntil([n, 0, 0, 0])", n) == [n, phase]
 
+        def resize(w, h):
+            page.set_viewport_size({"width": w, "height": h})
+            page.wait_for_function("""([w, h]) => {
+                const canvas = document.querySelector('#world')
+                return canvas.width === w && canvas.height === h
+            }""", arg=[w, h], polling=50)
+
         for action in plan["record"]:
             advance(action["tick"])
             game.command(action["command"])
+
+        # 波间有预告数量、开波提示和逐光盏余光，标签比进攻时更宽。
+        advance(5770)
+        breaks = ((320, 568), (320, 640), (375, 812), (430, 865), (560, 616), start) if touch else (start,)
+        for w, h in breaks:
+            resize(w, h)
+            try_aim(game, w, h, waiting=True)
         advance(6180)
         inspect(game, "approach")
         game.click("#threat")
@@ -74,14 +139,16 @@ def run(browser, plan: dict, touch: bool):
         expect(game.find("#threat")).to_have_attribute("aria-pressed", "true")
         expect(game.find("#tip")).to_be_hidden()
         page.evaluate("renderStart()")
-        sizes = (start, (844, 390), (568, 320), (320, 568), start) if touch else (start,)
+        sizes = (start, (844, 390), (711, 400), (710, 390), (667, 375), (568, 320),
+                 (551, 320), (551, 565), (570, 627), (610, 671), (711, 472), (960, 560),
+                 (961, 560), (320, 640), (320, 568), (320, 320), start) if touch else (start,)
         for w, h in sizes:
-            page.set_viewport_size({"width": w, "height": h})
-            page.wait_for_function("w => document.querySelector('#world').width === w", arg=w, polling=50)
+            resize(w, h)
             game.shot(f"finale-{w}x{h}")
             inspect(game, "approach")
             game.reachable("#target-card")
             game.check_sites()
+            try_aim(game, w, h, waiting=False)
         game.click("#threat")
         expect(game.find("#target-card")).to_be_hidden()
         advance(6420)
@@ -106,12 +173,13 @@ def run(browser, plan: dict, touch: bool):
         expect(game.find("#launch")).to_have_text("开始战斗")
         expect(game.find("#threat")).to_be_hidden()
         assert game.find('[data-site][aria-label*="级"]').count() > 0
-        print(f"{start} 月冠蛾王集火、半血、续玩、满灯漏王落败、沿用开局通过")
+        print(f"{start} 月冠蛾王集火、拖动和取消、半血、续玩、满灯漏王落败、沿用开局通过")
 
 
 if __name__ == "__main__":
     if sys.platform == "win32" and not sys.stdout.isatty():
         sys.stdout.reconfigure(encoding="utf-8", line_buffering=True)
+    OUTPUT.mkdir(parents=True, exist_ok=True)
     plan = route()
     with sync_playwright() as pw, pw.chromium.launch(headless=True) as browser:
         for touch in (False, True):

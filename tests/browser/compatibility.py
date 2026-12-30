@@ -75,6 +75,11 @@ BOUNDS = """
     if (r.left < -1 || r.top < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1)
       throw Error(label + ' 超出窗口 ' + JSON.stringify(r));
     if (!e.matches('button:enabled, input')) continue;
+    if (e.closest('.wave-actions') && root.querySelector('#spark-drag:not([hidden])') &&
+        (innerWidth <= 960 || innerHeight * 10 >= innerWidth * 11)) {
+      if (getComputedStyle(e).visibility !== 'hidden') throw Error('窄屏瞄准时仍在显示波次操作')
+      continue;
+    }
     const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
     if (!e.contains(hit)) throw Error(label + ' 中心被遮挡 ' + hit?.tagName);
   }
@@ -115,6 +120,8 @@ class Compatibility(Campaign):
             self.shot("light")
 
         self.spark.drop(index, count, preview=preview)
+        expect(self.find(".wave-actions")).to_be_visible()
+        self.page.evaluate(BOUNDS)
 
     def win(self, stars: int) -> None:
         if self.touch:

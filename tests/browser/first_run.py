@@ -30,6 +30,17 @@ def check_controls(page, selector):
     assert not issues, (page.viewport_size, issues)
 
 
+def check_aim_controls(page):
+    # 窄屏的预告和切换目标让位给瞄准提示。当前波次牌和其余按钮仍能命中。
+    width, height = page.viewport_size["width"], page.viewport_size["height"]
+    if width <= 960 or height * 10 >= width * 11:
+        expect(page.locator(".wave-actions")).to_be_hidden()
+        check_controls(page, ".hud button:not(.wave-actions button)")
+    else:
+        expect(page.locator("#cycle")).to_be_visible()
+        check_controls(page, ".hud button")
+
+
 def first_moves(browser, url):
     with browser.new_context(viewport={"width": 1366, "height": 768}) as context:
         context.add_init_script(FRAMES)
@@ -137,12 +148,14 @@ def first_moves(browser, url):
             page.wait_for_function("document.querySelector('#world').width === innerWidth", polling=30)
             game.spark.down()
             game.spark.aim(2, count=1)
-            check_controls(page, ".hud button")
+            check_aim_controls(page)
             if width == 360:
                 page.evaluate("renderStart()")
                 page.screenshot(path=OUT / "spark-aim.png", animations="disabled")
             game.spark.cancel()
             expect(find("#charge")).to_have_text("1")
+            expect(find("#cycle")).to_be_visible()
+            check_controls(page, ".hud button")
         page.wait_for_load_state("networkidle")
         assert {"guardians-cast.webp", "stride.webp"}.issubset(requested)
         game.leave()
@@ -194,13 +207,15 @@ def quick_income(browser, url):
             game.spark.aim(2, count=1)
             expect(find("#targets.choosing-light [data-can-light]")).to_have_count(1)
             expect(find(".build-card")).to_have_count(0)
-            check_controls(page, ".hud button")
+            check_aim_controls(page)
             if width in (390, 568):
                 page.evaluate("renderStart()")
                 page.screenshot(path=OUT / f"spark-choice-{width}.png", animations="disabled")
             game.spark.cancel()
             expect(find("#charge")).to_have_text("1")
             expect(find("#build-picker")).to_be_hidden()
+            expect(find("#cycle")).to_be_visible()
+            check_controls(page, ".hud button")
         game.site(2)
         game.click("[data-act=upgrade]")
         game.try_unaffordable("[data-act=upgrade]", 125)
