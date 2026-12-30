@@ -1,6 +1,6 @@
 {
   "name": "project-10086",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "private": true,
   "description": "保卫郭郭 · 单机塔防",
   "license": "UNLICENSED",
@@ -12,7 +12,7 @@
   "scripts": {
     "dev": "vite --host 127.0.0.1",
     "typecheck": "tsc --noEmit",
-    "lint": "biome lint src tests tools",
+    "lint": "biome lint src tests tools experiments/affinities",
     "test": "vitest run --dir tests",
     "validate": "tsx tools/validate.ts && tsx tools/art.ts",
     "assets": "tsx tools/art.ts --encode",
@@ -28,6 +28,9 @@
     "test:editor": "npm run build:editor && python tests/browser/editor.py",
     "check": "npm run typecheck && npm run lint && npm run validate && npm test",
     "build": "npm run typecheck && vite build --base=./",
+    "build:lab": "tsc -p experiments/affinities/tsconfig.json --noEmit && vite build --config experiments/affinities/vite.config.ts",
+    "test:lab": "npm run build:lab && python -B experiments/affinities/play.py",
+    "test:camp": "python -B tests/browser/camp_home.py && python -B tests/browser/journey_scene.py dist && python -B tests/browser/letters.py && python -B tests/browser/guardhall.py && python -B tests/browser/fieldbook.py && python -B tests/browser/fieldbook_recovery.py",
     "build:guest": "vite build --mode guest --base=./ --outDir dist-guest",
     "preview": "vite preview --host 127.0.0.1",
     "test:e2e": "python tests/browser/play.py",

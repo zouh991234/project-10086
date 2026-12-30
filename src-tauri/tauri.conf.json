@@ -1,6 +1,6 @@
 {
   "productName": "保卫郭郭",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "identifier": "app.project10086.sprout",
   "build": {
     "frontendDist": "../dist"
