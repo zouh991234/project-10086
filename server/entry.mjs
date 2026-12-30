@@ -1,11 +1,12 @@
 import { existsSync, lstatSync, realpathSync } from 'node:fs'
 import { basename, dirname, isAbsolute, join, relative, sep } from 'node:path'
+import { PROOF_VERSION } from '../src/player/schema.ts'
 import { validateSave } from '../tools/validate-save.ts'
 import { createAccountServer } from './accounts/index.mjs'
 import { privacyDesk } from './accounts/privacy.mjs'
 
 export function accountService(database, origin) {
-  return createAccountServer({ database, origin, validateSave })
+  return createAccountServer({ database, origin, validateSave, proofVersion: PROOF_VERSION })
 }
 
 export function databaseFile(path) {

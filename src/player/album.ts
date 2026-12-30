@@ -4,7 +4,7 @@ import { LEVELS } from '../core/content'
 import type { Combat } from '../core/types'
 import { readMedalProof, towerRecord } from './proof'
 import type { StoragePort } from '../storage/profile'
-import { isPlayerSave, type MedalEntry, type PlayerSave, type Proof, object } from './schema'
+import { isPlayerSave, type MedalEntry, type PlayerSave, type Proof, object, PROOF_VERSION } from './schema'
 
 const key = 'project10086.medals'
 const catalog = new Map(ACHIEVEMENTS.map((a) => [a.id, a]))
@@ -55,6 +55,16 @@ function add(entries: Cabinet['medals'], id: string, item: MedalEntry) {
   if (item.verified) old.verified = true
 }
 
+// 同一枚炫彩只留一份原始证明。经典记录两代服务都能复算，同版重打仍可换成新的一局。
+function keepProof(proofs: Cabinet['proofs'], proof: Proof, replaceSameVersion = false) {
+  const previous = proofs[proof.id]
+  if (previous) {
+    if (previous.version === undefined && proof.version !== undefined) return
+    if (previous.version === proof.version && !replaceSameVersion) return
+  }
+  proofs[proof.id] = proof
+}
+
 export class Album {
   private data = empty()
   private unsavedWin = false
@@ -83,8 +93,20 @@ export class Album {
     return this.data.pinChanged
   }
   get proof() {
-    return Object.values(this.data.proofs)[0]
+    return this.proofFor(PROOF_VERSION)
   }
+
+  // 旧服务仍可验证后面的旧局，跳过的新版证明留在奖章册等下次同步。
+  proofFor(version?: typeof PROOF_VERSION, deferred?: ReadonlyMap<string, Proof>) {
+    return Object.values(this.data.proofs).find((proof) => {
+      if (proof.version === undefined) return true
+      if (proof.version !== version) return false
+      // 另一页只换了佩戴也会重新解析整本奖章册。仅操作记录不同才算另一局。
+      const previous = deferred?.get(proof.id)
+      return !previous || (previous !== proof && JSON.stringify(previous) !== JSON.stringify(proof))
+    })
+  }
+
   get size() {
     return this.items().filter((item) => item.value >= item.target).length
   }
@@ -99,7 +121,7 @@ export class Album {
     if (fromStore && !this.warning) {
       this.data.proofs = source.proofs
     } else {
-      for (const [id, p] of Object.entries(source.proofs)) this.data.proofs[id] ??= p
+      for (const proof of Object.values(source.proofs)) keepProof(this.data.proofs, proof)
     }
     for (const id of Object.keys(this.data.proofs))
       if (this.data.medals[id]?.verified) delete this.data.proofs[id]
@@ -131,7 +153,10 @@ export class Album {
   }
 
   private persist(preservePin = false) {
-    if (!this.reread(preservePin)) return
+    if (this.reread(preservePin)) this.write()
+  }
+
+  private write() {
     const raw = JSON.stringify(this.data)
     try {
       if (raw !== this.last) this.store.setItem(key, raw)
@@ -164,13 +189,14 @@ export class Album {
       add(this.data.medals, item.id, isNew ? { value, earnedAt: now } : { value })
       if (item.tier === 'prism' && value === item.target && !prev?.verified) {
         const proof = {
+          ...(game.level.affinities ? { version: PROOF_VERSION } : {}),
           id: item.id,
           levelId: game.level.id,
           seed: game.seed,
           tick: game.tick,
           record: towerRecord(game),
         }
-        if (isProof(item.id, proof)) this.data.proofs[item.id] = proof
+        if (isProof(item.id, proof)) keepProof(this.data.proofs, proof, true)
       }
     }
     // 只有实际写入或确认与本机相同，才能放弃本局最后的断点。重试沿用原日期和炫彩证明。
@@ -195,12 +221,14 @@ export class Album {
 
   importGuest(guest: Album) {
     if (guest.warning) throw new Error('游客奖章未能完整载入，未执行合并')
+    // 先接收同账号另一页已经保存的佩戴和证明，合入游客记录后直接写回这份结果。
+    if (!this.reread()) throw new Error('账号奖章未能完整载入，未执行合并')
     this.combine(guest.data)
     if (!this.equipped && guest.equipped) {
       this.data.equipped = guest.equipped
       this.data.pinChanged = true
     }
-    this.persist(true)
+    this.write()
   }
 
   snapshot(stars: PlayerSave['stars']): PlayerSave {
@@ -220,7 +248,9 @@ export class Album {
     return save
   }
 
-  reject(proof: Proof) {
+  reject(proof: Proof, version?: typeof PROOF_VERSION) {
+    // 读写之间可能已经回退到旧服务，无法判定新局的回包不能撤下证明。
+    if (proof.version !== undefined && proof.version !== version) return
     this.reread()
     // 等待旧局回包期间，玩家可能又达成一次，甚至用了完全一样的操作。
     if (this.data.proofs[proof.id] !== proof) return
@@ -228,7 +258,7 @@ export class Album {
     this.persist()
   }
 
-  localOnly(remote: PlayerSave | null) {
+  localOnly(remote: PlayerSave | null, version?: typeof PROOF_VERSION) {
     const medals = ACHIEVEMENTS.filter(
       (item) =>
         item.tier === 'prism' &&
@@ -236,7 +266,11 @@ export class Album {
         !remote?.medals[item.id]?.verified,
     )
     if (!medals.length) return ''
+    const pending = medals.filter((item) => this.data.proofs[item.id]?.version === PROOF_VERSION)
     const name = medals.length === 1 ? `「${medals[0].name}」` : `${medals.length} 枚炫彩`
+    const next = version === PROOF_VERSION ? '验证未完成，请稍后重试' : '待服务更新后同步'
+    if (pending.length === medals.length) return `${name}已保存在本机，${next}`
+    if (pending.length) return `${name}仅在本机，${pending.length} 枚${next}，其余需重新达成`
     return `${name}仅在本机获得，请重新达成后同步`
   }
 

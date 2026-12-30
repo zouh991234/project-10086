@@ -36,10 +36,24 @@ function higherStars(progress: Progress, stars: PlayerSave['stars']) {
   if (changed) progress.save()
 }
 
+const earliestDate = Date.UTC(2000, 0, 1)
+
 function pending(local: PlayerSave, remote: PlayerSave | null) {
+  const now = Date.now()
   return (
     Object.entries(local.stars).some(([id, n]) => n > (remote?.stars[id] ?? 0)) ||
-    Object.entries(local.medals).some(([id, m]) => m.value > (remote?.medals[id]?.value ?? 0)) ||
+    Object.entries(local.medals).some(([id, { value, earnedAt }]) => {
+      const old = remote?.medals[id]
+      if (value > (old?.value ?? 0)) return true
+      // 合并游客档可能只提前了达成日期。已验证的炫彩日期和服务不接受的日期不能触发空写。
+      return (
+        !old?.verified &&
+        earnedAt !== undefined &&
+        earnedAt >= earliestDate &&
+        earnedAt <= now &&
+        earnedAt < (old?.earnedAt ?? Infinity)
+      )
+    }) ||
     local.equipped !== (remote?.equipped ?? null)
   )
 }
@@ -146,8 +160,8 @@ export class PlayerSlot {
       throw new Error('无法安全合并游客进度')
     guest.refresh()
     if (guest.warning) throw new Error('游客记录无法完整读取，请先检查本机存档')
-    higherStars(this.progress, guest.progress.profile.stars)
     this.album.importGuest(guest.album)
+    higherStars(this.progress, guest.progress.profile.stars)
     this.album.refresh(this.progress.profile.stars)
   }
 
@@ -182,6 +196,7 @@ export class PlayerSlot {
   private async exchange(cloud: CloudPort, id: string) {
     let retried = false
     let rejected: Proof | undefined
+    const deferred = new Map<string, Proof>()
     let observedPin = this.album.equipped
     let remote = await cloud.read(id)
     while (!this.closed) {
@@ -198,29 +213,37 @@ export class PlayerSlot {
         continue
       }
       this.apply(remote.save)
-      const proof = rejected ? undefined : this.album.proof
+      const proof = rejected ? undefined : this.album.proofFor(remote.proofVersion, deferred)
       const save = this.album.upload(this.progress.profile.stars, remote.save, proof)
       if (!proof && !pending(save, remote.save)) {
         if (!rejected) break
-        this.album.reject(rejected)
+        this.album.reject(rejected, remote.proofVersion)
         rejected = undefined
         continue
       }
       try {
         const reply = await cloud.write(id, remote.revision, save, proof)
         if (this.closed) return
-        if (rejected) this.album.reject(rejected)
-        if (proof && !reply.save?.medals[proof.id]?.verified) this.album.reject(proof)
+        if (rejected) this.album.reject(rejected, reply.proofVersion)
+        if (proof && !reply.save?.medals[proof.id]?.verified) this.album.reject(proof, reply.proofVersion)
         rejected = undefined
         observedPin = save.equipped
         this.apply(reply.save, observedPin)
         remote = reply
-        if (!this.changed && !this.album.proof) break
+        if (!this.changed && !this.album.proofFor(remote.proofVersion, deferred)) break
       } catch (error) {
         if (this.closed) return
         if (!(error instanceof AccountError)) throw error
-        // invalid_save 也可能是进度本身不兼容。先确认普通进度已保存，再撤下这一局的证明。
         if (proof && error.code === 'invalid_save') {
+          // 读写可能落到不同版本。失败回包没有版本，另一次读取不能证明这次写入支持新版。
+          // 本轮跳过这一局，若途中换了新局可再提交一次，连续拒绝则上报错误。
+          if (proof.version !== undefined) {
+            if (deferred.has(proof.id)) throw error
+            deferred.set(proof.id, proof)
+            remote = await cloud.read(id)
+            continue
+          }
+          // 经典证明两代服务都支持。先确认普通成绩可写，再撤下被拒的证明。
           rejected = proof
           continue
         }
@@ -231,7 +254,7 @@ export class PlayerSlot {
       }
     }
     if (this.closed) return
-    this.syncWarning = this.album.localOnly(remote.save)
+    this.syncWarning = this.album.localOnly(remote.save, remote.proofVersion)
     this.state = this.syncWarning || (this.warning ? '云端已更新，请检查本机存储' : '已同步')
   }
 

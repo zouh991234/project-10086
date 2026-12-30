@@ -8,14 +8,27 @@ import { type LocalPort, PlayerSlot } from '../src/player/slot'
 import { Victory } from '../src/player/victory'
 import { prismTrials } from '../tools/achievement-trials'
 import { validateSave } from '../tools/validate-save'
+import { classicPrisms } from './classic-records'
 
 const first = { id: 'slot-a', name: 'player_one' }
 const second = { id: 'slot-b', name: 'player_two' }
 const firstWin = Date.UTC(2025, 0, 15)
 let trials: ReturnType<typeof prismTrials>
+let classicGrotto: Battle
 
 beforeAll(() => {
   trials = prismTrials(10086)
+  const proof = classicPrisms[2]
+  classicGrotto = new Battle(LEVELS[6], proof.seed, 'classic')
+  let cursor = 0
+  for (let tick = 0; tick < proof.tick; tick++) {
+    while (proof.record[cursor]?.tick === tick) {
+      expect(classicGrotto.command(proof.record[cursor++].command).ok).toBe(true)
+    }
+    classicGrotto.step()
+    classicGrotto.drain()
+  }
+  expect(classicGrotto).toMatchObject({ phase: 'won', stars: 3, tick: 5312 })
 })
 
 class Device extends Map<string, string> implements LocalPort {
@@ -32,19 +45,23 @@ class Device extends Map<string, string> implements LocalPort {
 
 // 隔离网络与数据库。保留实际存档合并和炫彩复算，传输两端不共用对象。
 class Cloud implements CloudPort {
+  proofVersion: CloudVersion['proofVersion'] = 5
   readonly accounts = new Map<string, CloudVersion>()
   readonly transfers: Array<{ revision: number; proof?: string; fields: string[] }> = []
 
   async read(id: string) {
-    return structuredClone(this.accounts.get(id) ?? { revision: 0, save: null })
+    const current = this.accounts.get(id) ?? { revision: 0, save: null }
+    return structuredClone({ ...current, proofVersion: this.proofVersion })
   }
 
   async write(id: string, revision: number, save: PlayerSave, proof?: Proof) {
     const current = this.accounts.get(id) ?? { revision: 0, save: null }
     this.transfers.push({ revision, proof: proof?.id, fields: Object.keys(save).sort() })
     if (revision !== current.revision) throw new AccountError('revision_conflict', '版本冲突')
-    const next = {
+    if (proof?.version && !this.proofVersion) throw new AccountError('invalid_save', '旧服务不支持新版证明')
+    const next: CloudVersion = {
       revision: revision + 1,
+      proofVersion: this.proofVersion,
       save: validateSave(proof ? { ...save, proof } : save, current.save),
     }
     this.accounts.set(id, next)
@@ -198,6 +215,7 @@ describe('奖章、游客与账号的存档边界', () => {
     const loaded = new PlayerSlot(local)
     expect(loaded.album.equipped).toBe('first-light')
     expect(loaded.album.proof).toEqual({
+      version: 5,
       id: 'prism-meadow',
       levelId: pass.level.id,
       tick: pass.tick,
@@ -282,6 +300,197 @@ describe('奖章、游客与账号的存档边界', () => {
 })
 
 describe('云端同步时机与并发', () => {
+  it('旧服务先同步星级、普通奖章和后面的旧炫彩，服务升级后续传保留的新版证明', async () => {
+    const local = new Device()
+    const cloud = new Cloud()
+    const old = classicPrisms[1]
+    const original = JSON.stringify({
+      version: 1,
+      medals: { [old.id]: { value: 1, earnedAt: firstWin } },
+      proofs: { [old.id]: old },
+      equipped: old.id,
+      pinChanged: true,
+    })
+    local.set('project10086.medals', original)
+    const guest = new PlayerSlot(local)
+    expect(guest.album.proof).toEqual(old)
+    expect(guest.album.warning).toBe('')
+    let updated = false
+    const sent: (Proof | undefined)[] = []
+    const api = new Accounts(async (action, body) => {
+      let reply: CloudVersion
+      if (action === 'readSave') reply = await cloud.read(first.id)
+      else if (action === 'writeSave') {
+        const { revision, save } = body as { revision: number; save: PlayerSave & { proof?: Proof } }
+        const { proof, ...ordinary } = save
+        sent.push(proof)
+        reply = await cloud.write(first.id, revision, ordinary, proof)
+      } else throw new Error('仅验证成绩同步')
+      return { status: 200, data: updated ? reply : { revision: reply.revision, save: reply.save } }
+    })
+    const player = new PlayerSlot(local, first, api)
+    const { pass } = trials[0]
+    const id = 'prism-meadow'
+    win(player, pass)
+    player.album.wear(id)
+    player.adopt(guest)
+    const pending = player.album.proof
+    expect(pending).toMatchObject({ version: 5, id, tick: pass.tick })
+    await player.sync()
+    expect(sent).toEqual([old])
+    expect(player.syncWarning).toContain('服务更新')
+    const remote = await cloud.read(first.id)
+    expect(remote.save?.stars.meadow).toBe(3)
+    expect(remote.save?.medals['honey-harvest'].value).toBe(4)
+    expect(remote.save?.medals[old.id]).toEqual({ value: 1, earnedAt: firstWin, verified: true })
+    expect(remote.save?.medals[id]).toBeUndefined()
+    expect(remote.save?.equipped).toBeNull()
+    const another = new PlayerSlot(local, first, api)
+    await another.sync()
+    expect(sent).toEqual([old])
+    expect(another.album.proof).toEqual(pending)
+    expect(another.album.equipped).toBe(id)
+    updated = true
+    await another.sync()
+    expect(sent).toEqual([old, pending])
+    expect(another.album.proof).toBeUndefined()
+    expect(another.syncWarning).toBe('')
+    const merged = (await cloud.read(first.id)).save
+    expect(merged?.medals[id]).toEqual({ value: 1, earnedAt: firstWin, verified: true })
+    expect(merged?.medals[old.id]).toEqual(remote.save?.medals[old.id])
+    expect(merged?.equipped).toBe(id)
+    expect(local.get('project10086.medals')).toBe(original)
+    another.close(true)
+    expect([...local.keys()]).toEqual(['project10086.medals'])
+  })
+
+  it.each(['游客先打经典', '游客后打经典', '账号已有新版', '账号已有经典'])(
+    '同一枚石窟炫彩只保留可跨版验证的原始经典证明，%s',
+    async (order) => {
+      const device = new Device()
+      const guest = new PlayerSlot(device)
+      const cloud = new Cloud()
+      cloud.proofVersion = undefined
+      const account = new PlayerSlot(device, first, cloud)
+      const current = trials[2].pass
+      expect(current.tick).toBe(4540)
+      const id = 'prism-grotto'
+      const classicFirst = order === '游客先打经典' || order === '账号已有经典'
+      const initial = order.startsWith('账号') ? account : guest
+      win(initial, classicFirst ? classicGrotto : current)
+      win(guest, classicFirst ? current : classicGrotto, firstWin + 1)
+      guest.album.wear(id)
+      const originalGuest = device.get('project10086.medals')
+      account.adopt(guest)
+      const saved = new PlayerSlot(device, first, cloud)
+      expect(saved.album.proof).toEqual(classicPrisms[2])
+      expect(saved.album.snapshot({}).medals[id].earnedAt).toBe(firstWin)
+      await saved.sync()
+      const remote = await cloud.read(first.id)
+      expect(remote.save?.medals[id]).toEqual({ value: 1, verified: true, earnedAt: firstWin })
+      expect(remote.save?.equipped).toBe(id)
+      expect(saved.album.proof).toBeUndefined()
+      expect(device.get('project10086.medals')).toBe(originalGuest)
+      expect(cloud.transfers).toHaveLength(1)
+    },
+  )
+
+  it('另一页刚同步名片后合并游客档，保留账号佩戴和新合入的炫彩证明', async () => {
+    const device = new Device()
+    const cloud = new Cloud()
+    const firstPage = new PlayerSlot(device, first, cloud)
+    const other = new PlayerSlot(device, first, cloud)
+    const guest = new PlayerSlot(device)
+    win(guest, trials[0].pass)
+    guest.album.wear('prism-meadow')
+    const raw = device.get('project10086.medals')
+    other.progress.award('meadow', 1)
+    other.refresh()
+    other.album.wear('first-light')
+    await other.sync()
+    firstPage.adopt(guest)
+    const reopened = new PlayerSlot(device, first, cloud)
+    expect(reopened.album.proof).toEqual(guest.album.proof)
+    expect(reopened.album.equipped).toBe('first-light')
+    await reopened.sync()
+    await other.sync()
+    expect(other.album.proof).toBeUndefined()
+    expect(other.album.equipped).toBe('first-light')
+    expect((await cloud.read(first.id)).save?.medals['prism-meadow'].verified).toBe(true)
+    expect(cloud.transfers.map((entry) => entry.proof)).toEqual([undefined, 'prism-meadow'])
+    expect(device.get('project10086.medals')).toBe(raw)
+  })
+
+  it.each([5, undefined] as const)('合并时只提前普通奖章日期也要同步一次，证明版本 %s', async (version) => {
+    const cloud = new Cloud()
+    cloud.proofVersion = version
+    const device = new Device()
+    const account = new PlayerSlot(device, first, cloud)
+    const guest = new PlayerSlot(device)
+    const early = Date.UTC(2025, 5, 1)
+    const late = Date.UTC(2025, 5, 15)
+    win(account, trials[0].miss, late)
+    win(guest, trials[0].miss, early)
+    await account.sync()
+    const id = 'honey-harvest'
+    expect((await cloud.read(first.id)).save?.medals[id].earnedAt).toBe(late)
+    account.adopt(guest)
+    expect(account.album.snapshot({}).medals[id].earnedAt).toBe(early)
+    await account.sync()
+    await account.sync()
+    const nextDevice = new PlayerSlot(new Device(), first, cloud)
+    await nextDevice.sync()
+    expect(nextDevice.album.snapshot({}).medals[id].earnedAt).toBe(early)
+    expect(cloud.transfers).toHaveLength(2)
+  })
+
+  it.each([
+    { name: '普通奖章补日期', id: 'honey-harvest', value: 4, incoming: firstWin, writes: 1 },
+    { name: '设备时钟归零', id: 'honey-harvest', value: 4, incoming: 1, writes: 0 },
+    { name: '未来日期', id: 'honey-harvest', value: 4, incoming: Date.UTC(2999, 0, 1), writes: 0 },
+    { name: '已验证炫彩的日期不改', id: 'prism-meadow', value: 1, incoming: firstWin, writes: 0 },
+  ])('$name，合并后反复同步仅写入服务能采纳的日期', async ({ id, value, incoming, writes }) => {
+    const cloud = new Cloud()
+    const device = new Device()
+    const verified = id === 'prism-meadow'
+    const entry = verified ? { value, verified: true, earnedAt: firstWin + 1 } : { value }
+    cloud.accounts.set(first.id, {
+      revision: 1,
+      save: { version: 1, stars: {}, medals: { [id]: entry }, equipped: null },
+    })
+    const account = new PlayerSlot(device, first, cloud)
+    await account.sync()
+    device.set(
+      'project10086.medals',
+      JSON.stringify({
+        version: 1,
+        medals: { [id]: { value, earnedAt: incoming } },
+        proofs: {},
+        equipped: null,
+        pinChanged: false,
+      }),
+    )
+    account.adopt(new PlayerSlot(device))
+    await account.sync()
+    await account.sync()
+    expect(cloud.transfers).toHaveLength(writes)
+    expect((await cloud.read(first.id)).save?.medals[id]).toEqual(
+      writes ? { value, earnedAt: incoming } : entry,
+    )
+  })
+
+  it('账号奖章册在另一页损坏后停止合并，游客档和账号星数均不改写', () => {
+    const device = new Device()
+    const guest = new PlayerSlot(device)
+    const account = new PlayerSlot(device, first)
+    win(guest, trials[0].pass)
+    device.set(`project10086.player.${first.id}.medals`, '{"version":99}')
+    const previous = new Map(device)
+    expect(() => account.adopt(guest)).toThrow('账号奖章')
+    expect(account.progress.profile.stars).toEqual({})
+    expect(new Map(device)).toEqual(previous)
+  })
+
   it('两台设备同时写入，409 后重读并合并各关最高星，保留本机新佩戴', async () => {
     const cloud = new Cloud()
     const a = new PlayerSlot(new Device(), first, cloud)

@@ -2,13 +2,14 @@ import { describe, expect, it } from 'vitest'
 import { evaluateAchievements } from '../src/achievements'
 import { Battle } from '../src/core/battle'
 import { coveredByTower } from '../src/core/combat'
-import { LEVELS } from '../src/core/content'
+import { CLASSIC_LEVELS, LEVELS } from '../src/core/content'
 import { type Command, HZ } from '../src/core/types'
 import { towerRecord } from '../src/player/proof'
 import { nextTarget } from '../src/rendering/hit'
 import { Checkpoints, RUN_KEY } from '../src/storage/checkpoint'
 import { prismTrials } from '../tools/achievement-trials'
 import { verifyMedal } from '../tools/verify-medal'
+import { classicPrisms } from './classic-records'
 
 const launch = { op: 'launch' } as const
 const focus = (id: number) => ({ op: 'focus', target: { type: 'enemy', id } }) as const
@@ -114,8 +115,13 @@ describe('提前点名', () => {
     expect(game.command(focus(1)).ok).toBe(false)
   })
 
-  it.each([undefined, 'king'] as const)('断点重放保留待进射程的活敌，旧局不切换守灯规则 %s', (leader) => {
-    const game = new Battle(LEVELS[0], 10086, 'current', leader)
+  it.each([
+    { rules: 'classic', version: 4, leader: undefined },
+    { rules: 'classic', version: 4, leader: 'king' },
+    { rules: 'current', version: 5, leader: undefined },
+    { rules: 'current', version: 5, leader: 'king' },
+  ] as const)('v$version 断点复演保留待进射程的活敌与原出战英雄 $leader', ({ rules, version, leader }) => {
+    const game = new Battle(LEVELS[0], 10086, rules, leader)
     const data = new Map<string, string>()
     const saves = new Checkpoints({
       getItem: (key) => data.get(key) ?? null,
@@ -127,7 +133,7 @@ describe('提前点名', () => {
     send(game, focus(1), { op: 'pause' })
     saves.save(game, 2)
     const raw = data.get(RUN_KEY) as string
-    expect(JSON.parse(raw)).toMatchObject({ version: 4, guardian: leader ?? null })
+    expect(JSON.parse(raw)).toMatchObject({ version, guardian: leader ?? null })
     const run = saves.load()
     expect(run?.speed).toBe(2)
     expect(run?.game.focus).toEqual(focus(1).target)
@@ -138,9 +144,10 @@ describe('提前点名', () => {
     expect(saves.warning).toContain('保留原档')
   })
 
-  it('炫彩休战允许提前选敌，凭证仅保留真实可达的集火时刻，可经纯塔判定器复算', () => {
-    const { pass } = prismTrials(10086)[0]
-    const game = new Battle(pass.level, pass.seed, 'current', 'king')
+  it.each(['classic', 'current'] as const)('%s 休战提前点名只在塔能命中时写入炫彩证明', (rules) => {
+    const pass =
+      rules === 'classic' ? { ...classicPrisms[0], level: CLASSIC_LEVELS[0] } : prismTrials(10086)[0].pass
+    const game = new Battle(pass.level, pass.seed, rules, 'king')
     send(game, { op: 'guard', resting: true })
     let cursor = 0
     let chosen = 0
@@ -162,7 +169,14 @@ describe('提前点名', () => {
     const issued = record?.find(({ command }) => command.op === 'focus' && command.target?.type === 'enemy')
     expect(issued?.tick).toBeGreaterThan(at)
     expect(record?.some(({ command }) => command.op === 'guard')).toBe(false)
-    const proof = { id, levelId: pass.level.id, seed: pass.seed, tick: game.tick, record }
+    const proof = {
+      ...(rules === 'current' ? { version: 5 } : {}),
+      id,
+      levelId: pass.level.id,
+      seed: pass.seed,
+      tick: game.tick,
+      record,
+    }
     const item = { id, levelId: pass.level.id, target: 1 }
     expect(verifyMedal(proof, item, evaluateAchievements)).toBe(true)
     const raw = game.record.filter(({ command }) => command.op !== 'guard')

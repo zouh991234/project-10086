@@ -34,11 +34,11 @@ function advance(game: Battle, steps: number) {
   for (let i = 0; i < steps; i++) game.step()
 }
 
-// 只给旧版续玩所需的成功指令，不预存任何炫彩进度。
+// 纯塔局按原关卡的版本续玩，只存成功指令，不预存任何炫彩进度。
 function resume(source: Battle, tick: number, entries = source.record) {
   const record = entries.filter((entry) => entry.tick <= tick)
   const raw = JSON.stringify({
-    version: 1,
+    ...(source.level.affinities ? { version: 5, guardian: null } : { version: 1 }),
     levelId: source.level.id,
     seed: source.seed,
     tick,
@@ -49,6 +49,7 @@ function resume(source: Battle, tick: number, entries = source.record) {
   const run = checkpoint.load()
   if (!run) throw new Error(checkpoint.warning)
   expect(run.speed).toBe(2)
+  expect(run.game.level).toBe(source.level)
   return run.game
 }
 
@@ -160,7 +161,11 @@ test('尾波再战按自己的完整输入回到波间，不继承战报奖励�
   const { seed, tick, record } = game
   const levelId = game.level.id
   expect(
-    verifyMedal({ id, levelId, seed, tick, record }, { id, levelId, target: 1 }, evaluateAchievements),
+    verifyMedal(
+      { version: 5, id, levelId, seed, tick, record },
+      { id, levelId, target: 1 },
+      evaluateAchievements,
+    ),
   ).toBe(true)
 })
 
@@ -311,13 +316,22 @@ test('遗迹暂停和续玩保持倒计时，最后一个加速步仍有效', ()
   restored.step()
   expect(prismStatus(restored)?.state).toBe('missed')
 
-  // 同一时刻改点 4 号塔，刚好在第 180 步拦下最后一只敌人。
-  const exact = resume(miss, light.tick - 1)
-  exact.step()
-  issue(exact, { op: 'light', site: 4 })
-  advance(exact, LIGHT.ticks)
-  expect(exact.tick).toBe(light.tick + LIGHT.ticks)
-  expect(prismStatus(exact)?.state).toBe('achieved')
+  // 同一阵容只改点灯时机。两局都在第 5221 步三星获胜，提前一步点灯会错过最后一击。
+  const opening = miss.record.filter(({ command }) => command.op !== 'light')
+  for (const [offset, duration] of [
+    [460, 180],
+    [459, 181],
+  ]) {
+    const start = miss.launchedAt + offset
+    const game = resume(miss, start, opening)
+    issue(game, { op: 'light', site: 5 })
+    const exact = resume(game, start)
+    advance(exact, duration)
+    expect(exact).toMatchObject({ tick: 5221, phase: 'won', stars: 3 })
+    expect(exact.tick - start).toBe(duration)
+    expect(prismStatus(exact)?.state).toBe(duration === LIGHT.ticks ? 'achieved' : 'missed')
+    expect(evaluateAchievements({}, exact)['prism-ruins']).toBe(Number(duration === LIGHT.ticks))
+  }
 })
 
 test('单灯挑战耗尽次数后提示保留萤火，退出追踪或失去资格后不再误报', () => {
@@ -352,15 +366,27 @@ test('古树第 179 步仍需等待，第 180 步可为另一座塔点灯', () =
 
 test('古树首灯后恰好 12 秒胜利可达成，超过一步便失效', () => {
   const { pass } = trial('sanctum')
-  const [first, last] = pass.record.slice(-2)
-  for (const offset of [2, 0]) {
-    const tick = first.tick - 3 * HZ + offset
-    const game = resume(pass, last.tick, [...pass.record.slice(0, -2), { ...first, tick }, last])
-    advance(game, tick + 12 * HZ - game.tick)
-    expect(prismStatus(game)?.state).toBe(offset ? 'achieved' : 'tracking')
-    if (!offset) {
-      game.step()
-      expect(prismStatus(game)).toMatchObject({ state: 'missed', reason: '首次点灯已超过 12 秒' })
+  const opening = pass.record.filter(({ command }) => command.op !== 'light')
+  for (const [offset, duration] of [
+    [226, 360],
+    [225, 361],
+  ]) {
+    const first = pass.launchedAt + offset
+    const second = pass.launchedAt + 452
+    const game = resume(pass, first, opening)
+    issue(game, { op: 'light', site: 3 })
+    advance(game, second - first)
+    issue(game, { op: 'light', site: 2 })
+    const restored = resume(game, second)
+    advance(restored, first + 12 * HZ - second)
+    expect(prismStatus(restored)?.state).toBe(duration === 360 ? 'achieved' : 'tracking')
+    if (duration === 361) {
+      restored.step()
+      expect(prismStatus(restored)).toMatchObject({ state: 'missed', reason: '首次点灯已超过 12 秒' })
     }
+    expect(restored.phase).toBe('won')
+    expect(restored.stars).toBe(3)
+    expect(restored.tick - first).toBe(duration)
+    expect(evaluateAchievements({}, restored)['prism-sanctum']).toBe(Number(duration === 360))
   }
 })

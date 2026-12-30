@@ -1,10 +1,12 @@
 import { expect, test, vi } from 'vitest'
 import { Battle } from '../src/core/battle'
-import { LEVELS } from '../src/core/content'
+import { chapterIndex, CLASSIC_LEVELS, LEVELS } from '../src/core/content'
+import { beforeWave, openingOf } from '../src/core/opening'
 import type { Command } from '../src/core/types'
 import { Checkpoints } from '../src/storage/checkpoint'
 import { campaign } from '../tools/campaign-plans'
 import { simulate } from '../tools/strategies'
+import { classicFinale, classicPrisms } from './classic-records'
 
 const key = 'project10086.run'
 const profile = 'project10086.profile'
@@ -115,7 +117,8 @@ test('只存开波后的成功指令，零步内重复建卖、清障和暂停�
   checkpoints.save(game, 2)
   expect(store.setItem).toHaveBeenCalledTimes(1)
   expect(JSON.parse(store.data.get(key) ?? '')).toEqual({
-    version: 1,
+    version: 5,
+    guardian: null,
     levelId: 'meadow',
     seed: 0,
     tick: 0,
@@ -146,7 +149,7 @@ test('追踪与断点分开保存，布阵与写入失败保留原目标，正�
   slot.save(start, 2, 'one-variety')
   const original = store.data.get(key)
   expect(store.data.get(watch)).toMatch(/^meadow:one-variety:10086:0:1:\d+$/)
-  expect(Object.keys(JSON.parse(original ?? '{}'))).toHaveLength(6)
+  expect(Object.keys(JSON.parse(original ?? '{}'))).toHaveLength(7)
   expect(slot.load()?.tracking).toBe('one-variety')
   const other = new Battle(LEVELS[1])
   slot.save(other, 1, 'quill-row')
@@ -177,7 +180,7 @@ test('追踪与断点分开保存，布阵与写入失败保留原目标，正�
 test('回退旧版重开同关时，上一局的追踪不会附到新的操作上', () => {
   const store = storage()
   const current = new Checkpoints(store)
-  const game = new Battle(LEVELS[0])
+  const game = new Battle(CLASSIC_LEVELS[0], 10086, 'classic')
   issue(game, { op: 'build', site: 2, kind: 'pod' }, launch)
   current.save(game, 1, 'one-variety')
   for (let i = 0; i < 50; i++) game.step()
@@ -197,7 +200,7 @@ test('回退旧版重开同关时，上一局的追踪不会附到新的操作�
     return new Checkpoints(store).load()
   }
   expect(replaceRun(game)?.tracking).toBe('one-variety')
-  const other = new Battle(LEVELS[0])
+  const other = new Battle(CLASSIC_LEVELS[0], 10086, 'classic')
   issue(other, { op: 'build', site: 2, kind: 'pod' }, launch)
   expect(replaceRun(other)?.tracking).toBeUndefined()
   for (let i = 0; i < 60; i++) other.step()
@@ -310,9 +313,137 @@ test('终章点灯后续玩，完成余下指令仍与原三星战斗同一步�
 const start = { tick: 0, command: launch }
 const valid = { version: 1, levelId: 'meadow', seed: 10086, tick: 1, speed: 1, record: [start] }
 
+test('原版 M14 在第 22 步出手，v1 续写 v2 后提前点名仍无普攻，保持原版 v4', () => {
+  const store = storage(JSON.stringify({ ...valid, tick: 20, speed: 2 }))
+  const slot = new Checkpoints(store)
+  const preview = slot.preview((level) => chapterIndex(level) === 0)
+  expect(preview?.game.level).toBe(CLASSIC_LEVELS[0])
+  const first = slot.load()
+  if (!first) throw new Error(slot.warning)
+  expect(first.game.rules).toBe('classic')
+  first.game.step()
+  first.game.step()
+  slot.save(first.game, 2)
+  expect(JSON.parse(store.data.get(key) ?? '{}')).toEqual({ ...valid, tick: 22, speed: 2 })
+  issue(first.game, { op: 'hero', hero: 'king' })
+  first.game.step()
+  first.game.step()
+  slot.save(first.game, 2)
+  expect(JSON.parse(store.data.get(key) ?? '{}').version).toBe(2)
+  const second = slot.load()
+  if (!second) throw new Error(slot.warning)
+  expect(second.game.enemies[0]).toMatchObject({ id: 1, hp: 37 })
+  issue(second.game, { op: 'focus', target: { type: 'enemy', id: 1 } })
+  slot.save(second.game, 2)
+  expect(JSON.parse(store.data.get(key) ?? '{}')).toMatchObject({ version: 4, guardian: null })
+  const fourth = slot.load()
+  if (!fourth) throw new Error(slot.warning)
+  expect(fourth.game.hero.guard).toBeUndefined()
+  for (let i = 24; i < 402; i++) fourth.game.step()
+  expect(fourth.game.enemies[0]).toMatchObject({ id: 1, hp: 37 })
+  slot.save(fourth.game, 2)
+  expect(JSON.parse(store.data.get(key) ?? '{}')).toMatchObject({ version: 4, guardian: null })
+})
+
+test('守灯 v4 保留出枪步号、当步释放的狙击和续玩后的普攻节奏', () => {
+  const focus = (id: number) => ({ op: 'focus', target: { type: 'enemy', id } })
+  const raw = JSON.stringify({
+    ...valid,
+    version: 4,
+    guardian: 'king',
+    tick: 402,
+    speed: 2,
+    record: [start, { tick: 20, command: focus(1) }, { tick: 402, command: pause }],
+  })
+  const store = storage(raw)
+  const slot = new Checkpoints(store)
+  const run = slot.load()
+  if (!run) throw new Error(slot.warning)
+  expect(store.data.get(key)).toBe(raw)
+  expect(run.game.enemies[0].hp).toBe(57)
+  issue(run.game, { op: 'focus', target: { type: 'enemy', id: 2 } }, { op: 'hero', hero: 'king' })
+  slot.save(run.game, 2)
+  const armed = slot.load()
+  if (!armed) throw new Error(slot.warning)
+  armed.game.step()
+  armed.game.step()
+  expect(armed.game.gold).toBe(187)
+  for (let i = 404; i < 418; i++) armed.game.step()
+  expect(armed.game.enemies[0]).toMatchObject({ id: 1, hp: 49 })
+  slot.save(armed.game, 2)
+  const again = slot.load()
+  if (!again) throw new Error(slot.warning)
+  for (let i = 418; i < 432; i++) again.game.step()
+  expect(again.game.enemies[0]).toMatchObject({ id: 1, hp: 41 })
+  expect(again.game.hero.casts).toBe(1)
+  expect(JSON.parse(store.data.get(key) ?? '{}')).toMatchObject({ version: 4, guardian: 'king' })
+})
+
+test('旧局重打末两波沿用原规则，沿用开局按新版塔池重新购买，不能只买半套', () => {
+  const meadow = classicPrisms[0]
+  const raw = JSON.stringify({
+    ...valid,
+    version: 4,
+    guardian: 'king',
+    tick: meadow.tick - 1,
+    record: [{ tick: 0, command: { op: 'guard', resting: true } }, ...meadow.record],
+  })
+  const store = storage(raw)
+  const slot = new Checkpoints(store)
+  const run = slot.load()
+  if (!run) throw new Error(slot.warning)
+  expect(run.tracking).toBe('prism-meadow')
+  const prefix = beforeWave(run.game, 9)
+  if (!prefix) throw new Error('未能恢复旧局末两波')
+  expect(prefix.rules).toBe('classic')
+  expect(prefix.level).toBe(CLASSIC_LEVELS[0])
+  expect(prefix.hero.guard).toMatchObject({ leader: 'king', resting: true, shots: 0 })
+  slot.save(prefix, 1, run.tracking)
+  expect(JSON.parse(store.data.get(key) ?? '{}')).toMatchObject({ version: 4, guardian: 'king' })
+  const restart = openingOf(run.game, 'xu')
+  if (!restart) throw new Error('草甸开局应能沿用')
+  expect(restart.level).toBe(LEVELS[0])
+  expect(restart.rules).toBe('current')
+  issue(restart, launch)
+  slot.save(restart, 1)
+  expect(JSON.parse(store.data.get(key) ?? '{}')).toMatchObject({ version: 5, guardian: 'xu' })
+
+  const previous = new Battle(CLASSIC_LEVELS[9], 10086, 'classic')
+  issue(previous, { op: 'build', kind: 'nut', site: 2 }, { op: 'build', kind: 'wax', site: 0 }, launch)
+  expect(openingOf(previous)).toBeUndefined()
+  expect(previous.towers.map((tower) => tower.kind)).toEqual(['nut', 'wax'])
+})
+
+test('换版时相同的开波指令不能接走另一代的追踪，旧页也不能清理新局', () => {
+  const store = storage(JSON.stringify({ ...valid, tick: 0 }))
+  const old = new Checkpoints(store)
+  const first = old.load()
+  if (!first) throw new Error(old.warning)
+  old.save(first.game, 1, 'one-variety')
+  const watch = 'project10086.watch'
+  const original = store.data.get(watch)
+  if (!original) throw new Error('缺少旧版追踪')
+  const current = new Checkpoints(store)
+  current.load()
+  const game = opened()
+  current.save(game, 1, 'one-variety')
+  expect(store.data.get(watch)).not.toBe(original)
+  store.data.set(watch, original)
+  old.clear(first.game)
+  old.save(first.game, 2)
+  const run = new Checkpoints(store).load()
+  expect(run?.game.level).toBe(LEVELS[0])
+  expect(run?.tracking).toBeUndefined()
+  expect(run?.speed).toBe(1)
+})
+
 test.each([
   ['非法 JSON', '{'],
-  ['高版本', JSON.stringify({ ...valid, version: 2 })],
+  ['旧版技能局缺少出招', JSON.stringify({ ...valid, version: 2 })],
+  ['旧版无守灯也未预选', JSON.stringify({ ...valid, version: 4, guardian: null })],
+  ['新版缺少出战字段', JSON.stringify({ ...valid, version: 5 })],
+  ['新版不识别的英雄', JSON.stringify({ ...valid, version: 5, guardian: 'missing' })],
+  ['未来版本', JSON.stringify({ ...valid, version: 6, guardian: null })],
   ['未登记的关卡', JSON.stringify({ ...valid, levelId: 'missing' })],
   ['种子溢出', JSON.stringify({ ...valid, seed: 2 ** 32 })],
   ['小数步号', JSON.stringify({ ...valid, tick: 1.5 })],
@@ -614,10 +745,8 @@ test('读取、写入和清理失败均有提示，重试保留最近一次成�
 })
 
 test('0.4 漏王后仍在进行的有效断点只重打末波，原档等下一次保存才替换', () => {
-  const level = LEVELS[9]
-  const plan = simulate(level, campaign.sanctum[0])
-  const old = new Battle(level, plan.seed, '0.4.0')
-  const record = plan.record.filter((e) => e.tick < 5750)
+  const old = new Battle(CLASSIC_LEVELS[9], 10086, '0.4.0')
+  const record = classicFinale
   let pos = 0
   const sales = new Map([
     [5750, 2],
@@ -640,6 +769,8 @@ test('0.4 漏王后仍在进行的有效断点只重打末波，原档等下一�
   const checkpoints = new Checkpoints(device)
   const run = checkpoints.load()
   expect(run?.restartedFinale).toBe(true)
+  expect(run?.game.rules).toBe('classic')
+  expect(run?.game.level).toBe(CLASSIC_LEVELS[9])
   expect(run?.game.wave).toBe(10)
   expect(run?.game.tick).toBe(old.launchedAt)
   expect(run?.game.hearts).toBe(10)
@@ -652,6 +783,7 @@ test('0.4 漏王后仍在进行的有效断点只重打末波，原档等下一�
   run.game.step()
   checkpoints.save(run.game, 2)
   expect(device.data.get(key)).not.toBe(raw)
+  expect(JSON.parse(device.data.get(key) ?? '{}').version).toBe(1)
   const same = checkpoints.load()
   expect(same?.restartedFinale).toBeUndefined()
   expect(same?.game.tick).toBe(old.launchedAt + 1)

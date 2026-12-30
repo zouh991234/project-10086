@@ -15,7 +15,7 @@ import { createSaves, saveLimit } from './saves.mjs'
 
 const formLimit = 4096
 
-export function createAccountServer({ database, origin, validateSave }) {
+export function createAccountServer({ database, origin, validateSave, proofVersion }) {
   if (validateSave !== undefined && typeof validateSave !== 'function') {
     throw new TypeError('validateSave 必须是同步函数。')
   }
@@ -50,11 +50,11 @@ export function createAccountServer({ database, origin, validateSave }) {
         return privacy.submit(digest, playerId, kind)
       }
       case 'GET /v1/save':
-        return saves.read(digest, playerId)
+        return { ...saves.read(digest, playerId), proofVersion }
       case 'PUT /v1/save': {
         accounts.requireUser(digest, playerId)
         const body = await readBody(req, ['revision', 'save'], saveLimit + formLimit)
-        return saves.write(digest, playerId, body)
+        return { ...saves.write(digest, playerId, body), proofVersion }
       }
       case 'POST /v1/register':
       case 'POST /v1/login': {

@@ -1,5 +1,5 @@
 import { fanBoost } from '../core/abilities'
-import { LEVELS, TOWERS } from '../core/content'
+import { chapterIndex, TOWERS } from '../core/content'
 import { type Combat, HZ, type Level, LIGHT, type TowerKind } from '../core/types'
 import type { SpriteId } from '../rendering/atlas'
 
@@ -523,7 +523,7 @@ const battleRules = [...mastery, ...challenges, ...prisms]
 
 // 只筛选关卡的固定条件。局内失去资格后仍保留目标，供玩家查看原因。
 function trackingRule(id: string, level: Level) {
-  if (!LEVELS.includes(level)) return
+  if (chapterIndex(level) < 0) return
   const rule = battleRules.find((item) => item.id === id)
   if (!rule || (rule.levelId && rule.levelId !== level.id)) return
   const { available, sites } = level
@@ -727,7 +727,7 @@ function validStars(value: number) {
 
 /** 只计算本次证据。调用方按成就 ID 与历史取大，不叠加重复通关或不同局的条件。 */
 export function evaluateAchievements(stars: Scores, game?: Combat): Record<string, number> {
-  const won = game?.phase === 'won' && LEVELS.includes(game.level) ? game : undefined
+  const won = game?.phase === 'won' && chapterIndex(game.level) >= 0 ? game : undefined
   const best: Record<string, number> = {}
   for (const id of chapters) {
     const saved = Object.hasOwn(stars, id) ? validStars(stars[id]) : 0

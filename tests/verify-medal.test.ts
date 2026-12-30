@@ -7,7 +7,14 @@ import { type MedalProof, verifyMedal } from '../tools/verify-medal'
 
 function proofOf(level: Level, plan = campaign[level.id][0]): MedalProof {
   const run = simulate(level, plan)
-  return { id: 'perfect', levelId: level.id, seed: run.seed, tick: run.ticks, record: run.record }
+  return {
+    version: 5,
+    id: 'perfect',
+    levelId: level.id,
+    seed: run.seed,
+    tick: run.ticks,
+    record: run.record,
+  }
 }
 
 function evaluate(stars: Readonly<Record<string, number>>, game?: Combat) {
@@ -63,6 +70,10 @@ describe('炫彩成就的单局复算', () => {
       { ...proof, id: 'other' },
       { ...proof, levelId: LEVELS[1].id },
       { ...proof, seed: 7 },
+      { ...proof, version: 4 },
+      { ...proof, version: 6 },
+      { ...proof, version: '5' },
+      { ...proof, version: undefined },
       { ...proof, stars: 3 },
       { ...proof, phase: 'won' },
       { ...proof, record: [] },

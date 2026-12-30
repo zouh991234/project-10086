@@ -5,18 +5,25 @@ import type { CloudVersion, PlayerSave, Proof } from '../src/player/schema'
 import { type LocalPort, PlayerSlot } from '../src/player/slot'
 import { prismTrials } from '../tools/achievement-trials'
 import { validateSave } from '../tools/validate-save'
+import { classicPrisms } from './classic-records'
 
 const user = { id: 'sync-player', name: 'traveller' }
 const meadowId = 'prism-meadow'
 const fallsId = 'prism-falls'
 let meadow: Battle
+let classicMeadow: Battle
 let falls: Battle
+let grotto: Battle
 let longRun: Battle
 let nextRun: Battle
 
 // 用同一套获胜操作重打。在开波前暂停若干次，模拟超过云端复算上限的合法对局。
-function replay(game: Battle, pauses: number) {
-  const next = new Battle(game.level, game.seed)
+function replay(
+  game: Pick<Battle, 'level' | 'seed' | 'tick' | 'record'>,
+  pauses: number,
+  rules: 'current' | 'classic' = 'current',
+) {
+  const next = new Battle(game.level, game.seed, rules)
   for (let n = 0; n < pauses; n++) {
     if (!next.command({ op: 'pause' }).ok || !next.command({ op: 'resume' }).ok)
       throw new Error('暂停或继续失败')
@@ -37,7 +44,9 @@ function replay(game: Battle, pauses: number) {
 beforeAll(() => {
   const trials = prismTrials(10086)
   meadow = trials[0].pass
+  classicMeadow = replay({ ...classicPrisms[0], level: meadow.level }, 0, 'classic')
   falls = trials[1].pass
+  grotto = trials[2].pass
   longRun = replay(meadow, 512)
   nextRun = replay(meadow, 1)
 })
@@ -50,16 +59,16 @@ function device() {
     setItem: (key, value) => files.set(key, value),
     removeItem: (key) => files.delete(key),
   }
-  let remote: CloudVersion = { revision: 0, save: null }
+  let remote: CloudVersion = { revision: 0, save: null, proofVersion: 5 }
   const write = vi.fn(async (_id: string, revision: number, save: PlayerSave, proof?: Proof) => {
     if (revision !== remote.revision) throw new AccountError('revision_conflict', '版本冲突')
     const merged = validateSave(proof ? { ...save, proof } : save, remote.save)
-    remote = { revision: revision + 1, save: merged }
+    remote = { revision: revision + 1, save: merged, proofVersion: 5 }
     return structuredClone(remote)
   })
   const cloud: CloudPort = { read: async () => structuredClone(remote), write }
   const reopen = () => new PlayerSlot(local, user, cloud)
-  return { files, reopen, player: reopen(), write, saved: () => remote.save }
+  return { files, reopen, player: reopen(), cloud, write, saved: () => remote.save }
 }
 
 function win(slot: PlayerSlot, game: Battle) {
@@ -102,10 +111,11 @@ describe('炫彩与普通进度的同步边界', () => {
     expect(again.state).toBe('已同步')
   })
 
-  it('一枚证明被拒，保留本机成就、普通星章和下一枚有效证明；跨页重试不重新发旧局', async () => {
+  it('经典证明被拒后先补交普通成绩，再验证下一枚，跨页重试不重新发旧局', async () => {
     const { player, reopen, write, saved } = device()
     await pinOrdinary(player)
-    win(player, meadow)
+    win(player, classicMeadow)
+    expect(player.album.proof).toEqual(classicPrisms[0])
     win(player, falls)
     player.album.wear(fallsId)
     const other = reopen()
@@ -129,6 +139,139 @@ describe('炫彩与普通进度的同步边界', () => {
     expect(write).toHaveBeenCalledTimes(4)
     expect(other.album.items().find((m) => m.id === meadowId)?.value).toBe(1)
     expect(other.album.proof).toBeUndefined()
+  })
+
+  it('读档后服务回退，拒收新版证明仍能补交普通成绩，恢复后只验证一次', async () => {
+    const { player, reopen, cloud, write, saved } = device()
+    win(player, meadow)
+    const proof = player.album.proof
+    const read = cloud.read
+    const next = vi.spyOn(cloud, 'read')
+    next.mockImplementationOnce(read)
+    next.mockResolvedValueOnce({ revision: 0, save: null })
+    const put = write.getMockImplementation()
+    if (!put) throw new Error('缺少写入实现')
+    write.mockRejectedValueOnce(new AccountError('invalid_save', '旧服务未识别新版证明'))
+    write.mockImplementationOnce(async (...args) => {
+      const { revision, save } = await put(...args)
+      return { revision, save }
+    })
+    await player.sync()
+    expect(saved()?.stars.meadow).toBe(3)
+    expect(saved()?.medals[meadowId]).toBeUndefined()
+    expect(write.mock.calls.map((args) => args[3])).toEqual([proof, undefined])
+    const again = reopen()
+    expect(again.album.proof).toEqual(proof)
+    await again.sync()
+    expect(write).toHaveBeenCalledTimes(3)
+    expect(saved()?.medals[meadowId].verified).toBe(true)
+    expect(again.album.proof).toBeUndefined()
+  })
+
+  it('新版读取、旧版拒收、再读新版时保留原始证明，稳定后补传且不空写', async () => {
+    const { player, reopen, write, saved } = device()
+    win(player, grotto)
+    const proof = player.album.proof
+    expect(proof).toMatchObject({ id: 'prism-grotto', version: 5, tick: 4540 })
+    await write(user.id, 0, player.album.upload(player.progress.profile.stars, null))
+    write.mockClear()
+    write.mockRejectedValueOnce(new AccountError('invalid_save', '存档内容无效'))
+    await player.sync()
+    expect(write).toHaveBeenCalledTimes(1)
+    expect(saved()?.medals['prism-grotto']).toBeUndefined()
+    const later = reopen()
+    expect(later.album.proof).toEqual(proof)
+    expect(player.syncWarning).toContain('重试')
+    await later.sync()
+    await later.sync()
+    expect(write.mock.calls.map((call) => call[3])).toEqual([proof, proof])
+    expect(saved()?.medals['prism-grotto'].verified).toBe(true)
+    expect(reopen().album.proof).toBeUndefined()
+  })
+
+  it('本轮跳过被拒的新版证明，继续同步普通成绩和另一枚炫彩，下一轮仅补传原局', async () => {
+    const { player, write, saved, reopen } = device()
+    win(player, grotto)
+    const first = player.album.proof
+    win(player, falls)
+    write.mockRejectedValueOnce(new AccountError('invalid_save', '存档内容无效'))
+    await player.sync()
+    expect(write.mock.calls.map((call) => call[3]?.id)).toEqual(['prism-grotto', fallsId])
+    expect(saved()?.stars).toEqual({ grotto: 3, falls: 3 })
+    expect(saved()?.medals[fallsId].verified).toBe(true)
+    expect(saved()?.medals['prism-grotto']).toBeUndefined()
+    expect(player.syncWarning).toContain('重试')
+    const later = reopen()
+    expect(later.album.proof).toEqual(first)
+    await later.sync()
+    expect(write.mock.calls.at(-1)?.[3]).toEqual(first)
+    expect(write).toHaveBeenCalledTimes(3)
+    expect(later.syncWarning).toBe('')
+  })
+
+  it('等待拒绝回包时另一页只更换佩戴，复读同一证明不会在本轮再次提交', async () => {
+    const { player, write, saved, reopen } = device()
+    win(player, grotto)
+    const proof = player.album.proof
+    const other = reopen()
+    write.mockImplementationOnce(async () => {
+      expect(other.album.wear('first-trio')).toBe(true)
+      throw new AccountError('invalid_save', '存档内容无效')
+    })
+    await player.sync()
+    expect(write.mock.calls.map((call) => call[3]?.id)).toEqual(['prism-grotto', undefined])
+    expect(saved()?.equipped).toBe('first-trio')
+    expect(reopen().album.proof).toEqual(proof)
+    await player.sync()
+    expect(saved()?.medals['prism-grotto'].verified).toBe(true)
+    expect(write).toHaveBeenCalledTimes(3)
+  })
+
+  it('写入端一直不支持新版时每轮只交一次原局，不重复保存普通成绩', async () => {
+    const { player, write, saved, reopen } = device()
+    win(player, grotto)
+    const proof = player.album.proof
+    const put = write.getMockImplementation()
+    if (!put) throw new Error('缺少写入实现')
+    write.mockImplementation(async (...args) => {
+      if (args[3]) throw new AccountError('invalid_save', '存档内容无效')
+      return put(...args)
+    })
+    for (const page of [player, reopen()]) {
+      await page.sync()
+      expect(page.syncWarning).toContain('重试')
+      expect(page.album.proof).toEqual(proof)
+    }
+    expect(write.mock.calls.map((call) => call[3])).toEqual([proof, undefined, proof])
+    expect(saved()?.stars.grotto).toBe(3)
+    expect(reopen().album.proof).toEqual(proof)
+  })
+
+  it('新版证明与普通进度都被拒时显示真实失败，保留原证明且不循环重传', async () => {
+    const { player, write, reopen } = device()
+    win(player, grotto)
+    const proof = player.album.proof
+    const error = new AccountError('invalid_save', '普通进度无法保存')
+    write.mockRejectedValueOnce(new AccountError('invalid_save', '存档内容无效'))
+    write.mockRejectedValueOnce(error)
+    await expect(player.sync()).rejects.toBe(error)
+    expect(player.syncWarning).toBe(error.message)
+    expect(write.mock.calls.map((call) => call[3])).toEqual([proof, undefined])
+    expect(reopen().album.proof).toEqual(proof)
+  })
+
+  it('同一枚新版炫彩在等待时反复重打且连续被拒，本轮只补交一次新局并报告失败', async () => {
+    const { player, write, reopen } = device()
+    win(player, meadow)
+    const error = new AccountError('invalid_save', '验证未完成')
+    write.mockImplementation(async () => {
+      if (write.mock.calls.length > 2) throw new Error('重复提交')
+      win(player, nextRun)
+      throw error
+    })
+    await expect(player.sync()).rejects.toBe(error)
+    expect(write).toHaveBeenCalledTimes(2)
+    expect(reopen().album.proof?.record).toEqual(nextRun.record)
   })
 
   it('普通进度也未能提交时保留原始证明，联网后可完成验证', async () => {
@@ -187,9 +330,10 @@ describe('炫彩与普通进度的同步边界', () => {
     expect(write).toHaveBeenCalledTimes(calls)
   })
 
-  it('普通进度补交发生版本冲突，重读后保留另一端名片，证明不再重复发送', async () => {
+  it('经典证明被拒后补交普通进度发生冲突，重读保留另一端名片且不重复发送', async () => {
     const { player, write, saved } = device()
-    win(player, meadow)
+    win(player, classicMeadow)
+    expect(player.album.proof).toEqual(classicPrisms[0])
     player.album.wear(meadowId)
     write.mockRejectedValueOnce(new AccountError('invalid_save', '复算失败'))
     write.mockImplementationOnce(async () => {

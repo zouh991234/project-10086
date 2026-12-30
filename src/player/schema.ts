@@ -10,7 +10,10 @@ export type PlayerSave = {
   equipped: string | null
 }
 
+// 旧服务和旧奖章册里的五字段证明只复演原关卡，不为已有证明补写版本。
+export const PROOF_VERSION = 5
 export type Proof = {
+  version?: typeof PROOF_VERSION
   id: string
   levelId: string
   seed: number
@@ -19,7 +22,11 @@ export type Proof = {
 }
 
 export type PlayerId = { id: string; name: string }
-export type CloudVersion = { revision: number; save: PlayerSave | null }
+export type CloudVersion = {
+  revision: number
+  save: PlayerSave | null
+  proofVersion?: typeof PROOF_VERSION
+}
 
 export function object(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)

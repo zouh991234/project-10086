@@ -1,19 +1,21 @@
 import { Battle } from '../core/battle'
-import { LEVELS } from '../core/content'
+import { chapterIndex, CLASSIC_LEVELS, LEVELS } from '../core/content'
 import { isHeroId } from '../core/hero'
 import { type Command, HZ, type Level } from '../core/types'
 import type { StoragePort } from './profile'
 
 export const RUN_KEY = 'project10086.run'
 const WATCH_KEY = 'project10086.watch'
-// 战斗规则、关卡或指令含义变更，无法按旧规则复原时需要升级此版本。
+// v1 至 v4 始终使用原关卡和原战斗规则，续玩时仍按已执行的指令选择旧版格式。
 const VERSION = 1
-// 未用技能的局继续写旧格式，只有实际使用技能才需要新版回放。
+// 无守灯的旧局实际施放过技能后才写 v2。
 const HERO_VERSION = 2
-// 只有主动提前迎战的局使用 v3，可同时包含英雄指令。旧档与炫彩凭证不接受合波。
+// 旧局成功提前迎战后写 v3，可同时包含技能。v1、v2 和炫彩证明不接受合波。
 const RUSH_VERSION = 3
 // 守灯对局按出战英雄从头模拟，普攻不逐枪写入。旧局首次提前点名用空 guardian 保持旧出招规则。
 const GUARD_VERSION = 4
+// 新关卡即使没有英雄或未出招，也需要按地空与双抗规则复演。
+const AFFINITY_VERSION = 5
 const MAX_TICKS = 30 * 60 * HZ
 const MAX_COMMANDS = 4096
 const MAX_CHARS = 256 * 1024
@@ -126,20 +128,24 @@ function restore(raw: string, allowed?: (level: Level) => boolean): Run | 'locke
     version !== VERSION &&
     version !== HERO_VERSION &&
     version !== RUSH_VERSION &&
-    version !== GUARD_VERSION
+    version !== GUARD_VERSION &&
+    version !== AFFINITY_VERSION
   )
     return
-  if (Object.keys(data).length !== (version === GUARD_VERSION ? 7 : 6)) return
-  const guardian = version === GUARD_VERSION ? data.guardian : null
+  const withGuardian = version >= GUARD_VERSION
+  if (Object.keys(data).length !== (withGuardian ? 7 : 6)) return
+  const guardian = withGuardian ? data.guardian : null
   if (guardian !== null && !isHeroId(guardian)) return
   const { levelId, seed, tick, speed, record } = data
-  const level = LEVELS.find((item) => item.id === levelId)
+  const current = version === AFFINITY_VERSION
+  const levels = current ? LEVELS : CLASSIC_LEVELS
+  const level = levels.find((item) => item.id === levelId)
   if (!level || !integer(seed, 0xffffffff) || !integer(tick, MAX_TICKS)) return
   if (speed !== 1 && speed !== 2) return
   if (!Array.isArray(record) || !record.length || record.length > MAX_COMMANDS) return
   if (allowed && !allowed(level)) return 'locked'
 
-  const game = new Battle(level, seed, 'current', guardian ?? undefined)
+  const game = new Battle(level, seed, current ? 'current' : 'classic', guardian ?? undefined)
   if (replay(game, record, tick, version)) {
     if (version === GUARD_VERSION && !guardian && !game.preselected) return
     if (version === HERO_VERSION && !game.hero.casts) return
@@ -154,22 +160,23 @@ function restore(raw: string, allowed?: (level: Level) => boolean): Run | 'locke
   const legacy = new Battle(level, seed, '0.4.0')
   if (!replay(legacy, record, tick)) return
   const start = legacy.launchedAt
-  const current = new Battle(level, seed)
+  const restarted = new Battle(level, seed, 'classic')
   if (
     !replay(
-      current,
+      restarted,
       legacy.record.filter((entry) => entry.tick <= start),
       start,
     )
   )
     return
-  return { game: current, speed, restartedFinale: true }
+  return { game: restarted, speed, restartedFinale: true }
 }
 
-// 旧版只认六个断点字段，重开同一关也不会清掉新版的追踪。
+// v1 至 v3 只认六个断点字段，追踪另存。旧版重开同一关时可能留下上一局的目标。
 // 用已保存的指令前缀识别续玩，不另存操作明细。这个短校验值不用于判奖或身份验证。
 function watchMark(game: Battle, id: string, tick = game.tick, count = game.record.length) {
-  const prefix = JSON.stringify(game.record.slice(0, count))
+  // 同种子、同一步开波的两代对局不能继承彼此的追踪。旧标记的算法保持原样。
+  const prefix = (game.level.affinities ? 'v5:' : '') + JSON.stringify(game.record.slice(0, count))
   let check = 2166136261
   for (let i = 0; i < prefix.length; i++) check = Math.imul(check ^ prefix.charCodeAt(i), 16777619)
   return `${game.level.id}:${id}:${game.seed}:${tick}:${count}:${check >>> 0}`
@@ -319,7 +326,7 @@ export class Checkpoints {
     this.failedReplacement = undefined
     this.prepared = undefined
     const { level, tick, seed, record } = game
-    if (!LEVELS.includes(level) || !integer(seed, 0xffffffff) || (speed !== 1 && speed !== 2)) {
+    if (chapterIndex(level) < 0 || !integer(seed, 0xffffffff) || (speed !== 1 && speed !== 2)) {
       this.warning = '当前战斗不支持续玩'
       return
     }
@@ -327,15 +334,12 @@ export class Checkpoints {
       this.warning = '战斗记录过长，本次进度未保存'
       return
     }
-    const modern = game.hero.guard || game.preselected
-    const version = modern
-      ? GUARD_VERSION
-      : game.lastRush
-        ? RUSH_VERSION
-        : game.hero.casts
-          ? HERO_VERSION
-          : VERSION
-    const guardian = modern ? (game.hero.guard?.leader ?? null) : undefined
+    let version = VERSION
+    if (level.affinities) version = AFFINITY_VERSION
+    else if (game.hero.guard || game.preselected) version = GUARD_VERSION
+    else if (game.lastRush) version = RUSH_VERSION
+    else if (game.hero.casts) version = HERO_VERSION
+    const guardian = version >= GUARD_VERSION ? (game.hero.guard?.leader ?? null) : undefined
     const raw = JSON.stringify({ version, levelId: level.id, seed, tick, speed, record, guardian })
     if (raw.length > MAX_CHARS) {
       this.warning = '战斗记录过长，本次进度未保存'

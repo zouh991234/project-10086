@@ -4,7 +4,7 @@ import { Battle } from '../src/core/battle'
 import { LEVELS } from '../src/core/content'
 import { type Combat, HZ, type Level, LIGHT, type RecordEntry } from '../src/core/types'
 import { frames } from '../src/rendering/atlas'
-import { prismProofs, prismTrials } from '../tools/achievement-trials'
+import { prismProofs, prismTrials, sanctumFive } from '../tools/achievement-trials'
 import { campaign } from '../tools/campaign-plans'
 import { type Strategy, simulate } from '../tools/strategies'
 
@@ -206,10 +206,10 @@ describe('炫彩挑战', () => {
 
   it('暮冠兽关点灯后第 180 步仍在加速，第 181 步已过期', () => {
     for (const [offset, age] of [
-      [14 * HZ, LIGHT.ticks],
-      [15 * HZ, LIGHT.ticks + 1],
+      [460, LIGHT.ticks],
+      [459, LIGHT.ticks + 1],
     ]) {
-      const game = play(LEVELS[8], { ...campaign.ruins[0], lights: [{ wave: 9, offset, site: 4 }] })
+      const game = play(LEVELS[8], { ...campaign.ruins[0], lights: [{ wave: 9, offset, site: 5 }] })
       const light = game.record.find(({ command }) => command.op === 'light')
       expect(game.stars).toBe(3)
       expect(light?.tick).toBe(game.tick - age)
@@ -217,28 +217,75 @@ describe('炫彩挑战', () => {
     }
   })
 
-  it('古树必须换塔，首灯距胜利恰好 12 秒仍有效，超过时不发放', () => {
+  it('古树五塔在第九波点名玻璃螯能保住双灯和炫彩资格', () => {
+    const level = LEVELS[9]
+    const original = simulate(level, sanctumFive, 10087)
+    const aimed = simulate(
+      level,
+      {
+        ...sanctumFive,
+        focus: { wave: 9, offset: 4 * HZ, kind: 'crab' },
+      },
+      original.seed,
+    )
+    expect(original.stats.firstLeakWave).toBe(9)
+    expect(original.stars).toBe(2)
+    expect(aimed.spent).toBe(original.spent)
+    const commands = aimed.record.map(({ command }) => command)
+    expect(commands.filter((cmd) => cmd.op !== 'focus' || cmd.target?.type !== 'enemy')).toEqual(
+      original.record.map(({ command }) => command),
+    )
+    const game = replay(level, aimed.seed, aimed.ticks, aimed.record)
+    expect(game.preselected).toBe(false)
+    expect(game.stars).toBe(3)
+    expect(evaluateAchievements({}, game)['prism-sanctum']).toBe(1)
+  })
+
+  it('古树首灯到胜利恰好 360 步仍有效，提前一步便超过十二秒', () => {
     const proof = proofs.find((p) => p.levelId === 'sanctum')
     if (!proof) throw new Error('缺少星灯古树记录')
     const { record, seed } = proof
     const [first, last] = record.slice(-2)
-    // 原案前两盏分别在末波第 8、14 秒。移动首灯后，必须重新打到胜利才能确定剩余时长。
     const waveStart = first.tick - 8 * HZ
-    for (const [offset, site, age, expected] of [
-      [5 * HZ + 2, 2, 12 * HZ, 1],
-      [5 * HZ, 2, 12 * HZ + 7, 0],
-      [8 * HZ, 3, 318, 0],
+    const second = { ...last, tick: waveStart + 452 }
+    for (const [offset, expected] of [
+      [226, 1],
+      [225, 0],
     ]) {
       const tick = waveStart + offset
-      const game = replay(LEVELS[9], seed, last.tick + 1, [
+      const game = replay(LEVELS[9], seed, second.tick + 1, [
         ...record.slice(0, -2),
-        { tick, command: first.command },
-        { tick: last.tick, command: { op: 'light', site } },
+        { ...first, tick },
+        second,
       ])
       for (let i = 0; i < 60 * HZ && game.phase === 'active'; i++) game.step()
       expect(game.stars).toBe(3)
-      expect(game.tick - tick).toBe(age)
+      expect(game.tick - tick).toBe(12 * HZ + 226 - offset)
       expect(evaluateAchievements({}, game)[proof.id]).toBe(expected)
+    }
+  })
+
+  it('古树集火蛾王后两种落点都能三星，连续点同一塔不发炫彩', () => {
+    const proof = proofs.find((p) => p.levelId === 'sanctum')
+    if (!proof) throw new Error('缺少星灯古树记录')
+    const [first, last] = proof.record.slice(-2)
+    const tick = first.tick + 15
+    for (const next of [first, last]) {
+      const game = replay(LEVELS[9], proof.seed, tick + 15, [
+        ...proof.record.slice(0, -2),
+        { ...first, tick },
+      ])
+      const moth = game.enemies.find((enemy) => enemy.kind === 'moth')
+      if (!moth) throw new Error('末波缺少蛾王')
+      expect(game.command({ op: 'focus', target: { type: 'enemy', id: moth.id } }).ok).toBe(true)
+      expect(game.preselected).toBe(false)
+      for (let i = 15; i < LIGHT.ticks; i++) game.step()
+      expect(game.command(next.command).ok).toBe(true)
+      for (let i = 0; i < 60 * HZ && game.phase === 'active'; i++) game.step()
+      expect(game.stars).toBe(3)
+      expect(game.stats.lights).toBe(2)
+      expect(game.tick - tick).toBeLessThanOrEqual(12 * HZ)
+      expect(evaluateAchievements({}, game)[proof.id]).toBe(Number(next === last))
     }
   })
 })

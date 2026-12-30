@@ -3,6 +3,7 @@ import {
   type PlayerId,
   type PlayerSave,
   type Proof,
+  PROOF_VERSION,
   isPlayer,
   isPlayerSave,
   object,
@@ -90,9 +91,10 @@ function versioned(data: unknown): CloudVersion {
     data.revision < 0
   )
     unexpected()
-  if (data.revision === 0 && data.save === null) return { revision: 0, save: null }
+  const proofVersion = data.proofVersion === PROOF_VERSION ? PROOF_VERSION : undefined
+  if (data.revision === 0 && data.save === null) return { revision: 0, save: null, proofVersion }
   if (data.revision === 0 || !isPlayerSave(data.save)) unexpected()
-  return { revision: data.revision, save: data.save }
+  return { revision: data.revision, save: data.save, proofVersion }
 }
 
 export class Accounts implements CloudPort {

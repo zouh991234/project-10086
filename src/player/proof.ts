@@ -1,9 +1,9 @@
 import { Battle } from '../core/battle'
 import { coveredByTower } from '../core/combat'
-import { LEVELS } from '../core/content'
+import { CLASSIC_LEVELS, LEVELS } from '../core/content'
 import { type Combat, HZ, type Level, type RecordEntry } from '../core/types'
 import { isCommand } from '../storage/checkpoint'
-import { object } from './schema'
+import { object, PROOF_VERSION } from './schema'
 
 /** 炫彩只证明实际影响塔的指令。旧服务不认识休战切换，也不能在塔射程外点名。
  * 仅对曾预选的纯塔胜局复演一次，换目标时先解除原集火，第一步能打时才发出新集火。
@@ -12,7 +12,7 @@ export function towerRecord(game: Combat) {
   if (game.hero?.casts || game.hero?.guard?.shots || game.lastRush) return
   const orders = game.record.filter(({ command }) => command.op !== 'guard')
   if (!game.preselected) return orders
-  const replay = new Battle(game.level, game.seed)
+  const replay = new Battle(game.level, game.seed, game.level.affinities ? 'current' : 'classic')
   let cursor = 0
   let pending: number | undefined
   for (let tick = 0; tick < game.tick; tick++) {
@@ -68,10 +68,16 @@ function validRecord(record: unknown, level: Level, end: number): record is Reco
 
 /** 已验证成就的重复同步也要检查输入边界，但无需再模拟。 */
 export function readMedalProof(proof: unknown, item: { id: string; levelId?: string }) {
-  if (!object(proof) || Object.keys(proof).length !== 5) return
+  if (!object(proof)) return
+  // 只按原始格式选一次规则。未知版本和缺字段的新版证明都不能改按旧局试算。
+  const current = Object.hasOwn(proof, 'version')
+  if (current && proof.version !== PROOF_VERSION) return
+  if (Object.keys(proof).length !== (current ? 6 : 5)) return
   const { id, levelId, seed, tick, record } = proof
   if (id !== item.id || levelId !== item.levelId || seed !== 10086) return
   if (typeof tick !== 'number' || !Number.isInteger(tick) || tick < 1 || tick > 27_000) return
-  const level = LEVELS.find((entry) => entry.id === levelId)
-  if (level && validRecord(record, level, tick)) return { level, seed, tick, record }
+  const levels = current ? LEVELS : CLASSIC_LEVELS
+  const level = levels.find((entry) => entry.id === levelId)
+  if (!level || !validRecord(record, level, tick)) return
+  return { level, seed, tick, record, rules: current ? 'current' : 'classic' } as const
 }

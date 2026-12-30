@@ -7,7 +7,7 @@ import {
   tracksLevel,
 } from '../src/achievements'
 import { Battle } from '../src/core/battle'
-import { LEVELS } from '../src/core/content'
+import { CLASSIC_LEVELS, LEVELS } from '../src/core/content'
 import { type Command, HZ, type Level, type RecordEntry } from '../src/core/types'
 import { prismTrials } from '../tools/achievement-trials'
 import { campaign } from '../tools/campaign-plans'
@@ -52,7 +52,7 @@ test('仅本关具备条件的单局奖章可追踪，旅程、陌生奖章和�
   const eligible: Record<string, string[]> = {
     'honey-harvest': all.filter((id) => id !== 'grotto'),
     'firefly-parade': all,
-    'pod-pair': ['meadow', 'mill', 'brook', 'hive', 'nocturne', 'grotto', 'marsh'],
+    'pod-pair': ['meadow', 'mill', 'brook', 'hive', 'nocturne', 'grotto', 'marsh', 'ruins', 'sanctum'],
     'frost-burst': ['meadow', 'falls'],
     'wind-neighbors': ['grotto'],
     'distant-glow': ['marsh', 'sanctum'],
@@ -78,6 +78,16 @@ test('仅本关具备条件的单局奖章可追踪，旅程、陌生奖章和�
     expect(medalStatus(game, 'unknown')).toBeUndefined()
     expect(medalStatus(game, `prism-${level.id}`)).toEqual(prismStatus(game))
   }
+})
+
+test.each([9, 10])('第 %i 关的旧塔池不能追踪双荚，新塔池可以，工坊副本不授予', (stage) => {
+  const index = stage - 1
+  const id = 'pod-pair'
+  expect(tracksLevel(id, CLASSIC_LEVELS[index])).toBe(false)
+  expect(tracksLevel(id, LEVELS[index])).toBe(true)
+  expect(tracksLevel(id, { ...CLASSIC_LEVELS[index] })).toBe(false)
+  expect(tracksLevel('one-variety', CLASSIC_LEVELS[index])).toBe(true)
+  expect(tracksLevel('one-variety', { ...CLASSIC_LEVELS[index] })).toBe(false)
 })
 
 test('一枝成林只看塔种、三星与开战后的出售，同一步重摆和开波按指令顺序区分', () => {

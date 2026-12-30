@@ -1,9 +1,13 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { ACHIEVEMENTS } from '../src/achievements'
 import { Battle } from '../src/core/battle'
+import { CLASSIC_LEVELS, LEVELS } from '../src/core/content'
+import { readMedalProof } from '../src/player/proof'
 import { isPlayerSave, newSave, type Proof } from '../src/player/schema'
 import { prismProofs, prismTrials } from '../tools/achievement-trials'
 import { validateSave } from '../tools/validate-save'
+import { verifyMedal } from '../tools/verify-medal'
+import { classicPrisms } from './classic-records'
 
 const earlier = Date.UTC(2025, 2, 1)
 const later = Date.UTC(2025, 6, 1)
@@ -80,6 +84,22 @@ describe('云端只合并可识别的游戏进度', () => {
   })
 })
 
+it('原版六项炫彩按原关卡和获胜步号复算，保留原佩戴与获得时间', () => {
+  let previous = newSave()
+  for (const proof of classicPrisms) {
+    const { id, levelId } = proof
+    expect(readMedalProof(proof, { id, levelId })?.level).toBe(CLASSIC_LEVELS.find((l) => l.id === levelId))
+    const next = newSave()
+    next.medals[id] = { value: 1, earnedAt: earlier }
+    next.equipped = id
+    previous = validateSave({ ...next, proof }, previous)
+    expect(previous.medals[id]).toEqual({ value: 1, earnedAt: earlier, verified: true })
+    expect(previous.equipped).toBe(id)
+    expect(previous).not.toHaveProperty('proof')
+  }
+  expect(Object.keys(previous.medals)).toHaveLength(6)
+})
+
 describe('炫彩记录只用于单次复算', () => {
   let proofs: Proof[]
   beforeAll(() => {
@@ -102,6 +122,7 @@ describe('炫彩记录只用于单次复算', () => {
     const ids = ACHIEVEMENTS.filter((item) => item.tier === 'prism').map((item) => item.id)
     expect(ids).toHaveLength(6)
     expect(proofs.map((proof) => proof.id).sort()).toEqual(ids.sort())
+    expect(proofs.every((proof) => proof.version === 5)).toBe(true)
     let previous = newSave()
     for (const [index, proof] of proofs.entries()) {
       const next = newSave()
@@ -123,11 +144,43 @@ describe('炫彩记录只用于单次复算', () => {
   it('逐项核对真实相邻反例，虽已通关，差一步也会整份拒绝', () => {
     for (const { miss } of prismTrials(10086)) {
       const id = `prism-${miss.level.id}`
-      const proof = { id, levelId: miss.level.id, seed: miss.seed, tick: miss.tick, record: miss.record }
+      const proof = {
+        version: 5,
+        id,
+        levelId: miss.level.id,
+        seed: miss.seed,
+        tick: miss.tick,
+        record: miss.record,
+      }
       const next = newSave()
       next.stars[miss.level.id] = miss.stars
       next.medals[id] = { value: 1, verified: true }
       expect(() => validateSave({ ...next, proof }, null)).toThrow('未通过复算')
+    }
+  })
+
+  it('石窟旧爆栗炮和新版电萤枝只属于对应塔池，换版或去掉新版标记不能通过', () => {
+    const old = classicPrisms.find((p) => p.levelId === 'grotto')
+    const current = proofs.find((p) => p.levelId === 'grotto')
+    if (!old || !current) throw new Error('缺少石窟炫彩记录')
+    const { version, ...unmarked } = current
+    expect(version).toBe(5)
+    expect(() => validateSave({ ...newSave(), proof: { ...old, version } }, null)).toThrow('未通过复算')
+    expect(() => validateSave({ ...newSave(), proof: unmarked }, null)).toThrow('未通过复算')
+  })
+
+  it('新旧证明各自只走一套规则，失败不尝试另一代', () => {
+    for (const proof of [...classicPrisms, ...proofs]) {
+      const { id, levelId } = proof
+      const item = { id, levelId, target: 1 }
+      const levels = proof.version === 5 ? LEVELS : CLASSIC_LEVELS
+      const level = levels.find((l) => l.id === levelId)
+      const judge = vi.fn((_stars: unknown, game?: { level: unknown }) => ({
+        [id]: Number(game?.level !== level),
+      }))
+      expect(verifyMedal(proof, item, judge)).toBe(false)
+      expect(judge).toHaveBeenCalledTimes(1)
+      expect(judge.mock.calls[0][1]?.level).toBe(level)
     }
   })
 
@@ -142,6 +195,9 @@ describe('炫彩记录只用于单次复算', () => {
       expect(validateSave({ ...next, proof }, old)).toEqual(old)
       expect(step).not.toHaveBeenCalled()
       expect(() => validateSave({ ...next, proof: { ...proof, seed: 9 } }, old)).toThrow()
+      expect(() => validateSave({ ...next, proof: { ...proof, version: 4 } }, old)).toThrow()
+      expect(validateSave({ ...next, proof: classicPrisms[0] }, old)).toEqual(old)
+      expect(step).not.toHaveBeenCalled()
     } finally {
       step.mockRestore()
     }

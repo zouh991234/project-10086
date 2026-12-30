@@ -13,7 +13,7 @@ const site = 'http://127.0.0.1:5173'
 const player = { name: 'Light_01', password: ' 合成 口令样本🙂甲 ' }
 const updated = ' 营地测试 乙🙂的口令 '
 
-async function fixture(t, { origin = site, disk = false, validateSave } = {}) {
+async function fixture(t, { origin = site, disk = false, validateSave, proofVersion } = {}) {
   const dir = disk ? mkdtempDisposableSync(join(import.meta.dirname, '.test-')) : null
   const database = dir ? join(dir.path, 'accounts.sqlite') : ':memory:'
   let server
@@ -26,7 +26,7 @@ async function fixture(t, { origin = site, disk = false, validateSave } = {}) {
     dir?.remove()
   })
   async function start() {
-    server = createAccountServer({ database, origin, validateSave })
+    server = createAccountServer({ database, origin, validateSave, proofVersion })
     assert.ok(server instanceof Server)
     await new Promise((resolve, reject) => {
       server.once('error', reject)
@@ -208,6 +208,16 @@ test('双设备同时建档和更新只有一份成功，冲突不会覆盖，�
   await stop()
   await start()
   assert.deepEqual((await call('save', undefined, second)).data, latest)
+})
+
+test('炫彩复算版本只随读写响应返回，空档与已保存的成绩格式不变', async (t) => {
+  const { call } = await fixture(t, { validateSave: (save) => save, proofVersion: 5 })
+  const user = await call('register', player)
+  assert.deepEqual((await call('save', undefined, user)).data, { revision: 0, save: null, proofVersion: 5 })
+  const save = { version: 1, stars: { meadow: 3 }, medals: {}, equipped: null }
+  const expected = { revision: 1, save, proofVersion: 5 }
+  assert.deepEqual((await call('save', { revision: 0, save }, user)).data, expected)
+  assert.deepEqual((await call('save', undefined, user)).data, expected)
 })
 
 test('规范化函数读到上版，冲突不调用，校验拒绝时不泄露细节、不涨版本', async (t) => {

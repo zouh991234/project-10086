@@ -13,8 +13,8 @@ export function verifyMedal(
 ): boolean {
   const checked = readMedalProof(proof, item)
   if (!checked) return false
-  const { level, seed, tick, record } = checked
-  const game = new Battle(level, seed)
+  const { level, seed, tick, record, rules } = checked
+  const game = new Battle(level, seed, rules)
   let cursor = 0
   for (let frame = 0; frame < tick; frame++) {
     while (record[cursor]?.tick === frame) {
