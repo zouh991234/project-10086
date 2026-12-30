@@ -36,7 +36,17 @@ def play_old(page, plans):
         if action["tick"] >= 5750:
             break
         advance(action["tick"])
-        game.command(action["command"])
+        cmd = action["command"]
+        # 0.4 的选塔栏常驻屏幕底部，尚无随塔位出现的 #build-picker。
+        if cmd["op"] == "build":
+            site = cmd["site"]
+            game.site(site)
+            expect(game.find("#tip")).to_contain_text("选一种塔")
+            game.click(f'.build-list [data-kind="{cmd["kind"]}"]')
+            expect(game.find(f'[data-site="{site}"][aria-label$=" 1 级"]')).to_have_count(1)
+            expect(game.find("#announcements.bad")).to_be_hidden()
+        else:
+            game.command(cmd)
     for tick, site in [(5750, 2), (5815, 0), (5880, 3)]:
         advance(tick)
         game.command({"op": "sell", "site": site})
@@ -53,7 +63,7 @@ def play_old(page, plans):
 def exercise(work, old, new):
     scripts = prepare(work, old, new)
     plans = load_plans(ROOT / "test-results/campaign.json")
-    with serve(work) as (server, origin), sync_playwright() as driver, driver.chromium.launch() as browser:
+    with serve(work) as (server, origin), sync_playwright() as driver, driver.chromium.launch(headless=True, args=["--mute-audio"]) as browser:
         url = origin + PRIMARY
         with browser.new_context(viewport={"width": 1366, "height": 768}) as ctx:
             observer = ctx.new_page()

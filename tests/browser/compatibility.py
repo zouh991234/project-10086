@@ -155,7 +155,7 @@ class Compatibility(Campaign):
         self.check_sites()
         self.shot(f"field-{width}x{height}")
 
-    def rotate_and_resume(self, stale: Page) -> None:
+    def rotate_and_resume(self, stale: Page, camp: Page) -> None:
         # 先用原生帧逐一轻触最矮横屏的七个空位，转回竖屏建造，再横屏点名清障。
         self.click(".home [data-act=start]")
         expect(self.find("#world")).to_be_visible()
@@ -203,18 +203,28 @@ class Compatibility(Campaign):
         self.click(".menu-row [data-act=home]")
         expect(self.find(".home [data-act=start]")).to_contain_text("继续第 1 波")
 
-        # 两页从空档同时进入，旧页选择不同开局，不能覆盖已经保存的豆荚。
+        # 营地尚未进入布阵时，第一次按旧的「开始守护」只更新续玩提示。
+        original = self.page.evaluate("localStorage.getItem('project10086.run')")
+        assert original
+        camp.bring_to_front()
+        lobby = Compatibility(camp, True, self.directory)
+        expect(lobby.find(".home [data-act=start]")).to_have_text("开始守护")
+        lobby.click(".home [data-act=start]")
+        expect(lobby.find(".home [data-act=start]")).to_contain_text("继续第 1 波")
+        expect(lobby.find("#field")).to_be_hidden()
+        assert camp.evaluate("localStorage.getItem('project10086.run')") == original
+        # 另一页在新档产生之前就已进入布阵。即使点开波，也不能覆盖已保存的豆荚。
         stale.bring_to_front()
         other = Compatibility(stale, True, self.directory)
-        other.click(".home [data-act=start]")
-        other.site(0)
-        other.click("[data-kind=nut]")
+        if other.find("#panel").is_visible():
+            other.click("#panel .middle")
         expect(other.find("#cash")).to_have_text("45")
         other.click("#launch")
         other.click("[data-act=pause]")
         expect(other.find(".save-warning")).to_contain_text("其他页面已更新战斗进度")
         other.shot("conflict")
         other.click(".menu-row [data-act=home]")
+        assert stale.evaluate("localStorage.getItem('project10086.run')") == original
         self.page.bring_to_front()
         self.page.set_viewport_size({"width": PORTRAIT[0], "height": PORTRAIT[1]})
         self.page.reload(wait_until="networkidle")
@@ -303,10 +313,18 @@ def run(browser: Browser, url: str, directory: Path, mode: str) -> None:
         game.shot("settings")
         game.click("#panel .close")
         if touch:
-            with context.new_page() as stale:
+            with context.new_page() as camp, context.new_page() as stale:
+                camp.goto(url, wait_until="networkidle")
                 stale.goto(url, wait_until="networkidle")
+                stale.bring_to_front()
+                other = Compatibility(stale, True, directory)
+                other.click(".home [data-act=start]")
+                expect(other.find("#world")).to_be_visible()
+                other.site(0)
+                other.click("[data-kind=nut]")
+                expect(other.find("#cash")).to_have_text("45")
                 page.bring_to_front()
-                game.rotate_and_resume(stale)
+                game.rotate_and_resume(stale, camp)
         print(f"{directory.parent.name} {mode} 中文营地、图鉴、设置与原生帧操作通过")
         page.add_init_script(play.FRAMES)
         page.goto(url, wait_until="networkidle")
