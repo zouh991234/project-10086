@@ -145,6 +145,10 @@ async function syncPlayer() {
   if (!session && !loading) paintCamp()
   if (modal === 'account' && panel.querySelector('[data-act="sync"]') && !accounts.busy)
     accounts.handle('account')
+  // 迟到的同步回包也可能补齐本机奖章。即使此时已经暂停在下一关，仍要把新局存好。
+  victory?.clearIfSaved()
+  session?.saveDeferredRun()
+  if (modal === 'pause') updatePauseSave()
   if (modal === 'medals' || modal === 'result') saveFeedback()
   if (modal === 'levels' && !session) show(stageSelect(progress.profile), 'levels')
 }
@@ -444,6 +448,7 @@ function startSelected(i: number, track?: string) {
 
 async function home(message?: string) {
   if (loading) return
+  session?.saveDeferredRun()
   loading = true
   reset()
   try {
@@ -552,14 +557,11 @@ function updatePauseSave() {
 }
 
 function saveOptions() {
-  const pending = players.slot.pendingWin
   progress.save()
   sound.configure(progress.profile.settings)
-  // 声音设置与星级同档。星级补写成功后，补存此前为保护上一关而跳过的新局断点。
-  if (modal === 'pause' && pending && !players.slot.pendingWin) {
-    session?.savePausedRun()
-    updatePauseSave()
-  } else saveFeedback()
+  // 声音设置与星级同档，写入成功时可能同时补齐上一关。
+  if (modal === 'pause' && session?.saveDeferredRun()) updatePauseSave()
+  else saveFeedback()
 }
 
 function changeTrack(id: 'music' | 'sfx') {
@@ -771,6 +773,7 @@ game.addEventListener('click', (event) => {
       const slot = players.slot
       const equip = control.getAttribute('aria-pressed') === 'false'
       if (!slot.album.wear(control.dataset.medal ?? '', equip)) return
+      victory?.clearIfSaved()
       if (equip) sound.cue('wear')
       if (!session) paintCamp()
       showGallery(shelf.selected)
@@ -873,9 +876,9 @@ game.addEventListener('click', (event) => {
       return void play(index, { game: prefix, speed: 1, tracking })
     }
     case 'retry-save':
-      if (modal === 'pause' && players.slot.canRetryWin) {
+      if (modal === 'pause') {
         players.slot.retryWin()
-        session?.savePausedRun()
+        session?.saveDeferredRun()
         updatePauseSave()
         panel.querySelector<HTMLButtonElement>('[data-act=retry-save], .menu-row [data-act=home]')?.focus()
         return

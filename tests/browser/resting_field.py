@@ -10,7 +10,7 @@ from playwright.sync_api import Browser, Page, Route, expect, sync_playwright
 from play import DIST, FRAMES, ROOT, Meadow
 
 URL = "http://127.0.0.1/"
-OUTPUT = ROOT / "test-results" / "rc073" / "rest"
+OUTPUT = ROOT / "test-results" / "resting-field"
 CARD = "#build-picker [data-kind=pod]"
 
 # 以实际清绘过战场的回调对象识别游戏帧。页面总数另计，计时本身只用定时器。

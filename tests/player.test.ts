@@ -275,6 +275,52 @@ describe('云端同步时机与并发', () => {
     expect(cloud.transfers).toHaveLength(2)
   })
 
+  it.each([
+    { request: 'read', equip: true },
+    { request: 'read', equip: false },
+    { request: 'write', equip: true },
+    { request: 'write', equip: false },
+  ])(
+    '同一浏览器另一页已确认换章或卸下，旧 $request 回包不反转选择，换章=$equip',
+    async ({ request, equip }) => {
+      const cloud = new Cloud()
+      const local = new Device()
+      const a = new PlayerSlot(local, first, cloud)
+      a.progress.award('meadow', 3)
+      a.refresh()
+      expect(a.album.wear('first-light')).toBe(true)
+      const sent = gate()
+      const delay = gate()
+      const hold = async <T extends CloudVersion>(reply: T) => {
+        sent.resume()
+        await delay.waiting
+        return reply
+      }
+      if (request === 'read') {
+        await a.sync()
+        const read = cloud.read.bind(cloud)
+        vi.spyOn(cloud, 'read').mockImplementationOnce(async (id) => hold(await read(id)))
+      } else {
+        const write = cloud.write.bind(cloud)
+        vi.spyOn(cloud, 'write').mockImplementationOnce(async (...args) => hold(await write(...args)))
+      }
+      const old = a.sync()
+      await sent.waiting
+      const b = new PlayerSlot(local, first, cloud)
+      expect(b.album.wear(equip ? 'first-trio' : 'first-light', equip)).toBe(true)
+      await b.sync()
+      const wanted = equip ? 'first-trio' : null
+      const stored = () => new PlayerSlot(local, first).album.equipped
+      expect(stored()).toBe(wanted)
+      delay.resume()
+      await old
+      expect(stored()).toBe(wanted)
+      expect(a.album.equipped).toBe(wanted)
+      expect((await cloud.read(first.id)).save?.equipped).toBe(wanted)
+      expect(cloud.transfers).toHaveLength(2)
+    },
+  )
+
   it('首份验证回包延迟时赢得另一枚炫彩并换章，两份操作只各传一次', async () => {
     const cloud = new Cloud()
     const local = new Device()

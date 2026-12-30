@@ -247,9 +247,11 @@ export class Album {
       add(this.data.medals, id, item)
       if (item.verified) delete this.data.proofs[id]
     }
-    if (this.equipped === save.equipped && (sentPin === undefined || this.equipped === sentPin))
-      this.data.pinChanged = false
-    if (!this.pinChanged) this.data.equipped = save.equipped
+    // 另一页可能已经把新选择写到下一版云档，此时 pinChanged 同样为 false。
+    if (sentPin === undefined || this.equipped === sentPin) {
+      if (this.equipped === save.equipped) this.data.pinChanged = false
+      if (!this.pinChanged) this.data.equipped = save.equipped
+    }
     this.persist(true)
   }
 }

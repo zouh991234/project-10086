@@ -86,6 +86,7 @@ export class Session {
   private lastSkill = ''
   private ended = false
   private savedTick = 0
+  private deferredRun = false
   private lastDraw = 0
   private lastPhase = ''
   private keyboardSite: number | null = null
@@ -437,13 +438,17 @@ export class Session {
     this.animation = requestAnimationFrame(this.frame)
   }
 
-  savePausedRun() {
-    if (this.game.paused && !this.ended) this.saveRun()
+  // 只有为保护前一关而延后的存档可以在恢复写入时自动补存。别页换局仍遵守原来的所有权检查。
+  saveDeferredRun() {
+    if (this.ended || !this.deferredRun || this.slot.pendingWin) return false
+    this.saveRun()
+    return true
   }
 
   private saveRun() {
-    if (this.slot.pendingWin) return
     if (this.game.phase !== 'active' && this.game.phase !== 'break') return
+    this.deferredRun = this.slot.pendingWin
+    if (this.deferredRun) return
     const { checkpoints } = this.slot
     const before = checkpoints.warning || checkpoints.watchWarning
     checkpoints.save(this.game, this.speed, this.tracking)

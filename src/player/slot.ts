@@ -139,10 +139,21 @@ export class PlayerSlot {
   private async exchange(cloud: CloudPort, id: string) {
     let retried = false
     let rejected: Proof | undefined
+    let observedPin = this.album.equipped
     let remote = await cloud.read(id)
     while (!this.closed) {
       this.changed = false
       this.refresh()
+      // 请求返回前，另一页可能已经同步了新的名片。重读最新版本，避免旧回包覆盖新选择或反向上传旧值。
+      if (
+        !this.album.pinChanged &&
+        this.album.equipped !== observedPin &&
+        this.album.equipped !== (remote.save?.equipped ?? null)
+      ) {
+        observedPin = this.album.equipped
+        remote = await cloud.read(id)
+        continue
+      }
       this.apply(remote.save)
       const proof = rejected ? undefined : this.album.proof
       const save = this.album.upload(this.progress.profile.stars, remote.save, proof)
@@ -158,7 +169,8 @@ export class PlayerSlot {
         if (rejected) this.album.reject(rejected)
         if (proof && !reply.save?.medals[proof.id]?.verified) this.album.reject(proof)
         rejected = undefined
-        this.apply(reply.save, save.equipped)
+        observedPin = save.equipped
+        this.apply(reply.save, observedPin)
         remote = reply
         if (!this.changed && !this.album.proof) break
       } catch (error) {
@@ -171,6 +183,7 @@ export class PlayerSlot {
         }
         if (error.code !== 'revision_conflict' || retried) throw error
         retried = true
+        observedPin = this.album.equipped
         remote = await cloud.read(id)
       }
     }

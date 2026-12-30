@@ -1,0 +1,193 @@
+"""首关奖章暂时写不进本机，账号同步的成功回包在第二关暂停后到达。
+
+先构建 Web 和账号服务，再运行 python -B tests/browser/cloud_payout.py --dist dist。
+"""
+
+import argparse
+import os
+import secrets
+import sys
+import traceback
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
+
+from playwright.sync_api import Browser, Route, expect, sync_playwright
+
+from accounts import AccountGame, local_site
+from camp_accounts import client, open_game
+from cloud_play import CLOSE, GALLERY
+from payout_recovery import HOME, PAYOUT, RETRY, START
+from play import DIST, ROOT
+from startup import bundle
+
+SANDBOX = ROOT / "test-results" / "cloud-payout"
+
+# 只拦本次合成账号的奖章写入。首领登场后仍可能自动存档，留取胜利前最后一帧的断点。
+REFUSE_MEDALS = """() => {
+    const id = localStorage.getItem('project10086.current')
+    if (!id) throw Error()
+    const prefix = 'project10086.player.' + id + '.'
+    const original = Storage.prototype.setItem
+    const frame = window.renderCurrentFrame
+    let refused = 0, checkpoint
+    window.renderCurrentFrame = () => {
+        checkpoint = localStorage.getItem(prefix + 'run')
+        frame()
+        if (document.querySelector('.outcome')) window.renderCurrentFrame = frame
+    }
+    Storage.prototype.setItem = function(key, value) {
+        if (this === localStorage && key === prefix + 'medals') {
+            refused++
+            throw new DOMException('本机容量不足', 'QuotaExceededError')
+        }
+        return original.call(this, key, value)
+    }
+    window.payoutTest = {
+        kept: () => refused > 0 && JSON.parse(checkpoint)?.levelId === 'meadow'
+            && checkpoint === localStorage.getItem(prefix + 'run'),
+        restore: () => { Storage.prototype.setItem = original },
+        earned: () => JSON.parse(localStorage.getItem(prefix + 'medals'))?.medals['pod-pair']?.value === 2
+    }
+}"""
+
+
+def snapshot(game: AccountGame) -> dict:
+    # 编号和存档原文留在页面里。核对星露余额和小队修订号，避免重复发放。
+    return game.page.evaluate("""() => {
+        const id = localStorage.getItem('project10086.current')
+        if (!id || localStorage.getItem('project10086.run')) throw Error()
+        const read = key => JSON.parse(localStorage.getItem('project10086.player.' + id + '.' + key))
+        const camp = read('camp'), run = read('run')
+        if (camp.dew !== 2 || camp.wins.guo.length !== 1 || camp.wins.guo[0] !== 'meadow'
+            || read('profile').stars.meadow !== 2) throw Error()
+        return {
+            revision: camp.revision,
+            earned: read('medals')?.medals['pod-pair']?.value === 2,
+            mill: run?.levelId === 'mill' && run.tick === 120 && run.speed === 2 && run.version === 2
+        }
+    }""")
+
+
+def pause_next(game: AccountGame) -> None:
+    # 受控帧压缩了末波的实际用时，避开战场最后一次松手后的连点保护。
+    game.page.wait_for_timeout(450)
+    game.click(".outcome [data-act=next]")
+    expect(game.find("#location")).to_have_text("风车麦丘")
+    game.purchase(4, 90, build="pod")
+    game.click("#launch")
+    expect(game.find("#launch")).to_be_hidden()
+    game.click("#speed")
+    game.advance(9)
+    game.click("#hero-skill")
+    game.click("[data-act=pause]")
+    expect(game.find(HOME)).to_have_text("回营地")
+    expect(game.find(RETRY)).to_be_visible()
+    assert game.page.evaluate("payoutTest.kept() && !payoutTest.earned()")
+
+
+def check(browser: Browser, url: str, files: dict[str, bytes]) -> None:
+    endpoint = url + "api/v1/save"
+    held: list[Route] = []
+
+    def delay_upload(route: Route) -> None:
+        if route.request.method != "PUT":
+            return route.fallback()
+        held.append(route)
+        if len(held) > 1:
+            route.abort()
+
+    with client(browser, url, files) as context:
+        game = open_game(context, url)
+        page = game.page
+        game.account()
+        game.register("qa_" + secrets.token_hex(6), secrets.token_urlsafe(24))
+        game.click(CLOSE)
+        game.click(START)
+        game.ready()
+        game.purchase(2, 90, 80, build="pod")
+        game.click("#launch")
+        game.click("[data-act=speed]")
+        game.purchase(2, 125)
+        game.purchase(3, 135, 110, 165, build="nut")
+        game.purchase(1, 135, 110, 165, build="nut")
+        game.purchase(4, 90, 80, 125, build="pod")
+        game.advance(until="#threat:not([hidden])")
+        page.evaluate(REFUSE_MEDALS)
+        page.route(endpoint, delay_upload)
+        with page.expect_request(lambda r: r.url == endpoint and r.method == "PUT"):
+            game.win(2)
+        expect(game.find(PAYOUT)).to_contain_text("首次亲守 +1")
+        expect(game.find(RETRY)).to_be_visible()
+        assert len(held) == 1
+        # 内存库先实际提交，浏览器尚未收到响应。只核对状态，不读取账号请求和会话头。
+        reply = held[0].fetch(max_redirects=0)
+        assert reply.status == 200 and page.evaluate("payoutTest.kept()")
+        paid = snapshot(game)
+        assert not paid["earned"]
+        pause_next(game)
+        assert snapshot(game) == paid
+        page.evaluate("payoutTest.restore()")
+        with page.expect_response(lambda r: r.url == endpoint and r.request.method == "PUT") as upload:
+            held[0].fulfill(response=reply)
+        assert upload.value.status == 200
+        page.wait_for_function("() => payoutTest.earned()", polling=25)
+        updated = snapshot(game)
+        assert updated["earned"] and updated["revision"] == paid["revision"]
+        ready = game.find(HOME).inner_text().strip() == "保存回营"
+        cleared = not game.find("#panel .save-warning").count()
+        print(f"首关提交成功，双荚齐发已补存，暂停页显示保存回营 {ready}，第二关断点 {updated['mill']}")
+
+        # 即使旧版按钮没有更新，也要实点回营并刷新，核实丢失的是实际进度还是仅有文案。
+        game.click(HOME)
+        expect(game.find(START)).to_be_visible()
+        page.reload(wait_until="networkidle")
+        expect(game.find(START)).to_be_visible()
+        restored = snapshot(game)
+        assert restored["earned"] and restored["revision"] == paid["revision"]
+        game.click(GALLERY)
+        expect(game.find('.medal-slot[data-medal="pod-pair"]')).to_have_attribute("data-earned", "true")
+        game.click(CLOSE)
+        game.click(START)
+        expect(game.find("#world")).to_be_visible()
+        resumed = game.find("#location").inner_text() == "风车麦丘"
+        print(f"刷新后奖章保留，星露仍为 2，实际续玩风车麦丘 {resumed}")
+        assert ready and cleared and updated["mill"] and restored == updated and resumed
+        expect(game.find("#speed")).to_have_text("2×")
+        expect(game.find("#hero-skill")).to_have_attribute("data-ready", "false")
+        expect(game.find('[data-site="4"]')).to_have_attribute("aria-label", "5 号豆荚连射 1 级")
+        assert len(held) == 1 and snapshot(game) == updated
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--dist", type=Path, default=DIST, help="普通 Web 构建目录")
+    args = parser.parse_args()
+    if not __debug__ or os.environ.get("DEBUG") or os.environ.get("PWDEBUG"):
+        raise SystemExit("请开启 Python 断言并关闭调试日志")
+    files, info = bundle(args.dist.resolve())
+    html = files["index.html"]
+    assert html.count(b"</head>") == 1 and b"<base" not in html.lower()
+    files["index.html"] = html.replace(b"</head>", b'<meta name="game-api" content="./api/v1/" /></head>')
+    SANDBOX.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(dir=SANDBOX) as scratch, patch.dict(
+        os.environ, {"TEMP": scratch, "TMP": scratch, "TMPDIR": scratch}
+    ), local_site() as url, sync_playwright() as driver, driver.chromium.launch(
+        headless=True, args=["--mute-audio", "--disable-background-networking"]
+    ) as browser:
+        print(f"Chromium {browser.version}，本机回环内存库，Web {info['sha256'][:16]}")
+        check(browser, url, files)
+        print("暂停中收到同步结果，自动保存风车麦丘第 120 步并恢复塔、倍速和英雄出招通过")
+
+
+if __name__ == "__main__":
+    if sys.platform == "win32" and not sys.stdout.isatty():
+        sys.stdout.reconfigure(encoding="utf-8", line_buffering=True)
+        sys.stderr.reconfigure(encoding="utf-8")
+    try:
+        main()
+    except Exception as error:
+        # 浏览器异常可能带表单快照，只报告失败位置和异常类型。
+        frames = [f for f in traceback.extract_tb(error.__traceback__) if f.filename == __file__]
+        line = frames[-1].lineno if frames else "?"
+        raise SystemExit(f"账号补存检查失败，cloud_payout.py 第 {line} 行，{type(error).__name__}") from None

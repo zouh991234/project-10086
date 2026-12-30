@@ -22,12 +22,16 @@ FRAMES = """
 (() => {
   const queue = new Map();
   let id = 0, tick = 0, waveStart = 0, previous = '';
+  let idle = true;
   const captured = new Set();
   window.requestAnimationFrame = callback => {
     queue.set(++id, callback);
     return id;
   };
-  window.cancelAnimationFrame = key => queue.delete(key);
+  window.cancelAnimationFrame = key => {
+    queue.delete(key);
+    if (queue.size === 0) idle = true;
+  };
   function frame() {
     if (!queue.size) throw Error('结算前没有待绘制的帧');
     for (const key of [...queue.keys()]) {
@@ -35,12 +39,13 @@ FRAMES = """
       queue.delete(key);
       callback?.(1000 + tick * 1000 / 30);
     }
+    idle = queue.size === 0;
   }
   window.renderStart = frame;
   window.playUntil = ([limit, waves, firstAt, lastAt]) => {
     if (document.querySelector('#panel').open) throw Error('暂停时不能推进战斗步数');
-    // 低动态布阵可以休眠。用开战当下的零时差帧唤醒，首次推进不能吞掉前七步。
-    if (tick === 0 && limit > 0) frame();
+    // 低动态布阵可以休眠。同一页重开时网页计数未归零，按帧队列是否停过决定何时补基准帧。
+    if (idle && tick < limit) frame();
     while (tick < limit) {
       tick += Math.min(7, limit - tick);
       frame();
