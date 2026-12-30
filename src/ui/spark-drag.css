@@ -6,11 +6,6 @@
 #wings.bright {
   cursor: grab;
 }
-@media (min-width: 551px) and (aspect-ratio > 10 / 11) {
-  .wave-actions {
-    width: var(--hold-width, auto);
-  }
-}
 #wings .drag-label {
   display: none;
 }

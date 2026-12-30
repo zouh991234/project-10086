@@ -300,11 +300,6 @@ export class Hud {
     const lampName = `萤火 ${game.sparks} 枚，${game.sparks ? '拖到攻击塔上松手点灯，拖回取消。键盘按 L，方向键选塔，回车确认' : '点蜜晶清障获得'}，点灯后最多三座塔射速翻倍 6 秒`
     if (wings.getAttribute('aria-label') !== lampName) wings.setAttribute('aria-label', lampName)
     if (wings.classList.contains('chosen') !== selection.lighting) {
-      // 横屏由整排按钮居中。拖动中换波也要留住原有宽度，松手即恢复自适应。
-      const actions = element('launch').parentElement as HTMLElement
-      if (selection.lighting)
-        actions.style.setProperty('--hold-width', `${actions.getBoundingClientRect().width}px`)
-      else actions.style.removeProperty('--hold-width')
       wings.classList.toggle('chosen', selection.lighting)
       wings.setAttribute('aria-pressed', String(selection.lighting))
     }
