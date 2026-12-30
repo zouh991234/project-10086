@@ -57,7 +57,7 @@
     "test:festival": "python tests/browser/festival.py",
     "test:nobility": "python tests/browser/nobility.py && python tests/browser/camp_race.py",
     "test:heroes": "npm run balance:heroes && python tests/browser/hero_skills.py && python tests/browser/hero_payout.py && python tests/browser/payout_recovery.py && python tests/browser/skill_hint.py",
-    "test:camp-accounts": "npm run build:accounts && python tests/browser/camp_accounts.py && python -B tests/browser/reward_handoff.py",
+    "test:camp-accounts": "npm run build:accounts && python tests/browser/camp_accounts.py && python -B tests/browser/reward_handoff.py && python -B tests/browser/reward_next_run.py",
     "test:placement": "npm run campaign && python tests/browser/build_preview.py && python tests/browser/tower_label.py",
     "test:first": "npm run campaign && python tests/browser/first_run.py",
     "test:audio": "python tests/browser/audio.py && python tests/browser/festival_audio.py",

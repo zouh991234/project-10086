@@ -2,9 +2,10 @@ import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { Battle } from '../src/core/battle'
 import { LEVELS } from '../src/core/content'
 import { AccountError, Accounts, type CloudPort, type Transport } from '../src/player/client'
-import { PlayerHub } from '../src/player/hub'
+import { lastPlayer, PlayerHub } from '../src/player/hub'
 import type { CloudVersion, PlayerSave, Proof } from '../src/player/schema'
 import { type LocalPort, PlayerSlot } from '../src/player/slot'
+import { Victory } from '../src/player/victory'
 import { prismTrials } from '../tools/achievement-trials'
 import { validateSave } from '../tools/validate-save'
 
@@ -476,6 +477,108 @@ describe('云端同步时机与并发', () => {
 })
 
 describe('跨页换号和本机身份', () => {
+  const accountTransport: Transport = async (action) => {
+    if (action === 'login') return { status: 200, data: { user: first } }
+    if (action === 'session') return { status: 200, data: { user: null } }
+    if (action === 'readSave') return { status: 200, data: { revision: 0, save: null } }
+    if (action === 'logout' || action === 'delete') return { status: 200, data: { ok: true } }
+    throw new Error('意外的账号操作')
+  }
+
+  it.each(['delete', 'logout'] as const)('另一页 %s 时仅登录标记拒删，排队的胜局不能写回', async (mode) => {
+    const local = new Device()
+    const a = new PlayerHub(local, accountTransport)
+    const b = new PlayerHub(local, accountTransport)
+    await a.signIn('login', first.name, '')
+    await b.signIn('login', first.name, '')
+    const old = a.slot
+    const result = new Victory(old, trials[0].pass, 'guo')
+    let markerAtCleanup: string | null = null
+    local.removeItem = (key) => {
+      if (key === lastPlayer) throw new Error('登录标记拒删')
+      if (key === old.campKey) markerAtCleanup = local.getItem(lastPlayer)
+      local.delete(key)
+    }
+    const lock = gate()
+    const request = vi.fn((_key: string, write: () => void) => lock.waiting.then(write))
+    vi.stubGlobal('navigator', { locks: { request } })
+    try {
+      const saving = result.save()
+      expect(request).toHaveBeenCalledOnce()
+      await b.change(mode)
+      lock.resume()
+      await saving
+    } finally {
+      vi.unstubAllGlobals()
+    }
+    expect(local.has(old.campKey)).toBe(false)
+    expect(local.get(lastPlayer)).toBe('')
+    if (mode === 'delete') expect(markerAtCleanup).toBe('')
+    expect(a.detachIfChanged()).toBe(true)
+    expect(b.slot.user).toBeUndefined()
+    expect(b.message).toBe('')
+    const stars = new PlayerSlot(local, first).progress.profile.stars
+    expect(stars.meadow).toBe(mode === 'logout' ? 3 : undefined)
+  })
+
+  it('登录标记拒删后复核时另一页已经换号，保留新账号和游客档案', async () => {
+    const local = new Device()
+    const hub = new PlayerHub(local, accountTransport)
+    hub.slot.progress.award('meadow', 1)
+    new PlayerSlot(local, second).progress.award('mill', 2)
+    const before = new Map(local)
+    await hub.signIn('login', first.name, '')
+    hub.slot.progress.award('meadow', 3)
+    local.removeItem = (key) => {
+      if (key === lastPlayer) {
+        local.set(key, second.id)
+        throw new Error('登录标记拒删')
+      }
+      local.delete(key)
+    }
+    await hub.change('delete')
+    expect(new Map(local)).toEqual(before.set(lastPlayer, second.id))
+    expect(hub.message).toBe('')
+  })
+
+  it('过期会话标记拒删时清空，重载不再尝试恢复该账号', async () => {
+    const local = new Device()
+    local.set(lastPlayer, first.id)
+    local.removeItem = () => {
+      throw new Error('登录标记拒删')
+    }
+    const session = vi.fn(accountTransport)
+    const hub = new PlayerHub(local, session)
+    await hub.restore()
+    expect(hub.message).toContain('登录已过期')
+    expect(local.get(lastPlayer)).toBe('')
+    await new PlayerHub(local, session).restore()
+    expect(session).toHaveBeenCalledOnce()
+  })
+
+  it('注销时登录标记既不能删也不能写，仍继续清理并分别提示未清除的内容', async () => {
+    const local = new Device()
+    const hub = new PlayerHub(local, accountTransport)
+    await hub.signIn('login', first.name, '')
+    const { campKey } = hub.slot
+    hub.slot.readLetter('star-crown')
+    hub.slot.progress.award('meadow', 2)
+    local.removeItem = (key) => {
+      if (key === lastPlayer || key === campKey) throw new Error('拒绝删除')
+      local.delete(key)
+    }
+    local.setItem = (key, value) => {
+      if (key === lastPlayer) throw new Error('拒绝写入')
+      local.set(key, value)
+    }
+    await hub.change('delete')
+    expect(hub.slot.user).toBeUndefined()
+    expect(local.get(lastPlayer)).toBe(first.id)
+    expect([...local.keys()]).toEqual([lastPlayer, campKey])
+    expect(hub.message).toContain('登录状态')
+    expect(hub.message).toContain('离线记录')
+  })
+
   it('恢复账号时另一页已换号，过时的会话回包不能覆盖新的登录标记', async () => {
     const local = new Device()
     let current = first
@@ -580,14 +683,8 @@ describe('跨页换号和本机身份', () => {
 
   it('另一页注销后，不等跨页事件送达也拒绝旧战斗重新写回', async () => {
     const local = new Device()
-    const transport: Transport = async (action) => {
-      if (action === 'login') return { status: 200, data: { user: first } }
-      if (action === 'readSave') return { status: 200, data: { revision: 0, save: null } }
-      if (action === 'delete') return { status: 200, data: { ok: true } }
-      throw new Error('意外的写操作')
-    }
-    const a = new PlayerHub(local, transport)
-    const b = new PlayerHub(local, transport)
+    const a = new PlayerHub(local, accountTransport)
+    const b = new PlayerHub(local, accountTransport)
     await a.signIn('login', first.name, '')
     await b.signIn('login', first.name, '')
     const stale = b.slot

@@ -81,7 +81,7 @@ function account(hub: PlayerHub) {
   return frame(
     '游戏账号',
     `${heading(slot)}<div class="account-body">${feedback(slot.user ? slot.state : '')}${actions}
-      <div class="account-links"><button type="button" class="account-link" data-act="noble-frames">星露 ${slot.camp.state.dew} · 换名片框</button>
+      <div class="account-links"><button type="button" class="account-link" data-act="noble-frames">星露 <span data-dew>${slot.camp.state.dew}</span> · 换名片框</button>
       <button type="button" class="account-link" data-act="noble-code">兑换码</button><button type="button" class="account-link" data-act="privacy">隐私说明</button>
       ${slot.user ? '<button type="button" class="account-link" data-act="contact">隐私请求</button>' : ''}</div>
     </div>`,
@@ -101,7 +101,7 @@ const privacyText =
   <h3>芽灯小队项目组</h3>
   <p>联络入口为「游戏账号」中的「隐私请求」。选好问题类型即可提交，回到同一入口查阅回复或撤回。我们不会向你索取口令。</p>
   <h3>你可以一直当游客</h3>
-  <p>游戏在本机运行。游客的星级、奖章、对局和声音设置保存在本机。英雄、贵族、月卡、星露、名片框与活动记录按本机游客和账号分开保存，不上传服务器。当前活动和月卡免费，不收集支付信息。打开网页版需要下载游戏文件，项目不接入广告或第三方行为统计。</p>
+  <p>游戏在本机运行。游客的星级、奖章、对局和声音设置保存在本机。英雄、贵族、月卡、星露、名片框与来信已读按游客和账号分开存。获胜时本机会暂存关卡、英雄和时间，以便补发星露，补发后清理。这些记录不上传服务器。当前活动和月卡免费，不收集支付信息。打开网页版需要下载游戏文件，项目不接入广告或第三方行为统计。</p>
   <h3>自愿注册与同步</h3>
   <p>请用游戏昵称和专用口令。为登录和同步，服务器保存随机玩家编号、账号名、加盐口令哈希、会话摘要、各关最高星数、成就进度与日期、佩戴的徽章。不收集真实姓名、电话或邮箱。</p>
   <p>新的炫彩奖章会提交本局种子、步号和操作记录复算。通过后只保留结果。局中续玩和声音设置留在设备上。只有你主动选择合并时，才会将本机游客的星级与奖章并入账号。</p>

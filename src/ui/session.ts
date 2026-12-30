@@ -127,7 +127,7 @@ export class Session {
     level: Level,
     private readonly art: Pictures,
     private readonly sound: Sound,
-    private readonly slot: Pick<PlayerSlot, 'progress' | 'checkpoints' | 'pendingWin'>,
+    private readonly slot: Pick<PlayerSlot, 'progress' | 'checkpoints' | 'pendingWin' | 'saveRun' | 'warning'>,
     private readonly finish: () => void,
     resume?: { game: Battle; speed: 1 | 2 },
     tracking?: string,
@@ -522,7 +522,7 @@ export class Session {
     this.animation = requestAnimationFrame(this.frame)
   }
 
-  // 只有为保护前一关而延后的存档可以在恢复写入时自动补存。别页换局仍遵守原来的所有权检查。
+  // 上一局已结算或存储恢复时，重试延后的断点。写入前仍要检查别页是否接替了这一局。
   saveDeferredRun() {
     if (this.ended || !this.deferredRun || this.slot.pendingWin) return false
     this.saveRun()
@@ -533,11 +533,12 @@ export class Session {
     if (this.game.phase !== 'active' && this.game.phase !== 'break') return
     this.deferredRun = this.slot.pendingWin
     if (this.deferredRun) return
-    const { checkpoints } = this.slot
-    const before = checkpoints.warning || checkpoints.watchWarning
-    checkpoints.save(this.game, this.speed, this.tracking)
+    const before = this.slot.warning
+    this.slot.saveRun(this.game, this.speed, this.tracking)
+    // 待发奖励已保住，也可能只有 run 写失败。原战报到账后仍应补存这局。
+    this.deferredRun = this.slot.pendingWin || !!this.slot.checkpoints.warning
     this.savedTick = this.game.tick
-    const warning = checkpoints.warning || checkpoints.watchWarning
+    const warning = this.slot.warning
     if (warning && before !== warning) notice(warning, true, 4000)
   }
 

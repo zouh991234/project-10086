@@ -62,11 +62,23 @@ function month(s: Collection, n: number, now: number, c: ReturnType<typeof cardS
     </article>
     <div class="moon-guide">
       <h3>攒星露，换名片框</h3>
-      <p>${today ? '今日首胜已领取' : `今天首次胜利得 ${dailyDew(n)} 星露`}。每位英雄第一次守住每一关，另得 1 星露。</p>
+      <p><span data-daily>${today ? '今日首胜已领取' : `今天首次胜利得 ${dailyDew(n)} 星露`}</span>。每位英雄第一次守住每一关，另得 1 星露。</p>
       <p>月卡从开通当天起，每天可领 1 星露，北京时间零点更新。漏领可补，到期后手动再开会自动补发。</p>
       <button class="squad-link" data-act="noble-frames">看看名片框 ${icon('arrow')}</button>
     </div>
   </div>`
+}
+
+// 补发星露可能晚于玩家打开名片或成长页。只更新受影响的读数和兑换按钮，保留输入与焦点。
+export function refreshDew(panel: HTMLElement, state: Collection) {
+  const amount = panel.querySelector('[data-dew]')
+  if (!amount) return
+  amount.textContent = String(state.dew)
+  const daily = panel.querySelector('[data-daily]')
+  if (daily && state.lastWin === Math.max(campDay(Date.now()), state.lastDay))
+    daily.textContent = '今日首胜已领取'
+  for (const choice of panel.querySelectorAll<HTMLButtonElement>('.frame-card[data-price]'))
+    choice.disabled = state.dew < Number(choice.dataset.price)
 }
 
 function frames(s: Collection, portrait: string) {
@@ -74,8 +86,9 @@ function frames(s: Collection, portrait: string) {
     const mine = hasFrame(s, f.id)
     const wearing = s.frame === f.id
     const disabled = wearing || (!mine && (!f.cost || f.cost > s.dew))
+    const price = !mine && f.cost ? ` data-price="${f.cost}"` : ''
     const label = wearing ? '佩戴中' : mine ? '佩戴' : f.cost ? `${f.cost} 星露` : `V${f.level} 解锁`
-    return `<button class="frame-card" data-act="frame-pick" data-frame="${f.id}" ${disabled ? 'disabled' : ''} aria-pressed="${wearing}">
+    return `<button class="frame-card" data-act="frame-pick" data-frame="${f.id}"${price} ${disabled ? 'disabled' : ''} aria-pressed="${wearing}">
         <span class="player-portrait">${portrait}</span>
         <span>${f.name}<small>${label}</small></span>
       </button>`
@@ -126,7 +139,7 @@ export function nobles(s: Collection, tab: NobleTab, portrait: string, message =
             ? buyFrame(s, frame, portrait)
             : frames(s, portrait)
   return `<section class="squad-shell guardhall nobles" data-tab="${tab}" style="background-image:url('${artUrl('lodge')}')">
-    ${hallHeader(`<span class="hall-title">小队成长</span>${crown}贵族 V${n}`, `<span class="dew">星露 <b>${s.dew}</b></span>`)}
+    ${hallHeader(`<span class="hall-title">小队成长</span>${crown}贵族 V${n}`, `<span class="dew">星露 <b data-dew>${s.dew}</b></span>`)}
     <nav class="noble-tabs" aria-label="小队成长">${tabs
       .map(([key, name, mark]) => {
         const claim = key === 'noble-card' && card.available

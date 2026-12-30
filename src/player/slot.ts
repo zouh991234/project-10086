@@ -1,18 +1,24 @@
-import { NoticeBook, NOTICES_KEY } from '../camp/notice-book'
+import { NOTICES_KEY, NoticeBook } from '../camp/notice-book'
 import { CAMP_KEY, CampStore } from '../camp/store'
+import type { Battle } from '../core/battle'
 import { Checkpoints, RUN_KEY } from '../storage/checkpoint'
 import { Progress, type StoragePort } from '../storage/profile'
 import { Album } from './album'
 import { AccountError, type CloudPort } from './client'
+import { PENDING_REWARDS_PREFIX, PendingRewards } from './pending-rewards'
 import type { PlayerId, PlayerSave, Proof } from './schema'
 
-export type LocalPort = StoragePort & { removeItem(key: string): void }
+export type LocalPort = StoragePort & { keys(): Iterable<string>; removeItem(key: string): void }
 
 // 游客保留旧键。账号数据用不可变的随机标识分开，显示名相同的重建账号不会读到注销前的进度。
 export function personalStore(local: LocalPort, id: string): LocalPort {
   const prefix = `project10086.player.${id}.`
   const scoped = (key: string) => prefix + key.slice('project10086.'.length)
   return {
+    *keys() {
+      for (const key of local.keys())
+        if (key.startsWith(prefix)) yield `project10086.${key.slice(prefix.length)}`
+    },
     getItem: (key) => local.getItem(scoped(key)),
     setItem: (key, value) => local.setItem(scoped(key), value),
     removeItem: (key) => local.removeItem(scoped(key)),
@@ -44,6 +50,7 @@ export class PlayerSlot {
   readonly album: Album
   readonly camp: CampStore
   readonly notices: NoticeBook
+  readonly rewards: PendingRewards
   private readonly port: LocalPort
   private pending?: Promise<void>
   private changed = false
@@ -58,6 +65,7 @@ export class PlayerSlot {
   ) {
     this.port = user ? personalStore(local, user.id) : local
     this.camp = new CampStore(this.port)
+    this.rewards = new PendingRewards(this.port, this)
     this.notices = new NoticeBook(this.port)
     this.progress = new Progress(this.port)
     this.checkpoints = new Checkpoints(this.port)
@@ -94,23 +102,33 @@ export class PlayerSlot {
   }
 
   get pendingWin() {
-    return this.progress.pendingWin || this.album.pendingWin
+    return this.progress.pendingWin || this.album.pendingWin || this.rewards.blocked
   }
 
   get canRetryWin() {
-    return !this.closed && (this.progress.canRetryWin || this.album.pendingWin)
+    return !this.closed && (this.progress.canRetryWin || this.album.pendingWin || this.rewards.blocked)
   }
 
   retryWin() {
     if (this.closed) return
     if (this.progress.canRetryWin) this.progress.save()
     this.album.retryWin()
+    if (this.rewards.blocked) this.rewards.protect()
+  }
+
+  saveRun(game: Battle, speed: 1 | 2, tracking?: string): void {
+    if (!this.closed && !this.pendingWin) this.checkpoints.save(game, speed, tracking)
+  }
+
+  recoverRewards(): Promise<number> {
+    return this.rewards.recover()
   }
 
   get warning() {
     return (
       this.progress.warning ||
       this.album.warning ||
+      this.rewards.warning ||
       this.checkpoints.warning ||
       this.checkpoints.watchWarning
     )
@@ -221,11 +239,30 @@ export class PlayerSlot {
     this.closed = true
     this.camp.close()
     this.notices.close()
-    if (remove && this.user) {
-      this.port.removeItem(CAMP_KEY)
-      this.port.removeItem(NOTICES_KEY)
-      for (const suffix of ['profile', 'run', 'medals', 'watch'])
-        this.port.removeItem(`project10086.${suffix}`)
+    this.rewards.close()
+    if (!remove || !this.user) return
+    // 注销时即使某一项清不掉，也要继续清理该账号的其余本机记录。
+    const failures: unknown[] = []
+    const keys = [
+      CAMP_KEY,
+      NOTICES_KEY,
+      'project10086.profile',
+      RUN_KEY,
+      'project10086.medals',
+      'project10086.watch',
+    ]
+    try {
+      for (const key of this.port.keys()) if (key.startsWith(PENDING_REWARDS_PREFIX)) keys.push(key)
+    } catch (error) {
+      failures.push(error)
     }
+    for (const key of keys) {
+      try {
+        this.port.removeItem(key)
+      } catch (error) {
+        failures.push(error)
+      }
+    }
+    if (failures.length) throw new AggregateError(failures, '未能完整清除本机账号记录')
   }
 }

@@ -94,14 +94,15 @@ export class AccountPanel {
       else return
       if (!this.panel.contains(form)) return
       form.reset()
+      const warning = this.hub.message
       this.repaint()
       this.open(
         'account',
         mode === 'delete'
-          ? '账号和关联数据已删除'
+          ? (warning ? `云端账号已删除。${warning}` : '账号和关联数据已删除')
           : mode === 'password'
             ? '口令已更新，其他设备需重新登录'
-            : '',
+            : warning,
       )
     })
   }

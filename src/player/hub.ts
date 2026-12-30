@@ -1,4 +1,4 @@
-import { Accounts, AccountError, type Transport } from './client'
+import { AccountError, Accounts, type Transport } from './client'
 import type { PlayerId } from './schema'
 import { type LocalPort, PlayerSlot } from './slot'
 
@@ -18,14 +18,18 @@ export class PlayerHub {
     if (transport) this.accounts = new Accounts(transport)
   }
 
-  private remember(id?: string, expected?: string) {
+  private clearMarker(id: string) {
     try {
-      if (expected !== undefined && this.local.getItem(lastPlayer) !== expected) return
-      if (id) this.local.setItem(lastPlayer, id)
-      else this.local.removeItem(lastPlayer)
-      this.marked = !!id
+      if (this.local.getItem(lastPlayer) !== id) return ''
+      try {
+        this.local.removeItem(lastPlayer)
+      } catch {
+        // 删除受阻时用空值让旧页停止写入，不能覆盖别页刚换上的账号。
+        if (this.local.getItem(lastPlayer) === id) this.local.setItem(lastPlayer, '')
+      }
+      return ''
     } catch {
-      this.message = '本机存储不可用，关闭后可能需要重新登录'
+      return '未能清除本机登录状态，请关闭其他游戏页面'
     }
   }
 
@@ -43,8 +47,7 @@ export class PlayerHub {
       // 等候服务回复时，另一标签可能已更换了当前玩家。
       if (this.local.getItem(lastPlayer) !== marker) return
       if (user && user.id === marker) return this.select(user)
-      this.remember(undefined, marker)
-      this.message = '登录已过期，当前使用游客进度'
+      this.message = this.clearMarker(marker) || '登录已过期，当前使用游客进度'
     } catch {
       this.message = '未连接账号，当前使用游客进度'
     }
@@ -52,19 +55,33 @@ export class PlayerHub {
 
   private select(user: PlayerId) {
     this.slot.close()
-    this.marked = false
-    this.remember(user.id)
+    try {
+      this.local.setItem(lastPlayer, user.id)
+      this.marked = true
+    } catch {
+      this.marked = false
+      this.message = '本机存储不可用，关闭后可能需要重新登录'
+    }
     // storage 事件被派发前，旧页面的帧或请求仍可能结束。先核对登录标记再写本机档。
+    const requireOwner = () => {
+      if (this.slot.user?.id !== user.id || (this.marked && this.local.getItem(lastPlayer) !== user.id))
+        throw new Error('账号已切换，请重新登录')
+    }
     const guarded: LocalPort = {
+      keys: () => this.local.keys(),
       getItem: (key) => this.local.getItem(key),
       setItem: (key, value) => {
-        if (this.slot.user?.id !== user.id || (this.marked && this.local.getItem(lastPlayer) !== user.id))
-          throw new Error('账号已切换，请重新登录')
+        requireOwner()
         this.local.setItem(key, value)
       },
-      removeItem: (key) => this.local.removeItem(key),
+      removeItem: (key) => {
+        // 仅本页正在同步注销的原档允许在登录标记失效后清理自身。
+        if (this.slot !== selected || !selected.isClosed) requireOwner()
+        this.local.removeItem(key)
+      },
     }
-    this.slot = new PlayerSlot(guarded, user, this.accounts)
+    const selected = new PlayerSlot(guarded, user, this.accounts)
+    this.slot = selected
   }
 
   detachIfChanged() {
@@ -127,13 +144,14 @@ export class PlayerHub {
 
   private switchToGuest(remove: boolean) {
     const previous = this.slot
-    this.slot = new PlayerSlot(this.local)
+    // 先拦住其他页面排队的写入，再清理账号档案。
+    this.message = previous.user ? this.clearMarker(previous.user.id) : ''
     try {
       previous.close(remove)
     } catch {
-      this.message = '已退出，当前设备未能清理原账号的离线记录'
+      this.message = `已退出，当前设备未能清理原账号的离线记录。${this.message}`
     }
-    this.remember(undefined, previous.user?.id)
+    this.slot = new PlayerSlot(this.local)
     this.marked = false
   }
 }

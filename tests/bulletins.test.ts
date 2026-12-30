@@ -121,6 +121,7 @@ describe('信封与首礼', () => {
     const legacy = JSON.stringify({ ...createCollection(), noticeRead: true })
     const data = new Map([[CAMP_KEY, legacy]])
     const port = {
+      keys: () => data.keys(),
       getItem: (key: string) => data.get(key) ?? null,
       setItem: (key: string, value: string) => data.set(key, value),
       removeItem: (key: string) => data.delete(key),

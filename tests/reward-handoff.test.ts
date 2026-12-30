@@ -24,6 +24,7 @@ const transport: Transport = async (action) => {
 function device() {
   const files = new Map<string, string>()
   const local: LocalPort = {
+    keys: () => files.keys(),
     getItem: (key) => files.get(key) ?? null,
     setItem: (key, value) => files.set(key, value),
     removeItem: (key) => files.delete(key),

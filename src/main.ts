@@ -46,6 +46,7 @@ import {
   titleScreen,
   unlocked,
 } from './ui/menu'
+import { refreshDew } from './ui/nobles'
 import { notice, Session } from './ui/session'
 import { mountPractice, practicePanel } from './ui/spark-school'
 
@@ -62,6 +63,7 @@ function loadPlayers() {
   if (import.meta.env.MODE === 'guest') {
     const data = new Map<string, string>()
     return new PlayerHub({
+      keys: () => data.keys(),
       getItem: (key) => data.get(key) ?? null,
       setItem: (key, value) => {
         data.set(key, value)
@@ -73,6 +75,7 @@ function loadPlayers() {
   }
   return new PlayerHub(
     {
+      keys: () => Object.keys(localStorage).filter((key) => key.startsWith('project10086.')),
       getItem: (key) => localStorage.getItem(key),
       setItem: (key, value) => localStorage.setItem(key, value),
       removeItem: (key) => localStorage.removeItem(key),
@@ -82,7 +85,10 @@ function loadPlayers() {
 }
 const players = loadPlayers()
 let { progress, checkpoints } = players.slot
-const accounts = new AccountPanel(players, panel, show, paintCamp)
+const accounts = new AccountPanel(players, panel, show, () => {
+  paintCamp()
+  void recoverRewards()
+})
 const campPanel = new CampPanel(
   players,
   panel,
@@ -159,7 +165,7 @@ async function syncPlayer() {
   victory?.clearIfSaved()
   session?.saveDeferredRun()
   if (modal === 'pause') updatePauseSave()
-  if (modal === 'medals' || modal === 'result') saveFeedback()
+  if (modal === 'medals' || modal === 'result' || modal === 'retry-goal') saveFeedback()
   if (modal === 'levels' && !session) show(stageSelect(progress.profile), 'levels')
 }
 
@@ -433,6 +439,8 @@ function paintCamp() {
   )
   if (trigger && !panel.open) ui.querySelector<HTMLElement>(`[data-act="${trigger}"]`)?.focus({ preventScroll: true })
   if (modal === 'letters') campPanel.letters.refresh()
+  // 另一页也可能先领到星露。只刷新余额和可兑换状态，保留名片表单与焦点。
+  if (panel.open) refreshDew(panel, slot.camp.state)
   if (stale) clearModal()
   else if (modal === 'switch') {
     // 仅小队换人时保留选中的关卡和挑战，让确认页显示最新出战者。
@@ -457,6 +465,31 @@ function paintCamp() {
   players.message = ''
 }
 
+// 旧战报写入结束时，玩家可能已经进了下一关或在看名片。只更新当前页面受影响的内容。
+function previousRewardSettled(dew: number) {
+  if (session) {
+    session.saveDeferredRun()
+    if (modal === 'pause') updatePauseSave()
+    else if (modal === 'result' || modal === 'retry-goal') saveFeedback()
+    return
+  }
+  if (loading || !game.classList.contains('camp')) return
+  paintCamp()
+  const slot = players.slot
+  if (modal === 'heroes') campPanel.refreshHeroes()
+  if (dew && !slot.warning) notice(`上次守护 · 星露 +${dew}`)
+}
+
+// 等待小队写锁期间仍可开战，换号后的旧回调不能重画新玩家的界面。
+async function recoverRewards() {
+  const slot = players.slot
+  const dew = await slot.recoverRewards()
+  if (slot !== players.slot || slot.isClosed) return
+  // 同一胜局被别页先补发时，本页拿到 0，暂停期间未能写入的新局仍要补存。
+  if (dew || session) previousRewardSettled(dew)
+  else if (!session && !loading && slot.rewards.warning) notice(slot.rewards.warning, true, 4500)
+}
+
 async function saveVictory(result: Victory, retry = false) {
   const slot = players.slot
   const run = session?.game
@@ -464,7 +497,7 @@ async function saveVictory(result: Victory, retry = false) {
   await result.save(retry)
   if (settlingGame === run) settlingGame = undefined
   if (result !== victory || !session) {
-    if (slot === players.slot && !session && !loading) paintCamp()
+    if (slot === players.slot && !slot.isClosed) previousRewardSettled(result.reward?.dew ?? 0)
     return
   }
   sound.configure(progress.profile.settings)
@@ -554,6 +587,7 @@ async function home(message?: string) {
     cover.style.backgroundImage = `url("${artUrl(bg)}")`
     game.className = 'camp'
     paintCamp()
+    void recoverRewards()
     if (message && !players.slot.warning) notice(message)
     sound.music('menu')
     const { required, opening } = battleLayers(saved?.game.level ?? LEVELS[nextLevel(progress.profile)])
@@ -981,7 +1015,7 @@ game.addEventListener('click', (event) => {
       // 先保存完整的合法前缀再离开战报，不先清档。其他页面换了战斗或写入失败时停留在原页。
       // 若玩家在最后两波才开启炫彩追踪，重打前缀可能尚未休战。
       if (prefix.hero.guard && !prefix.hero.guard.resting) prefix.command({ op: 'guard', resting: true })
-      checkpoints.save(prefix, 1, tracking)
+      players.slot.saveRun(prefix, 1, tracking)
       if (!checkpoints.isCurrent(prefix)) return saveFeedback()
       return void play(index, { game: prefix, speed: 1, tracking })
     }

@@ -98,10 +98,17 @@ def handoff(game: AccountGame) -> None:
     game.submit("logout", control="#panel [data-act=logout]")
     game.guest()
     game.status("游客", 2, earned)
-    expect(game.find(BALANCE)).to_contain_text("星露 0")
+    # 切回游客直接补发。原局仍能继续，重打同一天的胜局不能再领第二次。
+    expect(game.find(BALANCE)).to_contain_text("星露 2")
+    assert page.evaluate("""() => {
+        const camp=JSON.parse(localStorage.getItem('project10086.camp'))
+        return camp.dew === 2 && camp.revision === 1 && camp.wins.guo.join() === 'meadow' &&
+            camp.lastWin === camp.lastDay && !Object.keys(localStorage).some(k=>k.startsWith('project10086.pendingRewards.'))
+    }""")
     game.click(CLOSE)
     expect(game.find(START)).to_contain_text("继续第 10 波")
-    assert unpaid_checkpoint(game) == original
+    assert bytes(page.evaluate("""async () => Array.from(new Uint8Array(await crypto.subtle.digest(
+      'SHA-256',new TextEncoder().encode(localStorage.getItem('project10086.run')))))""")) == original
     game.click(START)
     expect(game.find("#location")).to_have_text("晴风草甸")
     expect(game.find("#speed")).to_have_text("2×")
@@ -109,9 +116,8 @@ def handoff(game: AccountGame) -> None:
     game.advance(until=".outcome")
     expect(game.find("#panel-title")).to_have_text("守护成功")
     expect(game.find(".outcome .earned")).to_have_count(2)
-    expect(game.find(PAYOUT)).to_contain_text("星露 +2")
-    expect(game.find(PAYOUT)).to_contain_text("今日首胜 +1")
-    expect(game.find(PAYOUT)).to_contain_text("首次亲守 +1")
+    page.wait_for_function("localStorage.getItem('project10086.run') === null", polling=25)
+    expect(game.find(PAYOUT)).to_have_count(0)
     game.click(HOME)
     expect(game.find(START)).to_have_text("继续守护")
     page.reload(wait_until="networkidle")
@@ -148,7 +154,7 @@ def main() -> None:
         print(f"Chromium {browser.version}，本机回环内存库，受控帧，Web {str(info['sha256'])[:16]}", flush=True)
         with client(browser, url, files) as context:
             handoff(open_game(context, url))
-        print("游客续玩末波，首胜和亲守各得 1 星露，重载后断点清除，重登账号仍为空且未上传进度")
+        print("换回游客补发首胜和亲守，续玩末波未重复发奖，重载后断点清除，重登账号仍为空且未上传进度")
 
 
 if __name__ == "__main__":

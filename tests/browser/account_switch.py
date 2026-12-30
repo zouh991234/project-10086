@@ -95,7 +95,7 @@ def relogin(game: AccountGame, name: str, password: str) -> None:
 
 
 def delete_in_other_tab(game: AccountGame, context: BrowserContext, url: str, name: str, password: str,
-                        *, playing: bool) -> None:
+                        *, playing: bool, refuse_marker: bool = False) -> None:
     # 与原页共享本站的本地存储及正常登录状态。注销前先确认第二页加载的确实是同一局。
     page = context.new_page()
     page.set_default_timeout(10000)
@@ -118,8 +118,19 @@ def delete_in_other_tab(game: AccountGame, context: BrowserContext, url: str, na
     game.click("#panel [data-act=delete]")
     game.fill("password", password)
     game.consent("confirmDelete", "delete")
+    if refuse_marker:
+        game.page.evaluate("""() => {
+          const remove = Storage.prototype.removeItem
+          Storage.prototype.removeItem = function(key) {
+            if (key === 'project10086.current') throw Error('模拟禁止删除登录标记')
+            remove.call(this,key)
+          }
+        }""")
     game.submit("delete")
     game.guest()
+    if refuse_marker:
+        assert game.page.evaluate("localStorage.getItem('project10086.current') === ''")
+        expect(game.find("#account-notice")).to_have_text("账号和关联数据已删除")
     game.click(CLOSE)
     # 两页先验证即时失效，再验证重载，不能靠刷新第一页带动另一页恢复。
     for tab in (other, game):
@@ -130,6 +141,35 @@ def delete_in_other_tab(game: AccountGame, context: BrowserContext, url: str, na
         tab.page.bring_to_front()
         tab.page.reload(wait_until="networkidle")
         cleared(tab)
+
+
+def failed_cleanup(game: AccountGame, password: str) -> None:
+    # 只对当前页拒绝两次登录标记清理和一个档案键。关闭上下文时移除整个临时存储。
+    game.account()
+    game.click("#panel [data-act=delete]")
+    game.fill("password", password)
+    game.consent("confirmDelete", "delete")
+    game.page.evaluate("""() => {
+      const proto = Storage.prototype, put = proto.setItem, remove = proto.removeItem
+      proto.removeItem = function(key) {
+        if (key === 'project10086.current' || key.endsWith('.profile')) throw Error('模拟删除受阻')
+        remove.call(this, key)
+      }
+      proto.setItem = function(key, value) {
+        if (key === 'project10086.current') throw Error('模拟清空受阻')
+        put.call(this, key, value)
+      }
+    }""")
+    game.submit("delete")
+    game.guest()
+    warning = game.find("#account-notice")
+    expect(warning).to_contain_text("云端账号已删除")
+    expect(warning).to_contain_text("未能清理原账号的离线记录")
+    expect(warning).to_contain_text("请关闭其他游戏页面")
+    assert game.page.evaluate("""() => {
+        const remaining = Object.keys(localStorage).filter(k=>k.startsWith('project10086.player.'))
+        return remaining.length===1 && remaining[0].endsWith('.profile')
+    }""")
 
 
 def run(browser: Browser, url: str, case: str) -> None:
@@ -144,8 +184,11 @@ def run(browser: Browser, url: str, case: str) -> None:
         save_run(game)
         if case == "relogin":
             relogin(game, name, password)
+        elif case == "refused":
+            failed_cleanup(game, password)
         else:
-            delete_in_other_tab(game, context, url, name, password, playing=case == "battle")
+            delete_in_other_tab(game, context, url, name, password, playing=case != "settings",
+                                refuse_marker=case == "marker")
         assert not errors
 
 
@@ -159,7 +202,9 @@ if __name__ == "__main__":
         print(f"Chromium {chromium.version}，回环内存库，受控帧，每组使用独立上下文")
         for key, label in (("relogin", "退出重登后续局与音量"),
                            ("settings", "注销后另一页关闭声音面板并回游客"),
-                           ("battle", "注销后另一页停止战斗并回游客")):
+                           ("battle", "注销后另一页停止战斗并回游客"),
+                           ("marker", "登录标记删除受阻时清空标记，另一页仍立即退出"),
+                           ("refused", "标记删除与清空均受阻，提示关闭其他页面并清掉其余档案")):
             try:
                 run(chromium, base, key)
             except Exception as error:
