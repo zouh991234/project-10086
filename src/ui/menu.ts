@@ -123,11 +123,15 @@ export function guide(section: string) {
     body = (Object.keys(TOWERS) as TowerKind[])
       .map((kind) => {
         const tower = TOWERS[kind]
+        const stages = LEVELS.flatMap((level, i) => (level.available.includes(kind) ? [i + 1] : []))
+        const range = tower.ranks.map((r) => r.range).join('/')
+        const damage = tower.ranks.map((r) => r.damage).join('/')
         return `<article class="catalog"><div class="evolution">${([1, 2, 3] as const).map((grade) => pic(towerArt(kind, grade))).join('')}</div>
         <div><h3>${tower.name} <em>${tower.role}</em></h3>
         <p>${ability[kind]}</p>
-        <p class="tower-costs">${pic('coin')} 建造 ${tower.ranks[0].cost} · 升二级 ${tower.ranks[1].cost} · 升三级 ${tower.ranks[2].cost}</p>
-        <p>${kind === 'fan' ? '范围' : `伤害 ${tower.ranks.map((r) => r.damage).join(' / ')} · 射程`} ${tower.ranks.map((r) => r.range).join(' / ')}</p>
+        <p class="tower-stages">出战关卡 ${stages.join('、')}</p>
+        <p class="tower-costs"><span>${pic('coin')} 建造 ${tower.ranks[0].cost}</span> · <span>升二级 ${tower.ranks[1].cost}</span> · <span>升三级 ${tower.ranks[2].cost}</span></p>
+        <p class="tower-stats">${kind === 'fan' ? `范围 ${range}` : `<span>伤害 ${damage}</span> · <span>射程 ${range}</span>`}</p>
         ${kind === 'fan' ? '' : `<p>间隔 ${tower.ranks.map((r) => +(r.interval / HZ).toFixed(2)).join(' / ')} 秒</p>`}</div></article>`
       })
       .join('')
@@ -140,7 +144,7 @@ export function guide(section: string) {
       })
       .join('')
   } else {
-    body = `<article class="catalog">${pic('stump')}<div><h3>在弯道建塔</h3><p>点加号再选塔。开波前卖塔全额退还，开波后退回总投入的 75%，向下取整。</p></div></article>
+    body = `<article class="catalog">${pic('stump')}<div><h3>在弯道建塔</h3><p>第一章每关可选三种塔，阵容会轮换。点木台上的加号选塔。开波前卖塔全额退还，开波后退回总投入的 75%，向下取整。</p></div></article>
       <article class="catalog">${pic('crystal')}<div><h3>点蜜晶，换金币和新塔位</h3><p>开波后，附近的塔会优先打你点的目标。再点一次取消，也可以点敌人集火。</p></div></article>
       <article class="catalog">${pic('spark')}<div><h3>用萤火点亮一片塔</h3><p>点蜜晶，打碎后得 1 枚萤火。按住萤火拖到攻击塔上，金圈内亮起的塔最多 3 座。松手让它们射速翻倍 6 秒，拖回红圈取消。</p></div></article>
       <article class="catalog">${pic('hero')}<div><h3>守住栗栗的星灯</h3><p>栗栗带路，英雄在终点守灯。通过所有波次得一星，星灯无伤、清光蜜晶各加一星。</p></div></article>`
@@ -285,39 +289,56 @@ export function payoutText(reward?: Payout) {
     : ''
 }
 
-function nextButton(index: number) {
+function nextButton(index: number, showSwap = false) {
   const next = LEVELS[index + 1]
   if (!next) return `<button class="primary" data-act="ending">点亮古树${icon('arrow')}</button>`
+  const current = LEVELS[index].available
   const previous = LEVELS.slice(0, index + 1)
-  const fresh = next.available.find((kind) => !previous.some((level) => level.available.includes(kind)))
+  const entering = next.available.filter((kind) => !current.includes(kind))
+  const fresh = entering.find((kind) => !previous.some((level) => level.available.includes(kind)))
+  const focus = fresh ?? (showSwap ? entering[0] : undefined)
   const stage = stageInfo(next.id).point
-  let arrival: EnemyKind | undefined
-  if (!fresh && stage.rank === 'normal') {
+  let teaser = stage.teaser ?? next.name
+  let spoken = teaser
+  let picture = ''
+  if (focus) {
+    // 按种类比较阵容。菜单中同一种塔可能换了位置。
+    const leaving = current.filter((kind) => !next.available.includes(kind))
+    const names = (kinds: TowerKind[]) => kinds.map((kind) => TOWERS[kind].name).join('、')
+    const name = TOWERS[focus].name
+    if (leaving.length === 1 && entering.length === 1) {
+      teaser = `${names(leaving)} → ${name}`
+    } else if (leaving.length) {
+      teaser = `${entering.length === next.available.length ? '全换' : `换${entering.length}种`} · ${name}`
+    } else {
+      teaser = `新增 · ${name}`
+    }
+    spoken = leaving.length ? `换下${names(leaving)}，换上${names(entering)}` : `新增${names(entering)}`
+    picture = pic(towerArt(focus, 1))
+  } else if (stage.rank === 'normal') {
     const kinds = (level: Level) => level.waves.flatMap((wave) => wave.groups.map((group) => group.kind))
     const seen = new Set(previous.flatMap(kinds))
-    arrival = kinds(next).find((kind) => !seen.has(kind))
+    const arrival = kinds(next).find((kind) => !seen.has(kind))
+    if (arrival) {
+      teaser = `新敌 · ${ENEMIES[arrival].name}`
+      spoken = teaser
+      picture = pic(arrival)
+    }
   }
-  const surprise = fresh
-    ? `新塔 · ${TOWERS[fresh].name}`
-    : arrival
-      ? `新敌 · ${ENEMIES[arrival].name}`
-      : stage.teaser
-  return `<button class="primary next-stage" data-act="next" aria-label="下一关，${next.name}${surprise ? `，${surprise}` : ''}">
-    ${fresh ? pic(towerArt(fresh, 1)) : arrival ? pic(arrival) : ''}
-    <span>下一关<small>${surprise ?? next.name}</small></span>
+  return `<button class="primary next-stage" data-act="next" aria-label="下一关，${next.name}，${spoken}">
+    ${picture}
+    <span>下一关<small>${teaser}</small></span>
     ${icon('arrow')}
   </button>`
 }
 
 // 两关全星后，允许先看月辉挑战再决定。金色按钮始终是没有附加条件的普通下一关。
-function bridgeDoors() {
+function bridgeDoors(index: number) {
   return `<button class="wood" data-act="retry" aria-label="再试" title="再试">${icon('replay')}<span>再试</span></button>
     <button class="bridge-invite next-stage" data-act="medal-detail" data-medal="bridge-watch" aria-haspopup="dialog" aria-label="查看第 3 关挑战，三哨守双桥">
       ${pic('snail')}<span>三塔守桥<small>月辉挑战</small></span>
     </button>
-    <button class="primary next-stage" data-act="next" aria-label="下一关，莓溪双桥，过桥后第 4 关解锁蜜蜡炉">
-      ${pic(towerArt('wax', 1))}<span>下一关<small>过桥解锁蜜蜡炉</small></span>${icon('arrow')}
-    </button>`
+    ${nextButton(index, true)}`
 }
 
 type ResultOptions = {
@@ -390,7 +411,7 @@ export function settlement(game: Combat, index: number, options: ResultOptions =
       <div class="menu-row${bridge ? ' bridge-route' : ''}"><button class="wood" data-act="home" title="回营地" aria-label="回营地">${icon('home')}<span>回营地</span></button>
       ${
         bridge
-          ? bridgeDoors()
+          ? bridgeDoors(index)
           : retryWave
             ? `<button class="wood" data-act="retry">从头再试</button>${retryWaveButton(retryWave)}`
             : win

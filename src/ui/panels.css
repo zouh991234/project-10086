@@ -509,16 +509,24 @@
     display: block;
     margin-left: 0;
   }
+  .catalog:has(.evolution) {
+    display: grid;
+    grid-template-columns: 1fr 58%;
+    gap: 0 8px;
+  }
   .evolution {
-    width: 31%;
-    flex-wrap: wrap;
+    grid-area: 1 / 2;
+    width: 100%;
   }
-  .evolution .pic {
-    width: 50%;
+  .evolution + div { display: contents; }
+  .evolution + div > h3 {
+    grid-area: 1 / 1;
+    font-size: 17px;
   }
-  .evolution .pic:last-child {
-    width: 66%;
-    margin: auto;
+  .evolution + div > p {
+    grid-column: 1 / -1;
+    margin: 0.16em 0;
+    text-wrap: pretty;
   }
   .forecasts article > div {
     gap: 0.45em;
@@ -574,12 +582,23 @@
   }
 }
 
+.catalog .tower-stages {
+  color: #27623d;
+  font-size: clamp(12px, 0.86em, 15px);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  text-wrap: pretty;
+}
 .catalog .tower-costs {
   color: #79410f;
   font-size: clamp(12px, 0.9em, 16px);
   font-weight: 850;
   font-variant-numeric: tabular-nums;
   text-wrap: balance;
+}
+.tower-costs > span,
+.tower-stats > span {
+  white-space: nowrap;
 }
 .tower-costs .pic {
   width: 1.3em;
@@ -804,7 +823,7 @@
   }
 }
 
-/* 双桥的两条路线。短屏保留回营与重玩图标，挑战与普通下一关始终并列。 */
+/* 双桥战报平铺两条路线，窄屏高度足够时分两排，保留完整的换塔说明。 */
 .outcome .menu-row.bridge-route {
   display: grid;
   grid-template-columns: auto auto minmax(0, 1fr) minmax(0, 1.17fr);
@@ -839,13 +858,36 @@
 .bridge-route .next-stage .pic { width: 1.76em; }
 @media (max-height: 345px) and (max-width: 539px) {
   .result:has(.bridge-route) .result-body { row-gap: 2px; }
-  .result:has(.bridge-route) .paper { padding-block: 15px 5px; }
+  .result:has(.bridge-route) .paper { padding-block: 15px 5px; max-height: calc(98dvh - 53px); }
 }
 @media (max-width: 435px) {
   .bridge-route .next-stage .pic { display: none; }
   .outcome .bridge-route .next-stage { font-size: 14px; }
 }
 @media (max-width: 355px) {
-  .outcome .menu-row.bridge-route { gap: 3px; }
   .outcome .bridge-route .next-stage { font-size: 13px; }
+}
+@media (max-width: 375px) and (max-height: 439px) {
+  .outcome .menu-row.bridge-route {
+    margin-inline: -3px;
+    gap: 3px;
+    grid-template-columns: 44px 44px minmax(0, 1fr) minmax(0, 1.44fr);
+  }
+  .outcome .bridge-route .primary small { word-spacing: -0.24em; }
+}
+@media (max-width: 435px) and (min-height: 440px) {
+  .outcome .menu-row.bridge-route {
+    grid-auto-flow: column;
+    grid-template-columns: 44px minmax(0, 1fr);
+    grid-template-rows: auto auto;
+    gap: 10px 14px;
+    padding-inline: 6px;
+  }
+  .bridge-route .next-stage .pic { display: block; }
+}
+@media (max-width: 435px) and (min-height: 561px) {
+  .result:has(.bridge-route) .paper {
+    max-height: calc(100dvh - 70px);
+    padding-block: 32px 16px;
+  }
 }

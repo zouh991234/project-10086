@@ -13,6 +13,35 @@ SIZES = [(1366, 768), (852, 393), (768, 1024), (375, 375), (412, 412), (480, 520
          (568, 320), (667, 375), (740, 500), (844, 390), (320, 568), (360, 780), (390, 844)]
 
 
+def tower_data():
+    specs = json.loads((ROOT / "data/towers.json").read_text(encoding="utf-8-sig"))
+    lineups = [json.loads(path.read_text(encoding="utf-8-sig"))["available"]
+               for path in sorted((ROOT / "data/levels").glob("*.json"))]
+    return specs, lineups
+
+
+def check_lineup_text(label, expected):
+    expect(label).to_be_visible()
+    actual = label.inner_text()
+    assert "".join(actual.split()) == expected, (label.page.viewport_size, expected, actual)
+    # 图鉴允许换行和上下滚动。逐行核对实际文字边界和命中，战报小字应落在下一关按钮内。
+    fits = label.evaluate("""el => {
+        const button = el.closest('button')
+        const box = (button || el.closest('.catalog')).getBoundingClientRect()
+        const paper = el.closest('.paper')
+        const range = document.createRange()
+        range.selectNodeContents(el)
+        const lines = [...range.getClientRects()].filter(r => r.width && r.height)
+        return el.checkVisibility({checkOpacity: true}) && lines.length > 0 &&
+            paper.scrollWidth <= paper.clientWidth+1 && el.scrollWidth <= el.clientWidth+1 &&
+            lines.every(r => r.left >= box.left-1 && r.right <= box.right+1 &&
+                r.top >= box.top-1 && r.bottom <= box.bottom+1 &&
+                [r.left+1, r.x+r.width/2, r.right-1].every(x =>
+                    (button || el).contains(document.elementFromPoint(x, r.y+r.height/2))))
+    }""")
+    assert fits, (label.page.viewport_size, actual, "文字越界或被挡")
+
+
 def check_controls(page, selector):
     issues = page.evaluate("""selector => {
         const issues = [];
@@ -57,12 +86,25 @@ def first_moves(browser, url):
         assert not {"guardians-cast.webp", "stride.webp"}.intersection(requested)
         game.click(".home [data-act=guide]")
         game.click('[data-tab="towers"]')
-        specs = json.loads((ROOT / "data/towers.json").read_text(encoding="utf8"))
-        for spec in specs.values():
-            costs = [r["cost"] for r in spec["ranks"]]
-            row = find(".catalog").filter(has_text=spec["name"])
-            expect(row.locator(".tower-costs")).to_have_text(
-                f"建造 {costs[0]} · 升二级 {costs[1]} · 升三级 {costs[2]}")
+        specs, lineups = tower_data()
+        expect(find(".catalog")).to_have_count(len(specs))
+        for width, height in ((320, 568), (375, 667), (1366, 768)):
+            page.set_viewport_size(dict(width=width, height=height))
+            for kind, spec in specs.items():
+                costs = [r["cost"] for r in spec["ranks"]]
+                row = find(".catalog").filter(has_text=spec["name"])
+                expect(row.locator(".tower-costs")).to_have_text(
+                    f"建造 {costs[0]} · 升二级 {costs[1]} · 升三级 {costs[2]}")
+                # 一项费用、一级到三级的同一项属性均应保持完整，不将尾数挤成孤行。
+                assert row.locator(".tower-costs > span, .tower-stats > span").evaluate_all("""items => {
+                    return items.length >= 3 && items.every(el => el.getClientRects().length === 1) &&
+                        items.every(el => el.parentElement.scrollWidth <= el.parentElement.clientWidth + 1)
+                }"""), (width, height, kind)
+                stages = row.locator(".tower-stages")
+                stages.scroll_into_view_if_needed()
+                numbers = "、".join(str(i) for i, lineup in enumerate(lineups, 1) if kind in lineup)
+                check_lineup_text(stages, "出战关卡" + numbers)
+            check_controls(page, "#panel .close")
         game.click("#panel .close")
         game.click(START)
         expect(find('[data-site="2"]')).to_be_visible()
@@ -168,7 +210,7 @@ def first_moves(browser, url):
             assert response.ok and response.body()[:4] == b"RIFF", response.url
         assert all(requested.count(key + ".webp") >= 2 for key in ("guardians-cast", "stride"))
         assert not errors, errors
-        print(f"图鉴八塔分级费用、{len(header_sizes)} 种比例、误选与升级、动作图失败后重试、续局蜜晶计数通过")
+        print(f"图鉴八塔分级费用与出战关卡、{len(header_sizes)} 种比例、误选与升级、动作图失败后重试、续局蜜晶计数通过")
 
 
 def quick_income(browser, url):
@@ -341,12 +383,24 @@ def last_touch(browser, url, held=False):
         assert 0 < elapsed < 420, f"未落在连点窗口，间隔 {elapsed:.1f} ms"
         expect(find("#panel-title")).to_have_text("守护成功")
         page.wait_for_timeout(450)
-        for width, height in SIZES:
+        specs, lineups = tower_data()
+        outgoing, = set(lineups[0]) - set(lineups[1])
+        incoming, = set(lineups[1]) - set(lineups[0])
+        old, new = specs[outgoing]["name"], specs[incoming]["name"]
+        next_button = find(".outcome [data-act=next]")
+        report_sizes = SIZES + [(375, 667)]
+        for width, height in report_sizes:
             page.set_viewport_size(dict(width=width, height=height))
             check_controls(page, ".result button")
+            expect(next_button).to_be_enabled()
+            label = next_button.get_attribute("aria-label")
+            assert label and f"换下{old}，换上{new}" in label, (width, height, label)
+            check_lineup_text(next_button.locator("small"), f"{old}→{new}")
             rect = find(".result-body").evaluate("el => [el.scrollWidth-el.clientWidth, el.scrollHeight-el.clientHeight]")
             assert max(rect) <= 1, (width, height, rect)
-            if width in (852, 375, 390, 568):
+            if (width, height) in ((320, 568), (375, 667)):
+                page.screenshot(path=OUT / f"result-{width}x{height}.png", animations="disabled")
+            elif width in (852, 375, 390, 568):
                 page.screenshot(path=OUT / f"result-{width}.png", animations="disabled")
         game.click(".prize-strip")
         expect(find(".medal-gallery")).to_be_visible()
@@ -355,12 +409,14 @@ def last_touch(browser, url, held=False):
         game.click(".outcome [data-act=next]")
         expect(find("#location")).to_have_text("风车麦丘")
         assert not errors, errors
-        print(f"末波前后触摸间隔 {elapsed:.1f} ms，结算保留，奖励与下一关可达，{len(SIZES)} 种比例无须滚动")
+        print(f"末波前后触摸间隔 {elapsed:.1f} ms，结算保留，奖励与下一关可达，{len(report_sizes)} 种比例换塔提示可见且无须滚动")
 
 
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
-    with serve_build() as address, sync_playwright() as pw, pw.chromium.launch() as chromium:
+    with serve_build() as address, sync_playwright() as pw, pw.chromium.launch(
+        headless=True, args=["--mute-audio"],
+    ) as chromium:
         print(chromium.version, "全新游客，桌面鼠标和横屏触控模拟，受控帧")
         first_moves(chromium, address)
         quick_income(chromium, address)

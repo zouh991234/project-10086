@@ -7,6 +7,7 @@ from unittest.mock import patch
 
 import medals
 from campaign import FRAMES, Campaign
+from first_run import check_lineup_text
 from play import DIST, ROOT
 from playwright.sync_api import Browser, expect, sync_playwright
 
@@ -65,7 +66,25 @@ def enter(game: Campaign, challenge: bool) -> None:
     stars = page.evaluate("JSON.parse(localStorage.getItem('project10086.profile')).stars")
     assert stars == {"meadow": 3, "mill": 3}, stars
     expect(find(INVITE)).to_be_visible()
-    expect(find(NEXT)).to_contain_text("下一关")
+    expect(find(NEXT)).to_have_attribute("aria-label", "下一关，莓溪双桥，换下霜铃花，换上爆栗炮")
+    if challenge and game.touch:
+        original = page.viewport_size
+        for width, height in (
+            (320, 320), (320, 439), (320, 440), (320, 561), (320, 568),
+            (375, 667), (435, 810), (436, 810), (480, 320), (568, 320),
+        ):
+            page.set_viewport_size({"width": width, "height": height})
+            shot(game, f"invite-{width}x{height}")
+            check_lineup_text(find(NEXT + " small"), "霜铃花→爆栗炮")
+            overflow = find(".result-body").evaluate("el => el.scrollHeight - el.clientHeight")
+            assert overflow <= 1, (width, height, "战报需滚动", overflow)
+            for action in (NEXT, INVITE):
+                assert find(action).evaluate("""el => {
+                  const r = el.getBoundingClientRect()
+                  return r.height >= 44 && el.contains(document.elementFromPoint(r.x+r.width/2, r.y+r.height/2))
+                }"""), (width, height, action)
+        page.set_viewport_size(original)
+    check_lineup_text(find(NEXT + " small"), "霜铃花→爆栗炮")
     if challenge:
         shot(game, "invite")
     game.click(INVITE)

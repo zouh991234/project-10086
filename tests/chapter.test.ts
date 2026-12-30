@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest'
 import chapters from '../data/chapters.json'
 import { ACHIEVEMENTS } from '../src/achievements'
 import { Battle } from '../src/core/battle'
-import { LEVELS } from '../src/core/content'
-import { settlement } from '../src/ui/menu'
+import { LEVELS, TOWERS } from '../src/core/content'
+import { guide, settlement } from '../src/ui/menu'
 import { validateChapters } from '../src/core/validate'
 import { createProfile } from '../src/storage/profile'
 import { chapterTrials, stageSelect } from '../src/ui/journey'
@@ -26,25 +26,36 @@ describe('第一章世界地图与章末条件', () => {
     expect(stageInfo('nocturne')).toMatchObject({ order: 6, title: '第一章' })
   })
 
-  it('战报优先预告新塔，再介绍初次登场的小兽或战术目标', () => {
+  it('战报按实际换入和换出预告轮换，保留新敌、精英与战术提示', () => {
     const clues = [
-      '新塔',
-      '新敌 · 铆钉螺',
-      '新塔',
-      '迎战暮冠兽',
-      '新塔',
-      '新塔',
-      '新塔',
-      '双路拦冲刺',
-      '决战蛾王',
+      ['爆栗炮 → 棘羽矢', '换下爆栗炮，换上棘羽矢'],
+      ['新敌 · 铆钉螺'],
+      ['棘羽矢 → 蜜蜡炉', '换下棘羽矢，换上蜜蜡炉'],
+      ['迎战暮冠兽'],
+      ['全换 · 电萤枝', '换下蜜蜡炉、爆栗炮、霜铃花，换上电萤枝、棘羽矢、豆荚连射'],
+      ['换2种 · 风车苔', '换下电萤枝、棘羽矢，换上爆栗炮、风车苔'],
+      ['风车苔 → 逐光盏', '换下风车苔，换上逐光盏'],
+      ['双路拦冲刺'],
+      ['决战蛾王'],
     ]
-    for (const [i, clue] of clues.entries()) {
+    for (const [i, [visible, spoken = visible]] of clues.entries()) {
       const game = new Battle(LEVELS[i])
       game.phase = 'won'
       const result = settlement(game, i)
-      expect(result).toContain(`下一关，${LEVELS[i + 1].name}，${clue}`)
-      expect(result).toContain(`下一关<small>${clue}`)
+      expect(result).toContain(`下一关，${LEVELS[i + 1].name}，${spoken}`)
+      expect(result).toContain(`下一关<small>${visible}</small>`)
     }
+  })
+
+  it('图鉴的每个塔都列出对应关卡，包含中途离开又回归的塔', () => {
+    const rows = guide('towers').split('<article class="catalog">').slice(1)
+    expect(rows).toHaveLength(Object.keys(TOWERS).length)
+    for (const [key, tower] of Object.entries(TOWERS)) {
+      const row = rows.find((entry) => entry.includes(`<h3>${tower.name} `))
+      const stages = LEVELS.flatMap((level, i) => (level.available.some((kind) => kind === key) ? [i + 1] : []))
+      expect(row).toContain(`出战关卡 ${stages.join('、')}</p>`)
+    }
+    expect(guide('how')).toContain('每关可选三种塔')
   })
 
   it('前两关三星才给出双桥可选挑战，普通下一关不自动追踪，通关过双桥后不再邀请', () => {
@@ -54,7 +65,9 @@ describe('第一章世界地图与章末条件', () => {
     const options = { scores: { meadow: 3, mill: 3 } }
     const report = settlement(game, 1, options)
     expect(report).toContain('data-act="medal-detail" data-medal="bridge-watch"')
-    expect(report).toContain('data-act="next" aria-label="下一关，莓溪双桥，过桥后第 4 关解锁蜜蜡炉"')
+    expect(report).toContain('data-act="next" aria-label="下一关，莓溪双桥，换下霜铃花，换上爆栗炮"')
+    expect(report).toContain('下一关<small>霜铃花 → 爆栗炮</small>')
+    expect(report).not.toContain('过桥解锁')
     expect(report).not.toContain('data-act="medal-play"')
     expect(settlement(game, 1, { scores: { meadow: 2 } })).not.toContain('bridge-invite')
     expect(settlement(game, 1, { scores: { meadow: 3, brook: 1 } })).not.toContain('bridge-invite')
