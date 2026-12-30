@@ -62,7 +62,7 @@ def change_after_gift(game: HeroGame, label: str, *, cast: bool) -> None:
     # 第 0 步还没有小兽。点过头像但出招失败，不能把唐王郭锁在本局。
     game.click(BUTTON)
     expect(game.find("#announcements")).to_contain_text("等小兽出现")
-    assert game.checkpoint(1, []) == 0
+    assert game.checkpoint(4, []) == 0
     game.until(120)
     game.skill("egg", True, "出招")
     if cast:
@@ -71,7 +71,7 @@ def change_after_gift(game: HeroGame, label: str, *, cast: bool) -> None:
     game.until(150)
     expect(game.find("#life")).to_have_text("10")
     game.leave()
-    assert game.checkpoint(2 if cast else 1, [(120, "guo")] if cast else []) == 150
+    assert game.checkpoint(4, [(120, "guo")] if cast else []) == 150
     old = game.stored("run")
     equip_king(game, cast=cast)
     expect(game.find(LEAD)).to_have_text("选关开局" if cast else "继续本局")
@@ -103,9 +103,9 @@ def change_after_gift(game: HeroGame, label: str, *, cast: bool) -> None:
             game.click(START)
         game.field("king")
         expect(game.find("#launch")).to_be_hidden()
-        game.skill("m14", True, "M14")
+        game.skill("awm", True, "AWM")
         game.click(BUTTON)
-        assert game.checkpoint(2, [(150, "king")]) == 150
+        assert game.checkpoint(4, [(150, "king")]) == 150
         game.skill("awm", False, "24s")
         game.shot(f"{label}-resumed")
         return
@@ -118,7 +118,7 @@ def change_after_gift(game: HeroGame, label: str, *, cast: bool) -> None:
     assert game.stored("run") == old, "冷却时不能再次出招"
     game.shot(f"{label}-resumed")
     game.leave()
-    assert game.checkpoint(2, [(120, "guo")]) == 150
+    assert game.checkpoint(4, [(120, "guo")]) == 150
     old = game.stored("run")
     game.click(HEROES)
     expect(game.find(NOTE)).to_contain_text("本局唐王郭已出招，魔王郭下局出战")
@@ -132,18 +132,18 @@ def change_after_gift(game: HeroGame, label: str, *, cast: bool) -> None:
     assert game.stored("run") == old
     game.click(FRESH)
     game.field("king")
-    game.skill("m14", False, "M14")
+    game.skill("awm", False, "AWM")
     expect(game.find("#launch")).to_be_visible()
     game.command({"op": "build", "site": 2, "kind": "pod"})
     assert game.stored("run") == old, "新局布阵不得覆盖唐王郭的断点"
     game.shot(f"{label}-fresh")
     game.command({"op": "launch"})
-    assert game.checkpoint(1, []) == 0
+    assert game.checkpoint(4, []) == 0
     # 页面帧计数接着上局的第 150 步，刚开的新局从第 0 步重新计时。
     game.until(151)
-    game.skill("m14", True, "M14")
+    game.skill("awm", True, "AWM")
     game.click(BUTTON)
-    assert game.checkpoint(2, [(1, "king")]) == 1
+    assert game.checkpoint(4, [(1, "king")]) == 1
 
 
 def leader_resume(browser: Browser, url: str) -> None:

@@ -1,5 +1,6 @@
 import { CHARGE_AMOUNTS, type Collection, nobleLevel } from '../camp/collection'
-import { HERO_SKILLS } from '../core/hero'
+import { AWM_SNIPE, GUARD_ATTACKS, guardDescription, HERO_COOLDOWN } from '../core/hero'
+import { HZ } from '../core/types'
 import { icon, pic } from './icons'
 import { closePanel, crown, storyButton } from './squad'
 
@@ -25,16 +26,16 @@ function poseArt(pose: Pose) {
 }
 
 function swap(pose: Pose) {
-  return `<div class="skill-switch" role="group" aria-label="招式预览，实战先用 M14，再用 AWM，轮流出招">
+  return `<div class="skill-switch" role="group" aria-label="招式预览，M14 自动射击，AWM 手动狙击">
     <div><span>预览</span>${(['m14', 'awm'] as const)
       .map(
         (id) =>
           `<button type="button" data-act="king-pose" data-pose="${id}" aria-pressed="${pose === id}">
-        <i aria-hidden="true"></i>${id === 'm14' ? 'M14 跳射' : 'AWM 架镜'}
+        <i aria-hidden="true"></i>${id === 'm14' ? 'M14 普攻' : 'AWM 大招'}
       </button>`,
       )
       .join('')}</div>
-    <p aria-live="polite">轮流出招<span> · ${pose === 'm14' ? '先用 M14，最多命中 4 只' : '再用 AWM，0.4 秒后追击'}</span></p>
+    <p aria-live="polite">${pose === 'm14' ? '自动守灯' : '手动狙击'}<span> · ${pose === 'm14' ? `每 ${GUARD_ATTACKS.king.interval / HZ} 秒射击一次` : `单发 ${AWM_SNIPE.power}，冷却 ${HERO_COOLDOWN / HZ} 秒`}</span></p>
   </div>`
 }
 
@@ -84,8 +85,8 @@ export function bulletin(s: Collection) {
         <p>徐教授的粉笔还没落下，歪歪的纸王冠就亮了。玫瑰从星灯里开出来，唐王郭把披风一甩。</p>
         <blockquote>“这回，谁也别把魔字改成唐！”</blockquote>
         <h4>首充 6 元礼 · 本期免费领取</h4>
-        <p>金色英雄魔王郭，每个小队限领一次。点底部英雄头像，先用 M14，再用 AWM，交替出招。</p>
-        <p><b>M14 跳射</b> ${HERO_SKILLS.m14.description}<br><b>AWM 架镜</b> ${HERO_SKILLS.awm.description}</p>
+        <p>金色英雄魔王郭，每个小队限领一次。M14 自动守灯，点底部英雄头像释放 AWM 大招。</p>
+        <p><b>M14 步枪</b> ${guardDescription('king')}<br><b>AWM 狙击</b> ${AWM_SNIPE.description}冷却 ${HERO_COOLDOWN / HZ} 秒。</p>
         <p>贵族兑换不占用首礼名额。${import.meta.env.MODE === 'guest' ? '关闭页面后访客进度将清空。' : '小队仅保存在本机，游客和账号各自领取。'}</p>
       </div>
       <div class="letter-actions">
@@ -107,7 +108,7 @@ export function chargeConfirm(s: Collection, amount: number, message = '') {
     `<div class="royal-prompt">
     ${first ? pic('king', 'gift-hero', true) : crown}
     <h3>${first ? '免费招募魔王郭' : `贵族礼包 · ${amount} 成长值`}</h3>
-    ${first ? '<p class="gift-name">金色英雄 · M14 与 AWM 轮流出招</p>' : ''}
+    ${first ? '<p class="gift-name">金色英雄 · M14 普攻与 AWM 大招</p>' : ''}
     <p>${first && earn ? `成长值 +${amount} · ` : ''}${info}</p>
     <p class="gift-cost" id="gift-terms">无需付款 <strong>¥0.00</strong><small>${import.meta.env.MODE === 'guest' ? '当前为访客，刷新后进度清空' : '奖励仅保存在本机的当前小队'}</small></p>
     <div class="royal-answers">

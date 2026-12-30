@@ -25,13 +25,13 @@ def switch_prompt(game: Camp, stage: int) -> None:
     expect(game.find("#panel .paper")).to_contain_text("已保留「晴风草甸」")
 
 
-def cast_and_pause(game: Camp) -> dict:
+def cast_and_pause(game: Camp, leader: str = "guo") -> dict:
     game.advance(6)
     game.click("#hero-skill")
     game.click("[data-act=speed]")
     game.click("[data-act=pause]")
     current = checkpoint(game)
-    assert current and current["tick"] > 0 and current["version"] == 2 and current["speed"] == 2
+    assert current and current["tick"] > 0 and current["version"] == 4 and current["guardian"] == leader and current["speed"] == 2
     return current
 
 
@@ -71,7 +71,7 @@ def stale_pause(browser: Browser, url: str) -> None:
         a.click("[data-act=pause]")
         expect(a.find(HOME)).to_have_text("保存回营")
         original = checkpoint(a)
-        assert original and original["version"] == 1
+        assert original and original["version"] == 4 and original["guardian"] == "guo"
         b.page.reload(wait_until="networkidle")
         b.page.evaluate(play.FRAMES)
         b.click(START)
@@ -233,7 +233,7 @@ def cross_level(browser: Browser, url: str) -> None:
         b.click("#hero-skill")
         b.leave()
         current = checkpoint(b)
-        assert current and current["levelId"] == "mill" and current["version"] == 2
+        assert current and current["levelId"] == "mill" and current["version"] == 4 and current["guardian"] == "guo"
         choose_xu(b)
         b.click(EQUIP)
         b.saved(hero="xu")
@@ -289,7 +289,7 @@ def same_level_different_guard(browser: Browser, url: str) -> None:
         b.click(play.FIRST)
         b.click(FRESH)
         b.click("#launch")
-        current = cast_and_pause(b)
+        current = cast_and_pause(b, "xu")
         assert [entry["command"]["hero"] for entry in current["record"] if entry["command"]["op"] == "hero"] == ["xu"]
         a.click(START)
         expect(a.find("#field")).to_be_hidden()
@@ -321,7 +321,7 @@ def replaced_guard_panel(browser: Browser, url: str) -> None:
         b.advance(2)
         b.leave()
         current = checkpoint(b)
-        assert current and current["version"] == 1
+        assert current and current["version"] == 4 and current["guardian"] == "xu"
         # 小队只写公告已读，默认英雄还是徐教授，续局已不再锁定唐王郭。
         b.click("[data-act=bulletin]")
         b.saved(noticeRead=True)

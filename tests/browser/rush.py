@@ -55,7 +55,7 @@ def offer(game, origin, tick, *, accept):
         assert not any(e['command']['op'] == 'rush' for e in receipt(page)['record'])
         return
     run = receipt(page)
-    assert run['version'] == 3
+    assert run['version'] == 4 and run['guardian'] == 'guo'
     assert run['record'][-1] == {'tick': tick, 'command': {'op': 'rush'}}
     expect(find('#wave')).to_contain_text('＋')
     expect(find('#forecast.rush-ready')).to_have_count(0)

@@ -132,7 +132,7 @@ def pause(game: HeroGame, retry: bool) -> None:
     run = game.stored("run")
     level = run and run["levelId"]
     assert run and level == "mill", f"点击保存回营后实际断点为 {level}，风车麦丘进度丢失"
-    assert run["tick"] == 120 and run["speed"] == 2 and run["version"] == 2
+    assert run["tick"] == 120 and run["speed"] == 2 and run["version"] == 4 and run["guardian"] == "guo"
     game.page.reload(wait_until="networkidle")
     medals = game.stored("medals")
     assert medals and medals["medals"]["pod-pair"]["value"] == 2

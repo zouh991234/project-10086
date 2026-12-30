@@ -1,7 +1,7 @@
-"""从营地实玩四位英雄。先执行 npx --no-install tsx tools/hero-balance.ts 生成草甸双式记录。
+"""从营地实玩四位英雄。先执行 npx --no-install tsx tools/hero-balance.ts 生成草甸新旧两套记录。
 
 python tests/browser/hero_skills.py --dist dist
-仅控制浏览器帧时间。战斗、模拟首充、续玩和领奖均走游戏入口，独立游客档只读核对。
+仅控制浏览器帧时间。战斗、免费首礼、续玩和领奖均走游戏入口，独立游客档只读核对。
 """
 
 import argparse
@@ -26,7 +26,7 @@ BUTTON = "#hero-skill"
 CHARGE = "#skill-charge"
 WATCH = "#medal-watch"
 NAMES = {"guo": "唐王郭", "xu": "徐教授", "wei": "摸鱼伟", "king": "魔王郭"}
-SKILLS = {"guo": "egg", "xu": "chalk", "wei": "fish", "king": "m14"}
+SKILLS = {"guo": "egg", "xu": "chalk", "wei": "fish", "king": "awm"}
 
 
 class HeroGame(Campaign):
@@ -39,6 +39,8 @@ class HeroGame(Campaign):
     def checkpoint(self, version: int, casts: list[tuple[int, str]]) -> int:
         run = self.stored("run")
         assert run and run["levelId"] == "meadow" and run["version"] == version, run
+        if version == 4:
+            assert run["guardian"] == self.leader
         actual = [(row["tick"], row["command"]["hero"]) for row in run["record"]
                   if row["command"]["op"] == "hero"]
         assert actual == casts, (actual, casts)
@@ -58,6 +60,7 @@ class HeroGame(Campaign):
         assert camp and camp["hero"] == hero and not camp["firstGift"], camp
 
     def field(self, hero: str) -> None:
+        self.leader = hero
         self.focus = None
         expect(self.find("#world")).to_be_visible()
         expect(self.find("#location")).to_have_text("晴风草甸")
@@ -134,12 +137,12 @@ def free_hero(browser: Browser, url: str, hero: str, size: tuple[int, int]) -> N
         assert game.stored("run") is None
         game.command({"op": "launch"})
         game.page.keyboard.press("j")
-        assert game.checkpoint(1, []) == 0
+        assert game.checkpoint(4, []) == 0
         game.until(1)
         game.skill(skill, True, "出招")
         game.command({"op": "pause"})
         game.page.keyboard.press("j")
-        assert game.checkpoint(1, []) == 1
+        assert game.checkpoint(4, []) == 1
         game.command({"op": "resume"})
         game.until(120)
         # 灯火牌与技能分开。点生命数不能放招或改变纯塔记录。
@@ -150,7 +153,10 @@ def free_hero(browser: Browser, url: str, hero: str, size: tuple[int, int]) -> N
         assert game.find(BUTTON).evaluate("""e => {
           const b=e.getBoundingClientRect()
           const life=document.querySelector('#life').getBoundingClientRect()
-          return b.width>=43.99 && b.height>=43.99 && b.right <= life.left+.5
+          const wings=document.querySelector('#wings').getBoundingClientRect()
+          return b.width>=43.99 && b.height>=43.99 && b.top > life.bottom &&
+            b.top+b.height/2 > innerHeight*.7 && b.bottom<=innerHeight+.5 &&
+            (b.right<=wings.left+.5 || b.bottom<=wings.top+.5)
         }""")
         if game.touch:
             game.click("#hero-skill .skill-portrait")
@@ -159,7 +165,7 @@ def free_hero(browser: Browser, url: str, hero: str, size: tuple[int, int]) -> N
         game.skill(skill, False, "24s")
         game.page.keyboard.press("j")
         game.click(BUTTON)
-        assert game.checkpoint(2, [(120, hero)]) == 120
+        assert game.checkpoint(4, [(120, hero)]) == 120
         game.until(129 if hero == "wei" else 123)
         game.shot(skill)
         game.until(150)
@@ -168,7 +174,7 @@ def free_hero(browser: Browser, url: str, hero: str, size: tuple[int, int]) -> N
         offset = 0
         if hero == "xu":
             game.leave()
-            offset = game.checkpoint(2, [(120, hero)])
+            offset = game.checkpoint(4, [(120, hero)])
             assert offset == 150
             game.page.reload(wait_until="networkidle")
             game.equip("wei")
@@ -179,11 +185,11 @@ def free_hero(browser: Browser, url: str, hero: str, size: tuple[int, int]) -> N
         game.until(839 - offset)
         game.skill(skill, False, "1s")
         game.page.keyboard.press("j")
-        game.checkpoint(2, [(120, hero)])
+        game.checkpoint(4, [(120, hero)])
         game.until(840 - offset)
         game.skill(skill, True, "出招")
         game.click(BUTTON)
-        assert game.checkpoint(2, [(120, hero), (840, hero)]) == 840
+        assert game.checkpoint(4, [(120, hero), (840, hero)]) == 840
         game.skill(skill, False, "24s")
         print(f"{size} {NAMES[hero]} 首只入场、暂停、出招和 720 步冷却通过")
 
@@ -199,16 +205,16 @@ def tracked_prism(browser: Browser, url: str) -> None:
         game.until(90)
         game.skill("egg", False, "禁用", locked=True)
         game.click(BUTTON)
-        expect(game.find("#announcements")).to_contain_text("追踪炫彩时禁用")
+        expect(game.find("#announcements")).to_contain_text("追踪炫彩时英雄休战")
         game.page.keyboard.press("j")
-        game.checkpoint(1, [])
+        game.checkpoint(4, [])
         expect(game.find(WATCH)).to_have_attribute("data-state", "tracking")
         game.command({"op": "pause"})
         game.find("#watch-choice").select_option(value="")
         game.command({"op": "resume"})
         game.skill("egg", True, "出招")
         game.page.keyboard.press("j")
-        game.checkpoint(2, [(90, "guo")])
+        game.checkpoint(4, [(90, "guo")])
         game.command({"op": "pause"})
         game.find("#watch-choice").select_option("prism-meadow")
         game.command({"op": "resume"})
@@ -219,7 +225,7 @@ def tracked_prism(browser: Browser, url: str) -> None:
 
 def king_battle(game: HeroGame, plan: dict, *, capture: bool) -> None:
     game.field("king")
-    game.skill("m14", False, "M14")
+    game.skill("awm", False, "AWM")
     casts: list[tuple[int, str]] = []
     for event in plan["record"]:
         tick, command = event["tick"], event["command"]
@@ -228,29 +234,23 @@ def king_battle(game: HeroGame, plan: dict, *, capture: bool) -> None:
             game.command(command)
             continue
         first = not casts
-        skill, next_skill = ("m14", "awm") if first else ("awm", "m14")
-        game.skill(skill, True, skill.upper())
+        game.skill("awm", True, "AWM")
         if first:
             game.click(BUTTON)
         else:
             game.page.keyboard.press("j")
         casts.append((tick, "king"))
-        assert game.checkpoint(2, casts) == tick
-        game.skill(next_skill, False, "24s")
+        assert game.checkpoint(4, casts) == tick
+        game.skill("awm", False, "24s")
         if capture:
+            amount = 106 if first else 160
             game.until(tick + 1)
-            if first:
-                game.impact("m14", "M14 · 命中 4 只 · 112 伤害")
-            else:
-                # 首击落在出招后第 1 步，再过 12 步（0.4 秒）才追击同一只暮冠兽。
-                game.impact("awm", "AWM 首击 · 40 伤害")
-                game.until(tick + 12)
-                game.impact("awm", "AWM 首击 · 40 伤害")
-                game.shot("awm-first")
-                game.until(tick + 13)
-                game.impact("awm", "AWM 追击 · 合计 100 伤害")
-            game.until(tick + (3 if first else 15))
-            game.shot(skill)
+            game.impact("awm", f"AWM 狙击 · {amount} 伤害")
+            game.until(tick + 3)
+            game.shot("awm-first" if first else "awm-boss")
+            # 旧规则会在 12 步后追击，新局始终只射出一发。
+            game.until(tick + 13)
+            game.impact("awm", f"AWM 狙击 · {amount} 伤害")
     assert len(casts) == 2
     game.until(plan["tick"] - 1)
     game.until(plan["tick"], result=True)
@@ -269,10 +269,17 @@ def reopen_meadow(game: HeroGame) -> None:
 
 def king_no_chase(game: HeroGame) -> None:
     game.page.set_viewport_size({"width": 390, "height": 844})
-    reopen_meadow(game)
+    # 在当前独立游客上下文恢复旧版开波断点。不能将未出招的旧局悄悄改为守灯新局。
+    old = dict(version=1, levelId="meadow", seed=10086, tick=0, speed=1, record=[
+        {"tick": 0, "command": {"op": "build", "site": 2, "kind": "pod"}},
+        {"tick": 0, "command": {"op": "launch"}},
+    ])
+    game.page.evaluate("run=>localStorage.setItem('project10086.run',JSON.stringify(run))", old)
+    game.page.reload(wait_until="networkidle")
+    expect(game.find(START)).to_contain_text("继续第 1 波")
+    game.click(START)
     game.field("king")
-    game.command({"op": "build", "site": 2, "kind": "pod"})
-    game.command({"op": "launch"})
+    game.skill("m14", False, "M14")
     game.until(1)
     game.click(BUTTON)
     game.until(2)
@@ -319,7 +326,7 @@ def first_gift(browser: Browser, url: str, plan: dict) -> None:
         again = game.stored("camp")
         assert again and again["dew"] == won["dew"] and again["wins"] == won["wins"], again
         expect(game.find(".squad-payout")).to_have_count(0)
-        print("免费领首充礼、M14 命中 4 只共 112 伤害、AWM 首击 40 追击后合计 100、两局草甸三星且星露不重复发放")
+        print("免费领首礼、两发 AWM 分别实扣 106 和 160，两局草甸三星且星露不重复发放")
         king_no_chase(game)
 
 
@@ -334,7 +341,7 @@ def main() -> None:
     if not BALANCE.is_file():
         raise FileNotFoundError("请先执行 npx --no-install tsx tools/hero-balance.ts")
     study = json.loads(BALANCE.read_text(encoding="utf-8"))
-    plan = next(row for row in study["combo"] if row["seed"] == 10086)
+    plan = study["snipe"]
     assert plan["levelId"] == "meadow" and plan["stars"] == 3 and plan["casts"] == 2
     OUT.mkdir(parents=True, exist_ok=True)
     with patch.object(play, "DIST", dist), play.serve_build() as url, sync_playwright() as pw:

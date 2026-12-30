@@ -109,7 +109,7 @@ export class Session {
     readonly leader: HeroId = 'guo',
     private readonly loadRanks?: (signal: AbortSignal) => Promise<void>,
   ) {
-    this.game = resume?.game ?? new Battle(level)
+    this.game = resume?.game ?? new Battle(level, 10086, 'current', leader)
     if (tracking && tracksLevel(tracking, level)) this.watched = tracking
     // 普攻和技能都未发动的局仍允许回营地换人。所有英雄的首次选敌边界完全一致。
     const { guard, id } = this.game.hero

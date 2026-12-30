@@ -23,7 +23,7 @@ HINTS = {
     "guo": "金蛋弹退领头小兽",
     "xu": "标记领头小兽，让炮塔打得更疼",
     "wei": "给一群小兽减速",
-    "king": "M14 跳射最多命中 4 只",
+    "king": "AWM 一枪狙击点名目标",
 }
 
 
@@ -53,7 +53,7 @@ def guest(browser: Browser, *, touch: bool, bridge: bool = False) -> Iterator[He
 def no_hint(game: HeroGame) -> None:
     expect(game.find("#hero-skill[data-invite]")).to_have_count(0)
     expect(game.find("#hero-skill .lesson-glove")).to_be_hidden()
-    expect(game.find("#tip")).not_to_contain_text("点左上头像")
+    expect(game.find("#tip")).not_to_contain_text("点底部头像")
 
 
 def check_priority(game: HeroGame) -> None:
@@ -107,20 +107,20 @@ def meadow(game: HeroGame, hero: str) -> None:
     expect(game.find("#wave")).to_have_text("第 3 / 10 波")
     expect(game.find("#charge")).to_have_text("1")
     expect(game.find("#lesson")).to_be_hidden()
-    game.checkpoint(1, [])
-    game.skill(SKILLS[hero], True, "M14" if hero == "king" else "出招")
+    game.checkpoint(4, [])
+    game.skill(SKILLS[hero], True, "AWM" if hero == "king" else "出招")
     expect(game.find("#hero-skill[data-invite] .lesson-glove")).to_be_visible()
     tip = game.find("#tip")
-    expect(tip).to_have_text(f"点左上头像 · {HINTS[hero]}")
+    expect(tip).to_have_text(f"点底部头像 · {HINTS[hero]}")
     expect(tip).to_be_visible()
     expect(tip).to_have_css("opacity", "1")
     game.page.screenshot(path=OUT / f"{hero}-before.png", animations="disabled")
     if hero == "guo":
         check_priority(game)
-        expect(tip).to_have_text(f"点左上头像 · {HINTS[hero]}")
+        expect(tip).to_have_text(f"点底部头像 · {HINTS[hero]}")
     game.click(BUTTON)
-    game.skill("awm" if hero == "king" else SKILLS[hero], False, "24s")
-    assert game.checkpoint(2, [(1200, hero)]) == 1200
+    game.skill(SKILLS[hero], False, "24s")
+    assert game.checkpoint(4, [(1200, hero)]) == 1200
     no_hint(game)
     game.until(1230)
     no_hint(game)
@@ -153,7 +153,7 @@ def bridge_watch(game: HeroGame) -> None:
     game.click(BUTTON)
     game.skill("egg", False, "24s")
     run = game.stored("run")
-    assert run and run["levelId"] == "brook" and run["version"] == 2, run
+    assert run and run["levelId"] == "brook" and run["version"] == 4 and run["guardian"] == "guo", run
     casts = [row for row in run["record"] if row["command"]["op"] == "hero"]
     assert casts == [{"tick": 1200, "command": {"op": "hero", "hero": "guo"}}], casts
     game.until(1230)

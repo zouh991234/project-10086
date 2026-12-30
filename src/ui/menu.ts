@@ -150,7 +150,7 @@ export function guide(section: string) {
       <article class="catalog">${pic('hero')}<div><h3>守住栗栗的星灯</h3><p>栗栗带路，英雄在终点守灯。通过所有波次得一星，星灯无伤、清光蜜晶各加一星。</p></div></article>`
     body += `<article class="catalog">${pic('pennant')}<div><h3>清光蜜晶后可以合波</h3><p>点波次牌看预告，可选「能合波时提醒我」。清光蜜晶且小兽出齐 1 秒后，场上还有小兽就会暂停等你选。确认「提前迎战」才会两波一起守，守完才能再合。追踪奖章时不能合波。合波仍可摘星，本局不计炫彩。</p></div></article>
       <article class="catalog">${pic('crown')}<div><h3>瞄准拥挤的路口</h3><p>点小兽或首领牌可提前锁定。各塔先照常打，目标进射程就优先打它。准星键优先找露珠医，再点切换。点血量旁的叉取消。</p></div></article>
-      <article class="catalog">${pic('guo', '', true)}<div><h3>英雄守住终点</h3><p>点底部头像或按 J 放大招，优先攻击点名的小兽，冷却 24 秒。已在守灯的英雄保留原来的出招方式。</p></div></article>
+      <article class="catalog">${pic('guo', '', true)}<div><h3>英雄守住终点</h3><p>英雄会自动拦截终点附近的小兽。点底部头像或按 J 放大招，优先攻击点名的小兽，冷却 24 秒。布阵时点头像看普攻范围。</p></div></article>
       <article class="catalog">${pic('medalLamp', '', true)}<div><h3>挑战炫彩奖章</h3><p>从「成就」追踪炫彩再开局，英雄会休战。全程不靠英雄、开战后不卖塔、不提前迎战，完成专属目标并拿下三星。</p></div></article>
       <article class="catalog keyboard-help">${pic('pennant')}<div><h3>键盘操作</h3><p>方向键找塔位，回车选中，数字 1 至 3 选塔，Shift + 回车开波。J 英雄技能，U 升级，L 拿起萤火，方向键换塔，回车点灯，B 集火精英或首领，Q 切换目标，C 取消集火。V 看预告，X 调倍速，Esc 取消或暂停。</p></div></article>`
   }

@@ -25,6 +25,7 @@ UPGRADE = "#shop [data-act=upgrade]"
 CARDS = "#build-picker .build-card"
 GOAL = "prism-meadow"
 BREAK = 4549
+REST = {"tick": 0, "command": {"op": "guard", "resting": True}}
 
 
 def trials() -> tuple[dict, dict]:
@@ -94,7 +95,8 @@ class MeadowRetry(Collector):
         expect(find("#targets [data-can-light]")).to_have_count(4)
         run = self.stored("run")
         assert run == {
-            "version": 1, "levelId": "meadow", "seed": 10086, "tick": tick, "speed": 1, "record": record,
+            "version": 4, "guardian": "guo", "levelId": "meadow", "seed": 10086, "tick": tick,
+            "speed": 1, "record": [REST, *record],
         }, run
         if tick == BREAK:
             expect(find(WATCH)).to_contain_text("投入 720/720 金 · 点灯 0/1")
@@ -138,7 +140,7 @@ class MeadowRetry(Collector):
         lamp = miss["record"][-1]
         self.until(lamp["tick"])
         self.command(lamp["command"])
-        assert self.stored("run")["record"] == miss["record"]
+        assert self.stored("run")["record"] == [REST, *miss["record"]]
         self.until(miss["tick"], result=True)
         expect(find(".outcome.won .earned")).to_have_count(2)
         expect(find(".medal-recap")).to_contain_text("第 10 波漏了暮冠兽")
@@ -181,7 +183,7 @@ class MeadowRetry(Collector):
         expect(find("#charge")).to_have_text("3")
         expect(find("#lesson[data-tap]")).to_have_count(0)
         replay = [*paused, {"tick": BREAK, "command": {"op": "resume"}}, lamp]
-        assert self.stored("run")["record"] == replay
+        assert self.stored("run")["record"] == [REST, *replay]
         self.shot("light")
         self.until(win["tick"], origin=BREAK, result=True)
         expect(find(".outcome.won .earned")).to_have_count(3)

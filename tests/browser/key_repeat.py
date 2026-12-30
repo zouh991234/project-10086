@@ -60,10 +60,12 @@ def hold_hero(game: play.Meadow) -> None:
     expect(game.find(HERO)).to_have_attribute("data-ready", "true")
     keyboard.down("Enter")
     keyboard.up("Enter")
-    assert checkpoint(game)["version"] == 1, "回车重复事件自动使用了英雄技能"
+    idle = checkpoint(game)
+    assert idle["version"] == 4 and idle["guardian"] == "guo"
+    assert [e["command"]["op"] for e in idle["record"]] == ["launch"], "回车重复事件自动使用了英雄技能"
     keyboard.press("Enter")
     run = checkpoint(game)
-    assert run["version"] == 2
+    assert run["version"] == 4 and run["guardian"] == "guo"
     assert [e["command"]["op"] for e in run["record"]] == ["launch", "hero"]
 
 

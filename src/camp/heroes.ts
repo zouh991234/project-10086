@@ -12,20 +12,20 @@ export type Story = {
   pages: { title: string; art: string; alt: string; lines: string[] }[]
 }
 
-type Hero = { title: string; line: string; skills: HeroSkill[] } & (
+type Hero = { title: string; line: string; skill: HeroSkill } & (
   | { rarity: 'friend'; story?: never }
   | { rarity: 'gold'; story: Story }
 )
 
 export const HEROES: Record<HeroId, Hero> = {
-  guo: { rarity: 'friend', title: '纸冠游侠', line: '“往回走两步，再吃我一颗！”', skills: ['egg'] },
-  xu: { rarity: 'friend', title: '蔷薇学者', line: '“这道题，所有炮塔一起答。”', skills: ['chalk'] },
-  wei: { rarity: 'friend', title: '溪畔钓手', line: '“别急，河里的鱼都还没下班。”', skills: ['fish'] },
+  guo: { rarity: 'friend', title: '纸冠游侠', line: '“往回走两步，再吃我一颗！”', skill: 'egg' },
+  xu: { rarity: 'friend', title: '蔷薇学者', line: '“这道题，所有炮塔一起答。”', skill: 'chalk' },
+  wei: { rarity: 'friend', title: '溪畔钓手', line: '“别急，河里的鱼都还没下班。”', skill: 'fish' },
   king: {
     rarity: 'gold',
     title: '金色英雄',
     line: '“一半已是魔王？这一半也归我！”',
-    skills: ['m14', 'awm'],
+    skill: 'awm',
     story: {
       name: '纸冠上的星',
       pages: [
@@ -44,7 +44,7 @@ export const HEROES: Record<HeroId, Hero> = {
           alt: '纸冠化作星冠，魔王郭跃上树梢，举起白金玫瑰炮。',
           lines: [
             '风把桥上的灯全吹灭了。摸鱼伟抬头一数，四只小兽挤在桥头，栗栗和最后一盏灯还在桥那边。',
-            '小郭踩着桥栏跃起，往 M14 里塞进仅剩的一颗金蛋。玫瑰一开，金光分成四束。四个毛球齐刷刷地打了个喷嚏。',
+            '小郭踩着桥栏跃起，把仅剩的金蛋往 M14 里一塞。砰！蛋壳敲响桥边的铜铃，四个毛球齐刷刷地捂住耳朵。',
           ],
         },
         {
@@ -52,7 +52,7 @@ export const HEROES: Record<HeroId, Hero> = {
           art: 'king-awm',
           alt: '魔王郭单膝架起红宝石瞄准镜，守在星灯旁。',
           lines: [
-            '跑得最快的那只已经叼住了灯绳。小郭跪下架起 AWM。第一发红弹弹开了它的爪子，第二发追上去，把它送进了摸鱼伟的网兜。',
+            '跑得最快的那只已经叼住了灯绳。小郭单膝跪下，架起 AWM。第二声枪响，红弹擦着灯绳掠过，正中毛球背上的小背包，把它送进了摸鱼伟的网兜。',
             '天亮时，黑板上多了一行粉笔字。“魔王郭，值夜全勤。”从那以后，他总把披风铺在桥头。小兽摔下来，也有个软地方。',
           ],
         },

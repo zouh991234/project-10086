@@ -1,7 +1,16 @@
 import { cardStatus, type Collection, hasHero, nobleLevel } from '../camp/collection'
 import { HERO_NAMES, HEROES } from '../camp/heroes'
 import { LEVELS } from '../core/content'
-import { HERO_IDS, HERO_SKILLS, type HeroId } from '../core/hero'
+import {
+  AWM_SNIPE,
+  GUARD_ATTACKS,
+  guardDescription,
+  HERO_COOLDOWN,
+  HERO_IDS,
+  HERO_SKILLS,
+  type HeroId,
+} from '../core/hero'
+import { HZ } from '../core/types'
 import type { CampBattle } from '../storage/checkpoint'
 import { icon, pic } from './icons'
 
@@ -60,7 +69,12 @@ export function heroes(s: Collection, chosen: HeroId, run?: CampBattle, message 
   const later = !!guard && guard !== chosen
   const play = changed ? '选关开局' : run ? '继续本局' : '开始守护'
   const equip = later ? '下局出战' : '出战'
-  const note = changed && selected ? `本局${HERO_NAMES[guard]}已出招，${HERO_NAMES[s.hero]}下局出战` : ''
+  const note =
+    changed && selected
+      ? `本局${HERO_NAMES[guard]}${run?.hero.casts ? '已出招' : '已普攻'}，${HERO_NAMES[s.hero]}下局出战`
+      : ''
+  const special = chosen === 'king' ? AWM_SNIPE : HERO_SKILLS[detail.skill]
+  const legacy = run && !run.hero.guard && !later
   return `<section class="squad-shell roster" data-hero="${chosen}">
     <header><h2 id="panel-title">守灯英雄</h2>${detail.story ? storyButton(chosen) : ''}${closePanel}</header>
     <div class="roster-body">
@@ -68,8 +82,10 @@ export function heroes(s: Collection, chosen: HeroId, run?: CampBattle, message 
       <div class="dossier" tabindex="0">
         <div class="hero-tag">${detail.title}</div>
         <h3>${HERO_NAMES[chosen]}</h3><q>${detail.line}</q>
-        ${detail.skills.map((id) => `<article><b>${HERO_SKILLS[id].name}</b><p>${HERO_SKILLS[id].description}</p></article>`).join('')}
-        <p class="skill-use">战斗时点底部头像或按 J 出招，冷却 24 秒。${chosen === 'king' ? '先用 M14，再用 AWM，交替出招。' : ''}出招仍可拿三星。炫彩奖章要求全程不出招。</p>
+        <article><b>普攻 · ${GUARD_ATTACKS[chosen].name}</b><p>${guardDescription(chosen)}</p></article>
+        <article><b>大招 · ${special.name}</b><p>${special.description}</p></article>
+        <p class="skill-use">点底部头像或按 J 放大招，冷却 ${HERO_COOLDOWN / HZ} 秒。开局追踪炫彩，英雄会休战。</p>
+        ${legacy ? `<p class="skill-use">上一局仍按旧规则继续，无自动普攻${chosen === 'king' ? '，M14 与 AWM 交替出招' : ''}。</p>` : ''}
         <p class="guard-progress">${locked ? '星冠降临 · 首礼免费领' : `守过 ${s.wins[chosen].length} / ${LEVELS.length} 关 · 新关首次守住得 1 星露`}</p>
       </div>
     </div>

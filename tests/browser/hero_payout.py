@@ -56,10 +56,10 @@ class PayoutGame(HeroGame):
     def until(self, tick: int, *, result: bool = False) -> None:
         if not result:
             return super().until(tick)
-        # king_battle 已通过真实按钮打到末步前，施放过两式，本局尚未结算。
+        # king_battle 已通过真实按钮打到末步前，施放过两次狙击，本局尚未结算。
         checkpoint = self.stored("run")
         start = self.stored("camp")
-        assert checkpoint and checkpoint["version"] == 2 and checkpoint["tick"] < tick
+        assert checkpoint and checkpoint["version"] == 4 and checkpoint["guardian"] == "king" and checkpoint["tick"] < tick
         assert start and start["lastWin"] is None and not start["wins"]["king"]
         assert self.stars() == 0
         self.page.evaluate(REFUSE, self.failed)
@@ -164,7 +164,7 @@ def main() -> None:
     if not (dist / "index.html").is_file():
         raise FileNotFoundError(dist / "index.html")
     study = json.loads(BALANCE.read_text(encoding="utf-8"))
-    plan = next(row for row in study["combo"] if row["seed"] == 10086)
+    plan = study["snipe"]
     assert plan["levelId"] == "meadow" and plan["stars"] == 3 and plan["casts"] == 2
     failures = []
     with patch.object(play, "DIST", dist), play.serve_build() as url, sync_playwright() as pw:

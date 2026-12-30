@@ -916,7 +916,7 @@ game.addEventListener('click', (event) => {
       if (!session) return
       const run = session.game
       if (act === 'reuse' && run.phase !== 'lost' && modal !== 'retry-goal') return
-      const layout = act === 'reuse' ? openingOf(run) : undefined
+      const layout = act === 'reuse' ? openingOf(run, players.slot.camp.state.hero) : undefined
       if (act === 'reuse' && !layout) return
       if (!players.slot.pendingWin && (run.phase === 'active' || run.phase === 'break'))
         checkpoints.clear(run)
