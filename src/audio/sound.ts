@@ -1,7 +1,7 @@
-import type { HeroSkill } from '../core/hero'
+import type { HeroId, HeroSkill } from '../core/hero'
 import type { BattleEvent } from '../core/types'
 import { createProfile, type Settings } from '../storage/profile'
-import { playKing, playSkill } from './hero'
+import { playGuard, playKing, playSkill } from './hero'
 import { playPulse, pulseDuration, type Track } from './score'
 import { Channel, hz, tone } from './synth'
 
@@ -179,9 +179,14 @@ export class Sound {
     }
   }
 
-  hero(skill: HeroSkill, speed = 1): void {
+  guard(leader: HeroId): void {
+    const bus = this.effect('guard', 0.09)
+    if (bus) playGuard(bus, leader)
+  }
+
+  hero(skill: HeroSkill, speed = 1, guard = false): void {
     const bus = this.effect('hero', 0.65)
-    if (bus) playSkill(bus, skill, speed)
+    if (bus) playSkill(bus, skill, speed, guard)
   }
 
   private projectile({ type, tower, radius, site }: BattleEvent) {

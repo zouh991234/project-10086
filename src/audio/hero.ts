@@ -1,4 +1,4 @@
-import type { HeroSkill } from '../core/hero'
+import type { HeroId, HeroSkill } from '../core/hero'
 import { type Channel, hz, tone } from './synth'
 
 // 原创《星冠落定》。海报的竖琴和登场的钟声都用 E、B、G 三音，落冠时转到营地的 G 大调。
@@ -37,8 +37,31 @@ export function playKing(bus: Channel, name: 'king-poster' | 'king-crown') {
   tone(bus, crown + 0.157, hz(91) * 2.014, 0.25, 0.008)
 }
 
-/** 一次施放只奏一组音。群袭用连续拨弦，追击的回声按出手时的倍速安排。 */
-export function playSkill(bus: Channel, skill: HeroSkill, speed: number) {
+/** 守灯普攻的尾音短于双倍速下的下一击，给塔和主动技能留出空间。 */
+export function playGuard(bus: Channel, leader: HeroId) {
+  const at = bus.context.currentTime
+  switch (leader) {
+    case 'guo':
+      tone(bus, at, 438, 0.062, 0.052, 'triangle', 196)
+      tone(bus, at + 0.028, 294, 0.091, 0.036, 'sine', 587)
+      break
+    case 'xu':
+      tone(bus, at, 1480, 0.044, 0.026, 'triangle', 658)
+      tone(bus, at + 0.012, 784, 0.081, 0.035, 'sine', 988)
+      break
+    case 'wei':
+      tone(bus, at, 225, 0.129, 0.061, 'sine', 650)
+      tone(bus, at + 0.039, 147, 0.086, 0.042, 'triangle', 98)
+      break
+    case 'king':
+      tone(bus, at, 1047, 0.041, 0.043, 'triangle', 188)
+      tone(bus, at, 215, 0.099, 0.073, 'sine', 82)
+      break
+  }
+}
+
+/** 新局的狙击只响一枪，旧局追击的回声按出手时的倍速安排。 */
+export function playSkill(bus: Channel, skill: HeroSkill, speed: number, guard = false) {
   const at = bus.context.currentTime
   switch (skill) {
     case 'm14':
@@ -48,6 +71,12 @@ export function playSkill(bus: Channel, skill: HeroSkill, speed: number) {
       tone(bus, at + 0.19, hz(88), 0.28, 0.037)
       break
     case 'awm': {
+      if (guard) {
+        tone(bus, at, 1568, 0.082, 0.068, 'triangle', 196)
+        tone(bus, at, 294, 0.29, 0.129, 'sine', 55)
+        tone(bus, at + 0.012, 784, 0.34, 0.054, 'triangle', 392)
+        break
+      }
       tone(bus, at, 287, 0.147, 0.081, 'triangle', 987)
       tone(bus, at + 0.043, 740, 0.195, 0.048, 'sine', 1175)
       const echo = at + 0.4 / speed

@@ -2,7 +2,8 @@ import { ENEMIES } from '../core/content'
 import type { HeroSkill } from '../core/hero'
 import { type Combat, type Enemy, HZ, type Point } from '../core/types'
 import { enemyAnchor } from './actors'
-import { type AwmAim, awmAim, CHASE_TICKS, SIGHT_TICKS } from './hero-aim'
+import type { GuardMotion } from './guard'
+import { type AwmAim, awmAim, CHASE_TICKS, SIGHT_TICKS, SNIPE_TICKS } from './hero-aim'
 import { oval, type Pen, star, TAU } from './paint'
 import type { Viewport } from './viewport'
 
@@ -120,12 +121,21 @@ function burst(c: Pen, x: number, y: number, u: number, age: number, red: boolea
   c.restore()
 }
 
-// 两侧留出面部和血条。每次红弹落下点亮一颗宝石，低动态模式只改变亮起的数量。
-function rubySight(c: Pen, x: number, y: number, aim: AwmAim, u: number, age: number, reduced: boolean) {
-  const end = aim.enemy.hp ? SIGHT_TICKS : (aim.follow ? CHASE_TICKS : 0) + 10
+// 单发狙击同时点亮两侧宝石，旧局才按两次落点依次点亮。
+function rubySight(
+  c: Pen,
+  x: number,
+  y: number,
+  aim: AwmAim,
+  u: number,
+  age: number,
+  reduced: boolean,
+  single: boolean,
+) {
+  const end = aim.enemy.hp ? (single ? SNIPE_TICKS : SIGHT_TICKS) : (aim.follow ? CHASE_TICKS : 0) + 10
   if (age >= end) return
   const first = age - (reduced ? 1 : redTravel)
-  const second = first - CHASE_TICKS
+  const second = single ? first : first - CHASE_TICKS
   const tighten = reduced ? 0 : Math.max(0, -first / redTravel) * 15
   const r = Math.max(45, ENEMIES[aim.enemy.kind].size * 0.54) + tighten
   c.save()
@@ -133,8 +143,8 @@ function rubySight(c: Pen, x: number, y: number, aim: AwmAim, u: number, age: nu
   c.scale(u, u)
   if (!reduced) c.globalAlpha *= Math.min(1, (end - age) / 6)
   for (const hit of [first, second]) {
-    // 死亡后立即撤掉锁定弧，避免把经过落点的下一只小兽圈进去。
-    if (aim.enemy.hp) {
+    // 单发狙击在红弹到达前收紧准星，落点没有活敌时随即撤掉锁定弧。
+    if (aim.enemy.hp || (single && first < 0)) {
       c.beginPath()
       c.arc(0, 0, r, -0.83, 0.83)
       c.strokeStyle = '#751538'
@@ -243,6 +253,10 @@ function fish(c: Pen, r: number, age: number, i: number, reduced: boolean) {
   c.rotate((2 * t - 1) * height * 2.1)
   const size = 0.91 + height * 0.34
   c.scale(size, size)
+  fishToken(c)
+}
+
+function fishToken(c: Pen) {
   c.beginPath()
   c.moveTo(-7, 0)
   c.lineTo(-24, -10)
@@ -257,6 +271,63 @@ function fish(c: Pen, r: number, age: number, i: number, reduced: boolean) {
   oval(c, -3, -3, 3, 6, '#ff7043')
   oval(c, 9, -2, 3, 3.8, '#173754')
   oval(c, 10, -3, 1.2, 1.2, '#ffffff')
+}
+
+/** 普攻已经在发射步扣血，短尾迹最多四步。贴身和低动态直接显示命中光。 */
+export function drawGuardEffects(
+  c: Pen,
+  motion: GuardMotion,
+  from: Point,
+  hit: Point,
+  scale: number,
+  reduced: boolean,
+) {
+  const { leader, move, age } = motion
+  const u = Math.max(0.32, scale)
+  const dx = hit.x - from.x
+  const dy = hit.y - from.y
+  const length = Math.hypot(dx, dy)
+  const rifle = leader === 'king'
+  c.save()
+  if (reduced || motion.close || age >= move.travel || length < 32 * u) {
+    const fade = reduced ? 1 : Math.min(1, (move.travel + 4 - age) / 4)
+    const r = (reduced ? 15 : 13 + 11 * fade) * u
+    c.globalAlpha *= fade
+    star(c, hit.x, hit.y, r, move.color)
+    star(c, hit.x, hit.y, r * 0.65, '#fffbe0')
+  } else {
+    const t = age / move.travel
+    const bend = Math.min(move.arc * u, length * 0.27)
+    const x = from.x + dx * t
+    const y = from.y + dy * t - 4 * bend * t * (1 - t)
+    const angle = Math.atan2(dy - 4 * bend * (1 - 2 * t), dx)
+    if (rifle && age < 1.4) {
+      const r = (1 - age / 1.4) * 25 * u
+      star(c, from.x, from.y, r, move.color)
+      star(c, from.x, from.y, r * 0.58, '#fff699')
+    }
+    c.translate(x, y)
+    c.rotate(angle)
+    c.scale(u, u)
+    const tail = Math.min(rifle ? 62 : 39, (length * t) / u)
+    c.beginPath()
+    c.moveTo(-tail, 0)
+    c.lineTo(0, 0)
+    c.lineCap = 'round'
+    c.lineWidth = rifle ? 11 : 8
+    c.strokeStyle = move.color
+    c.stroke()
+    c.lineWidth = 4
+    c.strokeStyle = '#fffce5'
+    c.stroke()
+    if (rifle) oval(c, 0, 0, 10, 4.5, '#fff69f')
+    else {
+      c.scale(0.65, 0.65)
+      if (leader === 'wei') fishToken(c)
+      else token(c, leader === 'guo' ? 'egg' : 'chalk')
+    }
+  }
+  c.restore()
 }
 
 /** 使用本局步号和目标编号。from 和演员位置已经投影，只有施放快照需要重新投影。 */
@@ -334,7 +405,7 @@ export function drawHeroEffects(
         burst(ctx, x, y, u * 1.15, follow, true)
       }
     }
-    if (red && aim) rubySight(ctx, x, y, aim, u, age, reduced)
+    if (red && aim) rubySight(ctx, x, y, aim, u, age, reduced, !!game.hero?.guard)
   }
   ctx.restore()
 }

@@ -1,9 +1,11 @@
+import { coveredByTower } from '../core/combat'
 import { ENEMIES } from '../core/content'
 import type { HeroId } from '../core/hero'
 import { type Combat, type Crystal, type Enemy, LIGHT, type Point, type Tower } from '../core/types'
 import { drawSprite, frames, type Pictures, type SpriteId } from './atlas'
+import { drawGuardPose, type GuardMotion } from './guard'
 import { muzzle, towerPose } from './tower-pose'
-import { CHASE_TICKS } from './hero-aim'
+import { CHASE_TICKS, SNIPE_TICKS } from './hero-aim'
 import { gauge, halo, oval, type Pen, reticle, shadow, star, TAU } from './paint'
 import type { Viewport } from './viewport'
 
@@ -147,6 +149,25 @@ export function enemyAnchor(enemy: Enemy, tick: number, position: Point, scale: 
   return { x: position.x, y: feet - 0.36 * scale * ENEMIES[enemy.kind].size, feet, recoil, stride }
 }
 
+// 金色短弧只表示已点名。进入攻击塔射程后才出现带瞄准刻线的旋转准星。
+function waitingSight(c: Pen, x: number, y: number, r: number) {
+  c.save()
+  c.lineCap = 'round'
+  c.beginPath()
+  for (let i = 0; i < 4; i++) {
+    const a = (i + 0.5) * (TAU / 4)
+    c.moveTo(x + r * Math.cos(a - 0.4), y + r * Math.sin(a - 0.4))
+    c.arc(x, y, r, a - 0.4, a + 0.4)
+  }
+  c.strokeStyle = '#7c3d15'
+  c.lineWidth = Math.max(3.2, r * 0.19)
+  c.stroke()
+  c.strokeStyle = '#ffdc51'
+  c.lineWidth *= 0.59
+  c.stroke()
+  c.restore()
+}
+
 export function drawEnemy(
   c: Pen,
   art: Pictures,
@@ -208,7 +229,10 @@ export function drawEnemy(
   if (kind === 'mole' && (game.tick - enemy.born) % 120 >= 99) {
     star(c, x, cy - width * 0.84, (12 + 5 * Math.sin(time / 60)) * u, '#ffff75')
   }
-  if (focus && !scoped) reticle(c, x, centerY, width * 0.59, time)
+  if (focus && !scoped) {
+    if (coveredByTower(game, enemy)) reticle(c, x, centerY, width * 0.59, time)
+    else waitingSight(c, x, centerY, width * 0.59)
+  }
 }
 
 // 英雄贴图一直正立。落脚点、胸口和触点共用同一组战场尺寸，不能随竖屏地形一起转动。
@@ -233,6 +257,7 @@ export function drawHero(
   hurt: number,
   leader?: HeroId,
   follow = false,
+  motion?: GuardMotion,
 ) {
   const path = game.level.paths[0]
   const origin = v.project(path[path.length - 1])
@@ -247,9 +272,10 @@ export function drawHero(
     const last = game.hero?.last
     const age = last ? game.tick - last.tick : Infinity
     const scoped = last?.skill === 'awm'
-    const cast = age < (scoped ? 25 : 18)
+    const cast = age < (scoped ? (game.hero?.guard ? SNIPE_TICKS : 25) : 18)
     const special = leader === 'king' && cast && art[scoped ? 'thumbs/king-awm' : 'thumbs/king']
-    const flinch = (hurt > 0 || game.phase === 'lost') && !!art['guardians-hurt']
+    const attacking = game.hero?.guard && (cast || motion)
+    const flinch = ((hurt > 0 && !attacking) || game.phase === 'lost') && !!art['guardians-hurt']
     const sprite: SpriteId = flinch
       ? `${leader}Alarm`
       : cast && art['guardians-cast']
@@ -257,7 +283,9 @@ export function drawHero(
         : leader
     const leap = cast && !scoped && time > 0 ? Math.sin(Math.min(1, age / 14) * Math.PI) * 17 : 0
     const tilt = hurt > 0 ? -hurt * 0.13 : bounce * (alarm ? 0.046 : 0.021)
-    const facing = x < v.width / 3 ? -1 : 1
+    const look = game.hero?.guard && (cast ? last?.targets[0] : game.hero.guard.last)
+    const dx = look ? v.project(look).x - x : 0
+    const facing = (Math.abs(dx) > 24 * u ? dx > 0 : x < v.width / 3) ? -1 : 1
     origin.y -= guardian.chest * u
     if (special && !flinch) {
       const extent = (scoped ? 222 : 189) * u
@@ -273,6 +301,11 @@ export function drawHero(
       // 两幅立绘的枪口与持枪高度不同。发射点与动作使用相同的翻转、抬腿和后坐位移。
       origin.x += facing * (offset + (scoped ? 0.034 : 0.078) * extent)
       origin.y = y + (guardian.feet - leap) * u - height * (scoped ? 0.47 : 0.46)
+    } else if (motion && !cast && !flinch) {
+      const feet = { x, y: y + guardian.feet * u }
+      const start = drawGuardPose(c, art, v, feet, guardian.width * u, motion, facing, !time)
+      origin.x = start.x
+      origin.y = start.y
     } else {
       drawSprite(
         c,
@@ -282,11 +315,15 @@ export function drawHero(
         y + (guardian.feet - bounce * 4 - leap) * u,
         (cast ? 191 : guardian.width) * u,
         0.98,
-        x < v.width / 3,
+        facing < 0,
         tilt,
       )
     }
-    if (alarm || hurt > 0) gauge(c, x, y - 155 * u, w * 0.68, game.hearts / game.level.hearts, '#ff7860')
+    if (alarm || hurt > 0) {
+      // 竖屏来路从上方接近时，给弹道和小兽血条留出路面。
+      const below = game.hero?.guard && v.vertical && y > v.height / 2
+      gauge(c, x, y + (below ? 58 : -155) * u, w * 0.68, game.hearts / game.level.hearts, '#ff7860')
+    }
     return origin
   }
   let pose: SpriteId =

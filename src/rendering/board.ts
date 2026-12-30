@@ -1,5 +1,5 @@
 import { ENEMIES, TOWERS } from '../core/content'
-import type { HeroId } from '../core/hero'
+import { GUARD_RANGE, type HeroId } from '../core/hero'
 import { Path } from '../core/path'
 import {
   type Combat,
@@ -12,12 +12,13 @@ import {
   type TowerKind,
   WORLD,
 } from '../core/types'
-import { drawCrystal, drawEnemy, drawHero, drawStump, drawTower } from './actors'
+import { drawCrystal, drawEnemy, drawHero, drawStump, drawTower, enemyAnchor } from './actors'
 import { drawSprite, type Pictures } from './atlas'
 import { drawShots } from './effects'
+import { guardMotion } from './guard'
 import { arrangeBars } from './health-bars'
 import { awmAim } from './hero-aim'
-import { drawHeroEffects } from './hero-effects'
+import { drawGuardEffects, drawHeroEffects } from './hero-effects'
 import { previewLinks } from './link-preview'
 import { drawMarshTrail } from './marsh-trail'
 import { drawMillEntrance, millEntrance } from './mill-entrance'
@@ -31,6 +32,28 @@ export interface Preview {
   lighting: boolean
   spark?: SparkAim
   hover?: TowerKind
+  guard?: boolean
+}
+
+// 终点圆与模拟共用世界坐标。只在地图内画，台座、塔和角色稍后盖在其上。
+function paintGuardRange(c: Pen, v: Viewport, goal: Point) {
+  c.save()
+  v.place(c)
+  c.beginPath()
+  c.rect(0, 0, WORLD.width, WORLD.height)
+  c.clip()
+  c.beginPath()
+  c.arc(goal.x, goal.y, GUARD_RANGE, 0, TAU)
+  c.fillStyle = '#20b87925'
+  c.fill()
+  c.strokeStyle = '#195c42db'
+  c.lineWidth = Math.max(6, 2.4 / v.scale)
+  c.stroke()
+  c.setLineDash([23, 9])
+  c.strokeStyle = '#fff4a7'
+  c.lineWidth *= 0.5
+  c.stroke()
+  c.restore()
 }
 
 export function paintTerrain(c: Pen, v: Viewport, art: Pictures, level: Level) {
@@ -62,6 +85,8 @@ export class Board {
   private layout?: Viewport
   private sites: Point[] = []
   private scoped?: Enemy
+  private previousActors?: { enemy: Enemy }[]
+  private intercepted?: Enemy
   private readonly launches = new WeakMap<Shot, Point>()
 
   constructor(
@@ -132,6 +157,19 @@ export class Board {
     if (game.phase === 'ready') this.trail(c, v, time)
     drawMarshTrail(c, v, game, time)
     if (this.entrance) drawMillEntrance(c, v, this.art, this.entrance, game, time)
+    const guard = game.hero?.guard
+    if (
+      selection.guard &&
+      guard &&
+      !guard.resting &&
+      site === null &&
+      !kind &&
+      !selection.lighting &&
+      !selection.spark
+    ) {
+      const path = this.level.paths[0]
+      paintGuardRange(c, v, path[path.length - 1])
+    }
     if (selection.spark) drawSparkAim(c, v, selection.spark, time)
     if (site !== null) {
       const tower = game.towers.find((item) => item.site === site)
@@ -222,7 +260,18 @@ export class Board {
     for (const tower of game.towers) drawTower(c, this.art, v, tower, game.tick, time)
     const aim = awmAim(game, this.scoped)
     this.scoped = aim?.enemy
-    const origin = drawHero(c, this.art, v, game, time, hurt, this.leader, aim?.follow)
+    const motion = guardMotion(game, time ? fraction : 0)
+    const origin = drawHero(
+      c,
+      this.art,
+      v,
+      game,
+      time,
+      hurt,
+      guard?.leader ?? this.leader,
+      aim?.follow,
+      motion,
+    )
     const actors = game.enemies.map((enemy) => ({
       enemy,
       pos: this.position(v, enemy, fraction),
@@ -239,6 +288,22 @@ export class Board {
     for (const { enemy, pos } of actors)
       drawEnemy(c, this.art, v, enemy, game, time, pos.direction, pos, this.scoped === enemy)
     drawShots(c, game, v, actors, this.launches, fraction)
+    if (motion && origin) {
+      const { target } = motion
+      const actor = actors.find(({ enemy }) => enemy.id === target.id)
+      // 同一步击杀时已经移出敌人列表。沿用上一帧的实体，转屏后仍能还原分道和腾空高度。
+      if (!actor && this.intercepted?.id !== target.id)
+        this.intercepted = this.previousActors?.find(
+          ({ enemy }) => enemy.id === target.id && !enemy.hp,
+        )?.enemy
+      const enemy = actor?.enemy ?? this.intercepted
+      const pos = actor?.pos ?? (enemy ? this.position(v, enemy) : v.project(target))
+      const hit = enemy
+        ? enemyAnchor(enemy, enemy.hp ? game.tick : enemy.hitAt, pos, u)
+        : { x: pos.x, y: pos.y - 24 * u }
+      drawGuardEffects(c, motion, origin, hit, u, !time)
+    } else this.intercepted = undefined
+    if (guard) this.previousActors = actors
     if (game.hero?.last && origin) {
       const shot = aim && { ...aim, impact: aim.enemy.hp ? undefined : this.position(v, aim.enemy) }
       drawHeroEffects(c, game, v, origin, fraction, time === 0, actors, shot)
