@@ -1,16 +1,18 @@
 ---
-scope: "芽灯小队 Windows x64 本地构建、运行与验收"
+scope: "《保卫郭郭》Windows x64 本地构建、运行与验收"
 keywords: ["Windows", "Tauri", "WebView2", "MinGW", "全屏", "存档", "帧间隔", "JS 堆"]
 module: "桌面端"
 triggers: "生成 Windows 试玩版、排查窗口和存档问题、准备桌面验收时"
 last_updated: "2026-12-30"
 ---
 
-# 《芽灯小队》Windows 试玩版
+# 《保卫郭郭》Windows 试玩版
 
-> 版本: v1.11 | 状态: 试玩 | 维护人: Project 10086 制作组 | 最后更新: 2026/12/30
+> 版本: v1.12 | 状态: 试玩 | 维护人: Project 10086 制作组 | 最后更新: 2026/12/30
 
-**0.7.2 已生成未签名的 Windows x64 便携包，当前版本尚未实窗试玩。** 解压后保留同目录的 `yadeng-xiaodui.exe`、`WebView2Loader.dll` 和 `THIRD-PARTY-NOTICES.txt`，双击 EXE。电脑须已有 [Microsoft Edge WebView2 Runtime](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/distribution)。关卡、插画与战斗都在本机运行，游客可直接游玩。安装包和签名仍待完成。
+**0.8.0 是本地候选版，改名后的 Windows 打包和实窗显示待验证。** 0.7.2 已生成未签名的 Windows x64 便携包，该包未做实窗试玩。
+
+解压后保留同目录的 `yadeng-xiaodui.exe`、`WebView2Loader.dll` 和 `THIRD-PARTY-NOTICES.txt`，双击 EXE。电脑须已有 [Microsoft Edge WebView2 Runtime](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/distribution)。关卡、插画与战斗都在本机运行，游客可直接游玩。安装包和签名仍待完成。
 
 [账号包](windows-account.md)可通过同一游戏账号在 Web 和 Windows 间同步最高星、奖章与佩戴状态。退出程序后需重新登录。战斗断点、英雄、贵族、星露、名片框、声音设置和教学标记留在各自设备，详见[存档说明](../development/saves.md)。
 
@@ -33,6 +35,7 @@ Get-Item -LiteralPath src-tauri/target/release/yadeng-xiaodui.exe, src-tauri/tar
 ## 宿主边界
 
 - [Tauri 配置](../../src-tauri/tauri.conf.json)将 `../dist` 嵌入程序。Rust 管理窗口，WebView2 执行与 Web 版相同的 TypeScript 构建并绘制 Canvas。两端共用战斗规则，帧率需在相同关卡和输入下分别测量。
+- 产品名和窗口标题应为「保卫郭郭」。发布者字段 `bundle.publisher` 仍为「芽灯小队」，程序文件名仍为 `yadeng-xiaodui.exe`。
 - [窗口入口](../../src-tauri/src/main.rs)仅允许导航到内置游戏首页，拒绝新窗口和下载。按[窗口权限](https://v2.tauri.app/security/capabilities/)和[内容安全策略](https://v2.tauri.app/security/csp/)限制文件、进程与网络访问。账号包仅为主窗口提供固定账号命令，由 Rust 访问打包时指定的 HTTPS 服务。界面保留塔位坐标和图集裁片所需的行内样式。
 - 进度保存在 WebView2 的本地存储中，与普通浏览器分开。升级时保留应用标识 `app.project10086.sprout` 和本地来源 `https://tauri.localhost/`。更改 [useHttpsScheme](https://v2.tauri.app/reference/config/#usehttpsscheme) 会切换存储来源，原进度可能无法读取。
 - [程序图标](../../src-tauri/icons/icon.ico)取自[角色原图](../../art-source/actors.png)的飞鼠栗栗。以左上角为原点，从 (36, 836) 裁取 381 × 385 像素，左右各补 2 像素透明边，导出 256、64、48、32、16 像素图层。
@@ -161,6 +164,7 @@ Playwright 1.62.0 驱动前台窗口，内容区 1280 × 720 CSS 像素，144 DP
 
 | 日期 | 版本 | 修改内容 |
 | --- | --- | --- |
+| 2026/12/30 | v1.12 | 区分 0.8.0 的产品名、窗口标题、发布者与程序文件名。 |
 | 2026/12/30 | v1.11 | 更新塔阵轮换便携包的宿主检测与压缩包校验。 |
 | 2026/12/30 | v1.10 | 登记 0.7.1 的宿主编译、便携包校验和实窗边界。 |
 | 2026/12/30 | v1.9 | 登记 0.7.0 编译、依赖、归档核验和实窗缺口。 |

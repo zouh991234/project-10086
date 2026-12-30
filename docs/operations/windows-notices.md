@@ -1,14 +1,14 @@
 ---
-scope: "《芽灯小队》Windows x64 内部验收包的第三方许可收集、复核和随包交付"
+scope: "《保卫郭郭》Windows x64 内部验收包的第三方许可收集、复核和随包交付"
 keywords: ["Windows", "Cargo.lock", "WebView2Loader.dll", "第三方许可", "SHA-256"]
 module: "发布运维"
 triggers: "制作 Windows 便携版、升级 Rust 依赖或更换 WebView2 加载库时"
-last_updated: "2026-12-29"
+last_updated: "2026-12-30"
 ---
 
 # Windows 便携版第三方许可手册
 
-> 版本: v1.0 | 状态: 当前实现 | 维护人: 项目组 | 最后更新: 2026/12/29
+> 版本: v1.1 | 状态: 当前实现 | 维护人: 项目组 | 最后更新: 2026/12/30
 
 内部验收包在游戏程序和加载库旁放一份完整的 `THIRD-PARTY-NOTICES.txt`。它列出 Windows 依赖、源码获取地址、许可和版权声明。游戏仍需要电脑预装 [WebView2 Runtime](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/distribution)。不要把运行时安装包或开发目录一起压缩。
 
@@ -36,7 +36,7 @@ if ($report.issues.Count -or $hash -ne $report.notices_sha256) { throw '许可�
 
 | 输出 | 用途 |
 | --- | --- |
-| `THIRD-PARTY-NOTICES.txt` | 仅在命令成功且校验相符后，原样复制到便携包根目录。组件名称后的编号对应文末正文 |
+| `THIRD-PARTY-NOTICES.txt` | 0.8.0 候选包的标题应为「《保卫郭郭》Windows x64 第三方许可与声明」。仅在命令成功且校验相符后，原样复制到便携包根目录。组件名称后的编号对应文末正文 |
 | `windows-notices.json` | 内部复核用。记录目标平台、锁文件哈希、组件版本、来源、各原始文本的 SHA-256、未决项和随包文本哈希 |
 | `sources/` | 仅保存按 SHA-256 命名的补充许可和声明，供离线复核。缓存与生成物均留在忽略目录内 |
 
@@ -56,4 +56,5 @@ if ($report.issues.Count -or $hash -ne $report.notices_sha256) { throw '许可�
 
 | 日期 | 版本 | 修改内容 |
 | --- | --- | --- |
+| 2026/12/30 | v1.1 | 补充随包声明标题的游戏名核对要求。 |
 | 2026/12/29 | v1.0 | 记录 Windows 许可收集、离线核对、随包文件与分发边界。 |

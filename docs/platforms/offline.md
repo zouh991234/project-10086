@@ -1,14 +1,14 @@
 ---
-scope: "《芽灯小队》独立 Web 试玩包、主屏幕入口、离线更新与回退"
+scope: "《保卫郭郭》独立 Web 试玩包、主屏幕入口、离线更新与回退"
 keywords: ["Web", "Service Worker", "离线", "主屏幕", "缓存", "回退"]
 module: "Web 试玩"
 triggers: "制作网页试玩包、添加到手机主屏幕、核查断网启动或切换版本时"
 last_updated: "2026-12-30"
 ---
 
-# 《芽灯小队》离线试玩
+# 《保卫郭郭》离线试玩
 
-> 版本: v1.9 | 状态: 试玩 | 维护人: Project 10086 制作组 | 最后更新: 2026/12/30
+> 版本: v1.10 | 状态: 试玩 | 维护人: Project 10086 制作组 | 最后更新: 2026/12/30
 
 首次联网打开试玩网址，在营地右上角点齿轮。浏览器下载完关卡和插画后，面板会显示「已可离线游玩」。出门前可断网重开一次，进入战场确认。若显示「离线包未就绪」，请恢复网络并重开。普通网页构建、工坊和不支持离线包的容器不显示该状态。
 
@@ -38,7 +38,9 @@ node tools/offline.mjs dist test-results/offline/candidate 0.6.0-abc1234
 
 ## 更新、隔离与回退
 
-[注册脚本](../../tools/offline/register.js)只在试玩目录首页和 `index.html` 注册[同目录的 Service Worker](https://developer.mozilla.org/en-US/docs/Web/API/ServiceWorkerContainer/register)。[应用清单](../../tools/offline/manifest.webmanifest)的启动地址和范围均为 `./`，省略 `id`，使[浏览器以实际启动地址识别应用](https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Manifest/Reference/id)。保持上线后的试玩路径稳定。
+[注册脚本](../../tools/offline/register.js)只在试玩目录首页和 `index.html` 注册[同目录的 Service Worker](https://developer.mozilla.org/en-US/docs/Web/API/ServiceWorkerContainer/register)。0.8.0 本地候选版的[应用清单](../../tools/offline/manifest.webmanifest)将 `name` 和 `short_name` 设为「保卫郭郭」。启动地址和范围仍为 `./`，省略 `id`，使[浏览器以实际启动地址识别应用](https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Manifest/Reference/id)。保持上线后的试玩路径稳定。
+
+新装时核对主屏幕名称和断网重开。从旧版更新后，另查原入口的名称和原有进度。旧入口能否显示新名仍待设备实测，不要为刷新名称清除站点数据。
 
 [缓存逻辑](../../tools/offline/sw.js)按完整作用域和内容版本分开存放，安装时逐项[校验资源内容](https://developer.mozilla.org/en-US/docs/Web/API/RequestInit#integrity)，全部成功才可使用。只匹配清单内的完整 GET 地址，另将目录首页导航映射到缓存的 `index.html`。本目录 `art/` 下的 WebP 图仅接受单个 `?retry=正整数` 重试参数，序号从 1 开始，无前导零。查询本版缓存时去掉该参数，未命中则保留参数联网。其余带参数请求、其他页面、第三方请求和区间请求交给浏览器处理。域名根站和相邻目录的缓存不参与清理。本机进度沿用游戏的存档键，同一浏览器存储分区内的同源路径可能共享进度。
 
@@ -118,6 +120,7 @@ node tools/offline.mjs dist test-results/offline/candidate 0.6.0-abc1234
 
 | 日期 | 版本 | 修改内容 |
 | --- | --- | --- |
+| 2026/12/30 | v1.10 | 更新离线应用的长短名称，区分新装与旧入口的核验。 |
 | 2026/12/30 | v1.9 | 记录 0.7.2 三个来源版本的增量与两个回退目录。 |
 | 2026/12/30 | v1.8 | 补入 0.7.1 带 v3 断点换版、两个来源与两种回退包的流量。 |
 | 2026/12/30 | v1.7 | 登记 0.7.0 离线包更新流量、旧档和兼容桥回退。 |

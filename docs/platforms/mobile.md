@@ -1,16 +1,16 @@
 ---
-scope: "芽灯小队 Android 和 iOS 实验工程生成、网页同步、原生验证与回退"
+scope: "《保卫郭郭》Android 和 iOS 实验工程生成、网页同步、原生验证与回退"
 keywords: ["Capacitor", "Android", "iOS", "WebView", "CocoaPods", "移动端"]
 module: "平台适配"
 triggers: "生成手机工程、重新同步网页、核查移动端测试范围或回退时"
 last_updated: "2026-12-30"
 ---
 
-# 《芽灯小队》移动端实验工程
+# 《保卫郭郭》移动端实验工程
 
-> 版本: v1.10 | 状态: 实验 | 维护人: Project 10086 制作组 | 最后更新: 2026/12/30
+> 版本: v1.11 | 状态: 实验 | 维护人: Project 10086 制作组 | 最后更新: 2026/12/30
 
-**0.7.2 已在 Android 和 iOS 工程分别核对 53 个 Web 文件，每端 10,388,395 字节。** 尚无可安装的 APK 或 IPA。两端都复制仓库根的普通 `dist/`，不使用独立的[离线试玩包](offline.md)。手机原生宿主的离线启动、交互、账号接入、性能和存档仍需实测。
+**0.8.0 是本地候选版，尚无可安装的 APK 或 IPA。** 0.7.2 已在 Android 和 iOS 工程分别核对 53 个 Web 文件，每端 10,388,395 字节。两端都复制仓库根的普通 `dist/`，不使用独立的[离线试玩包](offline.md)。改名后的设备显示、离线启动、交互、账号接入、性能和存档仍需实测。
 
 ## 生成和复查
 
@@ -24,13 +24,17 @@ npm --prefix mobile run verify
 ```
 
 - [独立锁文件](../../mobile/package-lock.json)固定 [Capacitor 9.2.1](https://github.com/ionic-team/capacitor/releases/tag/9.2.1) 的 CLI、Core 和两端运行库。依赖未变时可跳过第二条。更新游戏后要重新构建 Web 并同步。
-- [同步脚本](../../mobile/sync.mjs)首次运行通过 [cap add](https://capacitorjs.com/docs/cli/commands/add) 生成工程并复制资源，已有工程运行 [cap sync](https://capacitorjs.com/docs/cli/commands/sync)。脚本只为 CLI 子进程关闭遥测。两端应用名和内部标识来自[配置](../../mobile/capacitor.config.json)，分别为「芽灯小队」和 `app.project10086.sprout`，显示版本取自 [mobile/package.json](../../mobile/package.json)。
+- [同步脚本](../../mobile/sync.mjs)逐端检查工程目录。目录不存在时通过 [cap add](https://capacitorjs.com/docs/cli/commands/add) 生成工程并复制资源，已有目录则运行 [cap sync](https://capacitorjs.com/docs/cli/commands/sync)。脚本只为 CLI 子进程关闭遥测。两端应用名和内部标识来自[配置](../../mobile/capacitor.config.json)，分别为「保卫郭郭」和 `app.project10086.sprout`，显示版本取自 [mobile/package.json](../../mobile/package.json)。
 - 同步结束自动校验。单独运行 `verify` 只读，检查应用名、内部标识、版本、本地依赖引用、资源文件清单和每个文件的内容。看到 Android、iOS 各一行「与 dist 逐字节一致」才算两端资源校验通过。CLI 生成的 `cordova.js` 和 `cordova_plugins.js` 应为空，单独校验。
 
-| 平台 | 本机生成目录 | 游戏文件相对该目录的位置 |
-| --- | --- | --- |
-| Android | `mobile/.local/android/` | `app/src/main/assets/public/` |
-| iOS | `mobile/.local/ios/` | `App/App/public/` |
+已有工程单独执行 `cap sync` 可能保留创建时的名称。项目的 `npm --prefix mobile run sync` 在两端生成或同步完成后，按 `appName` 更新下表中的三处原生显示名。文件路径均相对于各自的工程目录。
+
+| 平台 | 本机生成目录 | 游戏文件目录 | 原生显示名 |
+| --- | --- | --- | --- |
+| Android | `mobile/.local/android/` | `app/src/main/assets/public/` | `app/src/main/res/values/strings.xml` 中的 `app_name`、`title_activity_main` |
+| iOS | `mobile/.local/ios/` | `App/App/public/` | `App/App/Info.plist` 中的 `CFBundleDisplayName` |
+
+脚本忽略注释，要求三个字段在各自模板中各出现一次且值为字符串。字段缺失、重复或格式不符时会报错。单独运行 `verify` 遇到旧名也会报错，不会改写。分别核对新建工程和已有工程的显示名。沿用旧工程时保留应用标识和签名配置，签名及覆盖安装仍需单独验证。
 
 原生工程和 `mobile/node_modules/` 都由本机生成。同步会替换工程里的网页和版本号，游戏改动应回到源文件。不要在生成目录放私钥、个人存档或需要长期保留的原生代码。
 
@@ -105,6 +109,7 @@ npm --prefix mobile run verify
 
 | 日期 | 版本 | 修改内容 |
 | --- | --- | --- |
+| 2026/12/30 | v1.11 | 说明 0.8.0 新建和已有工程的原生显示名同步、只读复查与安装验证范围。 |
 | 2026/12/30 | v1.10 | 核对 0.7.2 双端资源和版本标识。 |
 | 2026/12/30 | v1.9 | 同步 0.7.1 两端资源，记录需在原生 WebView 复验的操作。 |
 | 2026/12/30 | v1.8 | 同步 0.7.0 客户端并核对两端资源，保留真机和渠道缺口。 |
