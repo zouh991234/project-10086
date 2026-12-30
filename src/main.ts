@@ -185,7 +185,9 @@ function openForecast() {
       state.level,
       Math.max(0, first),
       banner() === 'portrait',
-      session.offerRush || session.canSetReminder || state.phase === 'break' ? state : undefined,
+      session.offerRush || session.canSetReminder || session.rushArmed || state.phase === 'break'
+        ? state
+        : undefined,
       session.rushArmed,
     ),
     'forecast',

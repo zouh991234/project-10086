@@ -15,7 +15,7 @@ from picker import resize
 from playwright.sync_api import Browser, expect, sync_playwright
 from rush import ACCEPT, DECLINE, receipt
 
-OUT = play.ROOT / "test-results" / "rc073" / "reminder"
+OUT = play.ROOT / "test-results" / "rush-reminder"
 PLAQUE = ".wave-plaque"
 ARMED = ".wave-plaque.rush-armed"
 ARM = "#panel [data-act=rush-alert]"
@@ -119,6 +119,18 @@ def exercise(browser: Browser, plan: dict, action: str) -> None:
             game.click(PLAQUE)
             expect(find(f"{ARM}, {CANCEL}, {ACCEPT}")).to_have_count(0)
             game.click("#panel .close")
+        elif action in ("lesson", "lesson-cancel"):
+            game.click("[data-act=pause]")
+            game.click("[data-act=replay-guide]")
+            expect(find("#lesson")).to_have_attribute("data-step", "spark")
+            expect(find(ARMED)).to_be_visible()
+            game.click(PLAQUE)
+            expect(find(CANCEL)).to_be_visible()
+            if action == "lesson-cancel":
+                game.click(CANCEL)
+                expect(find(ARMED)).to_have_count(0)
+            else:
+                game.click(DECLINE)
         elif action == "restart":
             game.click("[data-act=pause]")
             game.click("#panel [data-act=retry]")
@@ -150,7 +162,7 @@ def exercise(browser: Browser, plan: dict, action: str) -> None:
             expect(find('#targets [data-site="0"]')).to_have_attribute("aria-label", "1 号空塔位")
         else:
             game.advance(1)
-        if action in ("accept", "decline"):
+        if action in ("accept", "decline", "lesson"):
             expect(find("#panel-title")).to_have_text("来袭预告")
             expect(find(ACCEPT)).to_be_in_viewport(ratio=0.98)
             expect(find(DECLINE)).to_be_in_viewport(ratio=0.98)
@@ -180,7 +192,7 @@ def exercise(browser: Browser, plan: dict, action: str) -> None:
         expect(find("#panel")).to_be_hidden()
         expect(find("#launch")).to_be_visible()
         expect(find(ARMED)).to_have_count(0)
-        unmerged(game, run, (opened if action == "decline" else run["tick"]) + FRAME)
+        unmerged(game, run, (opened if action in ("decline", "lesson") else run["tick"]) + FRAME)
         if action == "expire":
             game.click("#launch")
             expect(find("#wave")).to_have_text("第 7 / 9 波")
@@ -203,7 +215,7 @@ def main() -> None:
     with patch.object(medals, "DIST", dist), sync_playwright() as pw:
         with pw.chromium.launch(headless=True, args=["--mute-audio"]) as browser:
             print(f"Chromium {browser.version}，星晷遗迹 B，种子 10086，合成断点，2× 每帧 {FRAME} 步")
-            for action in ("decline", "accept", "cancel", "expire", "refresh", "track", "restart", "drag", "hold"):
+            for action in ("decline", "accept", "cancel", "expire", "refresh", "track", "restart", "drag", "hold", "lesson", "lesson-cancel"):
                 exercise(browser, plan, action)
                 print(f"{action} 通过")
 

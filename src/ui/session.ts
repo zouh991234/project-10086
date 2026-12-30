@@ -369,7 +369,7 @@ export class Session {
       const before = game.tick
       // 双倍速的一帧可能跨过整个机会。逐步核对，仅在玩家主动预约且没有正在进行的操作时停住。
       const reminder = this.reminder
-      const watching = reminder && !this.aiming && !this.guide.teaching && reminder.handsFree()
+      const watching = reminder && !this.aiming && reminder.handsFree()
       let prompt = watching && game.canRush
       this.clock.advance(this.guide.battleTime(delta), this.speed, () => {
         if (prompt) return
