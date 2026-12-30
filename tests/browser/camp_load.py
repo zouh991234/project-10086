@@ -140,6 +140,37 @@ def check(browser: Browser, url: str, size: tuple[int, int], expected: str, mode
         assert not errors, errors
 
 
+def held_turn(browser: Browser, url: str) -> None:
+    # 横图和它的第一次重试都挂住。竖屏仍可进营地，转回后不能显示空底。
+    original = url + "art/haven.webp"
+    replacement = original + "?retry=1"
+    held: list[Route] = []
+    with browser.new_context(
+        viewport={"width": WIDE[0], "height": WIDE[1]}, service_workers="block", reduced_motion="reduce",
+    ) as context:
+        context.set_default_timeout(7500)
+        context.route(original + "*", lambda route: held.append(route))
+        page = context.new_page()
+        page.goto(url, wait_until="domcontentloaded")
+        retry = page.locator("[data-act=retry-art]")
+        expect(retry).to_be_visible(timeout=11000)
+        with page.expect_request(replacement):
+            retry.click()
+        rotate(page, TALL)
+        expect(page.locator(START)).to_be_visible()
+        portrait = f'url("{url}art/portrait.webp")'
+        expect(page.locator("#cover")).to_have_css("background-image", portrait)
+        rotate(page, WIDE)
+        page.evaluate("() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))")
+        expect(page.locator("#cover")).to_have_css("background-image", portrait)
+        assert [r.request.url for r in held] == [original, replacement]
+        held[1].continue_()
+        expect(page.locator("#cover")).to_have_css("background-image", f'url("{replacement}")')
+        held[0].abort()
+        expect(page.locator(START)).to_be_enabled()
+        print("通过 旧图和重取同时挂起，转回横屏保留竖屏原画，重取完成后恢复横图")
+
+
 def failed_camp_with_peer(browser: Browser, url: str) -> None:
     # 甲页的必需图失败后，乙页只写小队信息。甲页不能未经补图就跳过错误页。
     with browser.new_context(viewport={"width": 844, "height": 390}, service_workers="block") as ctx:
@@ -195,6 +226,7 @@ def run(browser: Browser, url: str) -> None:
     if failed:
         raise AssertionError(f"{failed}/{len(cases)} 项营地背景检查失败")
     failed_camp_with_peer(browser, url)
+    held_turn(browser, url)
 
 
 def main() -> None:

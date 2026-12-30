@@ -301,7 +301,26 @@ async function loadCamp() {
   }
 }
 
+let campTurn: AbortController | undefined
+
+async function turnCamp() {
+  if (loading || !game.classList.contains('camp')) return
+  campTurn?.abort()
+  const turn = new AbortController()
+  campTurn = turn
+  const bg = banner()
+  try {
+    // 新方向图片还没到时保留原画。反复旋转或进入关卡后，迟到的图不能覆盖新画面。
+    await art.loadScene([bg], turn.signal)
+    if (!turn.signal.aborted) cover.style.backgroundImage = `url("${artUrl(bg)}")`
+  } catch (error) {
+    console.warn(error instanceof Error ? error.message : error)
+  }
+}
+
 function reset() {
+  campTurn?.abort()
+  campTurn = undefined
   if (victory?.canRetry) void saveVictory(victory, true)
   victory = undefined
   awards = []
@@ -1082,9 +1101,7 @@ window.addEventListener('resize', () => {
   }
 })
 // 部分浏览器先发 resize，随后才更新 MediaQueryList。背景与首屏预读使用同一方向判定。
-wideCamp.addEventListener('change', () => {
-  if (!session && !loading) cover.style.backgroundImage = `url("${artUrl(banner())}")`
-})
+wideCamp.addEventListener('change', turnCamp)
 
 void players.restore().then(async () => {
   await home()
