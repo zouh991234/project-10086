@@ -8,7 +8,7 @@ last_updated: "2026-12-30"
 
 # 《保卫郭郭》离线试玩
 
-> 版本: v1.10 | 状态: 试玩 | 维护人: Project 10086 制作组 | 最后更新: 2026/12/30
+> 版本: v1.11 | 状态: 试玩 | 维护人: Project 10086 制作组 | 最后更新: 2026/12/30
 
 首次联网打开试玩网址，在营地右上角点齿轮。浏览器下载完关卡和插画后，面板会显示「已可离线游玩」。出门前可断网重开一次，进入战场确认。若显示「离线包未就绪」，请恢复网络并重开。普通网页构建、工坊和不支持离线包的容器不显示该状态。
 
@@ -38,11 +38,11 @@ node tools/offline.mjs dist test-results/offline/candidate 0.6.0-abc1234
 
 ## 更新、隔离与回退
 
-[注册脚本](../../tools/offline/register.js)只在试玩目录首页和 `index.html` 注册[同目录的 Service Worker](https://developer.mozilla.org/en-US/docs/Web/API/ServiceWorkerContainer/register)。0.8.0 本地候选版的[应用清单](../../tools/offline/manifest.webmanifest)将 `name` 和 `short_name` 设为「保卫郭郭」。启动地址和范围仍为 `./`，省略 `id`，使[浏览器以实际启动地址识别应用](https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Manifest/Reference/id)。保持上线后的试玩路径稳定。
+[注册脚本](../../tools/offline/register.js)只在试玩目录首页和 `index.html` 注册[同目录的 Service Worker](https://developer.mozilla.org/en-US/docs/Web/API/ServiceWorkerContainer/register)。自 0.8.0 起，[应用清单](../../tools/offline/manifest.webmanifest)将 `name` 和 `short_name` 设为「保卫郭郭」。启动地址和范围仍为 `./`，省略 `id`，使[浏览器以实际启动地址识别应用](https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Manifest/Reference/id)。保持上线后的试玩路径稳定。
 
 新装时核对主屏幕名称和断网重开。从旧版更新后，另查原入口的名称和原有进度。旧入口能否显示新名仍待设备实测，不要为刷新名称清除站点数据。
 
-[缓存逻辑](../../tools/offline/sw.js)按完整作用域和内容版本分开存放，安装时逐项[校验资源内容](https://developer.mozilla.org/en-US/docs/Web/API/RequestInit#integrity)，全部成功才可使用。只匹配清单内的完整 GET 地址，另将目录首页导航映射到缓存的 `index.html`。本目录 `art/` 下的 WebP 图仅接受单个 `?retry=正整数` 重试参数，序号从 1 开始，无前导零。查询本版缓存时去掉该参数，未命中则保留参数联网。其余带参数请求、其他页面、第三方请求和区间请求交给浏览器处理。域名根站和相邻目录的缓存不参与清理。本机进度沿用游戏的存档键，同一浏览器存储分区内的同源路径可能共享进度。
+[缓存逻辑](../../tools/offline/sw.js)按完整作用域和内容版本分开存放，安装时逐项[校验资源内容](https://developer.mozilla.org/en-US/docs/Web/API/RequestInit#integrity)，全部成功才可使用。只匹配清单内的完整 GET 地址，另将目录首页导航映射到缓存的 `index.html`。本目录 `art/` 下的 WebP 图和 `assets/fieldbook-` 开头的当版 JS、CSS 仅接受单个 `?retry=正整数` 重试参数，序号从 1 开始，无前导零。查询本版缓存时去掉该参数，未命中则保留参数联网。其余带参数请求、其他页面、第三方请求和区间请求交给浏览器处理。域名根站和相邻目录的缓存不参与清理。本机进度沿用游戏的存档键，同一浏览器存储分区内的同源路径可能共享进度。
 
 联网重开或刷新会检查更新。下载失败会保留旧版。0.5.1 起，先取页面、代码、样式和清单，再以最多三个并行任务准备图片。仅从当前目录的旧版缓存[查找同地址图片](https://developer.mozilla.org/en-US/docs/Web/API/Cache/match)，按[SHA-256](https://developer.mozilla.org/en-US/docs/Web/API/SubtleCrypto/digest)复核响应正文后才能[写入新包](https://developer.mozilla.org/en-US/docs/Web/API/Cache/put)。没有原图、旧图不可读或摘要不同就通过网络重取。首次安装可用带摘要验证的 HTTP 缓存补齐营地已下载的图片。0.6.2 起仅在没有上一份缓存时，也允许复用名称含内容指纹的入口脚本与样式。完整性校验失败会按原始请求重新联网获取整组启动文件。换版时仍联网获取全部启动文件。换包中断仅回收本次新建的候选缓存。
 
@@ -58,6 +58,14 @@ node tools/offline.mjs dist test-results/offline/candidate 0.6.0-abc1234
 
 1. 构建普通网页后执行 `npm run campaign`。运行 `python -B tests/browser/finale_migration.py <0.4.0普通网页包> dist`，从旧版实际打到漏王后的第 6560 步，升级后续玩、保存、回退并重新升级。脚本只预置此前九关的星级。
 2. 对已封装的相邻离线包运行 `python -B tests/browser/update_traffic.py <旧离线包目录> <新离线包目录>`。脚本在本机记录更新请求，断网校验缓存原文并继续游戏。容量按文件字节数，线上传输压缩单独记。两种口径和限制见[第一章验收](../testing/0.5.0.md)。
+
+### 0.9.0 的营地、图鉴与续玩
+
+普通 Web 首次点图鉴才请求分块。离线站点安装时则要把图鉴的 JS 和 CSS 一起放入预缓存，首次打开就可以断网。图鉴显示加载失败时可在原页面重试，长时间无响应时 8 秒后可手动重取。响应迟到不能打断战斗或重新打开已关闭的图鉴。见[图鉴操作](../game-design/fieldbook.md)和[重试回归](../../tests/browser/fieldbook_recovery.py)。
+
+Chromium 151 本机回环实测 `0f6553e` 到 `c6a8105`。站点成品 64 件，共 11,257,751 字节，含工作线程。旧版有完整缓存时复用了 53 张图片，另请求 11 件，共 979,575 字节。包括主入口、图鉴两套 JS 和 CSS，主页面、工作线程、注册脚本、安装清单、标题图、树屋与奖章缩略图。按请求对象的未压缩文件体积计算，不含响应头。断网时逐件核对了 63 项。
+
+切换先按[发布手册](../operations/release.md)核实能读取 v4 的版本。旧版标题保留也可以接续同内核守灯局，但旧包无法读写新版信件标记和待发星露记录。成品实测、已知限制和回退方向见[0.9.0 验收记录](../testing/0.9.0.md)。
 
 ### 0.7.2 的更新检查
 
@@ -120,6 +128,7 @@ node tools/offline.mjs dist test-results/offline/candidate 0.6.0-abc1234
 
 | 日期 | 版本 | 修改内容 |
 | --- | --- | --- |
+| 2026/12/30 | v1.11 | 追加图鉴分块、离线重取和 0.7.2 升级请求范围。 |
 | 2026/12/30 | v1.10 | 更新离线应用的长短名称，区分新装与旧入口的核验。 |
 | 2026/12/30 | v1.9 | 记录 0.7.2 三个来源版本的增量与两个回退目录。 |
 | 2026/12/30 | v1.8 | 补入 0.7.1 带 v3 断点换版、两个来源与两种回退包的流量。 |
