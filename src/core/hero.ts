@@ -1,3 +1,4 @@
+import { inRange } from './combat'
 import { ENEMIES, TOWERS } from './content'
 import { distance, type Path, within } from './path'
 import { type Combat, type Enemy, HZ, isBoss, type Point, type Target } from './types'
@@ -109,31 +110,66 @@ export function nextHeroSkill(id: HeroId, casts: number, guard?: Guard): HeroSki
   }
 }
 
-/** 点名蜜晶不打断清障，英雄另找最接近星灯的小兽。等距优先先出场者。 */
-export function heroTarget(enemies: readonly Enemy[], focus: Target | null, origin?: Point) {
+// 双生菇漏掉扣一盏灯，原地分裂的两只幼菇却可能扣两盏。按当前位置判断有没有火力接手。
+function canCoverBuds(towers: Combat['towers'], enemy: Enemy) {
+  let single = false
+  for (const tower of towers) {
+    if (!inRange(tower, enemy)) continue
+    const rank = TOWERS[tower.kind].ranks[tower.grade - 1]
+    if (single || rank.radius || rank.chain || rank.pierce) return true
+    single = true
+  }
+  return false
+}
+
+/** 点名优先。自动守灯才避开无人接手的分裂，手动技能和明确点名仍交给玩家。 */
+export function heroTarget(
+  enemies: readonly Enemy[],
+  focus: Target | null,
+  origin?: Point,
+  towers?: Combat['towers'],
+) {
   let first: Enemy | undefined
   for (const enemy of enemies) {
     if (enemy.hp <= 0 || (origin && !within(origin, enemy, GUARD_RANGE))) continue
     if (focus?.type === 'enemy' && focus.id === enemy.id) return enemy
+    if (towers && enemy.kind === 'spore' && !canCoverBuds(towers, enemy)) continue
     if (!first || enemy.remaining < first.remaining) first = enemy
   }
   return first
 }
 
-/** 保住飞行中的范围弹。最后 24 单位仍需抢救越线，单独的小兽也不必等。
- * 首次开火前可回营换人，全队用同一条残血线，换人续玩不会改变之前的选敌结果。 */
+// 首次开火前能换人，全队共用同一条残血线。只等能打中多只的范围弹。
+const lastStretch = 24
 function waitForSplash(game: Pick<Combat, 'enemies' | 'shots'>, enemy: Enemy) {
-  if (enemy.remaining <= 24 || game.enemies.length < 2) return false
+  if (game.enemies.length < 2 || !game.shots.length) return false
   const armor = ENEMIES[enemy.kind].armor ?? 0
-  if (enemy.hp + (enemy.shield ?? 0) > Math.max(1, finishingPower - armor)) return false
+  const hp = enemy.hp + (enemy.shield ?? 0)
+  const finish = Math.max(1, finishingPower - armor)
+  const urgent = enemy.remaining <= lastStretch
+  let atRisk = hp <= finish
+  let splash = false
   for (const shot of game.shots) {
     if (shot.target.type !== 'enemy' || shot.target.id !== enemy.id) continue
-    const radius = TOWERS[shot.kind].ranks[shot.grade - 1].radius
-    if (
-      radius &&
-      game.enemies.some((other) => other !== enemy && other.hp > 0 && within(other, enemy, radius))
-    )
-      return true
+    const tower = TOWERS[shot.kind]
+    const rank = tower.ranks[shot.grade - 1]
+    const damage = Math.max(1, rank.damage - armor)
+    const radius = rank.radius
+    if (radius && !splash) {
+      // 快越线时优先救急。只有本步能击杀、且旁边还有另一只要越线时才让炮先打。
+      if (urgent && (damage < hp || !within(shot, enemy, tower.speed / HZ))) continue
+      splash = game.enemies.some(
+        (other) =>
+          other !== enemy &&
+          other.hp > 0 &&
+          (!urgent || other.remaining <= lastStretch) &&
+          within(other, enemy, radius),
+      )
+    } else if (!radius && !rank.chain && !rank.pierce && damage < hp && hp <= damage + finish) {
+      // 单体弹本身打不死，与普攻合击却可能让在途炮弹失去目标。
+      atRisk = true
+    }
+    if (atRisk && splash) return true
   }
   return false
 }
@@ -142,14 +178,14 @@ function waitForSplash(game: Pick<Combat, 'enemies' | 'shots'>, enemy: Enemy) {
 export function defend(
   state: HeroState,
   guard: Guard,
-  game: Pick<Combat, 'tick' | 'level' | 'enemies' | 'shots' | 'focus'>,
+  game: Pick<Combat, 'tick' | 'level' | 'enemies' | 'shots' | 'focus' | 'towers'>,
   hit: (enemy: Enemy, damage: number) => void,
 ) {
   const { leader, last } = guard
   const attack = GUARD_ATTACKS[leader]
   if (guard.resting || (last && game.tick - last.tick < attack.interval)) return
   const path = game.level.paths[0]
-  const enemy = heroTarget(game.enemies, game.focus, path[path.length - 1])
+  const enemy = heroTarget(game.enemies, game.focus, path[path.length - 1], game.towers)
   if (!enemy || waitForSplash(game, enemy)) return
   const { id, x, y, hp, shield = 0 } = enemy
   hit(enemy, Math.max(1, attack.power - (ENEMIES[enemy.kind].armor ?? 0)))
