@@ -16,12 +16,17 @@ const opening: Pictures = Object.fromEntries(
   ]),
 )
 
-function checkPose(game: Battle, pose: SpriteId, art = opening, hurt = 0) {
+function checkPose(game: Battle, pose: SpriteId | SpriteId[], art = opening, hurt = 0) {
   const drawImage = vi.fn()
   const roundRect = vi.fn()
   const pen = {
     drawImage,
     roundRect,
+    save() {},
+    restore() {},
+    translate() {},
+    scale() {},
+    rotate() {},
     createRadialGradient: () => ({ addColorStop() {} }),
     beginPath() {},
     closePath() {},
@@ -30,23 +35,27 @@ function checkPose(game: Battle, pose: SpriteId, art = opening, hurt = 0) {
     fill() {},
   } as unknown as Pen
   const origin = drawHero(pen, art, view, game, 0, hurt, game.hero.guard?.leader ?? 'guo')
-  const [sheet, sx, sy] = frames[pose]
-  const image = art[sheet] ?? art[`thumbs/${sheet}`]
-  expect(drawImage).toHaveBeenCalledOnce()
-  expect(drawImage.mock.calls[0][0]).toBe(image)
-  expect(drawImage.mock.calls[0][1]).toBeCloseTo((sx * image.width) / 1254)
-  expect(drawImage.mock.calls[0][2]).toBeCloseTo((sy * image.width) / 1254)
+  const poses = Array.isArray(pose) ? pose : [pose]
+  expect(drawImage).toHaveBeenCalledTimes(poses.length)
+  for (const [index, name] of poses.entries()) {
+    const [sheet, sx, sy] = frames[name]
+    const image = art[sheet] ?? art[`thumbs/${sheet}`]
+    expect(drawImage.mock.calls[index][0]).toBe(image)
+    expect(drawImage.mock.calls[index][1]).toBeCloseTo((sx * image.width) / 1254)
+    expect(drawImage.mock.calls[index][2]).toBeCloseTo((sy * image.width) / 1254)
+  }
   return { origin, barY: roundRect.mock.calls[0]?.[1] }
 }
 
 test.each(HERO_IDS)('%s 追踪炫彩时栗栗抱灯，解除后原英雄回到终点', (leader) => {
   const game = new Battle(LEVELS[0], 10086, 'current', leader)
-  const { origin } = checkPose(game, leader)
+  const { origin } = checkPose(game, ['hero', leader])
   expect(origin).toBeDefined()
   expect(game.command({ op: 'guard', resting: true }).ok).toBe(true)
   expect(checkPose(game, 'hero').origin).toBeUndefined()
   expect(game.command({ op: 'guard', resting: false }).ok).toBe(true)
-  expect(checkPose(game, leader).origin).toEqual(origin)
+  expect(checkPose(game, ['hero', leader]).origin).toEqual(origin)
+  expect(checkPose(new Battle(LEVELS[0], 10086, 'classic', leader), leader).origin).toEqual(origin)
 })
 
 test('升级图迟到时栗栗仍然可见，图到后受惊和欢呼，竖屏灯火条留在脚下', () => {

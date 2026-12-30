@@ -1,7 +1,8 @@
 import { readFileSync, readdirSync } from 'node:fs'
 import chapters from '../data/chapters.json'
-import { LEVELS } from '../src/core/content'
-import { validateChapters, validateContent } from '../src/core/validate'
+import matchups from '../data/matchups.json'
+import { CLASSIC_LEVELS, LEVELS } from '../src/core/content'
+import { validateChapters, validateContent, validateMatchups } from '../src/core/validate'
 
 const files = readdirSync('data/levels')
   .filter((name) => name.endsWith('.json'))
@@ -15,9 +16,14 @@ const levels: unknown[] = files.map((name) => {
   }
 })
 
-const errors = validateContent(levels).map((message) =>
+const errors = validateMatchups(matchups)
+if (!errors.length) errors.push(...validateContent(levels).map((message) =>
   message.replace(/^levels\[(\d+)\]/, (_, index) => `data/levels/${files[index]}`),
-)
+))
+if (LEVELS.some((level) => level.affinities !== true)) errors.push('第一章新局需要启用地空与物魔规则')
+if (CLASSIC_LEVELS.length !== LEVELS.length || CLASSIC_LEVELS.some((level, i) => level.id !== LEVELS[i].id || level.affinities !== undefined)) {
+  errors.push('旧局与关卡顺序或规则不符，请检查 data/legacy/chapter-v4.json')
+}
 if (levels.length !== LEVELS.length) errors.push('data/levels 关卡数量与 LEVELS 解锁表不一致')
 levels.forEach((level, i) => {
   if (JSON.stringify(level) !== JSON.stringify(LEVELS[i])) {

@@ -4,16 +4,19 @@ import {
   chainTargets,
   coveredByTower,
   pierceTargets,
+  resolveStrike,
   selectTarget,
   targetOf,
   type Unit,
 } from './combat'
-import { ENEMIES, TOWERS } from './content'
+import { ENEMIES, levelForRules, TOWERS } from './content'
 import { castHero, createHeroState, defend, heroBonus, type HeroId, type HeroState, stepHero } from './hero'
+import { canHit, enemyHealth, towerProfile } from './matchups'
 import { Path, within } from './path'
 import {
   type ActionResult,
   type BattleEvent,
+  type BattleRules,
   type BattleStats,
   type Combat,
   type Command,
@@ -25,7 +28,6 @@ import {
   HZ,
   type Level,
   type Phase,
-  type Rank,
   type RecordEntry,
   type Shot,
   type Target,
@@ -37,12 +39,14 @@ const RAGE_SPEED = 1.5
 type Spawn = Pick<Group, 'at' | 'kind' | 'path'>
 
 export class Battle implements Combat {
+  readonly level: Level
   readonly hero: HeroState
   tick = 0
   phase: Phase = 'ready'
   paused = false
   wave = 0
   lastRush = 0
+  breach?: Combat['breach']
   breakLeft = 0
   gold: number
   hearts: number
@@ -81,11 +85,13 @@ export class Battle implements Combat {
   private random: number
 
   constructor(
-    readonly level: Level,
+    source: Level,
     readonly seed = 10086,
-    private readonly rules: 'current' | '0.4.0' = 'current',
+    readonly rules: BattleRules = 'current',
     leader?: HeroId,
   ) {
+    const level = levelForRules(source, rules)
+    this.level = level
     this.hero = createHeroState(leader)
     this.paths = level.paths.map((points) => new Path(points))
     this.gold = level.gold
@@ -94,6 +100,10 @@ export class Battle implements Combat {
     level.sites.forEach(({ x, y, crystal }, site) => {
       if (crystal) this.crystals.push({ site, x, y, ...crystal, maxHp: crystal.hp, hitAt: -HZ })
     })
+  }
+
+  private get affinities() {
+    return this.level.affinities === true
   }
 
   drain(): BattleEvent[] {
@@ -312,8 +322,8 @@ export class Battle implements Combat {
 
   private spawn(kind: EnemyKind, path: number, travelled: number) {
     const { x, y } = this.paths[path].at(travelled)
-    const { hp: baseHp, shield } = ENEMIES[kind]
-    const hp = Math.max(1, Math.round(baseHp * this.level.hpScale))
+    const { shield } = ENEMIES[kind]
+    const hp = enemyHealth(this.level, kind)
     this.enemies.push({
       id: this.nextId++,
       kind,
@@ -358,7 +368,7 @@ export class Battle implements Combat {
         tower.cooldown = Math.round((tower.cooldown - speed) * 100) / 100
       }
       if (tower.cooldown > 0) continue
-      const target = selectTarget(tower, this.enemies, focus)
+      const target = selectTarget(tower, this.enemies, focus, this.affinities)
       if (!target) {
         tower.cooldown = 0
         tower.aim = null
@@ -385,10 +395,11 @@ export class Battle implements Combat {
   }
 
   private impacts() {
+    const affinities = this.affinities
     let flying = 0
     for (const shot of this.shots) {
       const target = this.resolve(shot.target)
-      if (!target) continue
+      if (!target || ('id' in target && !canHit(shot.kind, target.kind, affinities))) continue
       if (!advanceShot(shot, target)) {
         this.shots[flying++] = shot
         continue
@@ -397,42 +408,67 @@ export class Battle implements Combat {
       const rank = TOWERS[shot.kind].ranks[shot.grade - 1]
       const { x, y } = target
       const radius = 'id' in target ? rank.radius : 0
-      this.events.push({ type: 'impact', x, y, radius, site: shot.site, tower: shot.kind })
+      const impact: BattleEvent = { type: 'impact', x, y, radius, site: shot.site, tower: shot.kind }
+      if (affinities && 'id' in target) impact.enemyId = target.id
+      this.events.push(impact)
       if ('id' in target && (rank.pierce || rank.chain)) {
+        // 先排除不能命中的小兽，避免占用穿透名额或改变下一跳的起点。
+        const candidates =
+          affinities && towerProfile(shot.kind).targets !== 'both'
+            ? this.enemies.filter((enemy) => canHit(shot.kind, enemy.kind))
+            : this.enemies
         const hits = rank.pierce
-          ? pierceTargets(shot.from, target, this.enemies, rank.pierce, rank.range)
-          : chainTargets(target, this.enemies, rank.chain ?? 1, rank.range)
+          ? pierceTargets(shot.from, target, candidates, rank.pierce, rank.range)
+          : chainTargets(target, candidates, rank.chain ?? 1, rank.range)
         let from = shot.from
         for (const [index, enemy] of hits.entries()) {
           const { x, y } = enemy
           const power = rank.chain ? Math.round(rank.damage * 0.75 ** index) : rank.damage
-          this.events.push({ type: 'arc', x, y, from, site: shot.site, tower: shot.kind, amount: power })
-          this.hit(enemy, power, rank)
+          const arc: BattleEvent = {
+            type: 'arc',
+            x,
+            y,
+            from,
+            site: shot.site,
+            tower: shot.kind,
+            amount: power,
+          }
+          if (affinities) {
+            arc.enemyId = enemy.id
+            if (index === 0) arc.grade = shot.grade
+          }
+          this.events.push(arc)
+          this.hit(enemy, power, shot)
           from = { x, y }
         }
         continue
       }
       // 锁定爆炸瞬间的敌群，这一发打出的幼菇不能再承受同一次爆炸。
       const count = this.enemies.length
-      this.hit(target, rank.damage, rank)
+      this.hit(target, rank.damage, shot)
       if (radius <= 0) continue
       for (let i = 0; i < count; i++) {
         const enemy = this.enemies[i]
-        if (enemy !== target && enemy.hp > 0 && within(enemy, target, radius)) {
-          this.hit(enemy, rank.damage, rank)
+        if (
+          enemy !== target &&
+          enemy.hp > 0 &&
+          within(enemy, target, radius) &&
+          canHit(shot.kind, enemy.kind, affinities)
+        ) {
+          this.hit(enemy, rank.damage, shot)
         }
       }
     }
     if (flying < this.shots.length) this.shots.length = flying
   }
 
-  private hit(unit: Unit, power: number, rank?: Rank) {
+  private hit(unit: Unit, power: number, shot?: Shot) {
     const { x, y } = unit
     if ('id' in unit) {
-      // 直接命中受护甲削减，灼伤忽略护甲。护盾消耗不计入实际扣血。
-      if (rank) {
+      // 粉笔先放大塔的直接命中，再扣护甲和对应抗性。英雄与灼伤传入的是折算后的伤害。
+      if (shot) {
         if (this.hero.bonusLeft) power += heroBonus(this.hero, unit, this.tick, power)
-        power = Math.max(1, power - (ENEMIES[unit.kind].armor ?? 0))
+        power = resolveStrike(unit, power, towerProfile(shot.kind).damage, this.tick, this.affinities)
       }
       if (unit.shield) {
         const blocked = Math.min(unit.shield, power)
@@ -465,6 +501,7 @@ export class Battle implements Combat {
       return
     }
     if (!('id' in unit)) return
+    const rank = shot && TOWERS[shot.kind].ranks[shot.grade - 1]
     if (rank?.slow && rank.slow >= unit.slow) {
       unit.slow = rank.slow
       unit.slowUntil = this.tick + SLOW_TICKS
@@ -487,8 +524,9 @@ export class Battle implements Combat {
       if (!enemy.burn) continue
       if (enemy.burnNext === this.tick) {
         const { x, y, kind, burn } = enemy
-        this.events.push({ type: 'burn', x, y, tower: 'wax', enemy: kind, amount: burn })
-        this.hit(enemy, burn)
+        const power = resolveStrike(enemy, burn, 'magic', this.tick, this.affinities, true)
+        this.events.push({ type: 'burn', x, y, tower: 'wax', enemy: kind, amount: power })
+        this.hit(enemy, power)
         enemy.burnNext += HZ
       }
       if (enemy.burnUntil === this.tick) {
@@ -528,6 +566,13 @@ export class Battle implements Combat {
       this.stats.leaks++
       this.stats.firstLeakWave ||= this.wave
       this.stats.lastLeak = enemy.kind
+      if (this.affinities && this.hearts === 0) {
+        this.breach = {
+          path: enemy.path,
+          hp: enemy.hp,
+          focused: this.focus?.type === 'enemy' && this.focus.id === enemy.id,
+        }
+      }
       this.events.push({ type: 'leak', x: enemy.x, y: enemy.y, enemy: enemy.kind, amount })
     }
     if (survivors === this.enemies.length) return false
@@ -552,7 +597,14 @@ export class Battle implements Combat {
     if (this.phase === 'active') this.spawnEnemies()
     this.updateStatuses()
     if (this.hero.last)
-      stepHero(this.hero, this.tick, this.enemies, this.paths, (enemy, power) => this.hit(enemy, power))
+      stepHero(
+        this.hero,
+        this.tick,
+        this.enemies,
+        this.paths,
+        (enemy, power) => this.hit(enemy, power),
+        this.affinities,
+      )
     if (this.hero.guard && this.enemies.length)
       defend(this.hero, this.hero.guard, this, (enemy, power) => this.hit(enemy, power))
     // 先命中再移动。即使最后一只正好抵达终点，已被拦下就不扣灯火。

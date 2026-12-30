@@ -1,4 +1,6 @@
 import { ENEMIES, TOWERS } from './content'
+import { HERO_IDS } from './hero'
+import { enemyProfile, towerProfile } from './matchups'
 import { distance } from './path'
 import {
   ENEMY_IDS as enemyIds,
@@ -154,6 +156,8 @@ class Checks {
     }
     this.count(value.gold, `${key}.gold`, 0)
     this.count(value.hearts, `${key}.hearts`)
+    if (value.affinities !== undefined && typeof value.affinities !== 'boolean')
+      this.errors.push(`${key}.affinities 需要布尔值`)
     this.count(value.difficulty, `${key}.difficulty`)
     this.count(value.breakTicks, `${key}.breakTicks`, 0)
     if (!positive(value.hpScale)) this.errors.push(`${key}.hpScale 需要正数`)
@@ -268,6 +272,22 @@ class Checks {
       }
     })
     const first = level.waves[0].groups
+    if (level.affinities) {
+      const airPaths = new Set(
+        level.waves.flatMap((wave) =>
+          wave.groups.filter(({ kind }) => enemyProfile(kind).layer === 'air').map(({ path }) => path),
+        ),
+      )
+      const antiAir = level.available.filter((kind) => towerProfile(kind).targets === 'both')
+      for (const path of airPaths) {
+        const covers = antiAir.some((kind) =>
+          towers[kind].ranks.some(({ range }) =>
+            [...reachable].some((site) => roadDistance(site, paths[path]) < range),
+          ),
+        )
+        if (!covers) this.errors.push(`${key}.paths[${path}] 有飞行敌人，但没有对空塔能覆盖来路`)
+      }
+    }
     if (
       initialRange > 0 &&
       !first.some(({ path }) => open.some((s) => roadDistance(s, paths[path]) < initialRange))
@@ -275,6 +295,43 @@ class Checks {
       this.errors.push(`${key}.waves[0] 初始可建造的塔均无法攻击首波敌人`)
     }
   }
+}
+
+/** 与图鉴、战斗和旧存档共用同一套种类标识。先拒绝缺项，避免把漏配当成零抗性。 */
+export function validateMatchups(value: unknown): string[] {
+  const check = new Checks()
+  if (!check.requireObject(value, 'matchups')) return check.errors
+  const outlets = { enemies: enemyIds, towers: towerIds, heroes: HERO_IDS }
+  const validType = (type: unknown) => type === 'physical' || type === 'magic'
+  for (const [section, ids] of Object.entries(outlets)) {
+    const entries = value[section]
+    if (!check.requireObject(entries, section)) continue
+    for (const id of Object.keys(entries)) {
+      if (!ids.some((key) => id === key)) check.errors.push(`${section}.${id} 类型未登记`)
+    }
+    for (const id of ids) {
+      const spec = entries[id]
+      const key = `${section}.${id}`
+      if (section === 'heroes') {
+        if (!validType(spec)) check.errors.push(`${key} 缺少物理或魔法类型`)
+      } else if (check.requireObject(spec, key)) {
+        if (section === 'towers') {
+          const valid = id === 'fan'
+            ? spec.damage === 'support' && spec.targets === 'none'
+            : validType(spec.damage) && (spec.targets === 'both' || spec.targets === 'ground')
+          if (!valid) check.errors.push(`${key} 伤害与攻击范围类型不匹配`)
+        } else {
+          if (spec.layer !== 'ground' && spec.layer !== 'air') check.errors.push(`${key}.layer 移动类型无效`)
+          for (const type of ['physical', 'magic']) {
+            const rate = spec[type]
+            if (!integer(rate, 0) || rate > 90) check.errors.push(`${key}.${type} 需要 0–90 的整数百分比`)
+          }
+          if (spec.hp !== undefined) check.count(spec.hp, `${key}.hp`)
+        }
+      }
+    }
+  }
+  return check.errors
 }
 
 /** 编辑器导入、导出前共用。返回空数组才可按 Level 使用。 */

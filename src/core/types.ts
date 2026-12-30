@@ -22,6 +22,8 @@ export const ENEMY_IDS = [
 ] as const
 export type TowerKind = (typeof TOWER_IDS)[number]
 export type EnemyKind = (typeof ENEMY_IDS)[number]
+export type BattleRules = 'current' | 'classic' | '0.4.0'
+export type DamageType = 'physical' | 'magic'
 
 export function isBoss(kind: EnemyKind) {
   return kind === 'crown' || kind === 'moth'
@@ -75,6 +77,8 @@ export interface Site extends Point {
 }
 export interface Level {
   id: string
+  /** 正式第一章新局启用。旧关和独立试验保留当时的命中规则。 */
+  affinities?: boolean
   name: string
   theme: string
   map: string
@@ -116,6 +120,8 @@ export interface Enemy extends Point {
   burnNext?: number
   burnUntil?: number
   dashUntil?: number
+  resistedAt?: number
+  resistedType?: DamageType
   hitAt: number
   born: number
 }
@@ -169,6 +175,8 @@ export interface BattleEvent extends Point {
   from?: Point
   tower?: TowerKind
   enemy?: EnemyKind
+  enemyId?: number
+  grade?: Grade
   amount?: number
   radius?: number
   site?: number
@@ -195,6 +203,7 @@ export type ActionResult = { ok: true } | { ok: false; reason: string }
 
 /** 画面、输入和无窗口策略用例共用的战斗边界。除 command / step 外不直接改局面。 */
 export interface Combat {
+  readonly rules?: BattleRules
   readonly hero?: HeroState
   level: Level
   seed: number
@@ -207,6 +216,8 @@ export interface Combat {
   readonly canRush: boolean
   /** 最近一次被提前唤来的波次，0 表示全程按普通节奏开波。 */
   readonly lastRush: number
+  /** 新规则失守的那一只。用于复盘，绝不把提示写入操作记录。 */
+  readonly breach?: { path: number; hp: number; focused: boolean }
   readonly preselected?: boolean
   breakLeft: number
   gold: number

@@ -1,5 +1,6 @@
 {
   "id": "brook",
+  "affinities": true,
   "name": "莓溪双桥",
   "theme": "晨光森林",
   "map": "brook",

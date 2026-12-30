@@ -1,5 +1,6 @@
 {
   "id": "falls",
+  "affinities": true,
   "name": "丹枫瀑布",
   "theme": "晨光森林",
   "map": "falls",

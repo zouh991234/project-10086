@@ -1,4 +1,5 @@
 import { TOWERS } from './content'
+import { canHit, strikePower, type TowerProfile } from './matchups'
 import { distance, within } from './path'
 import {
   type Combat,
@@ -13,27 +14,59 @@ import {
 
 export type Unit = Enemy | Crystal
 
+/** 仅实际命中才记录抗性提示。扣甲后已只剩一点或取整未减伤时不提示。 */
+export function resolveStrike(
+  enemy: Enemy,
+  power: number,
+  type: TowerProfile['damage'],
+  tick: number,
+  affinities: boolean,
+  ignoreArmor = false,
+) {
+  const damage = strikePower(power, type, enemy.kind, affinities, ignoreArmor)
+  if (
+    affinities &&
+    type !== 'support' &&
+    damage < power &&
+    damage < strikePower(power, type, enemy.kind, false, ignoreArmor)
+  ) {
+    enemy.resistedAt = tick
+    enemy.resistedType = type
+  }
+  return damage
+}
+
 export function targetOf(unit: Unit): Target {
   return 'id' in unit ? { type: 'enemy', id: unit.id } : { type: 'crystal', site: unit.site }
 }
 
-export function inRange(tower: Tower, target: Unit): boolean {
-  return tower.kind !== 'fan' && within(tower, target, TOWERS[tower.kind].ranks[tower.grade - 1].range)
+export function inRange(tower: Tower, target: Unit, affinities = false): boolean {
+  return (
+    tower.kind !== 'fan' &&
+    (!('id' in target) || canHit(tower.kind, target.kind, affinities)) &&
+    within(tower, target, TOWERS[tower.kind].ranks[tower.grade - 1].range)
+  )
 }
 
 /** 目标是否处于任一攻击塔的火力范围。风车、在途炮弹和英雄都不算塔。 */
-export function coveredByTower(game: Pick<Combat, 'towers'>, target: Unit) {
-  return game.towers.some((tower) => inRange(tower, target))
+export function coveredByTower(game: Pick<Combat, 'towers' | 'level'>, target: Unit) {
+  return game.towers.some((tower) => inRange(tower, target, game.level.affinities === true))
 }
 
 /** 蜜蜡炉优先灼烧未着火的高血量敌人，其他塔优先拦前排。 */
-export function selectTarget(tower: Tower, enemies: Enemy[], focus?: Unit): Unit | undefined {
+export function selectTarget(
+  tower: Tower,
+  enemies: Enemy[],
+  focus?: Unit,
+  affinities = false,
+): Unit | undefined {
   if (tower.kind === 'fan') return
   const { range } = TOWERS[tower.kind].ranks[tower.grade - 1]
-  if (focus && within(tower, focus, range)) return focus
+  if (focus && inRange(tower, focus, affinities)) return focus
   let first: Enemy | undefined
   for (const enemy of enemies) {
-    if (enemy.hp <= 0 || !within(tower, enemy, range)) continue
+    if (enemy.hp <= 0 || !within(tower, enemy, range) || !canHit(tower.kind, enemy.kind, affinities))
+      continue
     // 敌人始终按出场顺序排列，等距时保留先到者。
     if (!first) first = enemy
     else if (tower.kind === 'wax' && Boolean(enemy.burn) !== Boolean(first.burn)) {

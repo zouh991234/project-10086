@@ -7,6 +7,7 @@ import { readMedalProof } from '../src/player/proof'
 import { Checkpoints, RUN_KEY } from '../src/storage/checkpoint'
 import { campaign } from '../tools/campaign-plans'
 import { simulate } from '../tools/strategies'
+import { classicPrisms } from './classic-records'
 
 const launch = { op: 'launch' } as const
 const rush = { op: 'rush' } as const
@@ -151,9 +152,10 @@ describe('提前迎战的续玩和奖章', () => {
     lights: [{ wave: 10, offset: 11 * HZ, site: 2 }],
   })
 
-  function meadow() {
-    const game = new Battle(level, baseline.seed)
-    for (const { tick, command } of baseline.record) {
+  function meadow(rules: 'current' | 'classic' = 'current') {
+    const source = rules === 'classic' ? classicPrisms[0] : baseline
+    const game = new Battle(level, source.seed, rules)
+    for (const { tick, command } of source.record) {
       if (command.op === 'light') break
       advance(game, tick - game.tick)
       issue(game, command)
@@ -167,6 +169,8 @@ describe('提前迎战的续玩和奖章', () => {
     { version: 2, hero: true, wrong: 3 },
     { version: 3, hero: false, wrong: 1 },
     { version: 3, hero: true, wrong: 2 },
+    { version: 5, hero: false, wrong: 4 },
+    { version: 5, hero: true, wrong: 4 },
   ])('v$version 续玩并保留普通目标，误标为 v$wrong 则保留原档', ({ version, hero, wrong }) => {
     const data = new Map<string, string>()
     const port = {
@@ -174,15 +178,16 @@ describe('提前迎战的续玩和奖章', () => {
       setItem: (key: string, value: string) => data.set(key, value),
       removeItem: (key: string) => data.delete(key),
     }
-    const game = meadow()
+    const game = meadow(version === 5 ? 'current' : 'classic')
     if (hero) issue(game, { op: 'hero', hero: 'wei' })
-    if (version === 3) issue(game, rush)
+    if (version >= 3) issue(game, rush)
     new Checkpoints(port).save(game, 2, 'honey-harvest')
     const raw = JSON.parse(data.get(RUN_KEY) ?? '{}')
     expect(raw.version).toBe(version)
     const loaded = new Checkpoints(port).load()
     if (!loaded) throw new Error('应能复演晴风草甸')
     expect(loaded).toMatchObject({ speed: 2, tracking: 'honey-harvest' })
+    expect(loaded.game.level).toBe(game.level)
     expect(loaded.game.record).toEqual(game.record)
     expect(loaded.game.lastRush).toBe(game.lastRush)
     expect(loaded.game.canRush).toBe(game.canRush)
@@ -225,7 +230,7 @@ describe('提前迎战的续玩和奖章', () => {
       'prism-meadow': early ? 0 : 1,
     })
     const medal = { id: 'prism-meadow', levelId: level.id }
-    const proof = { ...medal, seed: game.seed, tick: game.tick, record: game.record }
+    const proof = { version: 5, ...medal, seed: game.seed, tick: game.tick, record: game.record }
     expect(Boolean(readMedalProof(proof, medal))).toBe(!early)
   })
 })

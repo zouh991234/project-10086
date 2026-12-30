@@ -1,5 +1,6 @@
 {
   "id": "marsh",
+  "affinities": true,
   "name": "月莲环池",
   "theme": "月露菌林",
   "map": "marsh",

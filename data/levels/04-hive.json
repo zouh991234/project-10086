@@ -1,5 +1,6 @@
 {
   "id": "hive",
+  "affinities": true,
   "name": "蜂蜜回廊",
   "theme": "晨光森林",
   "map": "hive",
@@ -162,7 +163,7 @@
     {
       "title": "蜂房大迁徙",
       "groups": [
-        { "kind": "turtle", "count": 9, "at": 0, "gap": 26, "path": 0 },
+        { "kind": "turtle", "count": 9, "at": 0, "gap": 25, "path": 0 },
         { "kind": "snail", "count": 7, "at": 43, "gap": 27, "path": 0 },
         { "kind": "spore", "count": 9, "at": 105, "gap": 23, "path": 0 },
         { "kind": "fox", "count": 9, "at": 222, "gap": 15, "path": 0 }

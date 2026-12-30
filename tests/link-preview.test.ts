@@ -36,7 +36,7 @@ function checkPrism(game: Battle, site: number, expected: LinkPreview) {
 
 test('只预览本关空台可放置的风车苔与逐光盏，金币不足时仍可规划', () => {
   const game = new Battle(grotto)
-  accept(game, build(2, 'nut'))
+  accept(game, build(2, 'volt'))
   expect(previewLinks(game, 2, 'fan')).toBeUndefined()
   expect(previewLinks(game, 8, 'fan')).toBeUndefined()
   expect(previewLinks(game, -1, 'fan')).toBeUndefined()

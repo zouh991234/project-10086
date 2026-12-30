@@ -93,7 +93,14 @@ describe('穿透与连锁', () => {
     )
     accept(b, build('quill'), launch)
     b.step()
-    expect(b.enemies.map((enemy) => enemy.hp)).toEqual([280, 280, 280, 310, 310])
+    // 物抗抵掉 6 点，沿途两只和锁定目标各扣 24 点。
+    expect(b.enemies.map((enemy) => enemy.hp)).toEqual([224, 224, 224, 248, 248])
+    expect(
+      b
+        .drain()
+        .filter((event) => event.type === 'arc')
+        .map((event) => event.enemyId),
+    ).toEqual([2, 3, 1])
   })
 
   it('电萤无法越过过宽的间隔，发射后升级或出售不改变连锁等级', () => {
@@ -102,7 +109,11 @@ describe('穿透与连锁', () => {
     b.step()
     accept(b, { op: 'upgrade', site: 0 }, sell)
     b.step()
-    expect(b.enemies.map((enemy) => enemy.hp)).toEqual([278, 286, 310])
+    expect(b.enemies.map((enemy) => enemy.hp)).toEqual([216, 224, 248])
+    expect(b.drain().filter((event) => event.type === 'arc')).toMatchObject([
+      { enemyId: 1, grade: 1, amount: 32 },
+      { enemyId: 2, amount: 24 },
+    ])
   })
 
   it.each(['quill', 'volt', 'wax'] as const)('%s 点名蜜晶时不会波及旁边敌人和其他蜜晶', (kind) => {
@@ -152,10 +163,10 @@ describe('灼伤、硬壳与护盾', () => {
     const b = arena(['turtle'])
     accept(b, build('wax'), launch)
     advance(b, 60)
-    expect(b.enemies[0]).toMatchObject({ hp: 310 - 3 * 12 - 15, burnNext: 61 })
+    expect(b.enemies[0]).toMatchObject({ hp: 248 - 3 * 12 - 15, burnNext: 61 })
     accept(b, sell)
     b.step()
-    expect(b.enemies[0].hp).toBe(310 - 3 * 12 - 30)
+    expect(b.enemies[0].hp).toBe(248 - 3 * 12 - 30)
     advance(b, 100)
     expect(b.stats).toMatchObject({ shots: 3, hits: 7, damage: 3 * 12 + 4 * 15 })
     expect(b.enemies[0].burn).toBeUndefined()
@@ -307,9 +318,9 @@ describe('分裂、治疗与突进', () => {
     b.step()
     accept(b, sell)
     advance(b, 2 * HZ - 2)
-    expect(b.enemies.map((enemy) => enemy.hp)).toEqual([268, 268, 119, 310])
+    expect(b.enemies.map((enemy) => enemy.hp)).toEqual([214, 214, 119, 248])
     b.step()
-    expect(b.enemies.map((enemy) => enemy.hp)).toEqual([294, 268, 119, 310])
+    expect(b.enemies.map((enemy) => enemy.hp)).toEqual([240, 214, 119, 248])
     expect(b.drain().filter((event) => event.type === 'heal')).toMatchObject([{ amount: 26, y: 155 }])
   })
 
@@ -346,15 +357,16 @@ describe('分裂、治疗与突进', () => {
   })
 
   it('月冠蛾王首次降到半血召来四只幼菇，后续命中不重复召唤也不加速', () => {
-    const b = arena(['moth'], [point(5), point(10), point(15)], [road()], 64 / ENEMIES.moth.hp)
+    // 一级豆荚每击扣 13 点，前两发要恰好打到半血。
+    const b = arena(['moth'], [point(5), point(10), point(15)], [road()], 52 / ENEMIES.moth.hp)
     accept(b, build('pod'), build('pod', 1), launch)
     b.step()
     const boss = b.enemies[0]
-    expect(boss).toMatchObject({ hp: 32, enraged: true })
+    expect(boss).toMatchObject({ hp: 26, enraged: true })
     expect(b.enemies.map((enemy) => enemy.kind)).toEqual(['moth', 'bud', 'bud', 'bud', 'bud'])
     accept(b, build('pod', 2), { op: 'focus', target: { type: 'enemy', id: boss.id } })
     b.step()
-    expect(boss.hp).toBe(16)
+    expect(boss.hp).toBe(13)
     expect(boss.distance).toBeCloseTo((2 * ENEMIES.moth.speed) / HZ)
     const events = b.drain()
     expect(events.filter((event) => event.type === 'boss')).toMatchObject([{ enemy: 'moth' }])

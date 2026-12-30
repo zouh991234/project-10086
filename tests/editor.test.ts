@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { LEVELS, TOWERS } from '../src/core/content'
+import { towerProfile } from '../src/core/matchups'
 import { ENEMY_IDS, TOWER_IDS } from '../src/core/types'
 import { validateLevel } from '../src/core/validate'
 import {
@@ -243,7 +244,9 @@ describe('关卡工坊 · 真实战斗试跑', () => {
       level.waves[0].groups = ENEMY_IDS.map((kind) => ({ kind, count: 1, at: 0, gap: 1, path: 0 }))
     })
     for (const kind of TOWER_IDS) {
-      draft.change((level) => { level.available = kind === 'fan' ? [kind, 'pod'] : [kind] })
+      draft.change((level) => {
+        level.available = towerProfile(kind).targets === 'both' ? [kind] : [kind, 'pod']
+      })
       expect(draft.errors).toEqual([])
       const saved = draft.exportJson()
       const game = testBattle(draft.level, 0)

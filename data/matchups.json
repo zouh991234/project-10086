@@ -1,0 +1,27 @@
+{
+  "towers": {
+    "pod":   { "damage": "physical", "targets": "both" },
+    "nut":   { "damage": "physical", "targets": "ground" },
+    "bell":  { "damage": "magic", "targets": "both" },
+    "quill": { "damage": "physical", "targets": "ground" },
+    "volt":  { "damage": "magic", "targets": "both" },
+    "wax":   { "damage": "magic", "targets": "ground" },
+    "fan":   { "damage": "support", "targets": "none" },
+    "prism": { "damage": "magic", "targets": "both" }
+  },
+  "heroes": { "guo": "physical", "xu": "magic", "wei": "magic", "king": "physical" },
+  "enemies": {
+    "puff":   { "layer": "ground", "physical": 0, "magic": 0 },
+    "fox":    { "layer": "ground", "physical": 0, "magic": 0 },
+    "turtle": { "layer": "ground", "physical": 20, "magic": 0, "hp": 248 },
+    "crown":  { "layer": "ground", "physical": 0, "magic": 0 },
+    "snail":  { "layer": "ground", "physical": 0, "magic": 0 },
+    "seed":   { "layer": "ground", "physical": 0, "magic": 0 },
+    "spore":  { "layer": "ground", "physical": 0, "magic": 0 },
+    "bud":    { "layer": "ground", "physical": 0, "magic": 0 },
+    "medic":  { "layer": "air", "physical": 0, "magic": 30 },
+    "crab":   { "layer": "ground", "physical": 0, "magic": 0 },
+    "mole":   { "layer": "ground", "physical": 0, "magic": 0 },
+    "moth":   { "layer": "air", "physical": 20, "magic": 0 }
+  }
+}

@@ -1,5 +1,6 @@
 {
   "id": "mill",
+  "affinities": true,
   "name": "风车麦丘",
   "theme": "晨光森林",
   "map": "mill",

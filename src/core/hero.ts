@@ -1,5 +1,6 @@
-import { inRange } from './combat'
-import { ENEMIES, TOWERS } from './content'
+import { inRange, resolveStrike } from './combat'
+import { TOWERS } from './content'
+import { canHit, heroDamage, strikePower, towerProfile } from './matchups'
 import { distance, type Path, within } from './path'
 import { type Combat, type Enemy, HZ, isBoss, type Point, type Target } from './types'
 
@@ -16,7 +17,6 @@ export const GUARD_ATTACKS = {
   wei: { name: '咸鱼拍', power: 18, interval: 36 },
   king: { name: 'M14 步枪', power: 8, interval: 15 },
 } as const
-const finishingPower = Math.max(...HERO_IDS.map((id) => GUARD_ATTACKS[id].power))
 const sniperPower = 160
 export const AWM_SNIPE = {
   name: 'AWM 破晓狙击',
@@ -111,10 +111,10 @@ export function nextHeroSkill(id: HeroId, casts: number, guard?: Guard): HeroSki
 }
 
 // 双生菇漏掉扣一盏灯，原地分裂的两只幼菇却可能扣两盏。按当前位置判断有没有火力接手。
-function canCoverBuds(towers: Combat['towers'], enemy: Enemy) {
+function canCoverBuds(towers: Combat['towers'], enemy: Enemy, affinities: boolean) {
   let single = false
   for (const tower of towers) {
-    if (!inRange(tower, enemy)) continue
+    if (!inRange(tower, enemy, affinities)) continue
     const rank = TOWERS[tower.kind].ranks[tower.grade - 1]
     if (single || rank.radius || rank.chain || rank.pierce) return true
     single = true
@@ -128,24 +128,28 @@ export function heroTarget(
   focus: Target | null,
   origin?: Point,
   towers?: Combat['towers'],
+  affinities = false,
 ) {
   let first: Enemy | undefined
   for (const enemy of enemies) {
     if (enemy.hp <= 0 || (origin && !within(origin, enemy, GUARD_RANGE))) continue
     if (focus?.type === 'enemy' && focus.id === enemy.id) return enemy
-    if (towers && enemy.kind === 'spore' && !canCoverBuds(towers, enemy)) continue
+    if (towers && enemy.kind === 'spore' && !canCoverBuds(towers, enemy, affinities)) continue
     if (!first || enemy.remaining < first.remaining) first = enemy
   }
   return first
 }
 
-// 首次开火前能换人，全队共用同一条残血线。只等能打中多只的范围弹。
+// 首次开火前能换人，按全队中对这只小兽伤害最高的一击判断是否让弹。
 const lastStretch = 24
-function waitForSplash(game: Pick<Combat, 'enemies' | 'shots'>, enemy: Enemy) {
+function waitForSplash(game: Pick<Combat, 'enemies' | 'shots'>, enemy: Enemy, affinities: boolean) {
   if (game.enemies.length < 2 || !game.shots.length) return false
-  const armor = ENEMIES[enemy.kind].armor ?? 0
   const hp = enemy.hp + (enemy.shield ?? 0)
-  const finish = Math.max(1, finishingPower - armor)
+  let finish = 0
+  for (const id of HERO_IDS) {
+    const power = strikePower(GUARD_ATTACKS[id].power, heroDamage(id), enemy.kind, affinities)
+    finish = Math.max(finish, power)
+  }
   const urgent = enemy.remaining <= lastStretch
   let atRisk = hp <= finish
   let splash = false
@@ -153,7 +157,7 @@ function waitForSplash(game: Pick<Combat, 'enemies' | 'shots'>, enemy: Enemy) {
     if (shot.target.type !== 'enemy' || shot.target.id !== enemy.id) continue
     const tower = TOWERS[shot.kind]
     const rank = tower.ranks[shot.grade - 1]
-    const damage = Math.max(1, rank.damage - armor)
+    const damage = strikePower(rank.damage, towerProfile(shot.kind).damage, enemy.kind, affinities)
     const radius = rank.radius
     if (radius && !splash) {
       // 快越线时优先救急。只有本步能击杀、且旁边还有另一只要越线时才让炮先打。
@@ -163,6 +167,7 @@ function waitForSplash(game: Pick<Combat, 'enemies' | 'shots'>, enemy: Enemy) {
           other !== enemy &&
           other.hp > 0 &&
           (!urgent || other.remaining <= lastStretch) &&
+          canHit(shot.kind, other.kind, affinities) &&
           within(other, enemy, radius),
       )
     } else if (!radius && !rank.chain && !rank.pierce && damage < hp && hp <= damage + finish) {
@@ -185,10 +190,11 @@ export function defend(
   const attack = GUARD_ATTACKS[leader]
   if (guard.resting || (last && game.tick - last.tick < attack.interval)) return
   const path = game.level.paths[0]
-  const enemy = heroTarget(game.enemies, game.focus, path[path.length - 1], game.towers)
-  if (!enemy || waitForSplash(game, enemy)) return
+  const affinities = game.level.affinities === true
+  const enemy = heroTarget(game.enemies, game.focus, path[path.length - 1], game.towers, affinities)
+  if (!enemy || waitForSplash(game, enemy, affinities)) return
   const { id, x, y, hp, shield = 0 } = enemy
-  hit(enemy, Math.max(1, attack.power - (ENEMIES[enemy.kind].armor ?? 0)))
+  hit(enemy, resolveStrike(enemy, attack.power, heroDamage(leader), game.tick, affinities))
   const dealt = hp - enemy.hp + shield - (enemy.shield ?? 0)
   state.id = leader
   guard.shots++
@@ -232,9 +238,10 @@ export function stepHero(
   enemies: readonly Enemy[],
   paths: readonly Path[],
   hit: (enemy: Enemy, damage: number) => void,
+  affinities = false,
 ) {
-  const { last } = state
-  if (!last) return
+  const { id: hero, last } = state
+  if (!last || !hero) return
   const age = tick - last.tick
   if (state.bonusLeft && age > chalkTicks) state.bonusLeft = 0
   const chase = !state.guard && last.skill === 'awm' && age === 1 + CHASE_TICKS
@@ -263,7 +270,7 @@ export function stepHero(
       state.guard && last.skill === 'awm' ? AWM_SNIPE.power : chase ? chaseDamage : damage[last.skill]
     const hp = enemy.hp
     const shield = enemy.shield ?? 0
-    hit(enemy, Math.max(1, power - (ENEMIES[enemy.kind].armor ?? 0)))
+    hit(enemy, resolveStrike(enemy, power, heroDamage(hero), tick, affinities))
     impact.hits++
     impact.damage += hp - enemy.hp
     impact.shield += shield - (enemy.shield ?? 0)
@@ -277,7 +284,7 @@ export function stepHero(
   if (impact.hits) last.impact = impact
 }
 
-/** 粉笔只加强塔对标记小兽的直接命中，按每一击原始伤害计算，随后一起扣护甲。 */
+/** 粉笔只加强塔对标记小兽的直接命中，按原伤害算加成，合并后再扣护甲和对应抗性。 */
 export function heroBonus(state: HeroState, enemy: Enemy, tick: number, power: number) {
   if (!state.bonusLeft) return 0
   const { last } = state

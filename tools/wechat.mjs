@@ -7,6 +7,7 @@ const { outputFiles } = await build({
   bundle: true,
   write: false,
   platform: 'neutral',
+  define: { __SINGLE_STAGE__: 'true' },
   format: 'iife',
   target: 'es2019',
   charset: 'utf8',

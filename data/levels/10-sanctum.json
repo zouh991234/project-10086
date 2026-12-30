@@ -1,9 +1,10 @@
 {
   "id": "sanctum",
+  "affinities": true,
   "name": "星灯古树",
   "theme": "月露菌林",
   "map": "sanctum",
-  "objective": "守住三路，蛾王抵达古树即落败",
+  "objective": "留好对空火力，蛾王飞抵古树即落败",
   "difficulty": 10,
   "gold": 370,
   "hearts": 10,
@@ -146,7 +147,7 @@
       "crystal": { "hp": 258, "gold": 74 }
     }
   ],
-  "available": ["prism", "wax", "nut"],
+  "available": ["prism", "pod", "nut"],
   "waves": [
     {
       "title": "树根上的访客",
@@ -202,7 +203,7 @@
       "title": "小菇挤进星门",
       "groups": [
         { "kind": "crab", "count": 6, "at": 0, "gap": 43, "path": 2 },
-        { "kind": "spore", "count": 7, "at": 17, "gap": 37, "path": 1 },
+        { "kind": "spore", "count": 7, "at": 17, "gap": 40, "path": 1 },
         { "kind": "medic", "count": 3, "at": 39, "gap": 83, "path": 1 },
         { "kind": "snail", "count": 5, "at": 56, "gap": 39, "path": 0 },
         { "kind": "seed", "count": 16, "at": 188, "gap": 6, "path": 2 }

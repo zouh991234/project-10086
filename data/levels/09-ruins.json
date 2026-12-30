@@ -1,9 +1,10 @@
 {
   "id": "ruins",
+  "affinities": true,
   "name": "星晷遗迹",
   "theme": "月露菌林",
   "map": "ruins",
-  "objective": "在星砖上减速，留萤火拦住半血冲刺的暮冠兽",
+  "objective": "霜铃拖住前队，豆荚对付飞来的露珠医",
   "difficulty": 9,
   "gold": 300,
   "hearts": 10,
@@ -110,7 +111,7 @@
       "crystal": { "hp": 255, "gold": 67 }
     }
   ],
-  "available": ["volt", "wax", "bell"],
+  "available": ["volt", "pod", "bell"],
   "waves": [
     {
       "title": "两路追星",

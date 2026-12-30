@@ -74,6 +74,8 @@ describe('守灯普攻', () => {
     expect(game.hero.guard?.shots).toBe(0)
     game.step()
     const attack = GUARD_ATTACKS[leader]
+    // 岩甲龟有 20% 物抗。蛋壳弹 16 → 13、步枪 8 → 6，两位魔法英雄不减伤。
+    const damage = { guo: 13, xu: 13, wei: 18, king: 6 }[leader]
     expect(game.hero).toMatchObject({
       id: leader,
       readyAt: 0,
@@ -81,8 +83,8 @@ describe('守灯普攻', () => {
       guard: {
         leader,
         shots: 1,
-        damage: attack.power,
-        last: { id: 1, tick: 2, damage: attack.power },
+        damage,
+        last: { id: 1, tick: 2, damage },
       },
     })
     expect(game.towers).toHaveLength(0)
@@ -96,13 +98,24 @@ describe('守灯普攻', () => {
     expect(game.hero.guard?.shots).toBe(1)
     game.step()
     expect(game.hero.guard?.shots).toBe(2)
-    expect(game.enemies[0].hp).toBe(ENEMIES.turtle.hp - 2 * attack.power)
+    expect(game.enemies[0]).toMatchObject({ maxHp: 248, hp: 248 - 2 * damage })
+    expect(game.enemies[0].resistedType).toBe(attack.power > damage ? 'physical' : undefined)
     expect(game.command({ op: 'hero', hero: leader === 'king' ? 'guo' : 'king' }).ok).toBe(false)
     issue(game, { op: 'hero', hero: leader })
     expect(game.hero.readyAt).toBe(game.tick + HERO_COOLDOWN)
     expect(game.stats.lights).toBe(0)
     expect(game.gold).toBe(game.level.gold)
     expect(towerRecord(game)).toBeUndefined()
+  })
+
+  it.each(HERO_IDS)('%s 守灯能打飞行露珠医，30% 魔抗只削减魔法命中', (leader) => {
+    const game = field(leader, ['medic'])
+    issue(game, launch)
+    game.step()
+    const damage = { guo: 16, xu: 9, wei: 13, king: 8 }[leader]
+    expect(game.hero.guard?.last).toMatchObject({ id: 1, damage, tick: 1 })
+    expect(game.enemies[0].hp).toBe(ENEMIES.medic.hp - damage)
+    expect(game.enemies[0].resistedType).toBe(leader === 'xu' || leader === 'wei' ? 'magic' : undefined)
   })
 
   it('M14 不越界，AWM 可狙击远处点名目标，单发扣甲，不补枪，冷却结束仍是狙击', () => {
@@ -115,7 +128,7 @@ describe('守灯普攻', () => {
     game.step()
     expect(game.hero.last?.impact).toMatchObject({ damage: 153, hits: 1, tick: 2 })
     expect(game.enemies[1].hp).toBe(7)
-    expect(game.enemies[0].hp).toBe(310)
+    expect(game.enemies[0].hp).toBe(248)
     expect(game.hero.guard?.shots).toBe(0)
     for (let i = 2; i < HERO_COOLDOWN; i++) game.step()
     expect(game.hero.last?.followed).toBeUndefined()
@@ -123,7 +136,9 @@ describe('守灯普攻', () => {
     game.step()
     issue(game, pick(1), snipe)
     game.step()
-    expect(game.hero.last?.impact?.damage).toBe(AWM_SNIPE.power)
+    expect(AWM_SNIPE.power).toBe(160)
+    expect(game.hero.last?.impact?.damage).toBe(128)
+    expect(game.enemies[0]).toMatchObject({ hp: 120, resistedType: 'physical', resistedAt: game.tick })
     expect(game.hero.casts).toBe(2)
   })
 
@@ -139,7 +154,8 @@ describe('守灯普攻', () => {
     issue(game, snipe)
     game.step()
     expect(game.hero.last?.impact).toMatchObject({ hits: 1, shield: 72, damage: 88 })
-    expect(game.hero.guard?.damage).toBe(16)
+    // 岩甲龟实际扣 6 血，玻璃螯实际扣 8 盾。
+    expect(game.hero.guard?.damage).toBe(14)
   })
 
   it('同伴在途范围弹即将炸到两只时暂缓补刀，临近越线则直接拦截', () => {
@@ -193,7 +209,7 @@ describe('守灯断点和炫彩', () => {
     issue(game, pause, rest)
     const { data, checkpoints } = dataStore()
     checkpoints.save(game, 2, 'prism-meadow')
-    expect(JSON.parse(data.get(RUN_KEY) ?? '{}')).toMatchObject({ version: 4, guardian: 'xu' })
+    expect(JSON.parse(data.get(RUN_KEY) ?? '{}')).toMatchObject({ version: 5, guardian: 'xu' })
     const restored = checkpoints.load()
     expect(restored?.game.hero).toEqual(game.hero)
     expect(restored?.game.enemies).toEqual(game.enemies)
@@ -206,9 +222,9 @@ describe('守灯断点和炫彩', () => {
     expect(evaluateAchievements({}, game)['prism-meadow'] ?? 0).toBe(0)
   })
 
-  it('追踪副本丢失、损坏或滞后时，断点中的休战决定优先，取消后也不会错误恢复', () => {
+  it.each(['classic', 'current'] as const)('%s 追踪丢失或滞后时按断点恢复休战，取消后不误开', (rules) => {
     const { data, checkpoints } = dataStore()
-    const game = new Battle(LEVELS[0], 10086, 'current', 'wei')
+    const game = new Battle(LEVELS[0], 10086, rules, 'wei')
     issue(game, launch)
     for (let i = 0; i < 390; i++) game.step()
     issue(game, pause)

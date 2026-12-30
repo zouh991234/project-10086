@@ -1,9 +1,10 @@
 {
   "id": "nocturne",
+  "affinities": true,
   "name": "蓝伞夜径",
   "theme": "月露菌林",
   "map": "nocturne",
-  "objective": "让电萤枝守回弯，点名给同伴疗伤的露珠医",
+  "objective": "露珠医飞在空中，用豆荚点名，电萤枝拦住地面大队",
   "difficulty": 6,
   "gold": 240,
   "hearts": 10,

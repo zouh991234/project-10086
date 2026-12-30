@@ -1,5 +1,6 @@
 {
   "id": "meadow",
+  "affinities": true,
   "name": "晴风草甸",
   "theme": "晨光森林",
   "map": "meadow",

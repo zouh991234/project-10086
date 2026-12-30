@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { evaluateAchievements, prismStatus } from '../src/achievements'
 import { Battle } from '../src/core/battle'
-import { ENEMIES, LEVELS } from '../src/core/content'
+import { CLASSIC_LEVELS, ENEMIES, LEVELS } from '../src/core/content'
 import { HERO_COOLDOWN, HERO_IDS, type HeroId, heroBonus, nextHeroSkill } from '../src/core/hero'
 import { type Command, type EnemyKind, HZ } from '../src/core/types'
 import { readMedalProof } from '../src/player/proof'
@@ -16,7 +16,12 @@ const road = (y = 0, length = 6000) => [
 const launch = { op: 'launch' } as const
 const cast = (hero: HeroId) => ({ op: 'hero', hero }) as const
 
-function arena(kinds: EnemyKind[], paths = [road()], hpScale = 1) {
+function arena(
+  kinds: EnemyKind[],
+  paths = [road()],
+  hpScale = 1,
+  rules: 'current' | 'classic' = 'current',
+) {
   const groups = kinds.map((kind, i) => ({
     kind,
     count: 1,
@@ -24,17 +29,21 @@ function arena(kinds: EnemyKind[], paths = [road()], hpScale = 1) {
     at: 0,
     path: paths.length === 1 ? 0 : i,
   }))
-  return new Battle({
-    ...LEVELS[0],
-    paths,
-    hpScale,
-    available: ['pod', 'bell', 'wax'],
-    sites: [
-      { x: 0, y: 0 },
-      { x: 0, y: 20, crystal: { hp: 500, gold: 1 } },
-    ],
-    waves: [{ title: '英雄试阵', groups }],
-  })
+  return new Battle(
+    {
+      ...(rules === 'classic' ? CLASSIC_LEVELS[0] : LEVELS[0]),
+      paths,
+      hpScale,
+      available: ['pod', 'bell', 'wax'],
+      sites: [
+        { x: 0, y: 0 },
+        { x: 0, y: 20, crystal: { hp: 500, gold: 1 } },
+      ],
+      waves: [{ title: '英雄试阵', groups }],
+    },
+    10086,
+    rules,
+  )
 }
 
 function issue(game: Battle, ...commands: Command[]) {
@@ -103,10 +112,10 @@ describe('手动出战与充能', () => {
     issue(game, launch)
     game.step()
     saves.save(game, 2)
-    expect(JSON.parse(data.get('project10086.run') ?? '{}').version).toBe(1)
+    expect(JSON.parse(data.get('project10086.run') ?? '{}').version).toBe(5)
     issue(game, cast('king'))
     saves.save(game, 2)
-    expect(JSON.parse(data.get('project10086.run') ?? '{}').version).toBe(2)
+    expect(JSON.parse(data.get('project10086.run') ?? '{}').version).toBe(5)
     const loaded = saves.load()
     if (!loaded) throw new Error(saves.warning)
     game.drain()
@@ -141,7 +150,7 @@ describe('手动出战与充能', () => {
       expect(prismStatus(game)).toMatchObject({ state: 'missed', reason: '已使用英雄技能' })
       expect(evaluateAchievements({}, game)['prism-meadow']).toBe(0)
       const medal = { id: 'prism-meadow', levelId: level.id }
-      const proof = { ...medal, seed: game.seed, tick: game.tick, record: game.record }
+      const proof = { version: 5, ...medal, seed: game.seed, tick: game.tick, record: game.record }
       expect(readMedalProof(proof, medal)).toBeUndefined()
       return game.stars
     }
@@ -171,6 +180,7 @@ describe('唐王郭、徐教授与摸鱼伟', () => {
     const before = game.enemies[0].distance
     game.step()
     const enemy = game.enemies[0]
+    expect(game.hero.last?.impact?.damage).toBe(kind === 'crown' ? 32 : 26)
     const expected = before - (kind === 'turtle' ? 180 : 90) + ENEMIES[kind].speed / HZ
     expect(enemy.distance).toBeCloseTo(expected)
     expect(enemy.remaining).toBeCloseTo(6100 - expected)
@@ -263,20 +273,36 @@ describe('魔王郭与结算顺序', () => {
     expect(game.drain().filter((event) => event.type === 'split')).toHaveLength(4)
   })
 
-  it('M14 命中后蛾王半血召援，援军不吃同一轮金蛋', () => {
-    const game = arena(['moth'], [road()], 0.02)
-    issue(game, launch)
-    game.step()
-    issue(game, cast('king'))
-    game.step()
-    expect(game.enemies[0]).toMatchObject({ hp: 26, enraged: true })
-    expect(game.enemies.slice(1).map((enemy) => enemy.kind)).toEqual(['bud', 'bud', 'bud', 'bud'])
-    expect(game.drain().map((event) => event.type)).toEqual(['wave', 'boss', 'rage', 'split'])
-  })
+  it.each([
+    { rules: 'classic', hp: 54, damage: 28, enraged: true },
+    { rules: 'current', hp: 54, damage: 22, enraged: false },
+    { rules: 'current', hp: 44, damage: 22, enraged: true },
+  ] as const)(
+    '$rules 蛾王 $hp 血，M14 扣血后才查半血召援，援军不吃同一轮金蛋',
+    ({ rules, hp, damage, enraged }) => {
+      const game = arena(['moth'], [road()], hp / ENEMIES.moth.hp, rules)
+      issue(game, launch)
+      game.step()
+      issue(game, cast('king'))
+      game.step()
+      expect(game.enemies[0]).toMatchObject({ maxHp: hp, hp: hp - damage, enraged })
+      expect(game.hero.last?.impact).toMatchObject({ hits: 1, damage })
+      expect(game.enemies.slice(1).map((enemy) => enemy.kind)).toEqual(
+        enraged ? ['bud', 'bud', 'bud', 'bud'] : [],
+      )
+      expect(game.drain().map((event) => event.type)).toEqual(
+        enraged ? ['wave', 'boss', 'rage', 'split'] : ['wave', 'boss'],
+      )
+    },
+  )
 
-  it('M14、AWM 交替，红弹跟踪原目标 12 步，首击已拦下时不转移', () => {
+  it.each([
+    { rules: 'classic', hp: 310, m14: 28, shot: 40, chase: 60 },
+    { rules: 'current', hp: 248, m14: 22, shot: 32, chase: 48 },
+  ] as const)('$rules 岩甲龟每击独立结算，红弹追击隔 12 步且不转移', ({ rules, hp, m14, shot, chase }) => {
     for (const scale of [1, 0.2]) {
-      const game = arena(['turtle', 'turtle'], [road(), road(200)], scale)
+      const game = arena(['turtle', 'turtle'], [road(), road(200)], scale, rules)
+      const health = Math.round(hp * scale)
       issue(game, launch)
       game.step()
       issue(game, cast('king'))
@@ -285,20 +311,20 @@ describe('魔王郭与结算顺序', () => {
       issue(game, cast('king'))
       expect(nextHeroSkill('king', game.hero.casts)).toBe('m14')
       advance(game, 12)
-      expect(game.stats.damage).toBe(scale === 1 ? 68 : 62)
+      expect(game.stats.damage).toBe(scale === 1 ? m14 + shot : health)
       const first = game.hero.last?.impact
-      expect(first).toMatchObject({ hits: 1, damage: scale === 1 ? 40 : 34 })
+      expect(first).toMatchObject({ hits: 1, damage: scale === 1 ? shot : health - m14 })
       game.step()
       if (scale === 1) {
-        expect(game.hero.last?.impact).toMatchObject({ tick: game.tick, hits: 1, damage: 100 })
+        expect(game.hero.last?.impact).toMatchObject({ tick: game.tick, hits: 1, damage: shot + chase })
         expect(game.hero.last?.followed).toBe(true)
       } else {
         expect(game.hero.last?.impact).toBe(first)
         expect(game.hero.last?.followed).toBeUndefined()
       }
-      expect(game.stats.damage).toBe(scale === 1 ? 128 : 62)
+      expect(game.stats.damage).toBe(scale === 1 ? m14 + shot + chase : health)
       const second = game.enemies.find((enemy) => enemy.id === 2)
-      expect(second?.hp).toBe(ENEMIES.turtle.hp * scale)
+      expect(second?.hp).toBe(health)
     }
   })
 
