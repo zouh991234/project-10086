@@ -315,6 +315,8 @@ function reset() {
 }
 
 function paintCamp() {
+  // 失败页还要等玩家重试。异步同步、跨页小队写入不能跳过插画加载直接展现营地。
+  if (!game.classList.contains('camp')) return
   const slot = players.slot
   progress = slot.progress
   checkpoints = slot.checkpoints

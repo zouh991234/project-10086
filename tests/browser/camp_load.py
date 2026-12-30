@@ -131,6 +131,32 @@ def check(browser: Browser, url: str, size: tuple[int, int], expected: str, mode
         assert not errors, errors
 
 
+def failed_camp_with_peer(browser: Browser, url: str) -> None:
+    # 甲页的必需图失败后，乙页只写小队信息。甲页不能未经补图就跳过错误页。
+    with browser.new_context(viewport={"width": 844, "height": 390}, service_workers="block") as ctx:
+        failed = ctx.new_page()
+        failed.route(url + "art/haven.webp", lambda route: route.fulfill(
+            status=503, body="", headers={"Cache-Control": "no-store"},
+        ))
+        failed.goto(url, wait_until="domcontentloaded")
+        reload = failed.locator("[data-act=reload]")
+        expect(reload).to_be_visible()
+        failed.evaluate("""() => addEventListener('storage', event => {
+          if (event.key === 'project10086.camp') window.otherCampWrite = true
+        })""")
+        with ctx.new_page() as peer:
+            peer.goto(url, wait_until="domcontentloaded")
+            peer.locator("[data-act=bulletin]").click()
+            failed.wait_for_function("window.otherCampWrite", polling=25)
+            expect(reload).to_be_visible()
+            expect(failed.locator(START)).to_have_count(0)
+        failed.unroute(url + "art/haven.webp")
+        reload.click()
+        expect(failed.locator(START)).to_be_visible()
+        expect(failed.locator('#cover')).to_have_css("background-image", f'url("{url}art/haven.webp")')
+        print("通过 营地插画失败时另一页读公告，保留重新加载按钮，补图后可进入")
+
+
 def run(browser: Browser, url: str) -> None:
     cases = [
         ((1000, 1100), "haven", "边界"),
@@ -159,6 +185,7 @@ def run(browser: Browser, url: str) -> None:
             print("通过", label)
     if failed:
         raise AssertionError(f"{failed}/{len(cases)} 项营地背景检查失败")
+    failed_camp_with_peer(browser, url)
 
 
 def main() -> None:
