@@ -307,7 +307,7 @@ function nextButton(index: number, showSwap = false) {
     const names = (kinds: TowerKind[]) => kinds.map((kind) => TOWERS[kind].name).join('、')
     const name = TOWERS[focus].name
     if (leaving.length === 1 && entering.length === 1) {
-      teaser = `${names(leaving)} → ${name}`
+      teaser = `${name}替下${names(leaving)}`
     } else if (leaving.length) {
       teaser = `${entering.length === next.available.length ? '全换' : `换${entering.length}种`} · ${name}`
     } else {

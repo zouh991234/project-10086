@@ -395,7 +395,7 @@ def last_touch(browser, url, held=False):
             expect(next_button).to_be_enabled()
             label = next_button.get_attribute("aria-label")
             assert label and f"换下{old}，换上{new}" in label, (width, height, label)
-            check_lineup_text(next_button.locator("small"), f"{old}→{new}")
+            check_lineup_text(next_button.locator("small"), f"{new}替下{old}")
             rect = find(".result-body").evaluate("el => [el.scrollWidth-el.clientWidth, el.scrollHeight-el.clientHeight]")
             assert max(rect) <= 1, (width, height, rect)
             if (width, height) in ((320, 568), (375, 667)):

@@ -28,13 +28,13 @@ describe('第一章世界地图与章末条件', () => {
 
   it('战报按实际换入和换出预告轮换，保留新敌、精英与战术提示', () => {
     const clues = [
-      ['爆栗炮 → 棘羽矢', '换下爆栗炮，换上棘羽矢'],
+      ['棘羽矢替下爆栗炮', '换下爆栗炮，换上棘羽矢'],
       ['新敌 · 铆钉螺'],
-      ['棘羽矢 → 蜜蜡炉', '换下棘羽矢，换上蜜蜡炉'],
+      ['蜜蜡炉替下棘羽矢', '换下棘羽矢，换上蜜蜡炉'],
       ['迎战暮冠兽'],
       ['全换 · 电萤枝', '换下蜜蜡炉、爆栗炮、霜铃花，换上电萤枝、棘羽矢、豆荚连射'],
       ['换2种 · 风车苔', '换下电萤枝、棘羽矢，换上爆栗炮、风车苔'],
-      ['风车苔 → 逐光盏', '换下风车苔，换上逐光盏'],
+      ['逐光盏替下风车苔', '换下风车苔，换上逐光盏'],
       ['双路拦冲刺'],
       ['决战蛾王'],
     ]
@@ -66,7 +66,7 @@ describe('第一章世界地图与章末条件', () => {
     const report = settlement(game, 1, options)
     expect(report).toContain('data-act="medal-detail" data-medal="bridge-watch"')
     expect(report).toContain('data-act="next" aria-label="下一关，莓溪双桥，换下霜铃花，换上爆栗炮"')
-    expect(report).toContain('下一关<small>霜铃花 → 爆栗炮</small>')
+    expect(report).toContain('下一关<small>爆栗炮替下霜铃花</small>')
     expect(report).not.toContain('过桥解锁')
     expect(report).not.toContain('data-act="medal-play"')
     expect(settlement(game, 1, { scores: { meadow: 2 } })).not.toContain('bridge-invite')

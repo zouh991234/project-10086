@@ -75,7 +75,7 @@ def enter(game: Campaign, challenge: bool) -> None:
         ):
             page.set_viewport_size({"width": width, "height": height})
             shot(game, f"invite-{width}x{height}")
-            check_lineup_text(find(NEXT + " small"), "霜铃花→爆栗炮")
+            check_lineup_text(find(NEXT + " small"), "爆栗炮替下霜铃花")
             overflow = find(".result-body").evaluate("el => el.scrollHeight - el.clientHeight")
             assert overflow <= 1, (width, height, "战报需滚动", overflow)
             for action in (NEXT, INVITE):
@@ -84,7 +84,7 @@ def enter(game: Campaign, challenge: bool) -> None:
                   return r.height >= 44 && el.contains(document.elementFromPoint(r.x+r.width/2, r.y+r.height/2))
                 }"""), (width, height, action)
         page.set_viewport_size(original)
-    check_lineup_text(find(NEXT + " small"), "霜铃花→爆栗炮")
+    check_lineup_text(find(NEXT + " small"), "爆栗炮替下霜铃花")
     if challenge:
         shot(game, "invite")
     game.click(INVITE)
