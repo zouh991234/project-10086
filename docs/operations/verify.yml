@@ -46,6 +46,7 @@ jobs:
           npm run check
           npm run balance
           npm run balance:pressure
+          npm run balance:rush
           mkdir -p test-results
           node --import tsx tools/campaign-study.ts --json > test-results/chapter-balance.json
           npm run build
@@ -61,6 +62,8 @@ jobs:
           npm run test:first
           npm run test:loading
           npm run test:keys
+          npm run test:rush
+          npm run test:dock
           npm run test:placement
           npm run test:picker
           npm run test:heroes

@@ -1,6 +1,6 @@
 {
   "productName": "芽灯小队",
-  "version": "0.6.3",
+  "version": "0.7.0",
   "identifier": "app.project10086.sprout",
   "build": {
     "frontendDist": "../dist"
