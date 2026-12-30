@@ -187,6 +187,7 @@ export interface BattleStats {
   damage: number
   hits: number
   firstLeakWave: number
+  firstClearWave: number
   clearWave: number
   lastLeak: EnemyKind | null
 }

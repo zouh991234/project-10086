@@ -107,6 +107,14 @@ function place(
   const end = board.project(path[path.length - 1])
   const u = board.scale
   gates.push({ left: end.x - 90 * u, top: end.y - 155 * u, width: 180 * u, height: 202 * u })
+  // 只在手势出现或布局变化时避开已有小兽，不能每帧追着移动的队伍挪提示。
+  if (step.id === 'spark') {
+    const radius = Math.max(15, 48 * u)
+    for (const enemy of game.enemies) {
+      const p = board.project(enemy)
+      gates.push({ left: p.x - radius, top: p.y - 1.5 * radius, width: radius * 2, height: radius * 2 })
+    }
+  }
   const controlCenters = controls.map(centers)
   const siteCenters = sites.map(centers)
   // 入场动效有短暂缩放，几何避让始终按最终尺寸计算。
@@ -141,6 +149,13 @@ function place(
     }
     for (const caption of captions) cost += overlap(label, caption) * 2
     if (cost < pick.cost) pick = { x, y, cost }
+  }
+  // 竖屏优先用地图下沿和波次牌之间的留白，避免小兽刚好从提示下经过。
+  if (board.vertical && (goal || step.id === 'reserve')) {
+    const dock = rect(document.querySelector('.wave-plaque') as HTMLElement)
+    if (dock.top > board.height / 2) {
+      for (const x of [(board.width - width) / 2, left]) tryAt(x, dock.top - height - 6)
+    }
   }
   for (const r of [0, -0.26, 0.26, -0.44, 0.44]) {
     tryAt(left + r * width, centerY - rimHeight / 2 - gap - height)
@@ -203,6 +218,8 @@ export class FieldGuide {
     private learned: boolean,
   ) {
     this.mode = learned || game.level.id !== 'meadow' ? 'off' : 'begin'
+    // 续局由指令复演出首次破晶波，玩家攒着不用也不会反复看到同一段教学。
+    this.firstSparkWave = game.stats.firstClearWave || undefined
     for (const tower of game.towers) this.activeUntil = Math.max(this.activeUntil, tower.litUntil)
   }
 

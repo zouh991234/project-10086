@@ -64,6 +64,7 @@ export class Battle implements Combat {
     damage: 0,
     hits: 0,
     firstLeakWave: 0,
+    firstClearWave: 0,
     clearWave: 0,
     lastLeak: null,
   }
@@ -430,6 +431,7 @@ export class Battle implements Combat {
       } else {
         this.sparks++
         this.stats.cleared++
+        this.stats.firstClearWave ||= this.wave
         this.crystals.splice(this.crystals.indexOf(unit), 1)
         if (!this.crystals.length) this.stats.clearWave = this.wave
         this.events.push({ type: 'clear', x, y, site: unit.site, amount })

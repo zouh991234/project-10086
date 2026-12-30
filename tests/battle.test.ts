@@ -309,7 +309,7 @@ describe('目标选择与清障', () => {
       gold: before + crystal.gold,
       shots: [],
     })
-    expect(b.stats).toMatchObject({ cleared: 1, clearWave: 1, damage: crystal.hp, hits: 1 })
+    expect(b.stats).toMatchObject({ cleared: 1, firstClearWave: 1, clearWave: 1, damage: crystal.hp, hits: 1 })
     expect(b.drain().filter((event) => event.type === 'clear')).toHaveLength(1)
     reject(b, focus)
     accept(b, { ...pod, site: 2 })
