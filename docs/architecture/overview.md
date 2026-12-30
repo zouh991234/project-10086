@@ -1,5 +1,5 @@
 ---
-scope: "《保卫郭郭》0.9.0 本地候选版的运行入口、营地分页、信件与图鉴、场景加载与释放、战斗时序、断点复演和平台数据流"
+scope: "《保卫郭郭》0.9.0 试玩版的运行入口、营地分页、信件与图鉴、场景加载与释放、战斗时序、断点复演和平台数据流"
 keywords: ["架构", "营地", "旅程", "树屋", "小队成长", "森林邮局", "NoticeBook", "森林图鉴", "FieldBook", "风羽试炼", "Combat", "固定步长", "战斗事件", "提前迎战", "合波提醒", "rush", "英雄", "守灯普攻", "guard", "impact", "CampStore", "Victory", "Canvas", "集火", "提前点名", "preselected", "萤火练习", "萤火拖放", "SparkDrag", "ArtLibrary", "资源预取", "等待者", "原地重试", "v4 断点", "跨页续玩", "平台适配", "PWA", "账号", "成就", "奖章追踪", "炫彩休战", "纯塔证明"]
 module: "系统架构"
 triggers: "接手工程、排查营地返回、信件已读、图鉴加载或战场释放、改动模拟契约或接入新宿主时"
@@ -8,9 +8,9 @@ last_updated: "2026-12-30"
 
 # 《保卫郭郭》架构总览
 
-> 版本: v2.0 | 状态: 0.9.0 本地候选版 | 维护人: Project 10086 制作组 | 最后更新: 2026/12/30
+> 版本: v2.1 | 状态: 0.9.0 试玩版 | 维护人: Project 10086 制作组 | 最后更新: 2026/12/30
 
-《保卫郭郭》0.9.0 本地候选版的 Web 主线是第一章《星灯归林》，共十关、87 波。晨光森林和月露菌林分别是前五关与后五关的昼夜地貌。每局由一个 `Battle` 实例持有战斗状态。玩家端、关卡工坊、无画面策略测试和炫彩复算共用战斗核心。
+《保卫郭郭》0.9.0 试玩版的 Web 主线是第一章《星灯归林》，共十关、87 波。晨光森林和月露菌林分别是前五关与后五关的昼夜地貌。每局由一个 `Battle` 实例持有战斗状态。玩家端、关卡工坊、无画面策略测试和炫彩复算共用战斗核心。
 
 Web 玩家可直接使用游客档。营地处理英雄选择、贵族、月卡和「星冠降临」免费赠礼。账号服务按宿主能力启用，小队权益留在本机。**守灯由创建战斗时的英雄参数启用。** Web 候选版新局传入英雄，续局按断点复演。工坊、微信实验入口和炫彩复算创建战斗时不传英雄，均无自动普攻。
 
@@ -20,7 +20,8 @@ Web 玩家可直接使用游客档。营地处理英雄选择、贵族、月卡�
 | --- | --- | --- |
 | Web 玩家端 | [index.html](../../index.html) → [main.ts](../../src/main.ts) → `dist/` | [Session](../../src/ui/session.ts) 管理一局的输入、时钟、画面、音效和结算 |
 | [账号与存档服务](accounts.md) | [服务入口](../../server/entry.mjs) → [单文件构建](../development/account-server.md) → `dist-server/account.mjs` | 账号、进度和隐私请求写入 SQLite。仅在核对新的炫彩证明时按指令复算相应战斗 |
-| [离线试玩包](../platforms/offline.md) | 普通 `dist/` → [offline.mjs](../../tools/offline.mjs) → 源目录外的全新目录 | 沿用 Web 玩家端。独立打包时加入应用清单、主屏幕图标、注册脚本和 Service Worker |
+| [离线试玩包](../platforms/offline.md) | `npm run build:site` → `dist-site/` → [offline.mjs](../../tools/offline.mjs) → 源目录外的全新目录 | 沿用 Web 玩家端。独立打包时加入应用清单、主屏幕图标、注册脚本和 Service Worker |
+| 离线便携目录 | `npm run build:portable` → `dist-portable/index.html` | 普通脚本直开，无账号。用[目录编号](../../src/platform/portable.ts)隔离本机浏览器中的存档、来信和变更通知 |
 | [关卡工坊](../development/editor.md) | [editor.html](../../editor.html) → [编辑器入口](../../src/editor/main.ts) → `dist-editor/` | [Trial](../../src/editor/trial.ts) 深拷贝草稿试跑，不读写玩家进度 |
 | [风羽试炼](../game-design/affinities.md) | [实验入口](../../experiments/affinities/main.ts) → [独立构建](../../experiments/affinities/vite.config.ts) → `dist-lab/index.html` | 复用草甸路径、前六个塔位和固定步长时钟，使用[实验战斗](../../experiments/affinities/combat.ts)对照地空目标与物理、魔法抗性。实验不接入主线选关、玩家档案或断点 |
 | [潮汐邮港](../game-design/chapters/tide.md) | [试航入口](../../experiments/tide-study/main.ts)与[两桥模型](../../experiments/tide-study/model.ts)复用首章战斗内核，开闸前选择路径、阵型、英雄，独立构建 `dist-tide/` | 不进关卡清单，不使用账号和存档。只保留当前页面的送达记录。开闸后塔位固定，可查射程、变速或用大招 |
@@ -70,7 +71,7 @@ Web 宿主 → PlayerHub → 当前 PlayerSlot → 按身份隔离的本机存�
 | [玩家身份](../../src/player/hub.ts)与[玩家档案](../../src/player/slot.ts) | `PlayerHub` 选择游客或当前账号。`PlayerSlot` 持有该玩家的主档、续局、奖章和小队，按玩家编号同步已登录账号的成绩 |
 | [营地操作](../../src/ui/camp-panel.ts)与[小队存储](../../src/camp/store.ts) | 管理树屋、成长、传记、活动和信件之间的返回路径。[小队规则](../../src/camp/collection.ts)用当前档案、动作和宿主时间计算下一份记录，写入成功才展示新权益 |
 | [森林邮局](../../src/ui/letters/index.ts)与[已读记录](../../src/camp/notice-book.ts) | 展示随包发布的信件。由当前 `PlayerSlot` 按信件 ID 选择小队档或独立已读记录 |
-| [森林图鉴](../../src/ui/fieldbook/index.ts) | 按需加载分类、词条和样式。从关卡、塔、小兽与英雄配置推导可查内容，阅读位置只保存在页面内 |
+| [森林图鉴](../../src/ui/fieldbook/index.ts) | 按需创建界面，分类、词条和样式随构建方式加载。从关卡、塔、小兽与英雄配置推导可查内容，阅读位置只保存在页面内 |
 | [成就规则](../../src/achievements/index.ts)与[收藏室](../game-design/gallery.md) | `tracksLevel` 筛选本关适用目标，`medalStatus` 只读战况生成提示。`evaluateAchievements` 按最高星和本局胜利判定全部成就。[奖章册](../../src/player/album.ts)保存进度与佩戴项，准备炫彩证明 |
 | [声音](../art/audio.md) | `sound.ts` 管理音乐和音效通道，`score.ts` 与 `synth.ts` 编排并合成声音。营地和晨光森林使用《树梢邮路》，月露菌林使用《月露回声》。首次手势前不积压音效 |
 | [宿主适配](../../src/platform/) 与[存档](../../src/storage/) | Web 和微信各自载入包内图像、接收平台事件并提供存储接口。两端共用 `Progress`，Web 另用 `Checkpoints` 记录和恢复进行中的战斗 |
@@ -95,7 +96,9 @@ Web 宿主 → PlayerHub → 当前 PlayerSlot → 按身份隔离的本机存�
 
 ### 森林图鉴加载与恢复
 
-从营地点「图鉴」时，`openGuide` 先显示可返回的等待页，再由 [loadBook](../../src/ui/load-book.ts) 动态导入图鉴和样式。并发打开共用一次加载。成功后复用 `FieldBook`，失败则释放这次请求，显示「图鉴未能打开」和「重新打开」。加载期间一旦返回或换档，原等待节点就会移出页面，迟到的成功或失败都不能覆盖新页面。
+在试玩站和本机便携目录，[构建配置](../../tools/bundled.vite.ts)把图鉴和样式并入入口，初次点开时才创建书页。站点只需要 `assets/index-*.js`、`assets/index-*.css`。便携版不发起模块请求。两种方式复用同一组词条、操作和战斗数据。
+
+在普通 Web 或临时访客版里，从营地点「图鉴」时，`openGuide` 先显示可返回的等待页，再由 [loadBook](../../src/ui/load-book.ts) 动态导入图鉴和样式。并发打开共用一次加载。成功后复用 `FieldBook`，失败则释放这次请求，显示「图鉴未能打开」和「重新打开」。加载期间一旦返回或换档，原等待节点就会移出页面，迟到的成功或失败都不能覆盖新页面。
 
 再次打开先按正常路径导入。生产构建中，若先前已失败、这次仍抛出 `TypeError`、同一构建的图鉴样式已生效且能定位预加载的脚本，才以 `#retry-N` 片段重试脚本。片段区分模块加载记录，网络地址和离线缓存键保持不变。整页不会刷新，临时试玩档和对局断点得以保留。此处与下文图片的 `?retry=N` 机制分开处理。
 
@@ -265,6 +268,7 @@ Web 和工坊仅在 `aim` 时给同一份 `targets` 中的塔标出「×2」。�
 
 | 日期 | 版本 | 修改内容 |
 | --- | --- | --- |
+| 2026/12/30 | v2.1 | 区分站点与普通 Web 的图鉴加载方式和本机目录存储。 |
 | 2026/12/30 | v2.0 | 对齐 0.9.0 本地候选版的营地分页、旅程、树屋、信件分档和图鉴恢复，补充守灯选敌、同规则回退和独立风羽试炼的边界。 |
 | 2026/12/30 | v1.9 | 对齐 0.8.0 候选版守灯时序、底栏输入、提前点名、合波提醒、点灯练习、v4 复演、纯塔证明和延迟补存。 |
 | 2026/12/30 | v1.8 | 对齐 0.7.1 图片等待与场景释放、跨页换人、英雄命中播报、轻点示范和点灯预览。 |
