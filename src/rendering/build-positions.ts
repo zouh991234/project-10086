@@ -18,8 +18,8 @@ export function pickerLayout(
   controls: readonly Rect[],
 ) {
   const p = points[site]
-  const regular = Math.round(Math.min(99, 44 + view.scale * 55))
   const short = view.height < 154
+  const regular = Math.round(Math.min(99, Math.max(short ? 44 : 58, 44 + view.scale * 55)))
   const edge = short ? 2 : 7
   const clearance = Math.max(22, view.scale * 55)
   const room = Math.max(18, Math.min(33, view.scale * 50))
@@ -56,6 +56,7 @@ export function pickerLayout(
   }
 
   const offsets = short ? [0, 20, 46, 72, 96, 120] : [0, 20, 34, 46, 72]
+  // 先调扇面朝向和距离。窄到需要把价格与塔身挤在一起的布局，只在大卡会挡住操作时使用。
   for (const size of [regular, 54, 44]) {
     const height = size === 44 ? 44 : Math.round(1.1 * size)
     const gap = size >= 60 ? 8 : 4
@@ -77,7 +78,8 @@ export function pickerLayout(
           for (const rise of [0.68, 0.36, 0]) {
             for (const extra of offsets) {
               let score =
-                (regular - size) * 3 +
+                (regular - size) * 4 +
+                (size < 54 ? 360 : 0) +
                 (vertical ? 32 : 0) +
                 (above ? 0 : 9) +
                 shift * 0.65 +

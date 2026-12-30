@@ -1,5 +1,6 @@
 import type { HeroId, HeroSkill } from '../core/hero'
-import type { BattleEvent } from '../core/types'
+import { enemyProfile } from '../core/matchups'
+import type { BattleEvent, Combat, EffectKind } from '../core/types'
 import { createProfile, type Settings } from '../storage/profile'
 import { playGuard, playKing, playSkill } from './hero'
 import { playPulse, pulseDuration, type Track } from './score'
@@ -7,6 +8,20 @@ import { Channel, hz, tone } from './synth'
 
 type Scene = Track | 'silent'
 type Cue = 'tap' | 'error' | 'focus' | 'gold' | 'pause' | 'prize' | 'wear' | 'king-poster' | 'king-crown'
+
+// 留出原有乐句的时间。这里只约束来袭与抗性提示，不改变原事件的防重间隔。
+const foreground: Partial<Record<EffectKind, number>> = {
+  wave: 0.516,
+  boss: 1.04,
+  rage: 0.615,
+  leak: 0.44,
+  clear: 0.591,
+  light: 0.69,
+  relay: 0.56,
+  shield: 0.26,
+}
+
+type WaveHints = { wave: number; airAt: number; hits: number; physical?: true; magic?: true }
 
 function phrase(bus: Channel, notes: number[], spacing: number, level = 0.095, length = 0.26) {
   const start = bus.context.currentTime
@@ -28,6 +43,7 @@ export class Sound {
   private suspended = false
   private disposed = false
   private nextEffect = new Map<string, number>()
+  private readonly hints = new WeakMap<Combat, WaveHints>()
   private volleyAt = -1
   private volleyCount = 0
 
@@ -69,6 +85,7 @@ export class Sound {
 
   music(scene: Scene): void {
     if (this.scene === scene) return
+    this.nextEffect.delete('flight')
     this.stopMusic()
     // 离开营地或重开战斗时，尚未奏完的登场和结算提示随原场景淡出。
     const entrance = this.nextEffect.get('king-poster') ?? 0
@@ -189,6 +206,61 @@ export class Sound {
     if (bus) playSkill(bus, skill, speed, guard)
   }
 
+  /** 每帧结算完战斗事件再调用。倍速跨步只认本帧新增的来敌和真实减伤。 */
+  matchups(game: Combat, before: number): void {
+    const bus = this.effectsBus
+    if (!bus || game.level.affinities !== true || game.phase !== 'active') return
+    if (game.paused || game.tick <= before) return
+    let hints = this.hints.get(game)
+    if (hints?.wave !== game.wave) {
+      // 各组首只的出场步固定。续玩跨过首只时，不让同波后续小兽补响。
+      let airAt = Infinity
+      for (const group of game.level.waves[game.wave - 1].groups) {
+        if (enemyProfile(group.kind).layer === 'air')
+          airAt = Math.min(airAt, game.launchedAt + 1 + group.at)
+      }
+      hints = { wave: game.wave, airAt: airAt > before ? airAt : Infinity, hits: 0 }
+      this.hints.set(game, hints)
+    }
+    const hit = hints.hits !== game.stats.hits
+    hints.hits = game.stats.hits
+    if (game.tick < hints.airAt && (!hit || (hints.physical && hints.magic))) return
+    const now = bus.context.currentTime
+    if (before < hints.airAt && hints.airAt <= game.tick) this.nextEffect.set('flight', now + 1.25)
+    if (now < (this.nextEffect.get('foreground') ?? 0) || now < (this.nextEffect.get('hero') ?? 0)) return
+    if (game.tick >= hints.airAt) {
+      const born = hints.airAt
+      hints.airAt = Infinity
+      // 蛾王先奏完登场的三个低音。若已离场、暂停或关过声音，放弃这次提示。
+      if (
+        now < (this.nextEffect.get('flight') ?? 0) &&
+        game.enemies.some((enemy) => enemy.born === born && enemyProfile(enemy.kind).layer === 'air')
+      ) {
+        this.nextEffect.delete('flight')
+        tone(bus, now, hz(74), 0.124, 0.048, 'sine', hz(81), true)
+        tone(bus, now + 0.104, hz(81), 0.205, 0.043, 'sine', hz(88), true)
+        this.nextEffect.set('foreground', now + 0.55)
+        return
+      }
+    }
+    if (!hit || now < (this.nextEffect.get('resist') ?? 0)) return
+    for (const { resistedAt, resistedType } of game.enemies) {
+      if (!resistedType || hints[resistedType] || resistedAt === undefined || resistedAt <= before) continue
+      // 每波每种抗性至多一次。物抗像敲在厚木上，魔抗两声向同一音高收拢。
+      hints[resistedType] = true
+      this.nextEffect.set('resist', now + 2.5)
+      const at = Math.max(now + 0.018, this.nextEffect.get('guard') ?? 0)
+      if (resistedType === 'physical') {
+        tone(bus, at, hz(66), 0.045, 0.051, 'triangle', hz(59))
+        tone(bus, at + 0.031, hz(50), 0.103, 0.044, 'sine', hz(45))
+      } else {
+        tone(bus, at, hz(76), 0.166, 0.036, 'sine', hz(74))
+        tone(bus, at + 0.014, hz(79), 0.138, 0.026, 'sine', hz(74))
+      }
+      return
+    }
+  }
+
   private projectile({ type, tower, radius, site }: BattleEvent) {
     const bus = this.effect(type + tower, 0.09)
     if (!bus) return
@@ -253,6 +325,9 @@ export class Sound {
     const bus = this.effect(type === 'arc' ? type + tower : type, 0.12)
     if (!bus) return
     const now = bus.context.currentTime
+    const duration = foreground[type]
+    if (duration)
+      this.nextEffect.set('foreground', Math.max(now + duration, this.nextEffect.get('foreground') ?? 0))
     switch (type) {
       case 'arc':
         if (tower === 'volt') tone(bus, now + 0.026, 880, 0.094, 0.026, 'sine', 1175)

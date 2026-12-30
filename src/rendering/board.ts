@@ -1,5 +1,6 @@
 import { ENEMIES, TOWERS } from '../core/content'
 import { GUARD_RANGE, type HeroId } from '../core/hero'
+import { enemyProfile } from '../core/matchups'
 import { Path } from '../core/path'
 import {
   type Combat,
@@ -15,6 +16,7 @@ import {
 import { drawCrystal, drawEnemy, drawHero, drawStump, drawTower, enemyAnchor } from './actors'
 import { drawSprite, type Pictures } from './atlas'
 import { drawShots } from './effects'
+import { flightShadow } from './flight-art'
 import { guardMotion } from './guard'
 import { arrangeBars } from './health-bars'
 import { awmAim } from './hero-aim'
@@ -22,7 +24,7 @@ import { drawGuardEffects, drawHeroEffects } from './hero-effects'
 import { previewLinks } from './link-preview'
 import { drawMarshTrail } from './marsh-trail'
 import { drawMillEntrance, millEntrance } from './mill-entrance'
-import { gauge, type Pen, star, TAU } from './paint'
+import { gauge, oval, type Pen, shadow, star, TAU } from './paint'
 import { drawSparkAim, type SparkAim } from './spark-aim'
 import type { Viewport } from './viewport'
 
@@ -63,7 +65,7 @@ export function paintTerrain(c: Pen, v: Viewport, art: Pictures, level: Level) {
   c.restore()
 }
 
-function paintRange(c: Pen, v: Viewport, p: Point, range: number, future: boolean) {
+function paintRange(c: Pen, v: Viewport, p: Point, range: number, future: boolean, affinities: boolean) {
   c.save()
   v.place(c)
   c.beginPath()
@@ -75,7 +77,66 @@ function paintRange(c: Pen, v: Viewport, p: Point, range: number, future: boolea
     c.fillStyle = 'rgba(12,140,94,.21)'
     c.fill()
   }
+  if (affinities) {
+    c.lineWidth = Math.max(future ? 4.5 : 7, (future ? 1.8 : 2.9) / v.scale)
+    c.strokeStyle = future ? '#15482d94' : '#155135eb'
+    c.stroke()
+    c.lineWidth *= 0.49
+    c.strokeStyle = future ? '#fffbd5' : '#a7ffb1'
+  }
   c.stroke()
+  c.restore()
+}
+
+function selectedBase(c: Pen, p: Point, u: number, time: number) {
+  c.save()
+  c.translate(p.x, p.y + 13 * u)
+  c.scale(u, u)
+  oval(c, 0, 0, 75, 39, '#50ea914a')
+  c.lineWidth = 11
+  c.strokeStyle = '#145639'
+  c.stroke()
+  c.strokeStyle = '#fffca7'
+  c.lineWidth = 6
+  c.stroke()
+  const shine = Math.sin(time / 370)
+  star(c, -70, -12, 10 + 3 * shine, '#fffbe0')
+  star(c, 69, 14, 10 - 3 * shine, '#fffbe0')
+  c.restore()
+}
+
+// 白天偶尔有花粉飘落，入夜换成萤光。只在林缘绘制，让路面的动静留给小兽。
+function forestLight(c: Pen, v: Viewport, time: number, night: boolean) {
+  c.save()
+  v.place(c)
+  for (let i = 0; i < 8; i++) {
+    const t = (time / (5100 + i * 370) + i * 0.37) % 1
+    const x = 145 + i * 195 + 44 * Math.sin(t * TAU + i)
+    const y = (i % 2 ? 68 : WORLD.height - 138) + (night ? 1 - t : t) * 92
+    c.globalAlpha = Math.sin(t * Math.PI) * 0.74
+    if (night) {
+      oval(c, x, y, 15, 15, '#89fff024')
+      oval(c, x, y, 8, 8, '#adffba50')
+      oval(c, x, y, 4.5, 4.5, '#ffffa9')
+    } else {
+      c.save()
+      c.translate(x, y)
+      c.rotate(t * TAU)
+      c.beginPath()
+      c.moveTo(-10, 3)
+      c.quadraticCurveTo(0, -9, 11, -3)
+      c.quadraticCurveTo(3, 6, -10, 3)
+      c.fillStyle = i % 3 ? '#fffac2' : '#ffcd54'
+      c.fill()
+      c.beginPath()
+      c.moveTo(-10, 3)
+      c.quadraticCurveTo(0, 3, 11, -3)
+      c.quadraticCurveTo(3, 6, -10, 3)
+      c.fillStyle = '#d18b2878'
+      c.fill()
+      c.restore()
+    }
+  }
   c.restore()
 }
 
@@ -85,7 +146,7 @@ export class Board {
   private layout?: Viewport
   private sites: Point[] = []
   private scoped?: Enemy
-  private previousActors?: { enemy: Enemy }[]
+  private previousActors?: { enemy: Enemy; pos: Point }[]
   private intercepted?: Enemy
   private readonly launches = new WeakMap<Shot, Point>()
 
@@ -150,6 +211,8 @@ export class Board {
     const { site, kind } = selection
     const u = v.scale
     const night = this.level.theme === '月露菌林'
+    const affinities = game.level.affinities === true
+    if (affinities && time) forestLight(c, v, time, night)
     if (night && game.phase === 'ready' && this.art.visitors) {
       const at = v.project(this.level.paths[0][0])
       drawSprite(c, this.art, 'firefly', at.x + 25 * u, at.y - (67 + Math.sin(time / 340) * 8) * u, 78 * u)
@@ -178,8 +241,8 @@ export class Board {
       const point = this.level.sites[site]
       if (current) {
         const spec = TOWERS[current]
-        paintRange(c, v, point, spec.ranks[grade - 1].range, false)
-        if (tower && grade < 3) paintRange(c, v, point, spec.ranks[grade].range, true)
+        paintRange(c, v, point, spec.ranks[grade - 1].range, false, affinities)
+        if (tower && grade < 3) paintRange(c, v, point, spec.ranks[grade].range, true, affinities)
       }
       const fan = current === 'fan'
       let links: { tower: Point; from?: Point }[] = []
@@ -223,6 +286,7 @@ export class Board {
         }
         c.restore()
       }
+      if (affinities) selectedBase(c, v.project(point), u, time)
     }
     for (const [index, spot] of this.level.sites.entries()) {
       if (
@@ -246,6 +310,7 @@ export class Board {
         chosen || hint ? 1.2 + Math.sin(time * 0.006) : 0,
         night,
         site === index,
+        affinities,
       )
       if (site === index && selection.hover) {
         const anchor = v.project(spot)
@@ -257,7 +322,7 @@ export class Board {
     }
     for (const crystal of game.crystals)
       drawCrystal(c, this.art, v.project(crystal), u, crystal, game, time)
-    for (const tower of game.towers) drawTower(c, this.art, v, tower, game.tick, time)
+    for (const tower of game.towers) drawTower(c, this.art, v, tower, game.tick, time, affinities)
     const aim = awmAim(game, this.scoped)
     this.scoped = aim?.enemy
     const motion = guardMotion(game, time ? fraction : 0)
@@ -275,6 +340,7 @@ export class Board {
     const actors = game.enemies.map((enemy) => ({
       enemy,
       pos: this.position(v, enemy, fraction),
+      air: affinities && enemyProfile(enemy.kind).layer === 'air',
       priority: game.focus?.type === 'enemy' && enemy.id === game.focus.id ? 2 : isBoss(enemy.kind) ? 1 : 0,
     }))
     // 同一排挤在一起时让追击目标露出身形，保留点名与首领的前景优先级。
@@ -282,12 +348,20 @@ export class Board {
       (a, b) =>
         a.priority - b.priority ||
         Number(a.enemy === this.scoped) - Number(b.enemy === this.scoped) ||
+        Number(a.air) - Number(b.air) ||
         a.pos.y - b.pos.y ||
         b.enemy.remaining - a.enemy.remaining,
     )
-    for (const { enemy, pos } of actors)
-      drawEnemy(c, this.art, v, enemy, game, time, pos.direction, pos, this.scoped === enemy)
-    drawShots(c, game, v, actors, this.launches, fraction)
+    if (affinities) {
+      for (const { enemy, pos, air } of actors) {
+        const width = u * ENEMIES[enemy.kind].size
+        if (air) flightShadow(c, pos, width, enemy.kind === 'medic')
+        else shadow(c, pos.x, pos.y + 11 * u, width * 0.93)
+      }
+    }
+    for (const { enemy, pos, air } of actors)
+      drawEnemy(c, this.art, v, enemy, game, time, pos.direction, pos, this.scoped === enemy, air)
+    drawShots(c, game, v, actors, this.launches, fraction, !time)
     if (motion && origin) {
       const { target } = motion
       const actor = actors.find(({ enemy }) => enemy.id === target.id)
@@ -303,7 +377,8 @@ export class Board {
         : { x: pos.x, y: pos.y - 24 * u }
       drawGuardEffects(c, motion, origin, hit, u, !time)
     } else this.intercepted = undefined
-    if (guard) this.previousActors = actors
+    const previous = this.layout === v ? this.previousActors : undefined
+    if (guard || affinities) this.previousActors = actors
     if (game.hero?.last && origin) {
       const shot = aim && { ...aim, impact: aim.enemy.hp ? undefined : this.position(v, aim.enemy) }
       drawHeroEffects(c, game, v, origin, fraction, time === 0, actors, shot)
@@ -312,12 +387,20 @@ export class Board {
       this.sites = this.level.sites.map((site) => v.project(site))
       this.layout = v
     }
-    const bars = arrangeBars(actors, this.sites, u, v.offsetY + 2, v.offsetY + v.mapHeight, game.tick)
+    const bars = arrangeBars(
+      actors,
+      this.sites,
+      u,
+      v.offsetY + 2,
+      v.offsetY + v.mapHeight,
+      game.tick,
+      affinities,
+    )
     for (const { x, y, width, enemy } of bars) {
       if (enemy.shield)
         gauge(c, x, y, width, enemy.shield / (ENEMIES[enemy.kind].shield ?? enemy.shield), '#77eeff')
       else gauge(c, x, y, width, enemy.hp / enemy.maxHp, enemy.slow > 0 ? '#65deff' : '#90ef51')
     }
-    return { sites: this.sites, bars }
+    return { sites: this.sites, bars, actors: affinities ? actors : undefined, previous }
   }
 }

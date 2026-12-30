@@ -9,6 +9,12 @@ beforeAll(async () => {
 
 afterAll(() => vi.unstubAllGlobals())
 
+test('同样的狙击遇到物抗按实际减伤反馈，余血不足时只报真实扣血', () => {
+  const hit = { tick: 10, damage: 128, shield: 0 }
+  expect(snipeResult({ kind: 'turtle', hp: 129 }, hit, true)).toBe('AWM 命中岩甲龟 · 物抗挡 32，扣血 128')
+  expect(snipeResult({ kind: 'turtle', hp: 128 }, hit, true)).toBe('AWM 击倒岩甲龟 · 打掉最后 128 点血')
+})
+
 test.each([3, 8, 28, 106, 160])('狙击打完岩甲龟最后 %i 点血，说明为什么只扣这些', (hp) => {
   expect(snipeResult({ kind: 'turtle', hp }, { tick: 10, damage: hp, shield: 0 })).toBe(
     `AWM 击倒岩甲龟 · 打掉最后 ${hp} 点血`,

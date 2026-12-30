@@ -1,9 +1,11 @@
 import { lightTargets } from '../core/abilities'
+import { towerProfile } from '../core/matchups'
 import { within } from '../core/path'
 import type { BattleEvent, Combat, Enemy, Point, Shot, Tower, TowerKind } from '../core/types'
 import { enemyAnchor } from './actors'
 import { flight, muzzle, towerPose } from './tower-pose'
 import { drawSprite, type Pictures } from './atlas'
+import { drawStrike } from './attack-art'
 import { drawBoost, drawCrystalBreak, drawLightLinks } from './light-effects'
 import { flag, halo, oval, type Pen, star, TAU } from './paint'
 import type { Viewport } from './viewport'
@@ -44,8 +46,10 @@ export function drawShots(
   actors: readonly { enemy: Enemy; pos: Point }[],
   launches: WeakMap<Shot, Point>,
   fraction: number,
+  quiet = false,
 ) {
   const u = v.scale
+  const affinities = game.level.affinities === true
   for (const shot of game.shots) {
     const target = shot.target
     let end: Point
@@ -73,21 +77,31 @@ export function drawShots(
     const start = muzzle(gun, shot.kind, shot.grade, shot.born)
     const p = flight(shot, game.tick, fraction, end, start, hit, u)
     const large = shot.kind === 'nut'
-    const r = u * ((large ? 14 : 8) + shot.grade * 1.65)
+    const r = Math.max(affinities ? 3 : 0, u * ((large ? 14 : 8) + shot.grade * 1.65))
     const [face, edge, shine] = colors[shot.kind]
+    const magic = affinities && towerProfile(shot.kind).damage === 'magic'
     c.save()
     c.translate(p.x, p.y)
     c.rotate(p.angle)
-    c.fillStyle = shine
-    c.globalAlpha = 0.56
+    c.fillStyle = affinities ? (magic ? '#8965fd' : '#ffa939') : shine
+    c.globalAlpha = affinities ? 0.82 : 0.56
     // 刚出膛的短尾迹从炮口开始，不能穿回塔身。
-    const tail = Math.min(r * 4.5, Math.hypot(p.x - start.x, p.y - start.y))
+    const tail = Math.min(r * (affinities && quiet ? 2.25 : 4.5), Math.hypot(p.x - start.x, p.y - start.y))
     c.beginPath()
     c.moveTo(0, -r)
     c.quadraticCurveTo(-tail * 0.67, 0, -tail, 0)
     c.quadraticCurveTo(-tail * 0.67, 0, 0, r)
     c.fill()
     c.globalAlpha = 1
+    if (affinities && tail > r) {
+      c.beginPath()
+      c.moveTo(0, -r * 0.5)
+      c.quadraticCurveTo(-tail * 0.41, 0, -tail * 0.89, 0)
+      c.quadraticCurveTo(-tail * 0.41, 0, 0, r * 0.5)
+      c.fillStyle = magic ? '#b7ffff' : '#fff5a5'
+      c.fill()
+      if (magic && !quiet && tail > 3 * r) star(c, -tail * 0.7, -r * 0.6, r * 0.48, '#efdeff')
+    }
     if (shot.kind === 'quill') {
       c.lineCap = 'round'
       c.strokeStyle = '#955332'
@@ -96,6 +110,16 @@ export function drawShots(
       c.moveTo(-2.7 * r, 0)
       c.lineTo(0, 0)
       c.stroke()
+      if (affinities) {
+        c.beginPath()
+        c.moveTo(-1.65 * r, 0)
+        c.lineTo(-2.63 * r, -0.62 * r)
+        c.moveTo(-1.65 * r, 0)
+        c.lineTo(-2.63 * r, 0.62 * r)
+        c.lineWidth = 4 * u
+        c.strokeStyle = '#fff1a6'
+        c.stroke()
+      }
       c.beginPath()
       c.moveTo(1.6 * r, 0)
       c.lineTo(-0.6 * r, -0.88 * r)
@@ -126,6 +150,8 @@ export function drawShots(
 type RewardLayout = {
   sites: readonly Point[]
   bars: readonly (Point & { width: number; height: number })[]
+  actors?: readonly { enemy: Enemy; pos: Point }[]
+  previous?: readonly { enemy: Enemy; pos: Point }[]
 }
 
 type Burst = {
@@ -133,6 +159,8 @@ type Burst = {
   start: number
   life: number
   lit?: Tower[]
+  impact?: Point & { view: Viewport }
+  source?: Point
   reward?: { view: Viewport; sites: readonly Point[]; x: number; y: number; side: number }
 }
 
@@ -273,6 +301,7 @@ export class Effects {
         if (tower.litUntil > game.tick) drawBoost(c, layout.sites[tower.site], u, now, reduce)
       }
     }
+    let lastArc: Burst | undefined
     for (const burst of this.bursts) {
       const { e, start, life } = burst
       if (game && burst.lit) {
@@ -281,9 +310,32 @@ export class Effects {
       }
       const k = Math.max(0, (now - start) / life)
       const point = v.project(e)
-      const x = point.x,
-        y = point.y - u * 24
       const hit = e.type === 'impact'
+      // 火花只在接触的一帧取准星位置。被击倒时沿用上一帧的小兽，不追着后排错位移动。
+      if (e.enemyId !== undefined && layout.actors && burst.impact?.view !== v) {
+        const actor =
+          layout.actors.find(({ enemy }) => enemy.id === e.enemyId) ??
+          layout.previous?.find(({ enemy }) => enemy.id === e.enemyId)
+        if (actor) {
+          const at = enemyAnchor(actor.enemy, actor.enemy.hitAt, actor.pos, u)
+          burst.impact = { x: at.x, y: at.y, view: v }
+        } else burst.impact = { x: point.x, y: point.y - 24 * u, view: v }
+        if (e.type === 'arc' && e.from && e.tower) {
+          // 首跳沿用发射时的塔种与等级。后续每跳从上一只小兽的命中点接起。
+          if (e.grade) {
+            const tower = game?.towers.find((t) => t.site === e.site && t.kind === e.tower)
+            const shot = tower?.lastShot ?? 0
+            const age = game && tower ? game.tick - shot : 5
+            const pose = towerPose(v, e.from, e.tower, e.grade, tower?.aim ?? e, age)
+            burst.source = muzzle(pose, e.tower, e.grade, shot)
+          } else {
+            burst.source =
+              lastArc && lastArc.e.x === e.from.x && lastArc.e.y === e.from.y ? lastArc.impact : undefined
+          }
+        }
+      }
+      const x = burst.impact?.x ?? point.x,
+        y = burst.impact?.y ?? point.y - u * 24
       const coin = e.type === 'clear' || e.type === 'sell'
       const size = e.type === 'clear' || e.type === 'upgrade' ? 96 : 65
       const [face, , shine] = hit && e.tower ? colors[e.tower] : ['#ffd023', '#c85f19', '#fff5a4']
@@ -316,29 +368,34 @@ export class Effects {
         continue
       }
       if ((e.type === 'arc' || e.type === 'relay') && e.from) {
-        const startPoint = v.project(e.from)
+        if (e.type === 'arc') lastArc = burst
+        const startPoint = burst.source ?? v.project(e.from)
+        const sx = startPoint.x
+        const sy = startPoint.y - (burst.source ? 0 : 24 * u)
         const lightning = e.tower === 'volt'
         const color = colors[e.tower ?? 'prism']
         c.beginPath()
         c.lineJoin = 'round'
-        c.moveTo(startPoint.x, startPoint.y - 24 * u)
+        c.moveTo(sx, sy)
         if (lightning && !reduce) {
+          const dx = x - sx
+          const dy = y - sy
+          const bend = Math.min(0.12, (11 * u) / Math.max(1, Math.hypot(dx, dy)))
           for (let j = 1; j < 6; j++) {
-            const dx = (j % 2 === 0 ? 1 : -1) * 12 * u
-            c.lineTo(
-              startPoint.x + ((x - startPoint.x) * j) / 6 + dx,
-              startPoint.y - 24 * u + ((point.y - startPoint.y) * j) / 6 - dx,
-            )
+            const side = j % 2 === 0 ? 1 : -1
+            const ox = side * (burst.impact ? -dy * bend : 12 * u)
+            const oy = side * (burst.impact ? dx * bend : -12 * u)
+            c.lineTo(sx + (dx * j) / 6 + ox, sy + (dy * j) / 6 + oy)
           }
         }
         c.lineTo(x, y)
-        c.lineWidth = (lightning ? 11 : 6) * u
+        c.lineWidth = burst.impact ? Math.max(2.8, (lightning ? 8 : 6) * u) : (lightning ? 11 : 6) * u
         c.strokeStyle = lightning ? color[1] : color[0]
         c.stroke()
-        c.strokeStyle = lightning ? color[0] : color[2]
-        c.lineWidth = (lightning ? 5 : 2.5) * u
+        c.strokeStyle = lightning ? (burst.impact ? '#fff9a8' : color[0]) : color[2]
+        c.lineWidth = burst.impact ? c.lineWidth * 0.49 : (lightning ? 5 : 2.5) * u
         c.stroke()
-        star(c, x, y, (1 - k) * 21 * u, color[2])
+        star(c, x, y, (1 - k) * (burst.impact ? 13 : 21) * u, color[2])
         c.restore()
         continue
       }
@@ -357,6 +414,11 @@ export class Effects {
         continue
       }
       if (e.type === 'shield' && art.relays && !reduce) drawSprite(c, art, 'flash', x, y, (70 + 45 * k) * u)
+      if (hit && e.tower && layout.actors && (!e.radius || reduce)) {
+        drawStrike(c, burst.impact ?? { x, y }, e.tower, u, k, reduce)
+        c.restore()
+        continue
+      }
       if (!reduce && hit && e.radius) {
         const radius = u * e.radius * Math.sqrt(k)
         c.strokeStyle = shine
@@ -378,10 +440,10 @@ export class Effects {
             c.moveTo(x + dx * radius * 0.8, y + dy * radius * 0.8)
             c.lineTo(x + dx * tip, y + dy * tip)
             c.strokeStyle = '#e35e22'
-            c.lineWidth = 15 * (1 - k) * u
+            c.lineWidth = (burst.impact ? 10 : 15) * (1 - k) * u
             c.stroke()
             c.strokeStyle = '#ffe97c'
-            c.lineWidth = 8 * (1 - k) * u
+            c.lineWidth = (burst.impact ? 5 : 8) * (1 - k) * u
             c.stroke()
           }
         }

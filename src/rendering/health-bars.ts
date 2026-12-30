@@ -1,6 +1,7 @@
 import { ENEMIES } from '../core/content'
 import type { Enemy, Point } from '../core/types'
 import { enemyAnchor } from './actors'
+import { sightRadius } from './attack-art'
 
 interface Actor {
   enemy: Enemy
@@ -21,6 +22,7 @@ export function arrangeBars(
   top: number,
   bottom: number,
   tick: number,
+  affinities = false,
 ) {
   const bars: Bar[] = []
   // 用同一帧的身体重心，跟随跳跃和击退。普通血条可以移到脚下或略去。
@@ -37,8 +39,17 @@ export function arrangeBars(
     const width = size * (priority ? 0.83 : 0.65)
     const height = Math.max(4.5, width * 0.137)
     const x = pos.x
-    const above = Math.max(top, pos.y - size * 0.93 - 13 * scale)
-    const below = pos.y + 18 * scale
+    let above = pos.y - size * 0.93 - 13 * scale
+    let below = pos.y + 18 * scale
+    // 蛾王扇翅和小兽遇袭时重心会上移。让开准星的外沿，贴近屏幕上端时优先在下方显示。
+    if (affinities && priority === 2) {
+      const center = enemyAnchor(enemy, tick, pos, scale).y
+      const gap = sightRadius(enemy.kind, size) * 1.2 + 2
+      above = Math.min(above, center - gap - height)
+      below = Math.max(below, center + gap)
+    }
+    const clipped = above < top && affinities && priority === 2
+    above = Math.max(top, above)
     // 同一团只在最前方留普通血条。点名后立即换成对应目标的精确血量。
     const crowdedAt = (y: number) =>
       bars.some(
@@ -69,7 +80,7 @@ export function arrangeBars(
           Math.abs(bar.y - y) < Math.max(8, 22 * scale),
       )
     let y = above
-    if (obscured(y)) {
+    if (clipped || obscured(y)) {
       if ((priority || !crowdedAt(below)) && !obscured(below)) y = below
       else if (!priority || crowded) continue
     }

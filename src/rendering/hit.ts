@@ -53,12 +53,22 @@ export function pickTarget(
         e.kind === 'crown' &&
         Math.hypot(center.x + (spot.direction < 0 ? -1 : 1) * size * 0.22 - p.x, center.y - p.y) <=
           size * 0.18
-      const rank = d <= size * 0.22 || muzzle ? priority : 0
       if (d >= Math.max(23, size * 0.55)) continue
       if (enemy < 0 && d >= closest) continue
-      if (rank > front || (rank === front && d < closest)) {
+      // 展翅时露珠医侧脸偏向前方。只在脸内比较两处距离，避免隔着翅膀抢走邻兽和塔位。
+      const face =
+        game.level.affinities === true && e.kind === 'medic'
+          ? Math.hypot(
+              center.x + (spot.direction < 0 ? -1 : 1) * size * 0.19 - p.x,
+              center.y - size * 0.04 - p.y,
+            )
+          : Infinity
+      const onFace = face <= size * 0.12
+      const rank = d <= size * 0.22 || muzzle || onFace ? priority : 0
+      const distance = onFace ? Math.min(d, face) : d
+      if (rank > front || (rank === front && distance < closest)) {
         enemy = e.id
-        closest = d
+        closest = distance
         front = rank
       }
     }

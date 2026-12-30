@@ -3,6 +3,9 @@ import { ENEMIES } from '../core/content'
 import type { HeroId } from '../core/hero'
 import { type Combat, type Crystal, type Enemy, LIGHT, type Point, type Tower } from '../core/types'
 import { drawSprite, frames, type Pictures, type SpriteId } from './atlas'
+import { drawFlash, drawResistance, drawSight, sightRadius } from './attack-art'
+import { companionPlace, drawCompanion } from './companion'
+import { drawFlier } from './flight-art'
 import { drawGuardPose, type GuardMotion } from './guard'
 import { muzzle, towerPose } from './tower-pose'
 import { CHASE_TICKS, SNIPE_TICKS } from './hero-aim'
@@ -18,6 +21,7 @@ export function drawStump(
   pulse: number,
   night = false,
   choosing = false,
+  affinities = false,
 ) {
   const { x, y } = p
   const width = 126 * u
@@ -30,19 +34,37 @@ export function drawStump(
   oval(c, x, cy, r, r, '#fff1a8')
   oval(c, x, cy, r - u * 3, r - u * 3, highlight ? '#38944a' : night ? '#424d93' : '#945628')
   c.lineCap = 'round'
+  if (affinities) {
+    // 圆钉上沿受光、下沿压暗，保留中间的加号和再次点按时的叉号。
+    c.beginPath()
+    c.arc(x, cy, r - 5 * u, -2.84, -1.08)
+    c.lineWidth = 3 * u
+    c.strokeStyle = highlight ? '#b4eb78' : night ? '#93b4ff' : '#f0a762'
+    c.stroke()
+    c.beginPath()
+    c.arc(x, cy, r - 5 * u, 0.39, 2.13)
+    c.lineWidth = 4 * u
+    c.strokeStyle = highlight ? '#166532' : night ? '#2d2966' : '#692f16'
+    c.stroke()
+  }
   if (choosing) {
     c.save()
     c.translate(x, cy)
     c.rotate(Math.PI / 4)
     c.translate(-x, -cy)
   }
-  c.lineWidth = r * 0.34
-  c.strokeStyle = '#fff8cd'
   c.beginPath()
   c.moveTo(x - r * 0.48, cy)
   c.lineTo(x + r * 0.48, cy)
   c.moveTo(x, cy - r * 0.48)
   c.lineTo(x, cy + r * 0.48)
+  if (affinities) {
+    c.lineWidth = r * 0.48
+    c.strokeStyle = night ? '#232a5d' : highlight ? '#195833' : '#6b3119'
+    c.stroke()
+  }
+  c.lineWidth = r * 0.34
+  c.strokeStyle = '#fff8cd'
   c.stroke()
   if (choosing) c.restore()
 }
@@ -79,7 +101,15 @@ export function drawCrystal(
     gauge(c, x, y - 94 * u, 91 * u, crystal.hp / crystal.maxHp, '#ffcc46')
 }
 
-export function drawTower(c: Pen, art: Pictures, v: Viewport, tower: Tower, tick: number, time: number) {
+export function drawTower(
+  c: Pen,
+  art: Pictures,
+  v: Viewport,
+  tower: Tower,
+  tick: number,
+  time: number,
+  affinities = false,
+) {
   const u = v.scale
   const age = tick - tower.lastShot
   const sway = Math.sin(time / 470 + tower.site) * 0.017
@@ -107,9 +137,12 @@ export function drawTower(c: Pen, art: Pictures, v: Viewport, tower: Tower, tick
   if (time && tower.aim && age < 3) {
     const at = muzzle(pose, tower.kind, tower.grade, tower.lastShot)
     const r = u * (tower.kind === 'nut' ? 25 : 17) * (1 - age / 3)
-    const cold = tower.kind === 'bell' || tower.kind === 'volt' || tower.kind === 'prism'
-    star(c, at.x, at.y, r, cold ? '#54f5ff' : '#ffbc23')
-    star(c, at.x, at.y, r * 0.68, '#fffde4')
+    if (affinities) drawFlash(c, at, v.project(tower.aim), r, tower.kind)
+    else {
+      const cold = tower.kind === 'bell' || tower.kind === 'volt' || tower.kind === 'prism'
+      star(c, at.x, at.y, r, cold ? '#54f5ff' : '#ffbc23')
+      star(c, at.x, at.y, r * 0.68, '#fffde4')
+    }
   }
   for (let n = 0; n < tower.grade; n++) {
     const px = x + (n - (tower.grade - 1) / 2) * 23 * u
@@ -178,34 +211,40 @@ export function drawEnemy(
   direction: number,
   position: Point,
   scoped = false,
+  air = false,
 ) {
   const { x, y } = position
   const u = v.scale
   const width = u * ENEMIES[enemy.kind].size
-  const { y: centerY, feet: cy, recoil, stride } = enemyAnchor(enemy, game.tick, position, u)
+  const anchor = enemyAnchor(enemy, game.tick, position, u)
+  const { y: centerY, feet: cy, recoil, stride } = anchor
   const focus = game.focus?.type === 'enemy' && game.focus.id === enemy.id
-  shadow(c, x, y + 11 * u, width * 0.93)
+  const affinities = game.level.affinities === true
+  if (!affinities) shadow(c, x, y + 11 * u, width * 0.93)
   if (enemy.slow > 0) {
     oval(c, x, y + 10 * u, width * 0.57, width * 0.16, '#83eeffcf')
     star(c, x - width * 0.38, y, 11 * u, '#ebfcff')
     star(c, x + width * 0.42, y + u * 8, 8 * u, '#b7f5ff')
   }
   if (enemy.enraged) halo(c, x, cy - width * 0.44, width * 0.8, '#ff5a0fbd')
-  const frame = Math.floor(stride * 4) as 0 | 1 | 2 | 3
   const kind = enemy.kind
-  const pose = `${kind}${frame}` as const
-  const sprite = art[frames[pose][0]] ? pose : kind
-  drawSprite(
-    c,
-    art,
-    sprite,
-    x,
-    cy,
-    width,
-    0.91,
-    direction < 0,
-    Math.cos(stride * TAU) * 0.033 - recoil * 0.12,
-  )
+  if (air) drawFlier(c, art, enemy, anchor, width, direction < 0, time, recoil)
+  else {
+    const frame = Math.floor(stride * 4) as 0 | 1 | 2 | 3
+    const pose = `${kind}${frame}` as const
+    const sprite = art[frames[pose][0]] ? pose : kind
+    drawSprite(
+      c,
+      art,
+      sprite,
+      x,
+      cy,
+      width,
+      0.91,
+      direction < 0,
+      Math.cos(stride * TAU) * 0.033 - recoil * 0.12,
+    )
+  }
   if (enemy.shield && enemy.shield > 0) {
     const r = width * 0.55
     oval(c, x, cy - width * 0.36, r, r, '#74deff27')
@@ -229,10 +268,12 @@ export function drawEnemy(
   if (kind === 'mole' && (game.tick - enemy.born) % 120 >= 99) {
     star(c, x, cy - width * 0.84, (12 + 5 * Math.sin(time / 60)) * u, '#ffff75')
   }
-  if (focus && !scoped) {
-    if (coveredByTower(game, enemy)) reticle(c, x, centerY, width * 0.59, time)
-    else waitingSight(c, x, centerY, width * 0.59)
-  }
+  if (affinities) drawResistance(c, enemy, anchor, width, game.tick, !time)
+  if (!focus || scoped) return
+  const r = affinities ? sightRadius(kind, width) : width * 0.59
+  if (!coveredByTower(game, enemy)) waitingSight(c, x, centerY, r)
+  else if (affinities) drawSight(c, anchor, r, time, recoil)
+  else reticle(c, x, centerY, r, time)
 }
 
 // 英雄贴图一直正立。落脚点、胸口和触点共用同一组战场尺寸，不能随竖屏地形一起转动。
@@ -271,6 +312,12 @@ export function drawHero(
   // 竖屏来路从上方接近时，给弹道和小兽血条留出路面。
   const below = game.hero?.guard && v.vertical && y > v.height / 2
   if (leader && !game.hero?.guard?.resting && art['thumbs/guardians']) {
+    // 栗栗的站位固定，英雄转身或架枪时不换边。竖屏先画栗栗，给横向伸出的枪管让位。
+    const companion =
+      game.level.affinities === true && game.hero?.guard
+        ? companionPlace(v, origin, game.level.map === 'hive')
+        : undefined
+    if (companion && v.vertical) drawCompanion(c, art, companion, game.phase, alarm, time, hurt)
     const last = game.hero?.last
     const age = last ? game.tick - last.tick : Infinity
     const scoped = last?.skill === 'awm'
@@ -321,6 +368,7 @@ export function drawHero(
         tilt,
       )
     }
+    if (companion && !v.vertical) drawCompanion(c, art, companion, game.phase, alarm, time, hurt)
     if (alarm || hurt > 0)
       gauge(c, x, y + (below ? 58 : -155) * u, w * 0.68, game.hearts / game.level.hearts, '#ff7860')
     return origin
