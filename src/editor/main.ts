@@ -1,3 +1,4 @@
+import '../ui/spark-drag.css'
 import './editor.css'
 import { LEVELS } from '../core/content'
 import { type Point, WORLD } from '../core/types'
@@ -276,7 +277,11 @@ function pointers() {
     if (!down || down.id !== event.pointerId) return
     pressed = undefined
     const point = view.point(event)
-    if (trial) return trial.hit(point)
+    if (trial) {
+      // 另一种输入设备在瞄准期间点画布，只取消瞄准，避免同时集火或建塔。
+      if (!trial.cancelSpark()) trial.hit(point)
+      return
+    }
     if (tool !== 'select') {
       if (point.x < 0 || point.y < 0 || point.x > WORLD.width || point.y > WORLD.height) return draw()
       draft.change(place(tool, rounded(point)))
@@ -308,7 +313,7 @@ function keyboard(event: KeyboardEvent) {
   if (reader.open || replace.open) return
   const key = event.key.toLowerCase()
   if (trial) {
-    if (key === 'escape') endTrial()
+    if (key === 'escape' && !trial.cancelSpark()) endTrial()
     return
   }
   if ((event.ctrlKey || event.metaKey) && key === 's') {
@@ -358,6 +363,8 @@ function controls() {
   action('undo').onclick = () => history(true)
   action('redo').onclick = () => history(false)
   document.addEventListener('keydown', keyboard)
+  window.addEventListener('blur', () => trial?.cancelSpark())
+  window.addEventListener('scroll', () => trial?.cancelSpark())
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
       pressed = undefined

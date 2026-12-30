@@ -11,6 +11,7 @@ from threading import Thread
 
 from play import FRAMES, ROOT, StaticFiles
 from playwright.sync_api import Browser, Page, expect, sync_playwright
+from spark_input import SparkInput
 
 OUTPUT = ROOT / "test-results" / "editor"
 DATA = ROOT / "data"
@@ -213,7 +214,76 @@ def draft_guard(page: Page) -> None:
     assert all(route[-1] == {**goal, "x": goal["x"] - 3} for route in exported["paths"])
 
 
-def custom_trial(page: Page) -> None:
+class TrialSpark(SparkInput):
+    def site(self, index: int, steps: int = 4) -> None:
+        box = self.find("#map").bounding_box()
+        site = LEVELS[0]["sites"][index]
+        x = box["x"] + site["x"] * box["width"] / 1672
+        y = box["y"] + site["y"] * box["height"] / 941
+        assert 0 < y < self.page.viewport_size["height"]
+        self.move(x, y, steps)
+
+
+def spark_trial(page: Page, touch: bool) -> None:
+    drag = TrialSpark(page, touch)
+    sparks = page.locator("#charge")
+    tip = page.locator("#spark-drag")
+    page.locator("#map").evaluate("node => node.scrollIntoView({block:'start'})")
+    page.locator("#wings").scroll_into_view_if_needed()
+    expect(page.locator("#wings")).to_be_in_viewport(ratio=1)
+    expect(page.locator("#map")).to_be_in_viewport(ratio=0.99)
+    expect(sparks).to_have_text("2")
+    expect(page.get_by_role("button", name="点灯", exact=True)).to_have_count(0)
+    drag.down()
+    drag.up()
+    drag.closed()
+    expect(sparks).to_have_text("2")
+    for site, state in [(0, "empty"), (1, "blocked")]:
+        drag.down()
+        drag.aim(2, 2)
+        drag.site(site)
+        expect(tip).to_have_attribute("data-state", state)
+        drag.up()
+        drag.closed()
+        expect(sparks).to_have_text("2")
+    drag.down()
+    drag.aim(2, 2)
+    drag.cancel()
+    if touch:
+        drag.down()
+        drag.aim(2, 2)
+        assert drag.cdp
+        try:
+            drag.cdp.send("Input.dispatchTouchEvent", {"type": "touchCancel", "touchPoints": []})
+        finally:
+            drag.cdp.detach()
+            drag.cdp = None
+    else:
+        page.locator("#wings").focus()
+        page.keyboard.press("Enter")
+        expect(tip).to_have_attribute("data-site", "2")
+        page.keyboard.press("ArrowRight")
+        expect(tip).to_have_attribute("data-site", "3")
+        page.keyboard.press("Escape")
+    drag.closed()
+    expect(sparks).to_have_text("2")
+    drag.down()
+    drag.aim(2, 2)
+    page.evaluate("advanceFrames([1])")
+    expect(tip).to_have_attribute("data-relay", "1")
+    expect(tip).to_contain_text("余光 +1")
+    expect(tip.locator(".spark-tag")).to_be_in_viewport(ratio=1)
+    x, y = drag.center("#spark-drag > i")
+    assert abs(x - drag.position[0]) < 2 and abs(y - drag.position[1]) < 2
+    expect(sparks).to_have_text("2")
+    page.screenshot(path=OUTPUT / f"{page.viewport_size['width']}-spark.png")
+    drag.up()
+    drag.closed()
+    page.evaluate("advanceFrames([1])")
+    expect(sparks).to_have_text("1")
+
+
+def custom_trial(page: Page, touch: bool = False) -> None:
     open_level(page, 0)
     page.locator("[data-tab=rules]").click()
     expect(page.locator(".choices input")).to_have_count(8)
@@ -230,36 +300,46 @@ def custom_trial(page: Page) -> None:
     expect(page.locator("#status")).to_contain_text("至少配置一种能攻击的塔")
     expect(page.locator("#trial")).to_be_disabled()
     choose("pod")
+    assert export_level(page)["available"] == ["fan", "pod"]
+    choose("prism")
+    page.locator('[data-key="gold"]').fill("600")
     changed = export_level(page)
-    assert changed["available"] == ["fan", "pod"]
+    assert changed["available"] == ["fan", "pod", "prism"]
     page.locator("#trial").click()
     expect(page.locator("#playback h2")).to_contain_text("全关试跑")
-    expect(page.locator(".tower")).to_have_count(2)
+    expect(page.locator(".tower")).to_have_count(3)
     expect(page.locator(".tower").first).to_contain_text(TOWERS["fan"]["name"])
     # 晴风草甸第 3 处空位可用一级豆荚清掉第 9 处蜜晶。清障和点灯后卖塔，任由敌人越线。
     pad, crystal = changed["sites"][2], changed["sites"][8]
-    page.locator(".tower").last.click()
+    pod = page.locator(".tower").nth(1)
+    pod.click()
     press_site(page, crystal)
     expect(page.locator("#status")).to_contain_text("先打碎这里的蜜晶")
-    expect(page.locator(".tower").last).to_have_attribute("aria-pressed", "true")
+    expect(pod).to_have_attribute("aria-pressed", "true")
     press_site(page, pad)
-    page.locator(".tower").last.click()
+    pod.click()
     press_site(page, pad)
     expect(page.locator("#status")).to_contain_text("这里已有防御塔")
-    expect(page.locator(".tower").last).to_have_attribute("aria-pressed", "true")
-    page.locator(".tower").last.click()
+    expect(pod).to_have_attribute("aria-pressed", "true")
+    pod.click()
     press_site(page, crystal)
     page.evaluate("advanceFrames([20])")
     sparks = page.locator(".stats b").nth(2)
     expect(sparks).to_have_text("1")
-    press_site(page, pad)
-    page.get_by_role("button", name="点灯").click()
-    page.evaluate("advanceFrames([1])")
-    expect(sparks).to_have_text("0")
+    # 3 号豆荚直连 4 号逐光盏，后者把余光传到 6 号豆荚。2 号风车苔不能接收萤火。
+    for kind, site in [(0, 1), (2, 3), (1, 5)]:
+        page.locator(".tower").nth(kind).click()
+        press_site(page, changed["sites"][site], touch)
+    press_site(page, changed["sites"][9], touch)
+    page.evaluate("advanceFrames([60, '#charge', 2])")
+    press_site(page, pad, touch)
+    expect(page.get_by_role("button", name="升级")).to_be_visible()
+    spark_trial(page, touch)
     press_site(page, pad)
     page.get_by_role("button", name="升级").click()
-    press_site(page, pad)
-    page.get_by_role("button", name="出售").click()
+    for site in [2, 3, 5, 1]:
+        press_site(page, changed["sites"][site], touch)
+        page.get_by_role("button", name="出售").click()
     page.get_by_label("试跑倍速").select_option(label="8×")
     page.evaluate("advanceFrames([80])")
     expect(page.locator("#properties h3")).to_have_text("守护失败")
@@ -299,7 +379,7 @@ def run(browser: Browser, url: str, width: int, height: int) -> None:
             page.locator("#map").evaluate(TERRAIN, LEVELS[0]["map"])
             assert export_level(page) == {**LEVELS[-1], "map": LEVELS[0]["map"]}
             draft_guard(page)
-            custom_trial(page)
+        custom_trial(page, touch)
         assert not errors, errors
         assert page.evaluate("localStorage.length + sessionStorage.length") == 0
         print(f"{width} × {height} {'模拟触控' if touch else '鼠标'} 通过，存储为空")
@@ -328,7 +408,7 @@ def main() -> None:
         worker.start()
         try:
             print(f"Chromium {browser.version} 无头模式，控制 rAF")
-            for width, height in [(1366, 768), (390, 844), (844, 390), (320, 640)]:
+            for width, height in [(1366, 768), (390, 844), (844, 390), (320, 640), (568, 320), (667, 375)]:
                 run(browser, f"http://127.0.0.1:{server.server_port}/editor.html", width, height)
         finally:
             browser.close()

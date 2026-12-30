@@ -5,6 +5,9 @@ import { type Command, HZ, type Level, type Point } from '../core/types'
 import { Board, paintTerrain, type Preview } from '../rendering/board'
 import { Effects } from '../rendering/effects'
 import { pickTarget } from '../rendering/hit'
+import { Viewport } from '../rendering/viewport'
+import { icon } from '../ui/icons'
+import { SparkDrag } from '../ui/spark-drag'
 import { button, byId, dropdown, element, row, sprite, waveChart } from './controls'
 import type { MapView } from './map'
 
@@ -37,6 +40,10 @@ export class Trial {
   private stats = element('div', 'stats')
   private actions = element('section', 'section')
   private message = byId('status')
+  private wings = element('button')
+  private tip = element('div')
+  private drag: SparkDrag
+  private dragView!: Viewport
 
   constructor(
     private view: MapView,
@@ -51,6 +58,9 @@ export class Trial {
       button('重新试跑', () => this.restart()),
     )
     byId('properties').replaceChildren(this.stats, this.actions)
+    this.setupStats()
+    this.drag = new SparkDrag(this.game, view.canvas)
+    this.sparkInput()
     this.refresh()
     this.run()
   }
@@ -62,6 +72,7 @@ export class Trial {
   private restart() {
     this.stop()
     this.game = testBattle(this.source, this.single)
+    this.drag = new SparkDrag(this.game, this.view.canvas)
     this.effects = new Effects()
     this.selection = blank()
     this.wave = -1
@@ -78,12 +89,104 @@ export class Trial {
   }
 
   stop() {
+    this.cancelSpark()
     cancelAnimationFrame(this.frame)
   }
 
   resize() {
+    this.cancelSpark()
     const bounds = this.stats.children[1].getBoundingClientRect()
     this.cash = this.view.point({ clientX: bounds.left + bounds.width / 2, clientY: bounds.top + bounds.height / 2 })
+  }
+
+  private setupStats() {
+    const label = element('span', '', element('b'), element('small'))
+    label.setAttribute('role', 'status')
+    label.setAttribute('aria-atomic', 'true')
+    this.tip.id = 'spark-drag'
+    this.tip.hidden = true
+    this.tip.append(element('div', 'spark-tag', label), element('i', '', sprite('spark')))
+    const cancel = element('span', '', element('span', '', '取消'))
+    cancel.id = 'spark-cancel'
+    cancel.hidden = true
+    cancel.setAttribute('aria-hidden', 'true')
+    cancel.insertAdjacentHTML('afterbegin', icon('close'))
+    const count = element('b')
+    count.id = 'charge'
+    const wings = this.wings
+    wings.id = 'wings'
+    wings.title = '拖到攻击塔上点灯，拖回红圈取消。键盘按回车开始，方向键选塔，回车点灯。'
+    wings.setAttribute('aria-pressed', 'false')
+    wings.append(sprite('spark'), '萤火', cancel, count)
+    for (const name of ['灯火', '金币', '萤火', '拦下', '漏怪', '清障']) {
+      this.stats.append(name === '萤火' ? wings : element('div', '', name, element('b')))
+    }
+    this.stats.append(this.tip)
+  }
+
+  private sparkInput() {
+    const wings = this.wings
+    const begin = (event?: PointerEvent) => {
+      if (wings.disabled) return
+      const { width, height, left, top } = this.view.canvas.getBoundingClientRect()
+      this.dragView = new Viewport(width, height)
+      if (!this.drag.begin(this.dragView, this.selection.site, event)) return
+      this.tip.style.setProperty('--map-left', `${left}px`)
+      this.tip.style.setProperty('--map-top', `${top}px`)
+      wings.setAttribute('aria-pressed', 'true')
+      this.actions.inert = true
+    }
+    const release = () => {
+      this.drag.refresh()
+      const aim = this.drag.preview?.spark
+      this.cancelSpark()
+      if (aim?.state === 'aim' && aim.site !== null) this.send({ op: 'light', site: aim.site })
+      this.draw()
+    }
+    wings.onpointerdown = (event) => {
+      if (event.button !== 0 || !event.isPrimary || this.drag.preview) return
+      event.preventDefault()
+      begin(event)
+    }
+    wings.onpointermove = (event) => this.drag.move(event)
+    wings.onpointerup = (event) => {
+      if (event.pointerId !== this.drag.pointerId) return
+      this.drag.move(event)
+      release()
+    }
+    wings.onpointercancel = wings.onlostpointercapture = (event) => {
+      if (event.pointerId === this.drag.pointerId) this.cancelSpark()
+    }
+    wings.onkeydown = (event) => {
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault()
+        if (event.repeat || this.drag.pointerId !== undefined) return
+        if (this.drag.keyboard) release()
+        else begin()
+      } else if (this.drag.keyboard && event.key.startsWith('Arrow')) {
+        event.preventDefault()
+        this.drag.navigate(event.key)
+      }
+    }
+    wings.onblur = () => this.cancelSpark()
+  }
+
+  cancelSpark() {
+    if (!this.drag.preview) return false
+    this.drag.close()
+    this.wings.setAttribute('aria-pressed', 'false')
+    this.actions.inert = false
+    return true
+  }
+
+  private preview(): Preview {
+    if (!this.drag.preview) return this.selection
+    this.drag.refresh()
+    const { spark } = this.drag.preview
+    if (!spark) return this.drag.preview
+    // 试跑按显示尺寸命中，画布按原图尺寸绘制。空地上的预览圈也要跟随指尖。
+    const point = this.view.viewport.project(this.dragView.unproject(spark.point))
+    return { ...this.drag.preview, spark: { ...spark, point } }
   }
 
   pause(onlyPause = false) {
@@ -107,7 +210,7 @@ export class Trial {
   }
 
   private draw() {
-    const { game, view, selection } = this
+    const { game, view } = this
     const { pen, viewport, art } = view
     paintTerrain(pen, viewport, art, game.level)
     pen.save()
@@ -121,7 +224,7 @@ export class Trial {
     }
     pen.restore()
     const now = game.tick * 1000 / HZ
-    const layout = this.board.draw(pen, viewport, game, selection, now, this.reduced.matches ? 0 : this.effects.hurt(now))
+    const layout = this.board.draw(pen, viewport, game, this.preview(), now, this.reduced.matches ? 0 : this.effects.hurt(now))
     this.effects.draw(pen, viewport, art, now, this.reduced.matches, this.cash, layout)
     const wave = this.single ?? game.wave - 1
     if (this.wave !== wave) {
@@ -151,11 +254,8 @@ export class Trial {
     const game = this.game
     this.pauseControl.textContent = game.paused ? '继续' : '暂停'
     this.pauseControl.disabled = this.finished
-    if (!this.stats.childElementCount) {
-      for (const name of ['灯火', '金币', '萤火', '拦下', '漏怪', '清障']) {
-        this.stats.append(element('div', '', name, element('b')))
-      }
-    }
+    if (this.finished || game.paused) this.cancelSpark()
+    this.wings.disabled = this.finished || game.paused || !game.sparks || !game.towers.some((t) => t.kind !== 'fan')
     this.actions.replaceChildren()
     this.message.classList.toggle('bad', !!error)
     this.message.textContent = error || (this.single === undefined ? '全关试跑' : '单波试跑，使用关卡初始资源')
@@ -176,8 +276,7 @@ export class Trial {
       const price = spec.ranks[tower.grade]?.cost
       this.actions.append(
         element('h3', '', `${spec.name} · ${tower.grade} 级`),
-        button(price ? `升级  ${price} 金` : '已满级', () => this.send({ op: 'upgrade', site }), !price),
-        row(button('点灯', () => this.send({ op: 'light', site })),
+        row(button(price ? `升级  ${price} 金` : '已满级', () => this.send({ op: 'upgrade', site }), !price),
           button(`出售 +${game.refund(site)}`, () => this.send({ op: 'sell', site }), false, 'danger')),
         button('取消选中', () => { this.selection = blank(); this.refresh() }),
       )
@@ -197,7 +296,7 @@ export class Trial {
         this.actions.append(build)
       }
     }
-    this.actions.append(element('p', 'note', '点蜜晶或敌人集火，再点一次取消。'))
+    this.actions.append(element('p', 'note', '点蜜晶或敌人集火，再点取消。拖萤火到攻击塔点灯。'))
   }
 
   hit(point: Point) {
