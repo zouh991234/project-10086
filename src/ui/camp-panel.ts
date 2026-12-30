@@ -103,13 +103,27 @@ export class CampPanel {
 
   private showHeroes(chosen: HeroId, source: 'heroes' | 'leader-pick' | 'refresh') {
     const { camp } = this.players.slot
+    const refresh = source === 'refresh'
+    const top = refresh ? this.panel.querySelector('.dossier')?.scrollTop : undefined
+    const active = refresh ? this.panel.ownerDocument.activeElement : null
+    let focus: string | undefined
+    if (active && this.panel.contains(active)) {
+      // 别页招募或换人后，底部主按钮的动作会变。头像则要按原先聚焦的英雄查找。
+      if (active.matches('.dossier')) focus = '.dossier'
+      else if (active.matches('.squad-primary')) focus = '.squad-primary'
+      else if (active instanceof HTMLButtonElement) {
+        const { act, hero } = active.dataset
+        focus = act === 'leader-pick' ? `.pick-leader[data-hero="${hero}"]` : `[data-act="${act}"]`
+      }
+    }
     // 别页领首礼也会刷新英雄馆。只有自动刷新才延续本页刚刚换人的反馈。
-    const equipped = source === 'refresh' && !!this.panel.querySelector('.squad-note[data-equipped]')
+    const equipped = refresh && !!this.panel.querySelector('.squad-note[data-equipped]')
     this.show(heroes(camp.state, chosen, this.resume(), camp.warning, equipped), 'heroes')
-    if (source !== 'heroes')
-      this.panel
-        .querySelector<HTMLButtonElement>('.pick-leader[aria-pressed=true]')
-        ?.focus({ preventScroll: true })
+    if (source === 'heroes') return
+    if (top) this.panel.querySelector('.dossier')?.scrollTo(0, top)
+    const restored = focus ? this.panel.querySelector<HTMLElement>(focus) : null
+    const control = restored ?? this.panel.querySelector<HTMLElement>('.pick-leader[aria-pressed=true]')
+    control?.focus({ preventScroll: true })
   }
 
   handle(act: string, button: HTMLButtonElement) {

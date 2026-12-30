@@ -63,6 +63,17 @@ LAYOUT = """panel => {
 }"""
 
 
+def read_to_gift(game: Meadow):
+    dossier = game.find(".dossier")
+    dossier.press("End")
+    expect(game.find(".gift-hint")).to_be_in_viewport(ratio=1)
+    game.page.wait_for_function("""() => {
+        const p = document.querySelector('.dossier')
+        return p.scrollHeight - p.clientHeight - p.scrollTop <= 1
+    }""")
+    return dossier.evaluate("p => p.scrollTop")
+
+
 def exercise(game: Meadow, out: Path, size: str):
     page, find, click = game.page, game.find, game.click
     panel = find("#panel")
@@ -131,13 +142,7 @@ def exercise(game: Meadow, out: Path, size: str):
     expect(find(BOOK)).to_be_focused()
     assert saved() == before
 
-    find(".dossier").press("End")
-    expect(find(".gift-hint")).to_be_in_viewport(ratio=1)
-    page.wait_for_function("""() => {
-        const p = document.querySelector('.dossier')
-        return p.scrollHeight - p.clientHeight - p.scrollTop <= 1
-    }""")
-    scroll = find(".dossier").evaluate("p => p.scrollTop")
+    scroll = read_to_gift(game)
     click(GROWTH)
     expect(find(".rank-list .here")).to_contain_text("V0")
     expect(find(".noble-tabs button")).to_have_count(4)
@@ -194,6 +199,47 @@ def exercise(game: Meadow, out: Path, size: str):
     expect(find(".player-card")).to_have_attribute("data-frame", "dawn")
 
 
+def read_during_refresh(game: Meadow, peer: Meadow):
+    # 甲页读到未招募英雄册页底部。乙页首次拆信，甲页未读数变化后再检查阅读位置。
+    find, page = game.find, game.page
+    mail = ".home [data-act=bulletin]"
+    unread = find(mail).get_attribute("aria-label")
+    assert unread and "未读" in unread
+    game.click(PICK.format("king"))
+    top = read_to_gift(game)
+    assert top > 0, "小屏应有可滚动的英雄册页"
+    expect(find(".dossier")).to_be_focused()
+    peer.page.bring_to_front()
+    peer.click(BACK)
+    peer.click(mail)
+    letter = '.mail-list [data-act=letter-open][data-letter="star-crown"]'
+    expect(peer.find(letter)).to_have_attribute("data-read", "false")
+    peer.click(letter)
+    page.bring_to_front()
+    expect(find(mail)).not_to_have_attribute("aria-label", unread)
+    expect(find(PICK.format("king"))).to_have_attribute("aria-pressed", "true")
+    expect(find(".dossier")).to_be_focused()
+    assert abs(find(".dossier").evaluate("p => p.scrollTop") - top) <= 1, "别页拆信后册页跳回顶部"
+
+    # 乙页招募时保留甲页传记焦点，再换人时焦点跟随已变成「开始守护」的主按钮。
+    find(BOOK).focus()
+    peer.page.bring_to_front()
+    peer.click(".bulletin [data-act=festival]")
+    peer.click(".poster [data-act=first-gift]")
+    peer.click("#panel [data-act=charge-confirm]")
+    expect(peer.find(".coronated")).to_be_visible()
+    page.bring_to_front()
+    expect(find(EQUIP)).to_have_text("出战")
+    expect(find(BOOK)).to_be_focused()
+    find(EQUIP).focus()
+    peer.page.bring_to_front()
+    peer.click(".coronated [data-act=king-equip]")
+    page.bring_to_front()
+    expect(find(PICK.format("king"))).to_have_attribute("aria-label", "魔王郭，出战中")
+    expect(find("#panel [data-act=leader-play]")).to_be_focused()
+    expect(find(".squad-note[data-equipped]")).to_have_count(0)
+
+
 def second_page(game: Meadow):
     # 第二页只改名片框时，保留刚换人的确认。第二页再换英雄，刷新出战勾并保留当前浏览对象。
     click, find = game.click, game.find
@@ -202,23 +248,32 @@ def second_page(game: Meadow):
     click(EQUIP)
     note = find(".squad-note[data-equipped]")
     expect(note).to_have_text("摸鱼伟将守在终点")
+    find(GROWTH).focus()
     other = game.page.context.new_page()
     try:
         other.goto(ORIGIN, wait_until="networkidle")
-        peer = Meadow(other, False)
+        peer = Meadow(other, game.touch)
         peer.click(DOOR)
         peer.click(GROWTH)
         peer.click(TAB.format("noble-frames"))
         peer.click(".frame-card[data-frame=plain]")
+        game.page.bring_to_front()
         expect(find(".home .player-card")).to_have_attribute("data-frame", "plain")
         expect(note).to_have_text("摸鱼伟将守在终点")
+        expect(find(GROWTH)).to_be_focused()
+        find(PICK.format("guo")).focus()
+        other.bring_to_front()
         peer.click(BACK)
         peer.click(PICK.format("xu"))
         peer.click(EQUIP)
+        game.page.bring_to_front()
         expect(find(PICK.format("xu"))).to_have_attribute("aria-label", "徐教授，出战中")
         expect(find(PICK.format("wei"))).to_have_attribute("aria-pressed", "true")
+        expect(find(PICK.format("guo"))).to_be_focused()
         expect(find(EQUIP)).to_have_text("出战")
         expect(note).to_have_count(0)
+        if game.touch:
+            read_during_refresh(game, peer)
     finally:
         other.close()
 
@@ -254,7 +309,7 @@ def visit(browser: Browser, files: dict[str, bytes], out: Path, width: int, heig
             assert "art/lodge.webp" not in requests, "营地提前请求了树屋"
             game = Meadow(page, touch)
             exercise(game, out, size)
-            if (width, height) == (1366, 768):
+            if (width, height) in ((1366, 768), (320, 320)):
                 second_page(game)
             missing = {"art/lodge.webp", "art/guardians.webp"} - requests
             assert not missing, (missing, errors)
