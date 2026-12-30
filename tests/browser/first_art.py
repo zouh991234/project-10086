@@ -9,6 +9,7 @@ from playwright.sync_api import Browser, Page, Route, expect, sync_playwright
 
 import play
 from key_repeat import checkpoint
+from medals import initial_state
 from shortcuts import START, THIRD
 
 UPGRADE = "[data-act=upgrade]"
@@ -17,24 +18,60 @@ BUSY = ".hud [aria-busy=true]"
 NOTICE = "#announcements.bad"
 
 
+def hold_ranks(page: Page, url: str) -> tuple[list[Route], list[str]]:
+    ranks: list[Route] = []
+    errors: list[str] = []
+
+    def intercept(route: Route) -> None:
+        request = route.request
+        if request.method != "GET" or not request.url.startswith(url):
+            errors.append("出现非本机构建请求")
+            route.abort()
+        elif request.url.partition("?")[0] == url + "art/ranks.webp":
+            ranks.append(route)
+        else:
+            route.continue_()
+
+    page.context.route("**/*", intercept)
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    return ranks, errors
+
+
+def sanctum_preload(browser: Browser, url: str) -> None:
+    # 前九关各一星，没有续局。营地推荐的第十关同时用到夜间木台、新塔和新敌人。
+    state = initial_state()
+    state["origins"][0]["origin"] = url.rstrip("/")
+    with browser.new_context(storage_state=state, service_workers="block", reduced_motion="reduce") as context:
+        context.set_default_timeout(7500)
+        page = context.new_page()
+        game = play.Meadow(page, False)
+        ranks, errors = hold_ranks(page, url)
+        completed: list[str] = []
+        page.on("requestfinished", lambda request: completed.append(request.url.removeprefix(url)))
+        with page.expect_request(url + "art/ranks.webp"):
+            page.goto(url, wait_until="domcontentloaded")
+        required = {"art/sanctum.webp", "art/relays.webp", "art/branches.webp", "art/visitors.webp"}
+        missing = required.difference(completed)
+        expect(game.find(START)).to_have_attribute("data-route", "第一章 · 第 10 关")
+        game.click(START)
+        expect(game.find("#location")).to_have_text("星灯古树")
+        game.site(2)
+        game.click("[data-kind=prism]")
+        expect(game.find(THIRD)).to_have_attribute("aria-label", "3 号逐光盏 1 级")
+        expect(game.find("#cash")).to_have_text("215")
+        ranks[0].continue_()
+        page.wait_for_load_state("networkidle")
+        assert not errors, errors
+        assert not missing, f"营地预读升级图时，布阵还缺 {sorted(missing)}"
+        assert len(ranks) == 1, "进入布阵应复用营地的升级图请求"
+        assert all(completed.count(name) == 1 for name in required), "进入布阵不应重取已到的图"
+        print("通过 第十关营地先取齐布阵图，升级图挂起时仍能建造逐光盏")
+
+
 class Opening(play.Meadow):
     def __init__(self, page: Page, url: str) -> None:
         super().__init__(page, False)
-        self.ranks: list[Route] = []
-        self.errors: list[str] = []
-
-        def intercept(route: Route) -> None:
-            request = route.request
-            if request.method != "GET" or not request.url.startswith(url):
-                self.errors.append("出现非本机构建请求")
-                route.abort()
-            elif request.url.partition("?")[0] == url + "art/ranks.webp":
-                self.ranks.append(route)
-            else:
-                route.continue_()
-
-        page.context.route("**/*", intercept)
-        page.on("pageerror", lambda error: self.errors.append(str(error)))
+        self.ranks, self.errors = hold_ranks(page, url)
         # 只控制模拟帧。请求、操作等待上限和浏览器输入都走真实时钟。
         page.add_init_script(play.FRAMES)
         page.goto(url, wait_until="domcontentloaded")
@@ -269,6 +306,7 @@ def restore(game: Opening) -> None:
 
 
 def run(browser: Browser, url: str) -> None:
+    sanctum_preload(browser, url)
     for button in (UPGRADE, LAUNCH):
         cancellations = ("改选", "暂停") if button == UPGRADE else ("卖出", "回营", "失焦")
         for reason in ("到达", *cancellations, "失败", "超时", "挂起"):

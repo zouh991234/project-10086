@@ -450,9 +450,9 @@ async function home(message?: string) {
     paintCamp()
     if (message && !players.slot.warning) notice(message)
     sound.music('menu')
-    const { required } = battleLayers(saved?.game.level ?? LEVELS[nextLevel(progress.profile)])
+    const { required, opening } = battleLayers(saved?.game.level ?? LEVELS[nextLevel(progress.profile)])
     art.keep([bg, 'title', ...required])
-    void art.preload(required)
+    void art.preload(saved ? required : [...opening, 'ranks'])
   } catch (e) {
     unavailable(e instanceof Error ? e.message : '营地加载失败')
   } finally {
