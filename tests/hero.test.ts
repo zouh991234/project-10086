@@ -188,6 +188,11 @@ describe('唐王郭、徐教授与摸鱼伟', () => {
       expect(game.enemies[0].distance).toBeCloseTo(ENEMIES[kind].speed / HZ)
       expect(game.stats.damage).toBe(kind === 'snail' ? 25 : 0)
       if (kind === 'crab') expect(game.enemies[0].shield).toBe(48)
+      expect(game.hero.last?.impact).toMatchObject({
+        hits: 1,
+        damage: game.stats.damage,
+        shield: kind === 'crab' ? 32 : 0,
+      })
     }
   })
 
@@ -228,6 +233,7 @@ describe('唐王郭、徐教授与摸鱼伟', () => {
     expect(game.hero.last?.targets.map((enemy) => enemy.id)).toEqual([1, 3, 5, 2])
     advance(game, 2 * HZ)
     expect(game.enemies.map((enemy) => enemy.slow)).toEqual([0.75, 0.75, 0.75, 0, 0.75, 0])
+    expect(game.hero.last?.impact).toMatchObject({ hits: 4, damage: 0, shield: 0 })
     expect(game.stats.damage).toBe(0)
     game.step()
     expect(game.enemies.every((enemy) => enemy.slow === 0)).toBe(true)
@@ -251,6 +257,7 @@ describe('魔王郭与结算顺序', () => {
     issue(game, cast('king'))
     game.step()
     expect(game.stats).toMatchObject({ hits: 4, kills: 4, earned: 4 * ENEMIES.spore.gold })
+    expect(game.hero.last?.impact).toMatchObject({ hits: 4, damage: game.stats.damage, shield: 0 })
     expect(game.enemies.map((enemy) => enemy.kind)).toEqual(['spore', ...Array(8).fill('bud')])
     expect(game.enemies.every((enemy) => enemy.hp === enemy.maxHp)).toBe(true)
     expect(game.drain().filter((event) => event.type === 'split')).toHaveLength(4)
@@ -279,7 +286,16 @@ describe('魔王郭与结算顺序', () => {
       expect(nextHeroSkill('king', game.hero.casts)).toBe('m14')
       advance(game, 12)
       expect(game.stats.damage).toBe(scale === 1 ? 68 : 62)
+      const first = game.hero.last?.impact
+      expect(first).toMatchObject({ hits: 1, damage: scale === 1 ? 40 : 34 })
       game.step()
+      if (scale === 1) {
+        expect(game.hero.last?.impact).toMatchObject({ tick: game.tick, hits: 1, damage: 100 })
+        expect(game.hero.last?.followed).toBe(true)
+      } else {
+        expect(game.hero.last?.impact).toBe(first)
+        expect(game.hero.last?.followed).toBeUndefined()
+      }
       expect(game.stats.damage).toBe(scale === 1 ? 128 : 62)
       const second = game.enemies.find((enemy) => enemy.id === 2)
       expect(second?.hp).toBe(ENEMIES.turtle.hp * scale)
@@ -294,6 +310,7 @@ describe('魔王郭与结算顺序', () => {
     game.step()
     expect(game.phase).toBe('won')
     expect(game.stats).toMatchObject({ hits: 2, kills: 1, earned: ENEMIES.puff.gold, damage: 26 })
+    expect(game.hero.last?.impact).toBeUndefined()
     expect(game.drain().filter((event) => event.type === 'kill')).toHaveLength(1)
   })
 })

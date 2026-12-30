@@ -46,7 +46,13 @@ export type HeroState = {
   casts: number
   readyAt: number
   bonusLeft: number
-  last?: { skill: HeroSkill; tick: number; targets: (Point & { id: number })[]; followed?: true }
+  last?: {
+    skill: HeroSkill
+    tick: number
+    targets: (Point & { id: number })[]
+    followed?: true
+    impact?: { tick: number; hits: number; damage: number; shield: number }
+  }
 }
 
 export function createHeroState(): HeroState {
@@ -124,6 +130,8 @@ export function stepHero(
   const chase = last.skill === 'awm' && age === 1 + CHASE_TICKS
   if (age !== 1 && !chase) return
 
+  // 只记本招实际扣除的生命和护盾。追击累加首发，已被其他攻击拦下的目标不补算。
+  const impact = { tick, hits: 0, damage: last.impact?.damage ?? 0, shield: last.impact?.shield ?? 0 }
   for (const { id } of last.targets) {
     const enemy = enemies.find((item) => item.id === id && item.hp > 0)
     if (!enemy) continue
@@ -131,6 +139,7 @@ export function stepHero(
     if (last.skill === 'fish') {
       const slow = boss ? 0.5 : 0.75
       if (slow >= enemy.slow) {
+        impact.hits++
         enemy.slow = slow
         enemy.slowUntil = tick + fishTicks
       }
@@ -141,7 +150,12 @@ export function stepHero(
     // 同一步的灼伤可能先拦下目标。画面只在红弹实际追击后保留第二发的落点。
     if (chase) last.followed = true
     const power = chase ? chaseDamage : damage[last.skill]
+    const hp = enemy.hp
+    const shield = enemy.shield ?? 0
     hit(enemy, Math.max(1, power - (ENEMIES[enemy.kind].armor ?? 0)))
+    impact.hits++
+    impact.damage += hp - enemy.hp
+    impact.shield += shield - (enemy.shield ?? 0)
     if (last.skill === 'egg' && enemy.hp > 0) {
       const path = paths[enemy.path]
       enemy.distance = Math.max(0, enemy.distance - (boss ? knockback / 2 : knockback))
@@ -149,6 +163,7 @@ export function stepHero(
       path.place(enemy, enemy.distance)
     }
   }
+  if (impact.hits) last.impact = impact
 }
 
 /** 粉笔只加强塔对标记小兽的直接命中，按每一击原始伤害计算，随后一起扣护甲。 */

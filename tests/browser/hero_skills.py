@@ -75,6 +75,12 @@ class HeroGame(Campaign):
         expect(button).to_have_attribute("data-locked", str(locked).lower())
         expect(self.find(CHARGE)).to_have_text(label)
 
+    def impact(self, skill: str, text: str) -> None:
+        note = self.find(f'#announcements[data-skill="{skill}"]')
+        expect(note).to_have_text(text)
+        expect(note).to_be_visible()
+        expect(note).to_be_in_viewport(ratio=1)
+
     def until(self, tick: int, *, result: bool = False) -> None:
         reached = self.page.evaluate("n => playUntil([n, 0, 0, 0])", tick)
         assert reached == [tick, "result" if result else ""], (reached, tick, result)
@@ -232,6 +238,17 @@ def king_battle(game: HeroGame, plan: dict, *, capture: bool) -> None:
         assert game.checkpoint(2, casts) == tick
         game.skill(next_skill, False, "24s")
         if capture:
+            game.until(tick + 1)
+            if first:
+                game.impact("m14", "M14 · 命中 4 只 · 112 伤害")
+            else:
+                # 首击落在出招后第 1 步，再过 12 步（0.4 秒）才追击同一只暮冠兽。
+                game.impact("awm", "AWM 首击 · 40 伤害")
+                game.until(tick + 12)
+                game.impact("awm", "AWM 首击 · 40 伤害")
+                game.shot("awm-first")
+                game.until(tick + 13)
+                game.impact("awm", "AWM 追击 · 合计 100 伤害")
             game.until(tick + (3 if first else 15))
             game.shot(skill)
     assert len(casts) == 2
@@ -241,6 +258,36 @@ def king_battle(game: HeroGame, plan: dict, *, capture: bool) -> None:
     expect(game.find(".criterion.pass")).to_have_count(3)
     game.page.wait_for_function("!localStorage.getItem('project10086.run')", polling=20)
     assert game.stored("run") is None
+
+
+def reopen_meadow(game: HeroGame) -> None:
+    game.page.reload(wait_until="networkidle")
+    expect(game.find(HEROES)).to_have_attribute("data-hero", "king")
+    game.click(".home [data-act=levels]")
+    game.click(play.FIRST)
+
+
+def king_no_chase(game: HeroGame) -> None:
+    game.page.set_viewport_size({"width": 390, "height": 844})
+    reopen_meadow(game)
+    game.field("king")
+    game.command({"op": "build", "site": 2, "kind": "pod"})
+    game.command({"op": "launch"})
+    game.until(1)
+    game.click(BUTTON)
+    game.until(2)
+    game.impact("m14", "M14 · 命中 1 只 · 28 伤害")
+    game.until(721)
+    game.skill("awm", True, "AWM")
+    game.click(BUTTON)
+    assert game.checkpoint(2, [(1, "king"), (721, "king")]) == 721
+    # 豆荚已把领头绒球打到 33 血。首击击倒它，另两只仍在场，不能改报追击。
+    game.until(722)
+    game.impact("awm", "AWM 首击 · 33 伤害")
+    game.until(734)
+    game.impact("awm", "AWM 首击 · 33 伤害")
+    game.shot("awm-no-chase")
+    print("竖屏 M14 命中 1 只，AWM 首击击倒剩 33 血的绒球，0.4 秒后仍只报首击")
 
 
 def first_gift(browser: Browser, url: str, plan: dict) -> None:
@@ -265,15 +312,13 @@ def first_gift(browser: Browser, url: str, plan: dict) -> None:
         expect(game.find(".squad-payout")).to_contain_text("今日首胜 +1")
         expect(game.find(".squad-payout")).to_contain_text("首次亲守 +1")
         game.shot("victory")
-        game.page.reload(wait_until="networkidle")
-        expect(game.find(HEROES)).to_have_attribute("data-hero", "king")
-        game.click(".home [data-act=levels]")
-        game.click(play.FIRST)
+        reopen_meadow(game)
         king_battle(game, plan, capture=False)
         again = game.stored("camp")
         assert again and again["dew"] == won["dew"] and again["wins"] == won["wins"], again
         expect(game.find(".squad-payout")).to_have_count(0)
-        print("免费领首充礼、M14 与 AWM 交替、两局草甸三星、首胜与亲守各 1 星露且重打不重复发放")
+        print("免费领首充礼、M14 命中 4 只共 112 伤害、AWM 首击 40 追击后合计 100、两局草甸三星且星露不重复发放")
+        king_no_chase(game)
 
 
 def main() -> None:
@@ -291,7 +336,7 @@ def main() -> None:
     assert plan["levelId"] == "meadow" and plan["stars"] == 3 and plan["casts"] == 2
     OUT.mkdir(parents=True, exist_ok=True)
     with patch.object(play, "DIST", dist), play.serve_build() as url, sync_playwright() as pw:
-        with pw.chromium.launch(headless=True) as browser:
+        with pw.chromium.launch(headless=True, args=["--mute-audio"]) as browser:
             print(f"Chromium {browser.version}，受控帧，独立游客档")
             free_hero(browser, url, "guo", (1366, 768))
             free_hero(browser, url, "xu", (390, 844))

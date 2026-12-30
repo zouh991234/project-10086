@@ -249,9 +249,7 @@ export class Session {
     if (game.tick < game.hero.readyAt) return
     if (this.send({ op: 'hero', hero: this.leader })) {
       this.sound.hero(skill, this.speed)
-      const hits = game.hero.last?.targets.length
-      const suffix = hits && hits > 1 ? ` · ${hits} 只` : ''
-      notice(`${HERO_NAMES[this.leader]} · ${HERO_SKILLS[skill].name}${suffix}`, false, 1450, skill)
+      notice(`${HERO_NAMES[this.leader]} · ${HERO_SKILLS[skill].name}`, false, 1450, skill)
       if (!reduced.matches)
         document
           .querySelector('.skill-portrait')
@@ -262,6 +260,26 @@ export class Session {
       this.deselect()
       this.draw()
     }
+  }
+
+  private showImpact(before: number) {
+    const last = this.game.hero.last
+    if (!last?.impact || last.impact.tick <= before) return
+    // 结算可能晚于清障、波次预警或另一项操作，只更新仍在显示的这次出招。
+    const active = document.getElementById('announcements') as HTMLElement
+    if (active.hidden || active.dataset.skill !== last.skill) return
+    const { hits, damage, shield } = last.impact
+    const amount = shield
+      ? damage
+        ? `${damage} 伤害 + ${shield} 护盾`
+        : `削盾 ${shield}`
+      : `${damage} 伤害`
+    let text = `${HERO_SKILLS[last.skill].name} · ${amount}`
+    if (last.skill === 'fish') text = `摸鱼时间 · 减速 ${hits} 只`
+    else if (last.skill === 'm14') text = `M14 · 命中 ${hits} 只 · ${amount}`
+    else if (last.skill === 'awm')
+      text = last.followed ? `AWM 追击 · 合计 ${amount}` : `AWM 首击 · ${amount}`
+    notice(text, false, 2050, last.skill)
   }
 
   private refresh(tappedSpark = false) {
@@ -311,6 +329,7 @@ export class Session {
       const before = game.tick
       this.clock.advance(this.guide.battleTime(delta), this.speed, () => game.step())
       this.receive()
+      if (before !== game.tick) this.showImpact(before)
       const wasLit = this.guide.running
       if (before !== game.tick) this.guide.clock(game)
       if ((game.phase === 'break' && this.lastPhase !== 'break') || game.tick - this.savedTick >= 300)
