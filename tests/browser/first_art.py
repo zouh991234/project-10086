@@ -1,0 +1,231 @@
+"""升级图迟到时的首塔、开战和续局。python -B tests/browser/first_art.py [--dist dist]"""
+
+import argparse
+import sys
+from pathlib import Path
+from unittest.mock import patch
+
+from playwright.sync_api import Browser, Page, Route, expect, sync_playwright
+
+import play
+from key_repeat import checkpoint
+from shortcuts import START, THIRD
+
+UPGRADE = "[data-act=upgrade]"
+LAUNCH = "#launch"
+BUSY = ".hud [aria-busy=true]"
+NOTICE = "#announcements.bad"
+
+
+class Opening(play.Meadow):
+    def __init__(self, page: Page, url: str) -> None:
+        super().__init__(page, False)
+        self.ranks: list[Route] = []
+        self.errors: list[str] = []
+
+        def intercept(route: Route) -> None:
+            request = route.request
+            if request.method != "GET" or not request.url.startswith(url):
+                self.errors.append("出现非本机构建请求")
+                route.abort()
+            elif request.url == url + "art/ranks.webp":
+                self.ranks.append(route)
+            else:
+                route.continue_()
+
+        page.context.route("**/*", intercept)
+        page.on("pageerror", lambda error: self.errors.append(str(error)))
+        # 只控制模拟帧。请求、操作等待上限和浏览器输入都走真实时钟。
+        page.add_init_script(play.FRAMES)
+        page.goto(url, wait_until="domcontentloaded")
+        self.click(START)
+        self.ready()
+        self.site(2)
+        expect(self.find("#tip")).to_contain_text("选一种塔")
+        self.click("[data-kind=pod]")
+        self.site(2)
+        self.before_action()
+
+    def before_action(self) -> None:
+        expect(self.find(THIRD)).to_have_attribute("aria-label", "3 号豆荚连射 1 级")
+        expect(self.find("#cash")).to_have_text("90")
+        expect(self.find(LAUNCH)).to_have_text("开始战斗")
+        expect(self.find(LAUNCH)).to_be_visible()
+        assert self.page.evaluate("localStorage.getItem('project10086.run') === null"), "布阵时已开战"
+
+    def wait_for_art(self, button: str, keyboard: bool) -> None:
+        assert len(self.ranks) == 1, "进入布阵应只有一次未完成的升级图请求"
+        keys = self.page.keyboard
+        key = "u" if button == UPGRADE else "Enter"
+        if keyboard:
+            keys.press("u" if button == UPGRADE else "Shift+Enter")
+        else:
+            self.click(button)
+        expect(self.find(button)).to_have_attribute("aria-busy", "true")
+        # 同一键的第二个 down 会带 repeat，再单击按钮也只能执行一次。
+        if button == LAUNCH:
+            keys.down("Shift")
+        keys.down(key)
+        keys.down(key)
+        keys.up(key)
+        if button == LAUNCH:
+            keys.up("Shift")
+        self.click(button)
+        expect(self.find(button)).to_have_attribute("aria-busy", "true")
+        self.before_action()
+        assert len(self.ranks) == 1, "重复操作不应重复请求"
+
+    def deliver(self, count: int = 1, *, failed: bool = False) -> None:
+        assert len(self.ranks) == count, f"预期 {count} 次升级图请求，实际 {len(self.ranks)}"
+        if failed:
+            self.ranks[-1].fulfill(status=503, headers={"Cache-Control": "no-store"}, body="")
+        else:
+            self.ranks[-1].continue_()
+        self.page.wait_for_load_state("networkidle")
+        self.advance(1)
+        expect(self.find(BUSY)).to_have_count(0)
+        assert not self.errors, self.errors
+
+    def launched_once(self, upgraded: bool) -> None:
+        if upgraded:
+            expect(self.find("#cash")).to_have_text("10")
+            expect(self.find(THIRD)).to_have_attribute("aria-label", "3 号豆荚连射 2 级")
+            self.click(LAUNCH)
+        expect(self.find(LAUNCH)).to_be_hidden()
+        expect(self.find("#cash")).to_have_text("10" if upgraded else "90")
+        expect(self.find(NOTICE)).to_be_hidden()
+        actions = [entry["command"]["op"] for entry in checkpoint(self)["record"]]
+        assert actions == (["build", "upgrade", "launch"] if upgraded else ["build", "launch"]), actions
+
+
+def cancel(game: Opening, reason: str) -> None:
+    if reason == "改选":
+        game.site(1)
+        expect(game.find("#build-picker")).to_be_visible()
+    elif reason == "暂停":
+        game.click("[data-act=pause]")
+        expect(game.find("#panel")).to_be_visible()
+        game.page.keyboard.press("Escape")
+        expect(game.find("#panel")).to_be_hidden()
+    elif reason == "卖出":
+        game.click("[data-act=sell]")
+        game.click("[data-act=sell-now]")
+    else:
+        game.leave()
+        expect(game.find(START)).to_have_text("开始守护")
+    expect(game.find(BUSY)).to_have_count(0)
+    game.deliver()
+    if reason == "回营":
+        expect(game.find(START)).to_have_text("开始守护")
+        game.click(START)
+    if reason in ("卖出", "回营"):
+        game.ready()
+    else:
+        game.before_action()
+
+
+def retry(game: Opening, button: str, reason: str) -> None:
+    if reason == "失败":
+        game.deliver(failed=True)
+    expect(game.find(NOTICE)).to_be_visible(timeout=5500)
+    expect(game.find(NOTICE)).to_contain_text("点原按钮重试")
+    expect(game.find(BUSY)).to_have_count(0)
+    game.before_action()
+    if reason == "超时":
+        duration = game.page.evaluate("window.busyDuration")
+        assert duration is not None and 3900 <= duration <= 5500, f"等待时长异常 {duration} ms"
+        print(f"按钮等待 {duration:.0f} ms，超时后才放行图片")
+        game.deliver()
+        game.before_action()
+    game.click(button)
+    if reason == "失败":
+        expect(game.find(button)).to_have_attribute("aria-busy", "true")
+        game.before_action()
+        game.deliver(2)
+    game.launched_once(button == UPGRADE)
+
+
+def restore(game: Opening) -> None:
+    game.advance(4)
+    game.leave()
+    game.page.reload(wait_until="domcontentloaded")
+    expect(game.find(START)).to_contain_text("继续第 1 波")
+    game.click(START)
+    # 等其他静态图均已返回，确认拦住的是升级图，不是更早的请求。
+    game.page.wait_for_function("""() => ['actors', 'tokens', 'thumbs/guardians', 'meadow'].every(
+      name => performance.getEntriesByName(new URL('art/' + name + '.webp', document.baseURI).href)
+        .some(entry => entry.decodedBodySize > 0))""", polling=25)
+    expect(game.find("#ui .loading[role=status]")).to_be_visible()
+    expect(game.find("#field")).to_be_hidden()
+    game.deliver(2)
+    expect(game.find("#world")).to_be_visible()
+    expect(game.find(THIRD)).to_have_attribute("aria-label", "3 号豆荚连射 2 级")
+    expect(game.find("#cash")).to_have_text("10")
+    expect(game.find(LAUNCH)).to_be_hidden()
+
+    # 同一页沿用开局会复用开战时已到的图。卖掉原塔再落败，检查还原的是二级塔。
+    game.site(2)
+    game.click("[data-act=sell]")
+    game.click("[data-act=sell-now]")
+    game.advance(400, until=".outcome.lost")
+    game.click(".outcome [data-act=reuse]")
+    expect(game.find(LAUNCH)).to_be_visible()
+    expect(game.find(THIRD)).to_have_attribute("aria-label", "3 号豆荚连射 2 级")
+    expect(game.find("#cash")).to_have_text("10")
+    assert len(game.ranks) == 2, "沿用开局不应重取同页已到的升级图"
+
+
+def run(browser: Browser, url: str) -> None:
+    for button in (UPGRADE, LAUNCH):
+        cancellations = ("改选", "暂停") if button == UPGRADE else ("卖出", "回营")
+        for reason in ("到达", *cancellations, "失败", "超时"):
+            with browser.new_context(
+                viewport={"width": 1366, "height": 768}, service_workers="block", reduced_motion="reduce",
+            ) as context:
+                context.set_default_timeout(7500)
+                game = Opening(context.new_page(), url)
+                if reason == "超时":
+                    # 在页面记录忙碌状态的起止，不把自动化轮询间隔计入四秒等待。
+                    game.find(button).evaluate("""button => {
+                      let start
+                      const watch = new MutationObserver(() => {
+                        if (button.getAttribute('aria-busy') === 'true') start ??= performance.now()
+                        else {
+                          window.busyDuration = performance.now() - start
+                          watch.disconnect()
+                        }
+                      })
+                      watch.observe(button, {attributes: true, attributeFilter: ['aria-busy']})
+                    }""")
+                game.wait_for_art(button, keyboard=reason == "到达")
+                if reason == "到达":
+                    game.deliver()
+                    game.launched_once(button == UPGRADE)
+                    if button == UPGRADE:
+                        restore(game)
+                        print("通过 冷启动续局等待升级图，落败后沿用二级塔开局")
+                elif reason in cancellations:
+                    cancel(game, reason)
+                else:
+                    retry(game, button, reason)
+                assert not game.errors, game.errors
+                print("通过", "升级" if button == UPGRADE else "开战", reason)
+
+
+def main() -> None:
+    if sys.platform == "win32" and not sys.stdout.isatty():
+        sys.stdout.reconfigure(encoding="utf-8", line_buffering=True)
+        sys.stderr.reconfigure(encoding="utf-8")
+    if not __debug__:
+        raise SystemExit("请开启 Python 断言")
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--dist", type=Path, default=play.DIST, help="普通 Web 构建目录")
+    dist = parser.parse_args().dist.resolve()
+    with patch.object(play, "DIST", dist), play.serve_build() as url, sync_playwright() as driver:
+        with driver.chromium.launch(headless=True, args=["--disable-background-networking"]) as browser:
+            print(f"Chromium {browser.version}，本机隔离游客，受控战斗帧，真实请求与超时")
+            run(browser, url)
+
+
+if __name__ == "__main__":
+    main()

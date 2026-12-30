@@ -84,6 +84,7 @@ export class Session {
   private lastPhase = ''
   private keyboardSite: number | null = null
   private watched?: string
+  private waiting?: { button: HTMLButtonElement; timer: number }
 
   constructor(
     level: Level,
@@ -95,6 +96,7 @@ export class Session {
     resume?: { game: Battle; speed: 1 | 2 },
     tracking?: string,
     readonly leader: HeroId = 'guo',
+    private readonly loadRanks?: () => Promise<void>,
   ) {
     this.game = resume?.game ?? new Battle(level)
     if (tracking && tracksLevel(tracking, level)) this.watched = tracking
@@ -189,6 +191,7 @@ export class Session {
   }
 
   dispose() {
+    this.cancelWait()
     this.drag.close()
     this.layout.disconnect()
     cancelAnimationFrame(this.animation)
@@ -425,6 +428,7 @@ export class Session {
 
   pause() {
     if (this.ended || this.game.paused) return
+    this.cancelWait()
     this.cancelSpark()
     this.send({ op: 'pause' })
     cancelAnimationFrame(this.animation)
@@ -506,6 +510,7 @@ export class Session {
   }
 
   deselect() {
+    this.cancelWait()
     this.selection = blank()
     this.sell = false
     this.refresh()
@@ -559,6 +564,7 @@ export class Session {
 
   site(index: number) {
     if (this.game.paused || this.ended || this.aiming) return
+    this.cancelWait()
     this.sell = false
     const tower = this.game.towers.find((t) => t.site === index)
     const crystal = this.game.crystals.find((b) => b.site === index)
@@ -605,8 +611,40 @@ export class Session {
     }
   }
 
+  private cancelWait() {
+    if (!this.waiting) return
+    window.clearTimeout(this.waiting.timer)
+    this.waiting.button.removeAttribute('aria-busy')
+    this.waiting = undefined
+  }
+
+  // 只有新布阵可能先于升级图到达。等待同一个请求，改选、暂停或离场即撤销原操作。
+  private async prepare(name: 'upgrade' | 'launch', load: () => Promise<void>) {
+    const button = document.querySelector<HTMLButtonElement>(`.hud [data-act="${name}"]`)
+    if (!button || this.waiting?.button === button) return
+    this.cancelWait()
+    const fail = () => {
+      if (this.waiting !== request) return
+      this.cancelWait()
+      notice('炮塔插画未加载，点原按钮重试', true, 3600)
+    }
+    // 连接迟迟没有响应时撤销操作，迟到的插画只补图，不再自动开战或扣款。
+    const request = { button, timer: window.setTimeout(fail, 4000) }
+    this.waiting = request
+    button.setAttribute('aria-busy', 'true')
+    try {
+      await load()
+    } catch {
+      return fail()
+    }
+    if (this.waiting !== request) return
+    this.cancelWait()
+    if (button.isConnected) this.action(name)
+  }
+
   action(name: string, kind?: TowerKind) {
     if (this.game.paused || this.ended || this.aiming) return
+    if (this.waiting && this.waiting.button.dataset.act !== name) this.cancelWait()
     if (name === 'hero') return this.useSkill()
     if (name === 'skip-lesson') {
       this.guide.stop()
@@ -628,6 +666,8 @@ export class Session {
       const next = TOWERS[tower.kind].ranks[tower.grade]
       if (!next || this.game.gold < next.cost) return
     }
+    if ((name === 'upgrade' || name === 'launch') && this.loadRanks && !this.art.ranks)
+      return void this.prepare(name, this.loadRanks)
     this.sound.cue('tap')
     if (name === 'locate') {
       const left = this.game.crystals.length

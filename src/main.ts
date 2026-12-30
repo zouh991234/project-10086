@@ -387,7 +387,7 @@ async function play(i: number, restore?: ReturnType<Checkpoints['load']>, track?
     const leader = restore?.game.hero.id ?? owner.camp.state.hero
     const pictures = battleLayers(level, leader)
     art.keep(pictures.all)
-    await art.load(...pictures.required)
+    await art.load(...(restore ? pictures.required : pictures.opening))
     if (owner !== players.slot || checkpoints.changedSinceLoad()) {
       loading = false
       return await home(owner === players.slot ? changed : undefined)
@@ -419,8 +419,9 @@ async function play(i: number, restore?: ReturnType<Checkpoints['load']>, track?
       restore,
       track ?? restore?.tracking,
       leader,
+      () => art.load('ranks'),
     )
-    void art.preload(pictures.motion)
+    void art.preload(['ranks', ...pictures.motion])
     saved = undefined
     if (document.hidden) pause()
   } catch (error) {

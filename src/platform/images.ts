@@ -6,12 +6,12 @@ import { frames, type Pictures } from '../rendering/atlas'
 export function battleArt(level: Level, leader?: HeroId) {
   const keys = new Set([
     'actors',
-    'ranks',
     'tokens',
     'thumbs/guardians',
+    level.map,
+    'ranks',
     'guardians-cast',
     'guardians-hurt',
-    level.map,
   ])
   if (leader === 'king') {
     keys.add('thumbs/king')
@@ -44,7 +44,9 @@ export function battleLayers(level: Level, leader?: HeroId) {
   const all = battleArt(level, leader)
   const required = all.filter((name) => !motionSheets.has(name))
   const motion = all.filter((name) => motionSheets.has(name))
-  return { all, required, motion }
+  // 全新布阵只有一级塔和空木台。已有布局或续局仍须等全部静态图到齐。
+  const opening = required.filter((name) => name !== 'ranks')
+  return { all, required, opening, motion }
 }
 
 export class ArtLibrary {

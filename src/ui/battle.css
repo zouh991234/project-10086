@@ -242,6 +242,20 @@
   gap: 0.52em;
   font-size: clamp(14px, calc(1.45 * var(--unit)), 25px);
 }
+.hud button[aria-busy="true"] {
+  cursor: progress;
+}
+.hud button[aria-busy="true"] > * {
+  visibility: hidden;
+}
+.hud button[aria-busy="true"]::after {
+  content: "准备中";
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  font-size: min(0.85em, 14px);
+}
 #launch {
   height: 2.55em;
   padding: 0.32em 1em;
