@@ -1,6 +1,6 @@
 import { medalStatus, prismStatus } from '../achievements'
 import { ENEMIES, TOWERS } from '../core/content'
-import { type Combat, type EnemyKind, isBoss, type Level, type Wave } from '../core/types'
+import { type Combat, type EnemyKind, HZ, isBoss, type Level, type Wave } from '../core/types'
 import { icon, pic } from './icons'
 import { canClear } from './lesson'
 
@@ -74,7 +74,7 @@ export function meadowAdvice(game: Combat, tracking?: string): string {
 }
 
 /** 预告期间战斗冻结，按屏幕方向告知玩家接下来从哪里来、要同时守多少只。 */
-export function waveActions(game: Combat, vertical: boolean) {
+export function waveActions(game: Combat, vertical: boolean, armed = false) {
   if (game.phase === 'break') {
     // 最后一只小兽可能在玩家点进预告前离场。明确改成普通开波，不写合波指令。
     const { kind, count } = waveSummary(game.level.waves[game.wave])
@@ -86,10 +86,22 @@ export function waveActions(game: Combat, vertical: boolean) {
       </div>
     </section>`
   }
-  if (!game.canRush) return ''
   const { level, wave, enemies } = game
   const next = level.waves[wave]
+  if (game.phase !== 'active' || !next) return ''
   const { count, kind } = waveSummary(next)
+  if (!game.canRush) {
+    return `<section class="rush-box rush-plan" aria-label="提前迎战提醒">
+      <div class="rush-line">${pic(kind)}<b>第 ${wave + 1} 波 · ${count} 只</b></div>
+      <p>最后一批入场 1 秒后，若还有小兽，就能提前开下一波。</p>
+      <div class="rush-choices">
+        <button class="wood" data-act="keep-playing">继续守护</button>
+        <button class="${armed ? 'wood' : 'primary'}" data-act="${armed ? 'rush-cancel' : 'rush-alert'}" aria-describedby="remind-effect">${armed ? '取消提醒' : '能合波时提醒我'}</button>
+      </div>
+      <small id="remind-effect">${armed ? '已设本波提醒' : '仅此一波'} · 有机会时先暂停，由你决定</small>
+    </section>`
+  }
+  const rest = Math.max(0, Math.ceil(((game.hero?.readyAt ?? 0) - game.tick) / HZ))
   const front = enemies.reduce((a, b) => (a.remaining <= b.remaining ? a : b))
   const prism = prismStatus(game)
   const stars = game.hearts === level.hearts ? '仍可拿三星' : '星级照常结算'
@@ -107,6 +119,7 @@ export function waveActions(game: Combat, vertical: boolean) {
   return `<section class="rush-box${risk ? ' risky' : ''}" aria-label="两波同守">
     <div class="rush-line">${pic(front.kind)}<b>场上 ${enemies.length} 只</b>${icon('speed')}${pic(kind)}<b>第 ${wave + 1} 波 · ${count} 只</b></div>
     <p id="rush-rule">下一波立即入场，两波一起守</p>
+    <div class="rush-reserve">${pic('spark')}萤火 × ${game.sparks}<span>${rest ? `英雄还需 ${rest} 秒` : '英雄技能就绪'}</span></div>
     ${risk ? `<strong class="rush-risk">${risk}</strong>` : ''}
     <div class="rush-choices">
       <button class="wood" data-act="keep-playing">先守本波</button>

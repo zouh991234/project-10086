@@ -240,6 +240,17 @@ export class Battle implements Combat {
     return this.waveStart - 1
   }
 
+  /** 本波允许合波。还须等最后一批入场一秒，且届时仍有小兽在场。 */
+  get allowsRush() {
+    return (
+      this.phase === 'active' &&
+      this.lastRush !== this.wave &&
+      this.wave < this.level.waves.length &&
+      !this.crystals.length &&
+      this.stats.cleared > 0
+    )
+  }
+
   get canRush() {
     return this.phase === 'active' && this.rushAt > 0 && this.tick >= this.rushAt
   }
@@ -552,14 +563,7 @@ export class Battle implements Combat {
         this.phase = 'break'
         this.breakLeft = this.level.breakTicks
       }
-    } else if (
-      !this.rushAt &&
-      this.lastRush !== this.wave &&
-      this.wave < this.level.waves.length &&
-      this.nextSpawn === this.schedule.length &&
-      !this.crystals.length &&
-      this.stats.cleared > 0
-    ) {
+    } else if (!this.rushAt && this.nextSpawn === this.schedule.length && this.allowsRush) {
       // 等玩家看清最后一批来敌。合波后先守完这一组，不能连续叠第三波。
       this.rushAt = this.tick + HZ
     }

@@ -178,13 +178,15 @@ function openForecast() {
   if (modal !== 'forecast') forecastScroll = 0
   session.pause()
   const state = session.game
+  if (session.offerRush) session.clearReminder()
   const first = state.phase === 'active' ? state.wave - 1 : state.wave
   show(
     forecast(
       state.level,
       Math.max(0, first),
       banner() === 'portrait',
-      session.offerRush || state.phase === 'break' ? state : undefined,
+      session.offerRush || session.canSetReminder || state.phase === 'break' ? state : undefined,
+      session.rushArmed,
     ),
     'forecast',
   )
@@ -700,7 +702,9 @@ game.addEventListener('click', (event) => {
   if (
     (modal === 'result' ||
       (modal === 'forecast' &&
-        (event.target as Element).closest('[data-act="rush"], [data-act="launch-next"]'))) &&
+        (event.target as Element).closest(
+          '[data-act="rush"], [data-act="launch-next"], [data-act="rush-alert"], [data-act="rush-cancel"]',
+        ))) &&
     event.detail > 0 &&
     fieldPress &&
     event.timeStamp - fieldPress.at < 420 &&
@@ -906,6 +910,25 @@ game.addEventListener('click', (event) => {
       if (modal !== 'forecast' || session?.game.phase !== 'break') return
       close()
       return session.action('launch')
+    case 'rush-alert':
+      if (modal !== 'forecast' || !session?.canSetReminder || session.rushArmed) return
+      session.setReminder(
+        () =>
+          windowFocused &&
+          !document.hidden &&
+          !panel.open &&
+          fieldPress?.id === undefined &&
+          !pressCard &&
+          !pointer,
+        openForecast,
+      )
+      close()
+      return notice('本波已设提醒，点波次牌可取消')
+    case 'rush-cancel':
+      if (modal !== 'forecast' || !session?.rushArmed) return
+      session.clearReminder()
+      close()
+      return notice('已取消本波提醒')
     case 'rush':
       if (modal !== 'forecast' || !session?.offerRush) return
       clearModal()

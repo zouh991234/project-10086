@@ -303,6 +303,7 @@ export class Hud {
     sell: boolean,
     tracking?: string,
     leader?: HeroId,
+    armed = false,
   ) {
     setText(element('life'), game.hearts)
     setText(element('cash'), game.gold)
@@ -407,7 +408,8 @@ export class Hud {
     }
     const index = Math.min(game.wave, game.level.waves.length - 1)
     const preview = element('forecast')
-    const previewKey = index + game.phase + (game.wave === game.level.waves.length ? 'last' : '') + canRush
+    const previewKey =
+      index + game.phase + (game.wave === game.level.waves.length ? 'last' : '') + canRush + armed
     if (previewKey !== this.previewKey) {
       this.previewKey = previewKey
       const { kind, mixed, count } = waveSummary(game.level.waves[index])
@@ -418,14 +420,17 @@ export class Hud {
       mini.innerHTML = mixed ? `共 ${count} 只` : `${pic(kind)}×${count}`
       const plaque = element('wave').parentElement as HTMLButtonElement
       plaque.classList.toggle('rush-ready', canRush)
-      plaque.setAttribute('aria-label', canRush ? '查看预告，可提前迎战下一波' : '查看来袭预告')
+      plaque.classList.toggle('rush-armed', armed)
+      const offer = canRush ? '，可提前迎战' : armed ? '，本波已设合波提醒' : ''
+      plaque.setAttribute('aria-label', `查看来袭预告${offer}`)
       preview.classList.toggle('rush-ready', canRush)
-      const text = canRush
-        ? `提前迎战<small>下波 ${count} 只</small>`
-        : `${label} · ${mixed ? '共' : ''}${count} 只`
+      preview.classList.toggle('rush-armed', armed)
+      const text =
+        canRush || armed
+          ? `${canRush ? '提前迎战' : '已设提醒'}<small>下波 ${count} 只</small>`
+          : `${label} · ${mixed ? '共' : ''}${count} 只`
       preview.innerHTML = `${pic(kind)}<span>${text}</span>${icon(canRush ? 'speed' : 'arrow')}`
       const swarm = nextSwarm(game)
-      const offer = canRush ? '，可提前迎战' : ''
       preview.setAttribute('aria-label', `${swarm ?? `${label} ${count} 只`}，查看预告${offer}`)
       preview.classList.toggle('solo', active)
       preview.classList.toggle('wave-danger', !!swarm)

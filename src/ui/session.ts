@@ -83,6 +83,7 @@ export class Session {
   private lastPhase = ''
   private keyboardSite: number | null = null
   private watched?: string
+  private reminder?: { wave: number; handsFree: () => boolean; show: () => void }
   private waiting?: { button: HTMLButtonElement; timer: number; controller: AbortController }
 
   constructor(
@@ -124,6 +125,7 @@ export class Session {
   trackMedal(id: string) {
     if (id && !tracksLevel(id, this.game.level)) return
     this.watched = id || undefined
+    if (this.watched) this.reminder = undefined
     this.saveRun()
     this.resize()
   }
@@ -294,6 +296,7 @@ export class Session {
       this.sell,
       this.tracking,
       this.leader,
+      this.rushArmed,
     )
     if (this.tracking) this.hud.watch(this.game, this.tracking)
     this.guide.update(this.game, choice, this.v, this.sell, this.tracking, tappedSpark)
@@ -349,7 +352,17 @@ export class Session {
         return
       }
       const before = game.tick
-      this.clock.advance(this.guide.battleTime(delta), this.speed, () => game.step())
+      // 双倍速的一帧可能跨过整个机会。逐步核对，仅在玩家主动预约且没有正在进行的操作时停住。
+      const reminder = this.reminder
+      const watching = reminder && !this.aiming && !this.guide.teaching && reminder.handsFree()
+      let prompt = watching && game.canRush
+      this.clock.advance(this.guide.battleTime(delta), this.speed, () => {
+        if (prompt) return
+        game.step()
+        if (watching && game.canRush && game.wave === reminder.wave) prompt = true
+      })
+      if (reminder && (prompt || game.phase !== 'active' || game.wave !== reminder.wave))
+        this.reminder = undefined
       this.receive()
       if (before !== game.tick) this.showImpact(before)
       const wasLit = this.guide.running
@@ -396,6 +409,7 @@ export class Session {
       const spark = this.drag.preview?.spark
       if (before !== game.tick && spark?.state === 'blocked' && spark.targets.length) this.drag.refresh()
       this.draw()
+      if (prompt && reminder) return reminder.show()
       if (game.phase === 'won' || game.phase === 'lost') {
         this.drag.close()
         this.ended = true
@@ -497,6 +511,22 @@ export class Session {
     this.clock.reset()
     this.sound.music(this.game.enemies.some((e) => isBoss(e.kind)) ? 'boss' : 'battle')
     this.refresh()
+  }
+
+  get canSetReminder() {
+    return !this.tracking && !this.guide.teaching && this.game.allowsRush && !this.game.canRush
+  }
+
+  get rushArmed() {
+    return !!this.reminder
+  }
+
+  setReminder(handsFree: () => boolean, show: () => void) {
+    if (this.game.paused && this.canSetReminder) this.reminder = { wave: this.game.wave, handsFree, show }
+  }
+
+  clearReminder() {
+    this.reminder = undefined
   }
 
   get offerRush() {
