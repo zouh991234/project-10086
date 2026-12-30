@@ -805,6 +805,17 @@ world.addEventListener('pointerup', (e) => {
   session?.hit({ x: e.clientX - rect.left, y: e.clientY - rect.top })
 })
 window.addEventListener('keydown', (e) => {
+  const button = e.target instanceof HTMLButtonElement ? e.target : null
+  const modified = e.ctrlKey || e.metaKey || e.altKey
+  // Enter 在按下时点击，Space 在松开时点击。长按期间焦点可能已经移到弹窗的关闭键。
+  if (
+    !e.isComposing &&
+    ((e.repeat && panel.open && e.key === 'Escape') ||
+      (button && (e.key === 'Enter' || e.code === 'Space') && (e.repeat || (session && modified))))
+  ) {
+    e.preventDefault()
+    return
+  }
   if (
     panel.open &&
     e.key === 'Enter' &&
@@ -815,14 +826,13 @@ window.addEventListener('keydown', (e) => {
     e.preventDefault()
     panel.querySelector<HTMLButtonElement>('[data-act=code-apply]')?.click()
   }
-  if (e.ctrlKey || e.metaKey || e.altKey || panel.open) return
+  if (modified || panel.open) return
   if (session?.aimKey(e)) return
-  const button = e.target instanceof HTMLButtonElement ? e.target : null
   // 空格的原生点击在抬键时才产生。按下时不可买，途中进账也不能算这次确认。
   if (
     (e.code === 'Space' || e.key === 'Enter') &&
     button?.hasAttribute('data-cost') &&
-    (e.repeat || button.getAttribute('aria-disabled') === 'true')
+    button.getAttribute('aria-disabled') === 'true'
   ) {
     e.preventDefault()
     return
