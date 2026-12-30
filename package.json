@@ -1,6 +1,6 @@
 {
   "name": "project-10086",
-  "version": "0.6.1",
+  "version": "0.6.2",
   "private": true,
   "description": "芽灯小队 · 单机塔防",
   "license": "UNLICENSED",
@@ -32,6 +32,8 @@
     "balance:heroes": "tsx tools/hero-balance.ts",
     "balance:lesson": "tsx tools/lesson-balance.ts",
     "test:lesson": "python tests/browser/lesson.py",
+    "test:spark": "python tests/browser/spark_drag.py",
+    "test:continuity": "python tests/browser/continuity.py",
     "test:story": "python tests/browser/story.py",
     "test:festival": "python tests/browser/festival.py",
     "test:nobility": "python tests/browser/nobility.py && python tests/browser/camp_race.py",

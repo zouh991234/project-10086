@@ -64,6 +64,8 @@ jobs:
           npm run test:festival
           npm run test:story
           npm run test:lesson
+          npm run test:spark
+          npm run test:continuity
           npm run balance:lesson
           npm run test:nobility
           npm run test:camp-accounts
