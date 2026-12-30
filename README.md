@@ -1,5 +1,5 @@
 <h1 align="center">
-  <img src="docs/showcase/starwood.webp" width="100%" alt="芽灯小队 · 第一章 星灯归林。飞鼠栗栗抱着星灯，坐在林间营地的树桩上。">
+  <img src="docs/showcase/guoguo.webp" width="100%" alt="保卫郭郭 · 第一章 星灯归林。飞鼠栗栗抱着星灯，坐在林间营地的树桩上。">
 </h1>
 
 <p align="center">
@@ -17,7 +17,7 @@
     <img src="docs/showcase/falls.webp" width="100%" alt="丹枫瀑布的弯道上，三座塔同时点亮，拦住涌入林间的兽群。宽屏右侧是蓝伞夜径的最后一波。">
   </picture>
   <br>
-  <sub><a href="docs/showcase/woods-action.webp">实战动图</a>　·　<a href="docs/showcase/nocturne.webp">蓝伞夜径</a>　·　<a href="docs/releases/demo.md">0.6.1 录制单</a></sub>
+  <sub><a href="docs/showcase/woods-action.webp">实战动图</a>　·　<a href="docs/showcase/nocturne.webp">蓝伞夜径</a>　·　<a href="docs/releases/demo.md">0.6.1 历史实录</a></sub>
 </p>
 
 小兽把星灯当成了熟果，咬一口，灯就暗一点。跟着飞鼠栗栗走过[晨光森林和月露菌林](docs/screenshots/stages.webp)，在弯道架起炮塔，把能让种子发芽的星灯送回古树。
@@ -39,7 +39,7 @@ npm run dev
 2. **什么时候清障？** 点射程内的蜜晶，再按「开始战斗」。如果小兽快冲过弯道，再点一次蜜晶可以取消集火。打碎蜜晶后，收下金币和一枚萤火，原地还能建塔。
 3. **一枚萤火给谁？** 选弯道中间的攻击塔，让它和最多两座邻塔获得 **6 秒双倍射速**。第九波有 14 只岩甲龟，等它们走进交叉火力再用。
 
-**怎么点灯？** 0.6.2 按住萤火拖到塔上，看金圈选中了哪几座塔。松手点亮，拖回红圈取消。0.6.1 则先点[「萤火」](docs/screenshots/first-light-61.webp)，选塔后按「点灯」。
+**怎么点灯？** 按住底部的萤火键，拖到塔上。金圈显示谁能获得加速，松手点亮，拖回红圈取消。想先试一次可以从暂停菜单练习，不消耗本局萤火。[旧版点灯截图](docs/screenshots/first-light-61.webp)记录的是 0.6.1 的操作。
 
 守住全部波次就能前往下一关，星灯无伤、蜜晶全清各加一星，全章共 **30 星**。第十关的[月冠蛾王](docs/game-design/finale.md)半血时会召来四只小菇，记得留一枚萤火。
 
@@ -47,7 +47,7 @@ npm run dev
 <summary><strong>操作速查</strong> · 选塔、点名、快捷键与续玩</summary>
 
 - 鼠标悬停预览射程和协同。触屏长按塔章预览，松手不购买。金币不足的塔会置灰。首次开波后，卖塔返还总投入的 75%，向下取整。
-- 点波次牌看预告，点小兽、精英或首领牌集中火力。点资源栏的蜜晶数字可以找出还没清掉的蜜晶。
+- 点波次牌看预告。点在场小兽、精英或首领牌可提前点名。金色标记表示等待，塔会继续打别的敌人，进入射程后自动集火。点资源栏的蜜晶数字可以找出还没清掉的蜜晶。
 - 键盘按 `L` 拿起萤火，方向键选塔，`Enter` 释放，`Esc` 取消。加速期间遇到波间休息，点「趁亮开波」可立即迎敌，等待也会消耗加速时间。
 - 切到后台自动暂停。进攻中暂停后可「保存回营」。选「重新挑战」会放弃本局进度。若开波前已有塔，败局可选「沿用开局」。
 - 支持[离线试玩](docs/platforms/offline.md)的版本可在营地设置中检查更新。
@@ -61,18 +61,18 @@ npm run dev
   <img src="docs/showcase/guardians.webp" width="100%" alt="唐王郭、徐教授、摸鱼伟和金色英雄魔王郭">
 </picture>
 
-营地里有三位初始英雄可选。战斗中点左上头像或按 `J` 出招，冷却 24 秒。
+营地里有三位初始英雄可选。新局里他们会自动攻击靠近星灯的小兽。点底部英雄头像或按 `J` 放大招，冷却 24 秒。[追踪炫彩挑战](docs/game-design/achievements.md)时英雄休战。
 
 - **唐王郭**把冲到终点前的小兽弹回去。
 - **徐教授**用粉笔标记目标，让炮塔集火打出额外伤害。
 - **摸鱼伟**一次拖慢最多四只小兽，给爆栗炮争取时间。
 
-[**魔王郭**](docs/screenshots/coronation-61.webp)是首期活动「星冠降临」的金色英雄。M14 先打成群的小兽，下一招换 AWM 追击单个目标。未招募也能翻开三页传记[《纸冠上的星》](docs/screenshots/paper-crown.webp)。
+[**魔王郭**](docs/screenshots/coronation-61.webp)是首期活动「星冠降临」的金色英雄。新局里 M14 每半秒自动平射，AWM 单发 160 点，能全场优先狙击点名目标。旧存档接着玩时保留原有的双式出招顺序。未招募也能翻开三页传记[《纸冠上的星》](docs/screenshots/paper-crown.webp)。
 
 <details>
 <summary><strong>免费首礼、兑换码与存档范围</strong></summary>
 
-「首充 6 元」是活动档位，确认页实付 **¥0.00**。首礼、礼包和月卡均免费，没有真实支付或自动续费。名片或贵族页输入 `YADENG-V10` 可让当前小队升至 V10，魔王郭仍需单独领取。更多玩法见[小队成长与装扮](docs/game-design/first-festival.md#小队成长与装扮)。
+「首充 6 元」是活动档位，确认页写明**无需付款**。首礼、礼包和月卡均免费，没有真实支付或自动续费。名片或贵族页输入 `YADENG-V10` 可让当前小队升至 V10，魔王郭仍需单独领取。更多玩法见[小队成长与装扮](docs/game-design/first-festival.md#小队成长与装扮)。
 
 接入账号服务的 Web 与 Windows 版本可从名片自愿注册。跨设备同步各关最高星、奖章和佩戴状态。游客成绩需主动合并。英雄、贵族、星露、名片框、对局断点、追踪、声音与教学记录保留在原设备对应的小队。
 
@@ -94,7 +94,7 @@ npm run dev
 
 战斗用纯 TypeScript 按每秒 30 步推进，Canvas 2D 负责绘制。关卡、塔和敌人从 [JSON 配置](data/) 读取。详见[架构总览](docs/architecture/overview.md)。
 
-- **内容**　[游戏设计](docs/game-design/GDD.md) · [开发手册](docs/development/guide.md) · [关卡工坊](docs/development/editor.md)
+- **内容**　[游戏设计](docs/game-design/GDD.md) · [章节手册](docs/game-design/chapters/README.md) · [开发手册](docs/development/guide.md) · [关卡工坊](docs/development/editor.md)
 - **视听**　[视觉规范](DESIGN.md) · [美术清单](docs/art/assets.md) · [音效](docs/art/audio.md)
 - **验证**　[验收矩阵](docs/testing/acceptance.md) · [性能](docs/testing/load.md) · [独立试玩](docs/testing/first-contact.md)
 - **移植**　[Windows](docs/platforms/windows.md) · [移动端](docs/platforms/mobile.md) · [微信小游戏](docs/platforms/wechat.md)
@@ -136,7 +136,7 @@ npm run test:campaign
 | 关卡、结局和成就 | `test:journey`、`test:finale`、`test:medals`、`test:editor` |
 | 英雄、活动与账号 | `test:heroes`、`test:festival`、`test:story`、`test:nobility`、`test:camp-accounts`、`test:accounts` |
 | 画质、声音、性能与离线 | `test:quality`、`test:audio`、`test:perf`、`test:offline` |
-| 数值与跨端 | `balance:lesson`、`balance:heroes`、`test:wechat`、`test:compat` |
+| 数值与跨端 | `balance:lesson`、`balance:guardians`、`balance:chapters`、`test:wechat`、`test:compat` |
 
 `test:compat` 还需安装 Playwright 的 Firefox 和 WebKit。`test:wechat` 只覆盖宿主模拟，手机与微信真机进展见[路线图](ROADMAP.md)。各版实测记录收在[文档导航](docs/README.md)。
 
@@ -144,6 +144,6 @@ npm run test:campaign
 
 [文档](docs/README.md) · [更新](CHANGELOG.md) · [协作](CONTRIBUTING.md) · [发布](docs/operations/release.md) · [AI 入口](AGENTS.md)
 
-<sub>Project 10086 · 《芽灯小队》为暂定名。私有研发仓库，代码和原创素材保留权利，公开分发前须完成名称与素材审查。</sub>
+<sub>Project 10086 · 《保卫郭郭》。私有研发仓库，代码和原创素材保留权利，公开分发前须完成名称与素材审查。</sub>
 
-<!-- 首页展示素材仅用于项目文档，不随游戏打包。starwood 使用清单中的 haven 与 title，guardians 两种版式复用同名精灵图集。丹枫瀑布与蓝伞夜径取自 0.6.1《星灯归林》实录的 17.8 至 21.9 秒及 25 秒处。原画来源与使用范围见 art-source/manifest.json。 -->
+<!-- 首页展示素材仅用于项目文档，不随游戏打包。guoguo 由内置 image_gen 参照本项目旧版 starwood 横幅及 0.8.0 新字标重绘，guardians 两种版式复用同名精灵图集。丹枫瀑布与蓝伞夜径取自 0.6.1《星灯归林》实录的 17.8 至 21.9 秒及 25 秒处。原画来源与使用范围见 art-source/manifest.json。 -->
