@@ -94,6 +94,7 @@ jobs:
           npm run test:lab
           npm run test:tide
           npm run test:portable
+          npm run test:site
           npm run test:wechat
       - name: 归档通过检查的候选包
         if: inputs.archive
