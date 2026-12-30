@@ -210,7 +210,7 @@ export class FieldGuide {
   private nextExpiry = Infinity
   private focusLeft = 0
   private assisted = false
-  private firstSparkWave?: number
+  private reviewWave = 0
   private mode: LessonMode
 
   constructor(
@@ -218,8 +218,6 @@ export class FieldGuide {
     private learned: boolean,
   ) {
     this.mode = learned || game.level.id !== 'meadow' ? 'off' : 'begin'
-    // 续局由指令复演出首次破晶波，玩家攒着不用也不会反复看到同一段教学。
-    this.firstSparkWave = game.stats.firstClearWave || undefined
     for (const tower of game.towers) this.activeUntil = Math.max(this.activeUntil, tower.litUntil)
   }
 
@@ -260,9 +258,9 @@ export class FieldGuide {
     this.hide()
   }
 
-  review(mode: 'begin' | 'lamp') {
+  review(mode: 'begin' | 'lamp', wave: number) {
     this.mode = mode
-    this.firstSparkWave = undefined
+    this.reviewWave = wave
   }
 
   get showing() {
@@ -288,13 +286,9 @@ export class FieldGuide {
     const step = tracking ? undefined : nextLesson(game, choice, mode, sell)
     if (!step) return this.hide(choice.lighting)
     if (step.id === 'spark' || step.id === 'reserve') {
-      // 玩家可以攒着不用。自动演示最多占首次有用的这一波和下一波，之后由玩家主动重看。
-      if (step.id === 'spark') this.firstSparkWave ??= game.wave
-      if (
-        this.firstSparkWave !== undefined &&
-        (game.wave > this.firstSparkWave + 1 || (step.id === 'reserve' && game.wave > this.firstSparkWave))
-      )
-        return this.hide()
+      // 包括波间首次破晶。连续游玩和续局都从同一波计时，只有主动重看才重新演示。
+      const since = Math.max(game.stats.firstClearWave, this.reviewWave)
+      if (game.wave > since + 1 || (step.id === 'reserve' && game.wave > since)) return this.hide()
     }
     this.endFocus()
     const signature = [

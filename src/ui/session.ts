@@ -408,7 +408,10 @@ export class Session {
   }
 
   replayGuide() {
-    this.guide.review(this.game.phase === 'ready' && this.game.level.id === 'meadow' ? 'begin' : 'lamp')
+    this.guide.review(
+      this.game.phase === 'ready' && this.game.level.id === 'meadow' ? 'begin' : 'lamp',
+      this.game.wave,
+    )
     this.deselect()
     if (!this.guide.showing) notice(lampAdvice(this.game), false, 3200)
   }
@@ -707,7 +710,7 @@ export class Session {
     if (name === 'deselect') this.deselect()
     if ((name === 'spark' || name === 'light') && !this.game.sparks) {
       if (this.game.crystals.length) {
-        if (!this.progress.profile.taught) this.guide.review('lamp')
+        if (!this.progress.profile.taught) this.guide.review('lamp', this.game.wave)
         this.deselect()
         this.hud.revealCrystals(reduced.matches)
         notice(lampAdvice(this.game), false, 2700)
