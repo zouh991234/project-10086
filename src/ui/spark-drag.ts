@@ -10,6 +10,7 @@ export class SparkDrag {
   private readonly button = document.getElementById('wings') as HTMLButtonElement
   private readonly tip = document.getElementById('spark-drag') as HTMLElement
   private readonly cancel = document.getElementById('spark-cancel') as HTMLElement
+  private readonly prompt = this.cancel.querySelector('span') as HTMLElement
   private readonly title = this.tip.querySelector('b') as HTMLElement
   private readonly effect = this.tip.querySelector('small') as HTMLElement
   private readonly boosts = this.tip.querySelector('.spark-boosts') as HTMLElement
@@ -127,6 +128,12 @@ export class SparkDrag {
       this.tip.dataset.relay = String(relay)
       if (aim?.site != null) this.tip.dataset.site = String(aim.site)
       else delete this.tip.dataset.site
+      // 拿起时先提示拖动。只有真正拖离图标，原位才变为可撤销的红圈。
+      const lifted = state === 'held'
+      if (this.cancel.classList.contains('lift') !== lifted) {
+        this.cancel.classList.toggle('lift', lifted)
+        this.prompt.textContent = lifted ? '拖起' : '取消'
+      }
       this.cancel.classList.toggle('over', state === 'cancel')
       this.boosts.replaceChildren()
       if (state === 'aim') {

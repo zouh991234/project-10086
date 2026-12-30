@@ -63,6 +63,8 @@ def exercise(browser, url, root, w, h):
         # 刚拿起的瞬间必须与拖回取消区可区分，原地松手不加速或消费。
         drag.down()
         expect(get('#spark-drag')).to_have_attribute('data-state', 'held')
+        expect(get('#spark-cancel')).to_have_text('拖起')
+        expect(get('#spark-cancel.lift')).to_be_visible()
         expect(get('#spark-drag > i .pic')).to_be_visible()
         expect(get('#spark-drag')).to_contain_text('拖到发光的塔上')
         assert not get('#lesson').get_attribute('data-slow')
@@ -75,6 +77,8 @@ def exercise(browser, url, root, w, h):
         expect(get('.manage')).to_be_visible()
         sx, sy = drag.down()
         drag.aim(2, 2)
+        expect(get('#spark-cancel')).to_have_text('取消')
+        expect(get('#spark-cancel.lift')).to_have_count(0)
         cx, cy = drag.center('#spark-cancel')
         assert abs(sx - cx) < 2 and abs(sy - cy) < 2, (sx, sy, cx, cy)
         drag.cancel()

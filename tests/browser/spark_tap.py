@@ -56,6 +56,8 @@ def exercise(browser: Browser, out: Path, touch: bool) -> None:
         game.click("#wings")
         game.spark.closed()
         expect(cue.locator(".spark-trail")).to_be_visible()
+        expect(cue.locator(".spark-landing b")).to_have_text("松手")
+        expect(cue.locator(".spark-landing b")).to_be_in_viewport(ratio=1)
         expect(cue.locator(".lesson-note")).to_be_hidden()
         expect(find("#announcements")).to_contain_text("按住萤火拖到攻击塔上，松手加速")
         tour = cue.locator(".spark-tour")

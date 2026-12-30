@@ -83,6 +83,8 @@ def guide_flow(browser, url, root, w, h):
             # 先点再点仍是管理塔。换个说法示范持续按住，只有接下来的拖动会点灯。
             game.click("#wings")
             expect(guide).to_contain_text("按住萤火，先别松手")
+            expect(guide.locator(".spark-landing b")).to_have_text("松手")
+            expect(guide.locator(".spark-landing b")).to_be_in_viewport(ratio=1)
             game.site(2)
             expect(find(".manage")).to_be_visible()
             expect(guide).to_contain_text("拖到这座塔再松手")

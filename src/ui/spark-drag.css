@@ -79,6 +79,26 @@
   height: 1.4em;
   filter: drop-shadow(0 2px #9c2114);
 }
+#spark-cancel.lift {
+  background: linear-gradient(#96d85a, #388943 64%, #256b37);
+  border-color: #fff7a9;
+  text-shadow: 0 2px #1d5325;
+  box-shadow:
+    0 0 0 2px #65461c,
+    inset 0 -4px #1c462855,
+    0 0 12px 4px #ffea51;
+}
+#spark-cancel.lift .icon {
+  display: none;
+}
+#spark-cancel.lift::before {
+  content: "";
+  width: 0.83em;
+  height: 0.83em;
+  border-top: 0.26em solid #fffbbf;
+  border-left: 0.26em solid #fffbbf;
+  transform: translateY(0.18em) rotate(45deg);
+}
 #spark-cancel.over {
   background: #b42c22;
   box-shadow:

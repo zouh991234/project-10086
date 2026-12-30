@@ -73,7 +73,42 @@
   margin-top: -4.5px;
   background: radial-gradient(circle, #fff9ad 2.2px, #974c1f 2.8px, transparent 3.7px) 0 50% / 16px 9px repeat-x;
 }
-#lesson[data-hold] .spark-trail::after {
+/* 轻点后把两端的动作分开。手套示范不接收指针，只有从萤火键拖出的手势才会点灯。 */
+.spark-landing {
+  display: none;
+  position: absolute;
+  border: 2px solid #fff8ad;
+  box-shadow: 0 0 0 2px #9a5625, inset 0 0 10px 4px #fff48c85;
+  border-radius: 50%;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+}
+.spark-landing b {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% - 0.2em);
+  transform: translateX(-50%);
+  color: #fffbd5;
+  background: #175a3a;
+  border: 1px solid #ffde70;
+  box-shadow: 0 2px 0 #633b1b;
+  font-size: clamp(11px, 1.2vw, 18px);
+  border-radius: 1em;
+  line-height: 1.15;
+  padding: 0.1em 0.49em 0.16em;
+  white-space: nowrap;
+}
+.spark-landing:where(.below) b {
+  bottom: auto;
+  top: calc(100% - 0.2em);
+}
+#lesson:is([data-hold], [data-tap]) .spark-landing {
+  display: block;
+}
+.hud:has(#lesson[data-tap]) #tip {
+  visibility: hidden;
+}
+#lesson:is([data-hold], [data-tap]) .spark-trail::after {
   content: "";
   position: absolute;
   right: 0;
@@ -101,15 +136,15 @@
   transform: translate(-50%, -55%);
   filter: drop-shadow(0 0 4px #fff88c);
 }
+@media (max-aspect-ratio: 10 / 11), (max-width: 550px) {
+  /* 静止手势也可能停在底栏，手套不可伸出安全区。 */
+  #lesson[data-step="spark"] .spark-tour {
+    --hand: min(57px, 18px + var(--bottom));
+  }
+}
 @media (prefers-reduced-motion: no-preference) {
   #lesson[data-step="spark"] .spark-tour {
     animation: drag-tour 2.2s ease-in-out 3 forwards;
-  }
-  @media (max-aspect-ratio: 10 / 11), (max-width: 550px) {
-    /* 从底栏拿起萤火时，手套从 44px 按钮中心向右下伸出。 */
-    #lesson[data-step="spark"] .spark-tour {
-      --hand: min(57px, 18px + var(--bottom));
-    }
   }
   #lesson[data-tap] .spark-tour {
     animation-iteration-count: 1;
@@ -125,6 +160,9 @@
 @media (prefers-reduced-motion: reduce) {
   #lesson[data-step="spark"] .spark-tour {
     transform: translate(var(--to-x),var(--to-y));
+  }
+  #lesson:is([data-hold], [data-tap]) .spark-tour {
+    transform: translate(0, 0);
   }
 }
 .lesson-note {

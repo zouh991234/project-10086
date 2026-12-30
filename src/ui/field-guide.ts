@@ -18,6 +18,7 @@ export function lessonLayer() {
   return `<div id="lesson" hidden>
     <div class="lesson-ring" aria-hidden="true">${glove}</div>
     <span class="spark-trail" aria-hidden="true"></span>
+    <span class="spark-landing" aria-hidden="true"><b>松手</b></span>
     <span class="spark-tour" aria-hidden="true">${pic('spark')}${glove}</span>
     <aside class="lesson-note">
       ${pic('hero', 'lesson-speaker')}
@@ -71,6 +72,13 @@ function place(
     trail.style.top = `${centerY}px`
     trail.style.width = `${Math.max(0, Math.hypot(dx, dy) - start - Math.max(22, 78 * board.scale))}px`
     trail.style.transform = `rotate(${Math.atan2(dy, dx)}rad) translateX(${start}px)`
+    const landing = root.querySelector('.spark-landing') as HTMLElement
+    const diameter = Math.max(38, board.scale * 128)
+    landing.style.left = `${goal.x}px`
+    landing.style.top = `${centerY + dy}px`
+    landing.style.width = `${diameter}px`
+    // 入口侧的木台离顶栏近，把松手标记放在远离顶栏的一侧。
+    landing.classList.toggle('below', centerY + dy - diameter / 2 < Math.max(93, board.height * 0.18))
     const tour = root.querySelector('.spark-tour') as HTMLElement
     tour.style.left = `${centerX}px`
     tour.style.top = `${centerY}px`
@@ -316,11 +324,7 @@ export class FieldGuide {
             choice.site === step.tower ? '拖到这座塔再松手 · 射速翻倍' : '拖到塔上再松手 · 射速翻倍'
         }
       }
-    } else if (
-      (tapped || this.tapTimer) &&
-      !tracking &&
-      !document.querySelector('#hero-skill[data-invite]')
-    ) {
+    } else if ((tapped || this.tapTimer) && !tracking) {
       const cue = nextLesson(game, choice, 'lamp', sell)
       if (cue?.id === 'spark') {
         step = cue
