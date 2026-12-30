@@ -24,17 +24,19 @@ export class Victory {
   }
 
   get canRetry() {
-    return !this.saving && (this.slot.canRetryWin || !!this.warning)
+    return !this.slot.isClosed && !this.saving && (this.slot.canRetryWin || !!this.warning)
   }
 
   async save(retry = false) {
-    if (this.saving) return
+    if (this.slot.isClosed || this.saving) return
     const { camp } = this.slot
     if (retry) this.slot.retryWin()
     if (this.pendingReward) {
       this.saving = true
       try {
         await writeCamp(() => {
+          // 排队时可能已经换号。保留原玩家的断点，等他续玩后再结算。
+          if (this.slot.isClosed) return
           const result = camp.apply(
             { type: 'win', hero: this.hero, levelId: this.game.level.id },
             this.wonAt,
@@ -54,6 +56,7 @@ export class Victory {
 
   // 战报停留期间，佩戴奖章或收到同步回包也可能把上次没写成的奖章一并保存。
   clearIfSaved() {
-    if (!this.slot.pendingWin && !this.pendingReward) this.slot.checkpoints.clear(this.game)
+    if (this.slot.isClosed || this.slot.pendingWin || this.pendingReward) return
+    this.slot.checkpoints.clear(this.game)
   }
 }

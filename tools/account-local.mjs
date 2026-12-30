@@ -26,7 +26,7 @@ function collect(directory) {
       collect(`${name}/`)
     } else if (
       file.isFile() &&
-      /^(?:index\.html|sprig\.svg|assets\/index-[\w-]+\.(?:css|js)|art\/(?:thumbs\/)?[a-z0-9-]+\.webp)$/.test(
+      /^(?:index\.html|sprig\.svg|assets\/(?:index|fieldbook)-[\w-]+\.(?:css|js)|art\/(?:thumbs\/)?[a-z0-9-]+\.webp)$/.test(
         name,
       )
     ) {

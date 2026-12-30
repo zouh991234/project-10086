@@ -89,15 +89,20 @@ export class PlayerSlot {
     return this.user ? `project10086.player.${this.user.id}.run` : RUN_KEY
   }
 
+  get isClosed() {
+    return this.closed
+  }
+
   get pendingWin() {
     return this.progress.pendingWin || this.album.pendingWin
   }
 
   get canRetryWin() {
-    return this.progress.canRetryWin || this.album.pendingWin
+    return !this.closed && (this.progress.canRetryWin || this.album.pendingWin)
   }
 
   retryWin() {
+    if (this.closed) return
     if (this.progress.canRetryWin) this.progress.save()
     this.album.retryWin()
   }
