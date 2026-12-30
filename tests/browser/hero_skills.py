@@ -284,10 +284,12 @@ def king_no_chase(game: HeroGame) -> None:
     # 豆荚已把领头绒球打到 33 血。首击击倒它，另两只仍在场，不能改报追击。
     game.until(722)
     game.impact("awm", "AWM 首击 · 33 伤害")
-    game.until(734)
+    game.until(733)
     game.impact("awm", "AWM 首击 · 33 伤害")
+    game.until(734)
+    game.impact("awm", "AWM 33 伤害 · 目标离场，未追击")
     game.shot("awm-no-chase")
-    print("竖屏 M14 命中 1 只，AWM 首击击倒剩 33 血的绒球，0.4 秒后仍只报首击")
+    print("竖屏 M14 命中 1 只，AWM 首击击倒剩 33 血的绒球，0.4 秒后说明未追击，不追加伤害")
 
 
 def first_gift(browser: Browser, url: str, plan: dict) -> None:

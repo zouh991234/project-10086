@@ -36,7 +36,7 @@ export const HERO_SKILLS = {
   },
   awm: {
     name: 'AWM 红弹追击',
-    description: `打出 ${damage.awm} 点伤害，${CHASE_TICKS / HZ} 秒后再追击同一只小兽，打出 ${chaseDamage} 点伤害。`,
+    description: `首击最多 ${damage.awm} 点，${CHASE_TICKS / HZ} 秒后若原目标仍在场，再追击最多 ${chaseDamage} 点。`,
   },
 } as const
 

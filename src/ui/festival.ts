@@ -25,8 +25,8 @@ function poseArt(pose: Pose) {
 }
 
 function swap(pose: Pose) {
-  return `<div class="skill-switch" role="group" aria-label="查看双式">
-    <div>${(['m14', 'awm'] as const)
+  return `<div class="skill-switch" role="group" aria-label="招式预览，实战先用 M14，再用 AWM，轮流出招">
+    <div><span>预览</span>${(['m14', 'awm'] as const)
       .map(
         (id) =>
           `<button type="button" data-act="king-pose" data-pose="${id}" aria-pressed="${pose === id}">
@@ -34,7 +34,7 @@ function swap(pose: Pose) {
       </button>`,
       )
       .join('')}</div>
-    <p aria-live="polite">${pose === 'm14' ? '双式交替 · 先用 M14，最多命中 4 只' : '双式交替 · 再用 AWM，0.4 秒后追击'}</p>
+    <p aria-live="polite">轮流出招<span> · ${pose === 'm14' ? '先用 M14，最多命中 4 只' : '再用 AWM，0.4 秒后追击'}</span></p>
   </div>`
 }
 
@@ -107,12 +107,12 @@ export function chargeConfirm(s: Collection, amount: number, message = '') {
     `<div class="royal-prompt">
     ${first ? pic('king', 'gift-hero', true) : crown}
     <h3>${first ? '免费招募魔王郭' : `贵族礼包 · ${amount} 成长值`}</h3>
-    ${first ? '<p class="gift-name">金色英雄 · M14 与 AWM 交替出招</p>' : ''}
-    <p>${info}</p>
-    <p class="gift-cost">本次实付 <strong>¥0.00</strong><small>${import.meta.env.MODE === 'guest' ? '当前为访客，刷新后进度清空' : '奖励仅保存在本机的当前小队'}</small></p>
+    ${first ? '<p class="gift-name">金色英雄 · M14 与 AWM 轮流出招</p>' : ''}
+    <p>${first && earn ? `成长值 +${amount} · ` : ''}${info}</p>
+    <p class="gift-cost" id="gift-terms">无需付款 <strong>¥0.00</strong><small>${import.meta.env.MODE === 'guest' ? '当前为访客，刷新后进度清空' : '奖励仅保存在本机的当前小队'}</small></p>
     <div class="royal-answers">
       <button data-act="charge-cancel" class="royal-back">取消</button>
-      <button data-act="charge-confirm" class="royal-action" data-amount="${amount}" data-revision="${s.revision}">免费领取</button>
+      <button data-act="charge-confirm" class="royal-action" aria-describedby="gift-terms" data-amount="${amount}" data-revision="${s.revision}">免费领取</button>
     </div>
     <small role="status">${message}</small>
   </div>`,

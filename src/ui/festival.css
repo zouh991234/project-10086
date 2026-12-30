@@ -266,11 +266,17 @@
 }
 .skill-switch > div {
   display: inline-flex;
+  align-items: center;
   padding: 0.25em;
   border: 1px solid #bf854f;
   background: #1f0729ed;
   border-radius: 3em;
   box-shadow: 0 0.15em 0.4em #250d29;
+}
+.skill-switch > div > span {
+  margin: 0 0.6em;
+  font-size: max(12px, 0.76em);
+  color: #ffe9b4;
 }
 .skill-switch button {
   font-size: max(13px, 0.86em);
@@ -506,14 +512,14 @@
   max-height: 92dvh;
   overflow: auto;
   padding: 1.65em 1.5em 1.3em;
-  font-size: clamp(14px, 1.45vw, 19px);
+  font-size: clamp(14px, min(1.45vw, 4.6dvh), 19px);
   scrollbar-width: thin;
 }
 .royal-prompt .royal-gem {
   width: 4.5em;
 }
 .royal-prompt .gift-hero {
-  width: 5.5em;
+  width: min(5.5em, 17dvh);
   border-radius: 50%;
   border: 2px solid #ffe585;
   background: radial-gradient(#c33e59 42%, #670c41 72%);
@@ -536,22 +542,22 @@
   line-height: 1.5;
 }
 .royal-prompt .gift-name {
-  font-size: 1.15em;
+  font-size: min(1.15em, 4.4vw);
   color: #ffd77d;
 }
 .royal-prompt .gift-cost strong {
-  color: #ffdf7c;
-  font-size: 1.5em;
+  color: #ffe9d4;
+  font-size: 0.9em;
+  font-weight: 500;
 }
 .royal-prompt .gift-cost small {
   display: block;
-  font-size: 0.94em;
+  font-size: 0.9em;
   color: #ffe9d4;
 }
 .royal-prompt .gift-cost {
   margin: 1.1em auto;
-  color: #f7e9e5;
-  font-size: 0.89em;
+  color: #ffdf7c;
 }
 .royal-answers {
   display: flex;
@@ -815,6 +821,11 @@
     padding: 0.35em 0.7em;
   }
 }
+@media (min-aspect-ratio: 10 / 11) and (max-width: 500px) {
+  .skill-switch button i {
+    display: none;
+  }
+}
 @media (max-aspect-ratio: 10 / 11) and (max-height: 520px) {
   .royal-copy {
     top: 13%;
@@ -823,7 +834,10 @@
     width: min(72%, 31dvh);
   }
   .skill-switch {
-    bottom: 24%;
+    bottom: max(24%, 4.5% + 86px);
+  }
+  .skill-switch button {
+    padding-inline: 0.64em;
   }
   .royal .hero-flight,
   .royal.pose-awm .hero-flight {
@@ -876,8 +890,8 @@
     padding: 0.36em 0.45em;
     font-size: 11px;
   }
-  .skill-switch button i,
-  .skill-switch p {
+  .skill-switch > div > span,
+  .skill-switch p span {
     display: none;
   }
   .royal.bulletin .hero-flight {

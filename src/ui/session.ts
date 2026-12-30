@@ -3,7 +3,14 @@ import type { Sound } from '../audio/sound'
 import { Battle } from '../core/battle'
 import { FixedClock } from '../core/clock'
 import { TOWERS } from '../core/content'
-import { HERO_COOLDOWN, HERO_SKILLS, type HeroId, type HeroSkill, nextHeroSkill } from '../core/hero'
+import {
+  CHASE_TICKS,
+  HERO_COOLDOWN,
+  HERO_SKILLS,
+  type HeroId,
+  type HeroSkill,
+  nextHeroSkill,
+} from '../core/hero'
 import { HERO_NAMES } from '../camp/heroes'
 import { type Command, HZ, isBoss, type Level, type Point, type TowerKind, WORLD } from '../core/types'
 import { hitsHero } from '../rendering/actors'
@@ -265,7 +272,11 @@ export class Session {
 
   private showImpact(before: number) {
     const last = this.game.hero.last
-    if (!last?.impact || last.impact.tick <= before) return
+    if (!last?.impact) return
+    // 追击落空不会产生新的伤害记录，跨过预定的追击步时解释一次，避免把首击报成两枪合计。
+    const chaseAt = last.tick + 1 + CHASE_TICKS
+    const missed = last.skill === 'awm' && !last.followed && before < chaseAt && this.game.tick >= chaseAt
+    if (last.impact.tick <= before && !missed) return
     // 结算可能晚于清障、波次预警或另一项操作，只更新仍在显示的这次出招。
     const active = document.getElementById('announcements') as HTMLElement
     if (active.hidden || active.dataset.skill !== last.skill) return
@@ -279,7 +290,11 @@ export class Session {
     if (last.skill === 'fish') text = `摸鱼时间 · 减速 ${hits} 只`
     else if (last.skill === 'm14') text = `M14 · 命中 ${hits} 只 · ${amount}`
     else if (last.skill === 'awm')
-      text = last.followed ? `AWM 追击 · 合计 ${amount}` : `AWM 首击 · ${amount}`
+      text = last.followed
+        ? `AWM 追击 · 合计 ${amount}`
+        : missed
+          ? `AWM ${amount} · 目标离场，未追击`
+          : `AWM 首击 · ${amount}`
     notice(text, false, 2050, last.skill)
   }
 

@@ -138,7 +138,7 @@ class Reader(Camp):
 
     def free_offer(self):
         self.copy()
-        expect(self.find(".gift-cost")).to_contain_text("本次实付")
+        expect(self.find(".gift-cost")).to_contain_text("无需付款")
         expect(self.find(".gift-cost strong")).to_have_text("¥0.00")
         expect(self.find(CONFIRM)).to_have_text("免费领取")
 
