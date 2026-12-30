@@ -77,7 +77,9 @@ test('营地预览不能跳过关卡解锁、他页改动和存储异常复核',
   const next = slot.preview()
   expect(next?.game).not.toBe(shown?.game)
   expect(slot.changedSinceLoad()).toBe(false)
-  store.getItem.mockImplementationOnce(() => { throw new Error('断点暂时不可读') })
+  store.getItem.mockImplementationOnce(() => {
+    throw new Error('断点暂时不可读')
+  })
   expect(slot.load()).toBeUndefined()
   expect(slot.warning).toContain('无法读取')
   expect(slot.load()?.game).not.toBe(next?.game)
