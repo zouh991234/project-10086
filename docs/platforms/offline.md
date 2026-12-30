@@ -8,7 +8,7 @@ last_updated: "2026-12-30"
 
 # 《芽灯小队》离线试玩
 
-> 版本: v1.7 | 状态: 试玩 | 维护人: Project 10086 制作组 | 最后更新: 2026/12/30
+> 版本: v1.8 | 状态: 试玩 | 维护人: Project 10086 制作组 | 最后更新: 2026/12/30
 
 首次联网打开试玩网址，在营地右上角点齿轮。浏览器下载完关卡和插画后，面板会显示「已可离线游玩」。出门前可断网重开一次，进入战场确认。若显示「离线包未就绪」，请恢复网络并重开。普通网页构建、工坊和不支持离线包的容器不显示该状态。
 
@@ -40,7 +40,7 @@ node tools/offline.mjs dist test-results/offline/candidate 0.6.0-abc1234
 
 [注册脚本](../../tools/offline/register.js)只在试玩目录首页和 `index.html` 注册[同目录的 Service Worker](https://developer.mozilla.org/en-US/docs/Web/API/ServiceWorkerContainer/register)。[应用清单](../../tools/offline/manifest.webmanifest)的启动地址和范围均为 `./`，省略 `id`，使[浏览器以实际启动地址识别应用](https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Manifest/Reference/id)。保持上线后的试玩路径稳定。
 
-[缓存逻辑](../../tools/offline/sw.js)按完整作用域和内容版本分开存放，安装时逐项[校验资源内容](https://developer.mozilla.org/en-US/docs/Web/API/RequestInit#integrity)，全部成功才可使用。只匹配清单内的完整 GET 地址，另将目录首页导航映射到缓存的 `index.html`。参数不同的地址、其他页面、第三方请求和区间请求交给浏览器处理。域名根站和相邻目录的缓存不参与清理。本机进度沿用游戏的存档键，同一浏览器存储分区内的同源路径可能共享进度。
+[缓存逻辑](../../tools/offline/sw.js)按完整作用域和内容版本分开存放，安装时逐项[校验资源内容](https://developer.mozilla.org/en-US/docs/Web/API/RequestInit#integrity)，全部成功才可使用。只匹配清单内的完整 GET 地址，另将目录首页导航映射到缓存的 `index.html`。本目录 `art/` 下的 WebP 图仅接受单个 `?retry=正整数` 重试参数，序号从 1 开始，无前导零。查询本版缓存时去掉该参数，未命中则保留参数联网。其余带参数请求、其他页面、第三方请求和区间请求交给浏览器处理。域名根站和相邻目录的缓存不参与清理。本机进度沿用游戏的存档键，同一浏览器存储分区内的同源路径可能共享进度。
 
 联网重开或刷新会检查更新。下载失败会保留旧版。0.5.1 起，先取页面、代码、样式和清单，再以最多三个并行任务准备图片。仅从当前目录的旧版缓存[查找同地址图片](https://developer.mozilla.org/en-US/docs/Web/API/Cache/match)，按[SHA-256](https://developer.mozilla.org/en-US/docs/Web/API/SubtleCrypto/digest)复核响应正文后才能[写入新包](https://developer.mozilla.org/en-US/docs/Web/API/Cache/put)。没有原图、旧图不可读或摘要不同就通过网络重取。首次安装可用带摘要验证的 HTTP 缓存补齐营地已下载的图片。0.6.2 起仅在没有上一份缓存时，也允许复用名称含内容指纹的入口脚本与样式。完整性校验失败会按原始请求重新联网获取整组启动文件。换版时仍联网获取全部启动文件。换包中断仅回收本次新建的候选缓存。
 
@@ -56,6 +56,21 @@ node tools/offline.mjs dist test-results/offline/candidate 0.6.0-abc1234
 
 1. 构建普通网页后执行 `npm run campaign`。运行 `python -B tests/browser/finale_migration.py <0.4.0普通网页包> dist`，从旧版实际打到漏王后的第 6560 步，升级后续玩、保存、回退并重新升级。脚本只预置此前九关的星级。
 2. 对已封装的相邻离线包运行 `python -B tests/browser/update_traffic.py <旧离线包目录> <新离线包目录>`。脚本在本机记录更新请求，断网校验缓存原文并继续游戏。容量按文件字节数，线上传输压缩单独记。两种口径和限制见[第一章验收](../testing/0.5.0.md)。
+
+### 0.7.1 的更新检查
+
+按[回环测试](../../tests/browser/update_traffic.py)传入带完整工作线程和站点入口的构建。以下均为文件原始字节数，未计算压缩或响应头。每组重新校验 59 项预缓存，复用 54 幅图片，发起 6 次更新请求。
+
+| 方向 | 请求正文（字节） | 版本用途 |
+|---|---:|---|
+| `94aa0e6` → `a52743f` | 439,507 | 0.7.0 升至 0.7.1 |
+| `3eee9c4` → `a52743f` | 439,507 | 跳过 0.7.0 |
+| `a52743f` → `94aa0e6` | 433,268 | 保留合波玩法回退 |
+| `a52743f` → `382fc66` | 420,815 | 保留 v3 续玩，停止发起新合波 |
+
+断网重试营地背景和缩略图时，响应与原图逐字节一致。缓存清单不增项，零、负数、前导零、附加参数和非 WebP 请求不命中。
+
+单独带档复测时，在 0.7.0 发起合波、点灯、追踪普通奖章，于第 1,650 步保存。更新后核对断点原文和两份缓存，再断网切换下局英雄。重新载入第 1,680 步时，原守灯人、技能冷却、萤火余额与倍速保持。详见[版本验收](../testing/0.7.1.md)。
 
 ### 0.7.0 的更新检查
 
@@ -99,6 +114,7 @@ node tools/offline.mjs dist test-results/offline/candidate 0.6.0-abc1234
 
 | 日期 | 版本 | 修改内容 |
 | --- | --- | --- |
+| 2026/12/30 | v1.8 | 补入 0.7.1 带 v3 断点换版、两个来源与两种回退包的流量。 |
 | 2026/12/30 | v1.7 | 登记 0.7.0 离线包更新流量、旧档和兼容桥回退。 |
 | 2026/12/30 | v1.6 | 补入首次脚本和样式复用、损坏重取及 0.6.2 真实换版。 |
 | 2026/12/30 | v1.5 | 补记 0.6.0 升 0.6.1 的增量请求和英雄档检查。 |
