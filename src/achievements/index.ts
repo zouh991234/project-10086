@@ -1,5 +1,5 @@
 import { fanBoost } from '../core/abilities'
-import { LEVELS } from '../core/content'
+import { LEVELS, TOWERS } from '../core/content'
 import { type Combat, HZ, type Level, LIGHT, type TowerKind } from '../core/types'
 import type { SpriteId } from '../rendering/atlas'
 
@@ -353,6 +353,49 @@ const sanctum = { limit: 5, ticks: 12 * HZ }
 
 function investment({ towers }: Combat) {
   return towers.reduce((sum, tower) => sum + tower.spent, 0)
+}
+
+/** 开波后卖塔会失去炫彩。仅追踪且仍有资格时，挡住无法撤销的违规购买。 */
+export function prismShop(game: Combat, id?: string) {
+  if (!id?.startsWith('prism-') || game.phase === 'ready' || medalStatus(game, id)?.state !== 'tracking')
+    return
+  const count = game.towers.length
+  switch (id) {
+    case 'prism-meadow': {
+      const remaining = meadowBudget - investment(game)
+      return (kind: TowerKind, grade: number) =>
+        TOWERS[kind].ranks[grade - 1].cost > remaining ? `挑战最多投入 ${meadowBudget} 金` : ''
+    }
+    case 'prism-grotto':
+      return (_kind: TowerKind, grade: number) =>
+        grade > grotto.grade ? `挑战最高升到 ${grotto.grade} 级` : ''
+    case 'prism-falls':
+    case 'prism-ruins':
+    case 'prism-sanctum': {
+      const limit = id === 'prism-falls' ? fallsLimit : id === 'prism-ruins' ? ruinsLimit : sanctum.limit
+      return (kind: TowerKind, grade: number) => {
+        if (grade !== 1) return ''
+        if (count >= limit) return `挑战最多建 ${limit} 座塔`
+        return id === 'prism-falls' && kind !== 'nut' ? '挑战只建爆栗炮' : ''
+      }
+    }
+  }
+}
+
+/** 只在草甸炫彩末两波首次漏怪时提供。重打龟群和暮冠兽，玩家可重新选择唯一一次点灯的时机。 */
+export function meadowRetryWave(game: Combat, tracking?: string) {
+  if (tracking !== 'prism-meadow' || !tracksLevel(tracking, game.level)) return
+  const wave = game.level.waves.length - 1
+  if (
+    game.stats.firstLeakWave < wave ||
+    game.lastRush ||
+    game.hero?.casts ||
+    game.stats.lights > 1 ||
+    investment(game) > meadowBudget ||
+    !keptTowers(game)
+  )
+    return
+  return wave
 }
 
 function lightCommands({ record }: Combat) {

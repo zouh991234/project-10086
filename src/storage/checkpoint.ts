@@ -17,7 +17,7 @@ const MAX_COMMANDS = 4096
 const MAX_CHARS = 256 * 1024
 
 type Run = { game: Battle; speed: 1 | 2; restartedFinale?: boolean; tracking?: string }
-type CampBattle = Readonly<Pick<Battle, 'level' | 'wave' | 'hearts'>>
+type CampBattle = Readonly<Pick<Battle, 'level' | 'wave' | 'phase' | 'hearts'>>
 type RunStorage = StoragePort & { removeItem(key: string): void }
 
 function inProgress(game: Battle) {
@@ -33,7 +33,12 @@ function object(value: unknown): value is Record<string, unknown> {
 }
 
 /** 默认为炫彩凭证与旧档指令集，只有本机英雄局允许技能。 */
-export function isCommand(value: unknown, level: Level, withHero = false, withRush = false): value is Command {
+export function isCommand(
+  value: unknown,
+  level: Level,
+  withHero = false,
+  withRush = false,
+): value is Command {
   if (!object(value)) return false
   const fields = Object.keys(value).length
   const last = level.sites.length - 1
@@ -81,7 +86,8 @@ function replay(game: Battle, record: unknown[], tick: number, version = VERSION
   for (const entry of record) {
     if (!object(entry) || Object.keys(entry).length !== 2) return false
     if (!integer(entry.tick, tick) || entry.tick < game.tick) return false
-    if (!isCommand(entry.command, game.level, version >= HERO_VERSION, version === RUSH_VERSION)) return false
+    if (!isCommand(entry.command, game.level, version >= HERO_VERSION, version === RUSH_VERSION))
+      return false
     if (!advanceTo(game, entry.tick) || !game.command(entry.command).ok) return false
   }
   if (!advanceTo(game, tick) || !inProgress(game)) return false
@@ -164,8 +170,10 @@ export class Checkpoints {
     }
   }
 
-  // 营地只展示关卡、波次和灯火。读档时已复演过的战斗，可交给下一次续玩使用一次。
-  preview(allowed?: (level: Level) => boolean): { game: CampBattle; restartedFinale?: boolean } | undefined {
+  // 营地按阶段展示下一波或正在守的波次、关卡和灯火。读档时已复演过的战斗，可交给下一次续玩使用一次。
+  preview(
+    allowed?: (level: Level) => boolean,
+  ): { game: CampBattle; restartedFinale?: boolean } | undefined {
     this.prepared = this.load(allowed)
     return this.prepared
   }

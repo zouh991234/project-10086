@@ -12,11 +12,11 @@ import './ui/festival.css'
 import './ui/hero-story.css'
 import './ui/field-guide.css'
 import './ui/spark-drag.css'
-import { medalStatus, tracksLevel } from './achievements'
+import { meadowRetryWave, medalStatus, tracksLevel } from './achievements'
 import { Sound } from './audio/sound'
 import { type GalleryState, gallery, type MedalView, trackAt } from './collection/gallery'
 import { LEVELS } from './core/content'
-import { openingOf } from './core/opening'
+import { beforeWave, openingOf } from './core/opening'
 import type { TowerKind } from './core/types'
 import { ArtLibrary, battleLayers } from './platform/images'
 import { gameTransport } from './player/client'
@@ -98,6 +98,8 @@ let forecastScroll = 0
 function saveFeedback() {
   const paper = panel.querySelector('.paper')
   if (!paper) return
+  const restart = paper.querySelector<HTMLButtonElement>('[data-act="retry-wave"]')
+  if (restart) restart.disabled = !!settlingGame || progress.pendingWin || !!victory?.canRetry
   const current = paper.querySelector('.save-warning')
   const message = players.slot.warning || victory?.warning || players.slot.syncWarning
   if (!message) {
@@ -148,7 +150,7 @@ function show(content: string, kind: string) {
   if (!panel.open) beforeDialog = document.activeElement as HTMLElement
   modal = kind
   panel.innerHTML = content
-  if (['result', 'settings', 'pause', 'medals'].includes(kind)) saveFeedback()
+  if (['result', 'settings', 'pause', 'medals', 'retry-goal'].includes(kind)) saveFeedback()
   if (kind === 'settings') showOfflineStatus()
   if (!panel.open) panel.showModal()
   const initial = panel.querySelector<HTMLElement>(
@@ -167,7 +169,12 @@ function openForecast() {
   const state = session.game
   const first = state.phase === 'active' ? state.wave - 1 : state.wave
   show(
-    forecast(state.level, Math.max(0, first), banner() === 'portrait', session.offerRush ? state : undefined),
+    forecast(
+      state.level,
+      Math.max(0, first),
+      banner() === 'portrait',
+      session.offerRush ? state : undefined,
+    ),
     'forecast',
   )
   const paper = panel.querySelector('.paper')
@@ -729,9 +736,27 @@ game.addEventListener('click', (event) => {
       const goal = medalStatus(session.game, session.tracking)
       if (goal?.state !== 'missed') return
       session.pause()
-      show(challengeRetry(session.game, goal.name, goal.reason), 'retry-goal')
+      show(challengeRetry(session.game, goal.name, goal.reason, session.tracking), 'retry-goal')
       panel.querySelector<HTMLButtonElement>('[data-act="keep-playing"]')?.focus({ preventScroll: true })
       return
+    }
+    case 'retry-wave': {
+      if (!session?.tracking || (modal !== 'result' && modal !== 'retry-goal')) return
+      if (settlingGame || progress.pendingWin || victory?.canRetry) return saveFeedback()
+      const { game: run, tracking } = session
+      const wave = meadowRetryWave(run, tracking)
+      if (!wave) return
+      if (modal === 'retry-goal' && !checkpoints.isCurrent(run)) return saveFeedback()
+      const prefix = beforeWave(run, wave)
+      if (!prefix || medalStatus(prefix, tracking)?.state !== 'tracking') {
+        const reason = panel.querySelector('.medal-recap, .retry-goal p')
+        if (reason) reason.textContent = '无法还原前几波，请从头再试'
+        return
+      }
+      // 先保存完整的合法前缀再离开战报，不先清档。其他页面换了战斗或写入失败时停留在原页。
+      checkpoints.save(prefix, 1, tracking)
+      if (!checkpoints.isCurrent(prefix)) return saveFeedback()
+      return void play(index, { game: prefix, speed: 1, tracking })
     }
     case 'retry-save':
       if (modal !== 'result' || !victory?.canRetry) return

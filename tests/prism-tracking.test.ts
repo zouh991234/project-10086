@@ -1,5 +1,13 @@
 import { beforeAll, expect, test, vi } from 'vitest'
-import { ACHIEVEMENTS, evaluateAchievements, prismStatus } from '../src/achievements'
+import {
+  ACHIEVEMENTS,
+  evaluateAchievements,
+  meadowRetryWave,
+  prismShop,
+  prismStatus,
+} from '../src/achievements'
+import { beforeWave } from '../src/core/opening'
+import { verifyMedal } from '../tools/verify-medal'
 import { Battle } from '../src/core/battle'
 import { LEVELS } from '../src/core/content'
 import { type Command, HZ, LIGHT } from '../src/core/types'
@@ -79,6 +87,112 @@ test.each([
     else expect(status?.reason).toContain(reason)
     expect(evaluateAchievements({ [levelId]: 3 }, game)[id]).toBe(Number(source === pass))
     expect(game.drain().some(({ type }) => type === 'won')).toBe(true)
+  }
+})
+
+test('有效的炫彩追踪按本局剩余投入筛选购买，允许恰好花到上限，不影响普通模式', () => {
+  const { pass } = trial('meadow')
+  const id = 'prism-meadow'
+  const game = resume(pass, 2284)
+  expect(prismShop(game, id)?.('pod', 3)).toBe('')
+  issue(game, { op: 'upgrade', site: 3 })
+  expect(prismStatus(game)?.summary).toContain('720/720')
+  advance(game, 1200)
+  expect(game.gold).toBeGreaterThan(135)
+  expect(prismShop(game, id)?.('nut', 1)).toContain('720 金')
+  expect(prismShop(game, id)?.('pod', 2)).toContain('720 金')
+  expect(prismShop(game)).toBeUndefined()
+  expect(prismShop(game, 'one-variety')).toBeUndefined()
+  issue(game, { op: 'upgrade', site: 0 })
+  expect(prismStatus(game)?.state).toBe('missed')
+  expect(prismShop(game, id)).toBeUndefined()
+})
+
+test('其余炫彩只保护规则内的购买，布阵可重摆、限量不限制升级、限级不限制建造', () => {
+  const { pass } = trial('falls')
+  expect(prismShop(new Battle(pass.level), 'prism-falls')).toBeUndefined()
+  const early = prismShop(resume(pass, 1), 'prism-falls')
+  expect(early?.('nut', 1)).toBe('')
+  expect(early?.('pod', 1)).toContain('爆栗炮')
+  for (const id of ['falls', 'ruins', 'sanctum']) {
+    const { pass } = trial(id)
+    const rule = prismShop(resume(pass, pass.tick - 1), `prism-${id}`)
+    expect(rule?.('nut', 1)).toContain('最多建')
+    expect(rule?.('nut', 2)).toBe('')
+  }
+  const cave = prismShop(resume(trial('grotto').pass, 3600), 'prism-grotto')
+  expect(cave?.('nut', 1)).toBe('')
+  expect(cave?.('nut', 2)).toBe('')
+  expect(cave?.('nut', 3)).toContain('2 级')
+  expect(prismShop(resume(trial('marsh').pass, 1000), 'prism-marsh')).toBeUndefined()
+})
+
+test('尾波再战按自己的完整输入回到波间，不继承战报奖励，换点灯时机后按原规则重新验奖', () => {
+  const { miss, pass } = trial('meadow')
+  const id = 'prism-meadow'
+  expect(meadowRetryWave(miss, id)).toBe(9)
+  expect(meadowRetryWave(miss)).toBeUndefined()
+  expect(meadowRetryWave(pass, id)).toBeUndefined()
+  const game = beforeWave(miss, 9)
+  if (!game) throw new Error('未能复原第 8 波结束的局面')
+  expect(game).toMatchObject({
+    seed: miss.seed,
+    tick: 4549,
+    phase: 'break',
+    wave: 8,
+    breakLeft: miss.level.breakTicks,
+    gold: 509,
+    hearts: 10,
+    sparks: 4,
+    stars: 0,
+    paused: false,
+  })
+  expect(game.record).toEqual(miss.record.slice(0, 12))
+  expect(game.drain()).toEqual([])
+  const last = pass.record[pass.record.length - 1]
+  advance(game, last.tick - game.tick)
+  issue(game, last.command)
+  advance(game, pass.tick - game.tick)
+  expect(game.stars).toBe(3)
+  expect(game.record).toEqual(pass.record)
+  expect(miss.stars).toBe(2)
+  const { seed, tick, record } = game
+  const levelId = game.level.id
+  expect(
+    verifyMedal({ id, levelId, seed, tick, record }, { id, levelId, target: 1 }, evaluateAchievements),
+  ).toBe(true)
+})
+
+test('尾波再战保留前面同刻的暂停恢复，在波间首步就停，拒绝无效或不连续的历史', () => {
+  const game = resume(trial('meadow').pass, 4380)
+  issue(game, { op: 'pause' }, { op: 'resume' })
+  advance(game, 4549 - game.tick)
+  const prefix = [...game.record]
+  issue(game, { op: 'launch' })
+  advance(game, 1)
+  expect(beforeWave(game, 9)?.record).toEqual(prefix)
+  expect(beforeWave(game, 1)).toBeUndefined()
+  expect(beforeWave(game, 10)).toBeUndefined()
+  game.record.splice(-2, 1)
+  expect(beforeWave(game, 9)).toBeUndefined()
+  game.record[0].command = { op: 'upgrade', site: 0 }
+  expect(beforeWave(game, 2)).toBeUndefined()
+})
+
+test('即使在九波后漏怪，卖塔、超额、出招、合波或重复点灯也不提供沿用前八波', () => {
+  const { miss } = trial('meadow')
+  const id = 'prism-meadow'
+  for (const change of [
+    { record: [...miss.record, { tick: miss.tick - 1, command: { op: 'sell' as const, site: 0 } }] },
+    { lastRush: 6 },
+    { hero: { ...miss.hero, casts: 1 } },
+    { towers: miss.towers.map((tower) => ({ ...tower, spent: tower.spent + 1 })) },
+    { stats: { ...miss.stats, lights: 2 } },
+    { stats: { ...miss.stats, firstLeakWave: 8 } },
+    { level: { ...miss.level } },
+  ]) {
+    const game = Object.assign(new Battle(miss.level), miss, change)
+    expect(meadowRetryWave(game, id)).toBeUndefined()
   }
 })
 

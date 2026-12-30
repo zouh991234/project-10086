@@ -1,7 +1,7 @@
-import { medalStatus } from '../achievements'
+import { medalStatus, prismShop } from '../achievements'
 import type { HeroId } from '../core/hero'
 import { ENEMIES, TOWERS } from '../core/content'
-import { type Combat, HZ, isBoss } from '../core/types'
+import { type Combat, HZ, isBoss, type TowerKind } from '../core/types'
 import { towerArt } from '../rendering/atlas'
 import type { Preview } from '../rendering/board'
 import { previewLinks } from '../rendering/link-preview'
@@ -224,8 +224,7 @@ export function hint(
   if (game.phase === 'break' && game.wave === game.level.waves.length - 1 && game.crystals.length)
     return `还剩 ${game.crystals.length} 颗蜜晶，点左上角蜜晶找位置`
   if (offerSkill(game, tracking)) return `点左上头像 · ${firstSkill[leader]}`
-  if (!tracking && !game.lastRush && game.canRush)
-    return '点「提前迎战」看预告，确认后两波一起守'
+  if (!tracking && !game.lastRush && game.canRush) return '点「提前迎战」看预告，确认后两波一起守'
   if (taught || tracking) return ''
   if (game.phase === 'ready') return '准备好了就开始战斗'
   if (game.sparks && !game.stats.lights && game.wave <= 3) return '拖萤火到塔上，松手加速'
@@ -350,8 +349,18 @@ export class Hud {
       picker.replaceChildren()
     }
     const upgrade = element('shop').querySelector<HTMLButtonElement>('[data-act="upgrade"][data-cost]')
-    if (upgrade) upgrade.disabled = game.gold < Number(upgrade.dataset.cost)
-    const tip = hint(game, selection, taught || !!tracking, sell, tracking, leader)
+    const guard = prismShop(game, tracking)
+    let rule = ''
+    if (upgrade && tower) {
+      rule = guard?.(tower.kind, tower.grade + 1) ?? ''
+      upgrade.disabled = !!rule || game.gold < Number(upgrade.dataset.cost)
+      if (upgrade.title !== rule) upgrade.title = rule
+    }
+    if (guard && emptySite && !selection.lighting)
+      rule = game.level.available.map((kind) => guard(kind, 1)).find(Boolean) ?? ''
+    const tip = rule
+      ? `${rule} · 暂停可取消追踪`
+      : hint(game, selection, taught || !!tracking, sell, tracking, leader)
     element('hero-skill').toggleAttribute(
       'data-invite',
       offerSkill(game, tracking) &&
@@ -398,7 +407,9 @@ export class Hud {
       plaque.classList.toggle('rush-ready', canRush)
       plaque.setAttribute('aria-label', canRush ? '查看预告，可提前迎战下一波' : '查看来袭预告')
       preview.classList.toggle('rush-ready', canRush)
-      const text = canRush ? `提前迎战<small>下波 ${count} 只</small>` : `${label} · ${mixed ? '共' : ''}${count} 只`
+      const text = canRush
+        ? `提前迎战<small>下波 ${count} 只</small>`
+        : `${label} · ${mixed ? '共' : ''}${count} 只`
       preview.innerHTML = `${pic(kind)}<span>${text}</span>${icon(canRush ? 'speed' : 'arrow')}`
       const swarm = nextSwarm(game)
       const offer = canRush ? '，可提前迎战' : ''
@@ -427,7 +438,7 @@ export class Hud {
       game.towers
         .filter((t) => {
           const next = TOWERS[t.kind].ranks[t.grade]
-          return next && game.gold >= next.cost && t.litUntil <= game.tick
+          return next && game.gold >= next.cost && t.litUntil <= game.tick && !guard?.(t.kind, t.grade + 1)
         })
         .map((t) => t.site),
     )
@@ -490,7 +501,9 @@ export class Hud {
     if (selection.site !== null && !tower) {
       if (movePicker) showPicker(picker, v, game.level, selection.site)
       for (const btn of picker.querySelectorAll<HTMLButtonElement>('[data-cost]')) {
-        const locked = String(game.gold < Number(btn.dataset.cost))
+        const limit = guard?.(btn.dataset.kind as TowerKind, 1) ?? ''
+        const locked = String(!!limit || game.gold < Number(btn.dataset.cost))
+        if (btn.title !== limit) btn.title = limit
         if (btn.getAttribute('aria-disabled') !== locked) btn.setAttribute('aria-disabled', locked)
       }
     }

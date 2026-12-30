@@ -63,6 +63,13 @@
   min-height: 44px;
   padding-inline: 0.77em;
 }
+.retry-goal [data-act="retry-wave"] {
+  line-height: 1.18;
+  padding-block: 0.34em;
+}
+.retry-goal [data-act="retry-wave"] small {
+  margin-top: 0.15em;
+}
 .continue-goal {
   color: #23634c;
   min-height: 44px;

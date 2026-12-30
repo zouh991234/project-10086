@@ -1,4 +1,4 @@
-import { ACHIEVEMENTS, medalStatus, tracksLevel } from '../achievements'
+import { ACHIEVEMENTS, meadowRetryWave, medalStatus, tracksLevel } from '../achievements'
 import type { HeroId } from '../core/hero'
 import { ENEMIES, LEVELS, TOWERS } from '../core/content'
 import { openingOf } from '../core/opening'
@@ -21,9 +21,14 @@ export function nextLevel(profile: Profile) {
   return imperfect < 0 ? LEVELS.length - 1 : imperfect
 }
 
+// 波间存的是刚守完的波次，营地告诉玩家回来后先迎战哪一波。
+function resumeWave(run: Pick<Combat, 'phase' | 'wave'>) {
+  return run.phase === 'break' ? run.wave + 1 : run.wave
+}
+
 export function titleScreen(
   profile: Profile,
-  run?: Pick<Combat, 'level' | 'wave' | 'hearts'>,
+  run?: Pick<Combat, 'level' | 'wave' | 'phase' | 'hearts'>,
   identity = '',
   medals = '',
   doors = '',
@@ -44,7 +49,7 @@ export function titleScreen(
     <div class="title-group">
       <h1><img src="./art/title.webp" alt="芽灯小队" draggable="false" /></h1>
       <nav class="main-actions" aria-label="营地">
-        <button class="primary start" data-act="start" ${run ? '' : `data-route="${ribbon}"`} aria-description="${ribbon}">${icon('play')}<span>${run ? `继续第 ${run.wave} 波<small>${run.level.name} · 剩余 ${run.hearts} 点灯火</small>` : medal === 3 * LEVELS.length ? '再战首领' : returning ? '继续守护' : '开始守护'}</span></button>
+        <button class="primary start" data-act="start" ${run ? '' : `data-route="${ribbon}"`} aria-description="${ribbon}">${icon('play')}<span>${run ? `继续第 ${resumeWave(run)} 波<small>${run.level.name} · 剩余 ${run.hearts} 点灯火</small>` : medal === 3 * LEVELS.length ? '再战首领' : returning ? '继续守护' : '开始守护'}</span></button>
         <div class="home-links">
           <button data-act="levels" class="wood">${pic('map')}<span>选关</span>${returning ? `<b class="camp-stars">${pic('star')}${medal}/${3 * LEVELS.length}</b>` : ''}</button>
           <button data-act="guide" class="wood">${pic('book')}<span>图鉴</span></button>
@@ -145,26 +150,44 @@ function audioRow(s: Settings, id: 'music' | 'sfx', label: string) {
   </div>`
 }
 
-export function newBattlePrompt(run: Pick<Combat, 'level' | 'wave'>, next: number, goal?: string) {
+export function newBattlePrompt(
+  run: Pick<Combat, 'level' | 'wave' | 'phase'>,
+  next: number,
+  goal?: string,
+) {
   const track = goal && tracksLevel(goal, LEVELS[next]) ? goal : undefined
   return frame(
     '还有一局在进行',
-    `<p>已保留「${run.level.name}」第 ${run.wave} 波。「${LEVELS[next].name}」开波并保存成功后，才会替换这份进度。</p>
+    `<p>已保留「${run.level.name}」第 ${resumeWave(run)} 波。「${LEVELS[next].name}」开波并保存成功后，才会替换这份进度。</p>
     <div class="menu-row"><button class="wood" data-act="fresh" data-index="${next}" ${track ? `data-track="${track}"` : ''}>${track ? '开始挑战' : '重新布阵'}</button>
     <button class="primary" data-act="start">继续旧局</button></div>`,
     'levels',
   )
 }
 
-export function challengeRetry(game: Combat, name: string, reason?: string) {
+function retryWaveButton(wave: number) {
+  return `<button class="primary next-stage" data-act="retry-wave">
+    ${icon('replay')}<span>重打第 ${wave} 波<small>保留前 ${wave - 1} 波</small></span>
+  </button>`
+}
+
+function leakReport(game: Combat) {
+  const { leaks, lastLeak, firstLeakWave } = game.stats
+  return leaks === 1 && lastLeak
+    ? `第 ${firstLeakWave} 波漏了${ENEMIES[lastLeak].name}`
+    : `第 ${firstLeakWave} 波首次漏怪`
+}
+
+export function challengeRetry(game: Combat, name: string, reason?: string, tracking?: string) {
+  const retryWave = meadowRetryWave(game, tracking)
   const reuse = openingOf(game)
   return frame(
     '重试挑战',
-    `<h3>${name} · 第 ${game.wave} 波</h3>
-    <p>${reason ?? '本局已无法达成'}。从首波重来，继续追踪奖章。</p>
+    `<h3>${retryWave ? name : `${name} · 第 ${game.wave} 波`}</h3>
+    <p>${retryWave ? `${leakReport(game)}。可沿用前 ${retryWave - 1} 波的打法，重新迎战龟群和暮冠兽。` : `${reason ?? '本局已无法达成'}。从首波重来，继续追踪奖章。`}</p>
     <div class="menu-row">
-      <button class="${reuse ? 'wood' : 'primary'}" data-act="retry">重新布阵</button>
-      ${reuse ? '<button class="primary" data-act="reuse">沿用开局</button>' : ''}
+      <button class="${reuse || retryWave ? 'wood' : 'primary'}" data-act="retry">重新布阵</button>
+      ${retryWave ? retryWaveButton(retryWave) : reuse ? '<button class="primary" data-act="reuse">沿用开局</button>' : ''}
     </div>
     <button class="continue-goal" data-act="keep-playing">${icon('play')}继续本局</button>`,
     'close',
@@ -264,7 +287,11 @@ function nextButton(index: number) {
     const seen = new Set(previous.flatMap(kinds))
     arrival = kinds(next).find((kind) => !seen.has(kind))
   }
-  const surprise = fresh ? `新塔 · ${TOWERS[fresh].name}` : arrival ? `新敌 · ${ENEMIES[arrival].name}` : stage.teaser
+  const surprise = fresh
+    ? `新塔 · ${TOWERS[fresh].name}`
+    : arrival
+      ? `新敌 · ${ENEMIES[arrival].name}`
+      : stage.teaser
   return `<button class="primary next-stage" data-act="next" aria-label="下一关，${next.name}${surprise ? `，${surprise}` : ''}">
     ${fresh ? pic(towerArt(fresh, 1)) : arrival ? pic(arrival) : ''}
     <span>下一关<small>${surprise ?? next.name}</small></span>
@@ -282,7 +309,8 @@ export function settlement(
 ) {
   const goal = tracking ? medalStatus(game, tracking) : undefined
   const win = game.phase === 'won'
-  const reuse = !win && !!openingOf(game)
+  const retryWave = meadowRetryWave(game, tracking)
+  const reuse = !win && !retryWave && !!openingOf(game)
   const total = game.level.sites.filter((site) => site.crystal).length
   const missed = game.stats.lastLeak
   const pairs = game.lastRush ? game.record.filter(({ command }) => command.op === 'rush').length : 0
@@ -293,6 +321,11 @@ export function settlement(
   ] as const
   const stage = stageInfo(game.level.id)
   const failure = advice(game, missed, tracking)
+  const recap =
+    goal &&
+    (retryWave
+      ? `${goal.name}<br>${leakReport(game)}`
+      : `${goal.name} · ${goal.state === 'achieved' ? '本局达标' : (goal.reason ?? '本局未达标')}`)
   return frame(
     win ? '守护成功' : '星灯熄灭了',
     `
@@ -304,7 +337,7 @@ export function settlement(
         <button class="journey-link" data-act="levels" aria-label="查看${stage.title}地图，第 ${stage.order} 关，共 ${stage.chapter.stages.length} 关">${pic('map')}${stage.title} · ${stage.order} / ${stage.chapter.stages.length}${icon('arrow')}</button>
         <h3>${game.level.name}</h3>
         ${win && stage.point.after ? `<p class="ending">${stage.point.after}</p>` : ''}
-        ${goal ? `<p class="medal-recap" data-state="${goal.state}">${goal.state === 'achieved' ? `${goal.name} · 本局达标` : `${goal.name} · ${goal.reason ?? '本局未达标'}`}</p>` : ''}
+        ${goal ? `<p class="medal-recap" data-state="${goal.state}">${recap}</p>` : ''}
         ${
           win
             ? conditions
@@ -324,11 +357,13 @@ export function settlement(
       </div>
       <div class="menu-row"><button class="wood" data-act="home">${icon('home')}回营地</button>
       ${
-        win
-          ? `<button class="wood" data-act="retry">${icon('replay')}再试</button>${nextButton(index)}`
-          : reuse
-            ? `<button class="wood" data-act="retry">重新布阵</button><button class="primary" data-act="reuse">${icon('replay')}沿用开局</button>`
-            : `<button class="primary" data-act="retry">${icon('replay')}重新挑战</button>`
+        retryWave
+          ? `<button class="wood" data-act="retry">从头再试</button>${retryWaveButton(retryWave)}`
+          : win
+            ? `<button class="wood" data-act="retry">${icon('replay')}再试</button>${nextButton(index)}`
+            : reuse
+              ? `<button class="wood" data-act="retry">重新布阵</button><button class="primary" data-act="reuse">${icon('replay')}沿用开局</button>`
+              : `<button class="primary" data-act="retry">${icon('replay')}重新挑战</button>`
       }
       </div>
     </div>`,
