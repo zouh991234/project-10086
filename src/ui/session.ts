@@ -69,7 +69,7 @@ export class Session {
   private ctx!: CanvasRenderingContext2D
   private v!: Viewport
   private last = 0
-  private animation = 0
+  private animation?: number
   private time = 0
   private selection = blank()
   private sell = false
@@ -112,7 +112,7 @@ export class Session {
     this.resize()
     // 动态地址栏或宿主面板可以在 window.resize 之后单独改变战场高度。
     this.layout.observe(this.world)
-    this.animation = requestAnimationFrame(this.frame)
+    reduced.addEventListener('change', this.invalidate)
     sound.setNight(level.theme === '月露菌林')
     sound.music(this.game.enemies.some((e) => isBoss(e.kind)) ? 'boss' : 'battle')
   }
@@ -195,7 +195,8 @@ export class Session {
     this.drag.close()
     this.guide.cancelTap()
     this.layout.disconnect()
-    cancelAnimationFrame(this.animation)
+    reduced.removeEventListener('change', this.invalidate)
+    this.stopDrawing()
     this.ended = true
     this.world.width = this.terrain.width = 1
     document.getElementById('targets')?.replaceChildren()
@@ -297,7 +298,20 @@ export class Session {
     if (this.tracking) this.hud.watch(this.game, this.tracking)
     this.guide.update(this.game, choice, this.v, this.sell, this.tracking, tappedSpark)
     this.guide.clock(this.game, true)
+    this.invalidate()
+  }
+
+  private invalidate = () => {
     this.lastDraw = 0
+    if (this.animation !== undefined || this.ended || this.game.paused) return
+    // 首帧重新定时，不能把静止布阵的等待计入战斗。
+    this.last = 0
+    this.animation = requestAnimationFrame(this.frame)
+  }
+
+  private stopDrawing() {
+    if (this.animation !== undefined) cancelAnimationFrame(this.animation)
+    this.animation = undefined
   }
 
   private draw() {
@@ -324,6 +338,16 @@ export class Session {
     const game = this.game
     if (!document.hidden) {
       this.time += delta
+      if (game.phase === 'ready') {
+        // 布阵时规则静止，操作与图片到齐会主动刷新。低动态切换须先画出定格，不能停在上一帧。
+        const quiet = reduced.matches
+        if (!this.lastDraw || now - this.lastDraw >= 32 || (quiet && !this.effects.active)) {
+          this.draw()
+          this.lastDraw = now
+        }
+        this.animation = quiet && !this.effects.active ? undefined : requestAnimationFrame(this.frame)
+        return
+      }
       const before = game.tick
       this.clock.advance(this.guide.battleTime(delta), this.speed, () => game.step())
       this.receive()
@@ -371,11 +395,7 @@ export class Session {
       // 同一战斗步重复拖到刚点亮的塔不能延长，下一步可以。手指不动也要解除“已点亮”。
       const spark = this.drag.preview?.spark
       if (before !== game.tick && spark?.state === 'blocked' && spark.targets.length) this.drag.refresh()
-      // 布阵时没有敌人，路线和眨眼只需每秒约 30 帧。实际操作会立即要求重画。
-      if (game.phase !== 'ready' || !this.lastDraw || now - this.lastDraw >= 32) {
-        this.draw()
-        this.lastDraw = now
-      }
+      this.draw()
       if (game.phase === 'won' || game.phase === 'lost') {
         this.drag.close()
         this.ended = true
@@ -466,7 +486,7 @@ export class Session {
     this.guide.cancelTap()
     this.cancelSpark()
     this.send({ op: 'pause' })
-    cancelAnimationFrame(this.animation)
+    this.stopDrawing()
     this.sound.cue('pause')
     this.sound.music('silent')
   }
@@ -474,9 +494,7 @@ export class Session {
   resume() {
     if (this.ended || !this.game.paused) return
     this.send({ op: 'resume' })
-    this.last = 0
     this.clock.reset()
-    this.animation = requestAnimationFrame(this.frame)
     this.sound.music(this.game.enemies.some((e) => isBoss(e.kind)) ? 'boss' : 'battle')
     this.refresh()
   }
@@ -606,6 +624,8 @@ export class Session {
   }
 
   previewTower(kind?: TowerKind) {
+    // 同一次选卡会依次收到悬停、按下和聚焦，只在预览切换时重绘。
+    if (this.selection.hover === kind) return
     const { site } = this.selection
     if (this.game.paused || site === null || this.game.towers.some((t) => t.site === site)) return
     this.selection.hover = kind

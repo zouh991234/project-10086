@@ -39,6 +39,8 @@ FRAMES = """
   window.renderStart = frame;
   window.playUntil = ([limit, waves, firstAt, lastAt]) => {
     if (document.querySelector('#panel').open) throw Error('暂停时不能推进战斗步数');
+    // 低动态布阵可以休眠。用开战当下的零时差帧唤醒，首次推进不能吞掉前七步。
+    if (tick === 0 && limit > 0) frame();
     while (tick < limit) {
       tick += Math.min(7, limit - tick);
       frame();

@@ -10,7 +10,7 @@ STANDARD = {
     "HTMLCanvasElement", "AudioContext", "GainNode", "OscillatorNode", "AudioBuffer",
     "CanvasRenderingContext2D", "ResizeObserver", "MutationObserver",
 }
-SESSION = {"game", "board", "hud", "layout", "world", "checkpoints"}
+SESSION = {"game", "board", "hud", "layout", "world", "terrain", "effects"}
 BATTLE = {"towers", "crystals", "shots", "paths", "record", "schedule"}
 
 
@@ -46,7 +46,8 @@ def heap_summary(cdp: CDPSession) -> dict:
                 strings[edges[edge + key]] for edge in range(offset, end, len(ef))
                 if edges[edge + edge_type] == prop
             }
-            sessions += SESSION <= properties
+            # 0.7.2 直接持有断点，新版随所属玩家档案交给战场。保留旧包作为同条件参照。
+            sessions += SESSION <= properties and ("slot" in properties or "checkpoints" in properties)
             battles += BATTLE <= properties
             label = strings[nodes[node + name]]
             if label in STANDARD:

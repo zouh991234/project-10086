@@ -226,6 +226,11 @@ export class Effects {
     this.bursts.push(burst)
   }
 
+  // draw 会在清空最后一帧时移除过期的建造、售卖等短效。
+  get active() {
+    return this.bursts.length > 0
+  }
+
   hurt(now: number) {
     return Math.max(0, 1 - (now - this.hurtAt) / 550)
   }
