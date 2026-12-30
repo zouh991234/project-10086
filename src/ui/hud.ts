@@ -250,9 +250,14 @@ export class Hud {
   private menuKey = ''
   private previewKey = ''
   private targetsKey = ''
+  private cycleReady = 0
   private view?: Viewport
 
   constructor(private readonly targets: HTMLElement) {}
+
+  dispose() {
+    window.clearTimeout(this.cycleReady)
+  }
 
   watch(game: Combat, id: string) {
     const goal = medalStatus(game, id)
@@ -360,8 +365,17 @@ export class Hud {
 
     const launch = element('launch')
     const active = game.phase === 'active'
+    const cycle = element('cycle') as HTMLButtonElement
+    if (active && !launch.hidden && this.view) {
+      // 倒计时归零时切换目标会出现在开波键原处。留出手指落下的时间，键盘 Q 仍可用。
+      window.clearTimeout(this.cycleReady)
+      cycle.disabled = true
+      this.cycleReady = window.setTimeout(() => {
+        cycle.disabled = false
+      }, 320)
+    }
     launch.hidden = active
-    element('cycle').hidden = !active
+    cycle.hidden = !active
     if (!active) {
       const seconds = Math.ceil(game.breakLeft / HZ)
       const boost = game.phase === 'break' && !game.focus && game.towers.some((t) => t.litUntil > game.tick)

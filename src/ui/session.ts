@@ -192,6 +192,7 @@ export class Session {
 
   dispose() {
     this.cancelWait()
+    this.hud.dispose()
     this.drag.close()
     this.layout.disconnect()
     cancelAnimationFrame(this.animation)

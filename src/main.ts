@@ -600,7 +600,7 @@ game.addEventListener('click', (event) => {
   )
     return
   const control = (event.target as Element).closest<HTMLButtonElement>('button[data-act]')
-  if (!control || loading || (panel.open && !panel.contains(control))) return
+  if (!control || control.disabled || loading || (panel.open && !panel.contains(control))) return
   if (
     control.getAttribute('aria-disabled') === 'true' ||
     (previewOnly && control.hasAttribute('data-cost') && event.detail > 0)
