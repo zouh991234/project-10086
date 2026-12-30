@@ -69,7 +69,7 @@ export function heroes(s: Collection, chosen: HeroId, run?: CampBattle, message 
         <div class="hero-tag">${detail.title}</div>
         <h3>${HERO_NAMES[chosen]}</h3><q>${detail.line}</q>
         ${detail.skills.map((id) => `<article><b>${HERO_SKILLS[id].name}</b><p>${HERO_SKILLS[id].description}</p></article>`).join('')}
-        <p class="skill-use">战斗时点左上头像或按 J 出招，冷却 24 秒。${chosen === 'king' ? '先用 M14，再用 AWM，交替出招。' : ''}出招后本局不计炫彩。</p>
+        <p class="skill-use">战斗时点左上头像或按 J 出招，冷却 24 秒。${chosen === 'king' ? '先用 M14，再用 AWM，交替出招。' : ''}出招仍可拿三星。炫彩奖章要求全程不出招。</p>
         <p class="guard-progress">${locked ? '星冠降临 · 首礼免费领' : `守过 ${s.wins[chosen].length} / ${LEVELS.length} 关 · 新关首次守住得 1 星露`}</p>
       </div>
     </div>

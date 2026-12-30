@@ -67,6 +67,18 @@
   margin-top: -4.5px;
   background: radial-gradient(circle, #fff9ad 2.2px, #974c1f 2.8px, transparent 3.7px) 0 50% / 16px 9px repeat-x;
 }
+#lesson[data-hold] .spark-trail::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  top: 50%;
+  width: min(100%, clamp(14px, 2.7vmin, 22px));
+  aspect-ratio: 1;
+  border-top: 5px solid #ffea84;
+  border-right: 5px solid #ffea84;
+  transform: translateY(-50%) rotate(45deg);
+  filter: drop-shadow(1px 1px 0 #804117) drop-shadow(-1px -1px 0 #804117);
+}
 #lesson[data-step="spark"] .lesson-ring > .lesson-glove {
   display: none;
 }
@@ -362,7 +374,8 @@
   .spark-tour .lesson-glove {
     animation-iteration-count: 7;
   }
-  .lesson-note {
+  /* 保持跳过按钮从第一帧就在最终位置，只有头像和台词轻轻弹入。 */
+  .lesson-note > :is(.lesson-speaker, [role="status"]) {
     animation: guide-note 0.2s ease-out;
   }
   .rank-up {

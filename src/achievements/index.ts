@@ -455,7 +455,7 @@ const prisms = [
     'meadow',
     '一萤守草甸',
     'coin',
-    `晴风草甸总投入不超过 ${meadowBudget} 金，只点灯 1 次`,
+    `晴风草甸总投入不超过 ${meadowBudget} 金，只点灯 1 次（消耗 1 枚萤火）`,
     (game) => game.stats.lights === 1 && investment(game) <= meadowBudget,
   ),
   prism(

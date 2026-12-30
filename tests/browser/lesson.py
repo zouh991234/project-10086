@@ -80,6 +80,18 @@ def guide_flow(browser, url, root, w, h):
             expect(find(".spark-tour .pic")).to_be_visible()
             expect(guide).to_contain_text("按住萤火，拖到塔上")
             expect(guide).to_contain_text("最多 3 座塔 · 双倍射速 6 秒")
+            # 先点再点仍是管理塔。换个说法示范持续按住，只有接下来的拖动会点灯。
+            game.click("#wings")
+            expect(guide).to_contain_text("按住萤火，先别松手")
+            game.site(2)
+            expect(find(".manage")).to_be_visible()
+            expect(guide).to_contain_text("拖到这座塔再松手")
+            expect(find("#charge")).to_have_text("1")
+            check_controls(page, ".hud button")
+            issues = page.evaluate(CHECK)
+            if issues:
+                log.append(("hold", issues))
+            page.screenshot(path=root / f'{w}x{h}-hold.png', animations='disabled')
             game.spark.down()
             expect(guide).to_be_hidden()
             game.spark.aim(2, count=1)

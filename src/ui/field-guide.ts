@@ -119,7 +119,7 @@ function place(
   }
   const controlCenters = controls.map(centers)
   const siteCenters = sites.map(centers)
-  // 入场动效有短暂缩放，几何避让始终按最终尺寸计算。
+  // 取整个气泡的布局尺寸，内部头像和台词入场时不移动跳过按钮。
   const width = bubble.offsetWidth
   const height = bubble.offsetHeight
   const gap = board.height < 420 ? 13 : 21
@@ -214,6 +214,7 @@ export class FieldGuide {
   private assisted = false
   private reviewWave = 0
   private tapTimer = 0
+  private showHold = false
   private mode: LessonMode
 
   constructor(
@@ -257,6 +258,7 @@ export class FieldGuide {
 
   stop() {
     this.learned = true
+    this.showHold = false
     this.mode = 'off'
     this.hide()
   }
@@ -289,6 +291,7 @@ export class FieldGuide {
     this.stamp = ''
     this.root.hidden = true
     delete this.root.dataset.step
+    delete this.root.dataset.hold
   }
 
   update(game: Combat, choice: Preview, board: Viewport, sell: boolean, tracking?: string, tapped = false) {
@@ -302,8 +305,18 @@ export class FieldGuide {
       if (game.wave > since + 1 || (step.id === 'reserve' && game.wave > since)) step = undefined
     }
     // 主动轻点只演示一轮。点塔时跟随新选择，不延长教学波次或重置慢放。
-    if (step) this.cancelTap()
-    else if (
+    if (step) {
+      this.cancelTap()
+      // 第一次点完就松手时，改教连续拖动。随后点塔只改变示范落点，不代替玩家消耗萤火。
+      if (step.id === 'spark') {
+        if (tapped) this.showHold = true
+        if (this.showHold) {
+          step.action = '按住萤火，先别松手'
+          step.benefit =
+            choice.site === step.tower ? '拖到这座塔再松手 · 射速翻倍' : '拖到塔上再松手 · 射速翻倍'
+        }
+      }
+    } else if (
       (tapped || this.tapTimer) &&
       !tracking &&
       !document.querySelector('#hero-skill[data-invite]')
@@ -337,6 +350,7 @@ export class FieldGuide {
     this.stamp = signature
     this.root.hidden = false
     this.root.dataset.step = step.id
+    this.root.toggleAttribute('data-hold', step.id === 'spark' && this.showHold && !this.tapTimer)
     this.root.classList.toggle('before-battle', game.phase === 'ready')
     ;(this.note.querySelector('b') as HTMLElement).textContent = step.action
     ;(this.note.querySelector('small') as HTMLElement).textContent = step.benefit
