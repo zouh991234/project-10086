@@ -52,7 +52,7 @@ export function targetReadout(
   if (!guards.length) {
     const passed = eligible.some((t) => covers(t, path))
     if (layer === 'air') gap = !eligible.length ? '没有对空塔' : passed ? '已飞出防区' : '对空塔够不到这路'
-    else if (eligible.length) gap = passed ? '已越过防区' : '塔够不到这路'
+    else gap = !eligible.length ? '还没建攻击塔' : passed ? '已越过防区' : '塔够不到这路'
   }
   const armor = ENEMIES[kind].armor
   const defense = resistanceText(kind) || (armor ? `护甲 ${armor}` : '')

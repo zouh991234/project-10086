@@ -95,7 +95,7 @@
   height: 0.98em;
 }
 /* 号牌沿用相同木台的绘制坐标，事件仍交给画布。 */
-#targets [data-intercept]::after {
+#targets :is([data-intercept], [data-scout-pin])::after {
   content: attr(data-intercept);
   position: absolute;
   display: grid;
@@ -111,6 +111,18 @@
   color: #173914;
   font-size: clamp(11px, 1.18vw, 19px);
   pointer-events: none;
+}
+#targets [data-scout-pin]::after {
+  content: attr(data-scout-pin);
+  top: -24%;
+  right: -12%;
+  background: linear-gradient(155deg, #fff9ca 10%, #ffdd50 51%, #ffb429 53%);
+  color: #552e12;
+  font-size: clamp(14px, 1.36vw, 21px);
+  border-color: #773b16;
+}
+#targets [data-scout-pin]:not([data-hive-light]) {
+  box-shadow: inset 0 0 0 2px #ffe566, 0 0 0 1.5px #99471a, 0 0 8px 2px #fff78a;
 }
 
 /* 与首领条、播报同排时，把克制和建议合成一行。上方保留原位塔格。 */

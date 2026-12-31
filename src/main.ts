@@ -19,9 +19,9 @@ import './ui/target.css'
 import './ui/guardhall.css'
 import './ui/camp-home.css'
 import './ui/hive-light.css'
-import { LETTERS } from './camp/bulletins'
 import { meadowRetryWave, medalStatus, tracksLevel } from './achievements'
 import { Sound } from './audio/sound'
+import { LETTERS } from './camp/bulletins'
 import { type GalleryState, gallery, type MedalView, trackAt } from './collection/gallery'
 import { chapterIndex, LEVELS } from './core/content'
 import { beforeWave, openingOf, regroupWave } from './core/opening'
@@ -34,9 +34,9 @@ import { Victory } from './player/victory'
 import type { Checkpoints } from './storage/checkpoint'
 import { AccountPanel } from './ui/account-panel'
 import { CampPanel } from './ui/camp-panel'
-import { loadBook } from './ui/load-book'
 import { campIdentity, collectionButton, prizeStrip } from './ui/identity'
 import { bindJourney, chapterTrials, stageSelect } from './ui/journey'
+import { loadBook } from './ui/load-book'
 import {
   audioPanel,
   challengeRetry,
@@ -195,11 +195,14 @@ let fieldBook: import('./ui/fieldbook').FieldBook | undefined
 
 async function openGuide(tab?: string, renew = false) {
   if (fieldBook) return fieldBook.open(tab)
-  show(`<section class="book-loading">
+  show(
+    `<section class="book-loading">
     <h2 id="panel-title" role="status">正在翻开森林图鉴…</h2>
     <button class="primary" data-act="retry-book" hidden>重新加载</button>
     <button class="wood close" data-act="close">回营地</button>
-  </section>`, 'guide')
+  </section>`,
+    'guide',
+  )
   const waiting = panel.firstElementChild
   const timer = window.setTimeout(() => {
     if (!waiting?.isConnected) return
@@ -211,7 +214,10 @@ async function openGuide(tab?: string, renew = false) {
   // 加载期间可能已返回或切换档案。旧请求只服务发起它的那次打开。
   if (!waiting?.isConnected) return
   if (!book) {
-    show(frame('图鉴未能打开', '<button class="primary middle" data-act="guide">重新打开</button>'), 'book-error')
+    show(
+      frame('图鉴未能打开', '<button class="primary middle" data-act="guide">重新打开</button>'),
+      'book-error',
+    )
     return
   }
   fieldBook = new book.FieldBook(panel, show)
@@ -326,8 +332,12 @@ function close() {
   if (modal === 'error') return
   if (!session && modal === 'switch') return returnToChoice()
   if (!session && campPanel.back(modal)) return
+  const pin =
+    modal === 'forecast'
+      ? panel.querySelector<HTMLElement>('[data-act="scout-site"]')?.dataset.pin
+      : undefined
   clearModal()
-  session?.resume()
+  session?.resume(pin === undefined ? undefined : Number(pin))
 }
 
 function unavailable(message: string) {
@@ -437,7 +447,8 @@ function paintCamp() {
   }
   sound.configure(progress.profile.settings)
   const previousFocus = document.activeElement
-  const trigger = previousFocus instanceof HTMLElement && ui.contains(previousFocus) ? previousFocus.dataset.act : null
+  const trigger =
+    previousFocus instanceof HTMLElement && ui.contains(previousFocus) ? previousFocus.dataset.act : null
   ui.innerHTML = titleScreen(
     progress.profile,
     saved?.game,
@@ -446,7 +457,8 @@ function paintCamp() {
     slot.camp.state,
     LETTERS.filter(({ id }) => !slot.hasRead(id)).length,
   )
-  if (trigger && !panel.open) ui.querySelector<HTMLElement>(`[data-act="${trigger}"]`)?.focus({ preventScroll: true })
+  if (trigger && !panel.open)
+    ui.querySelector<HTMLElement>(`[data-act="${trigger}"]`)?.focus({ preventScroll: true })
   if (modal === 'letters') campPanel.letters.refresh()
   // 另一页也可能先领到星露。只刷新余额和可兑换状态，保留名片表单与焦点。
   if (panel.open) refreshDew(panel, slot.camp.state)
@@ -1294,7 +1306,11 @@ window.addEventListener('storage', (event) => {
   // 只改状态和提示，保留玩家正在调节的音量与键盘焦点。
   if (session && modal === 'pause' && (change.key === players.slot.runKey || change.key === null))
     updatePauseSave()
-  if (!loading && !session && (change.key === players.slot.campKey || change.key === players.slot.noticesKey || change.key === null))
+  if (
+    !loading &&
+    !session &&
+    (change.key === players.slot.campKey || change.key === players.slot.noticesKey || change.key === null)
+  )
     paintCamp()
 })
 window.addEventListener('pageshow', checkAccount)

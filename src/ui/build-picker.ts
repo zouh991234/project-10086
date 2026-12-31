@@ -1,10 +1,21 @@
 import { TOWERS } from '../core/content'
-import { towerProfile } from '../core/matchups'
-import type { Level } from '../core/types'
+import { enemyProfile, towerProfile } from '../core/matchups'
+import type { Level, TowerKind } from '../core/types'
 import { pickerLayout } from '../rendering/build-positions'
 import type { Viewport } from '../rendering/viewport'
 import { pic } from './icons'
 import { damageName, scopeName, sigil } from './matchup-ui'
+
+const specialties: Record<TowerKind, string> = {
+  pod: '连射',
+  nut: '爆破',
+  bell: '减速',
+  quill: '穿透',
+  volt: '连锁',
+  wax: '灼烧',
+  fan: '加速',
+  prism: '接力',
+}
 
 export function showPicker(menu: HTMLElement, view: Viewport, level: Level, site: number) {
   // 位置只在换台或转屏时求一次。按住期间开波、入账和提示切换都不挪动按钮。
@@ -30,6 +41,10 @@ export function showPicker(menu: HTMLElement, view: Viewport, level: Level, site
   // 只重排同一木台的按钮。转屏不能丢掉键盘焦点，把原本的确认误认成开波。
   if (!menu.childElementCount || menu.dataset.anchor !== String(site)) {
     menu.dataset.anchor = String(site)
+    // 纯地面关先告诉玩家每座塔能做什么。出现飞行编队后，再让出一栏给对空能力。
+    const air =
+      level.affinities &&
+      level.waves.some((wave) => wave.groups.some(({ kind }) => enemyProfile(kind).layer === 'air'))
     menu.innerHTML = level.available
       .map((kind) => {
         const { name, role, ranks } = TOWERS[kind]
@@ -40,8 +55,8 @@ export function showPicker(menu: HTMLElement, view: Viewport, level: Level, site
         if (profile) {
           const support = profile.targets === 'none'
           const scope = support ? damageName(profile.damage) : scopeName(kind)
-          const effect = support ? '加速' : damageName(profile.damage)
-          traits = `<span class="build-traits"><span>${scope}</span> <span>${effect}</span></span>`
+          const effect = support ? specialties[kind] : damageName(profile.damage)
+          traits = `<span class="build-traits"><span>${air || support ? scope : specialties[kind]}</span> <span>${effect}</span></span>`
           label = `${scope}，${support ? '不攻击' : effect}，${role}`
         }
         return `<button type="button" class="build-card ${kind}" data-act="tower" data-kind="${kind}" data-cost="${cost}"

@@ -148,7 +148,7 @@ describe('阵容与来路', () => {
     issue(game, { op: 'build', kind: 'quill', site: 4 })
     const limited = scouting(game.level, 0, false, game)
     expect(limited).toContain('scout-tip saving')
-    expect(limited).toContain('豆荚连射 · 90 金')
+    expect(limited).toContain('豆荚连射<span class="scout-price">90 金</span>')
     expect(limited).not.toContain('还差')
     expect(note(game, 'one-variety')).not.toMatch(/号木台建/)
     const cave = new Battle(LEVELS[6])

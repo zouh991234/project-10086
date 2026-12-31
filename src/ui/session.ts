@@ -637,11 +637,12 @@ export class Session {
     this.sound.music('silent')
   }
 
-  resume() {
+  resume(pin?: number) {
     if (this.ended || !this.game.paused) return
     this.send({ op: 'resume' })
     this.clock.reset()
     this.sound.music(this.game.enemies.some((e) => isBoss(e.kind)) ? 'boss' : 'battle')
+    if (pin !== undefined && !this.guide.teaching) this.hud.markSite(pin)
     this.refresh()
   }
 

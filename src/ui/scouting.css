@@ -6,6 +6,10 @@
 }
 
 .scout-brief {
+  width: 100%;
+  white-space: normal;
+  text-align: left;
+  font-weight: 700;
   display: grid;
   grid-template-columns: minmax(0, 35%) minmax(0, 1fr);
   gap: clamp(9px, 1.4vw, 21px);
@@ -33,6 +37,7 @@
 }
 .scout-jump {
   position: relative;
+  display: block;
   width: 100%;
   min-height: 44px;
   padding: 0;
@@ -62,7 +67,7 @@
   font-size: 1.4em;
   line-height: 0.7;
 }
-.scout-jump:where(:hover, :focus-visible) > span {
+:where(button.scout-brief:hover, button.scout-brief:focus-visible) .scout-jump > span {
   background: #ffdf78;
   color: #412718;
 }
@@ -83,10 +88,27 @@
   row-gap: 0.23em;
   padding-block: 0.2em;
 }
-.scout-note p {
+.scout-note > span {
   margin: 0;
   line-height: 1.4;
-  text-wrap: pretty;
+  text-wrap: balance;
+}
+.scout-threat > span,
+.scout-price,
+.scout-stats {
+  white-space: nowrap;
+}
+.scout-price {
+  display: inline-block;
+  margin-left: .4em;
+  padding: 0 .38em;
+  color: #512a0f;
+  background: #ffdf81;
+  border-radius: .5em;
+}
+.scout-tip.saving .scout-price {
+  color: #334743;
+  background: #d1dcd6;
 }
 .scout-note strong {
   color: #b3f5bb;
@@ -94,6 +116,7 @@
   font-size: clamp(17px, 1.8vw, 25px);
   text-shadow: 0 2px #102d1b;
   line-height: 1.3;
+  text-wrap: balance;
 }
 .scout-brief:where(.gap) strong {
   color: #ffdc6a;
@@ -221,6 +244,7 @@
   filter: drop-shadow(0 2px 0 #8e50293b);
 }
 .forecasts .scout-unit small {
+  text-wrap: balance;
   font-size: max(12px, 0.86em);
 }
 .scout-unit small b {
@@ -237,6 +261,9 @@
   }
   .scout-note .pic {
     width: 1.9em;
+  }
+  .scout-note .scout-price {
+    margin-left: .25em;
   }
   .forecasts .scout-wave.near {
     padding: 0.58em;
@@ -266,8 +293,35 @@
   .scout-note strong {
     font-size: 16px;
   }
+  .scout-note .scout-tip .sigil {
+    display: none;
+  }
+  .scout-jump > span {
+    font-size: 12px;
+    padding-inline: .48em;
+  }
   .scout-wave h3 strong {
     padding-inline: 0.45em;
+  }
+}
+
+/* 短横屏把迎战按钮排在队伍右侧，预告中的建议和木台图同时可见。 */
+@media (min-width: 640px) and (max-height: 470px) {
+  .scout-sheet .rush-box {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 0.7em;
+    align-items: center;
+    padding: .5em .8em;
+  }
+  .scout-sheet .rush-box > :not(.rush-choices) {
+    grid-column: 1;
+    margin-block: 0;
+  }
+  .scout-sheet .rush-choices {
+    grid-column: 2;
+    grid-row: 1 / span 5;
+    margin: 0;
   }
 }
 @media (max-height: 470px) {

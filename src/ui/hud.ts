@@ -330,12 +330,25 @@ export class Hud {
   private previewKey = ''
   private targetsKey = ''
   private cycleReady = 0
+  private pinTimer = 0
+  private pin?: number
   private view?: Viewport
 
   constructor(private readonly targets: HTMLElement) {}
 
   dispose() {
     window.clearTimeout(this.cycleReady)
+    window.clearTimeout(this.pinTimer)
+  }
+
+  /** 合上来袭预告后，给玩家时间在场上认出同一块木台。只标位置，不改变选择。 */
+  markSite(site: number) {
+    window.clearTimeout(this.pinTimer)
+    this.pin = site
+    this.pinTimer = window.setTimeout(() => {
+      this.pin = undefined
+      this.targets.querySelector('[data-scout-pin]')?.removeAttribute('data-scout-pin')
+    }, 4000)
   }
 
   watch(game: Combat, id: string) {
@@ -641,6 +654,22 @@ export class Hud {
     // 只有推荐补塔时才给对应木台挂号牌，选台、拖灯和取消点名后立即让出画面。
     const suggested =
       selection.site === null && !selection.lighting && !selection.kind ? reading?.site : undefined
+    if (this.pin !== undefined) {
+      const old = this.targets.querySelector<HTMLElement>('[data-scout-pin]')
+      if (
+        selection.site !== null ||
+        selection.lighting ||
+        selection.kind ||
+        suggested !== undefined ||
+        game.paused
+      )
+        this.pin = undefined
+      if (old && old.dataset.site !== String(this.pin)) delete old.dataset.scoutPin
+      if (this.pin !== undefined && old?.dataset.site !== String(this.pin)) {
+        const spot = this.targets.querySelector<HTMLElement>(`[data-site="${this.pin}"]`)
+        if (spot) spot.dataset.scoutPin = String(this.pin + 1)
+      }
+    }
     const previous = this.targets.querySelector<HTMLElement>('[data-intercept]')
     if (previous && previous.dataset.site !== String(suggested)) delete previous.dataset.intercept
     if (suggested !== undefined && previous?.dataset.site !== String(suggested)) {

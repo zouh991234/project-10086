@@ -81,11 +81,12 @@ function routes(game: Combat, first: number) {
 function watch(game: Combat, first: number) {
   const threats = routes(game, first)
   const nearby = threats.filter(({ index }) => index <= first + 1)
+  const marked = nearby.find(({ selected }) => selected)
+  if (marked) return marked
   if (game.level.id === 'meadow' && game.wave === 8) {
     return nearby.find(({ group, index }) => index === game.wave && group.kind === 'turtle')
   }
   return (
-    nearby.find(({ selected }) => selected) ??
     nearby.find(({ air, guards }) => air && !guards.length) ??
     nearby.find(({ group }) => isBoss(group.kind)) ??
     nearby.find(({ air }) => air) ??
@@ -147,7 +148,7 @@ function defence(game: Combat, threat: Threat, tracking?: string): Defence {
     !(goal === 'one-variety' && towers.some((t) => t.kind !== kind)) &&
     !(goal === 'prism-falls' && kind !== 'nut')
 
-  if (level.id === 'meadow' && game.wave === 8) {
+  if (!selected && level.id === 'meadow' && game.wave === 8) {
     return { headline: '下波龟群压阵', tip: meadowAdvice(game, tracking) }
   }
   // 与首关手套保持一致，避免首次布阵时同时指向两座木台。
@@ -157,7 +158,7 @@ function defence(game: Combat, threat: Threat, tracking?: string): Defence {
       kind: 'pod',
       site: 2,
       build: true,
-      tip: `3 号木台建豆荚连射 · ${TOWERS.pod.ranks[0].cost} 金`,
+      tip: '3 号木台建豆荚连射',
     }
   }
   const gap = air
@@ -170,13 +171,12 @@ function defence(game: Combat, threat: Threat, tracking?: string): Defence {
     if (!allowed(kind)) continue
     const site = buildingSite(game, road, kind)
     if (site === undefined) continue
-    const cost = TOWERS[kind].ranks[0].cost
     return {
       kind,
       site,
       build: true,
       headline: best ? `可补${damageName(towerProfile(kind).damage)}火力` : gap,
-      tip: `${site + 1} 号木台建${TOWERS[kind].name} · ${cost} 金`,
+      tip: `${site + 1} 号木台建${TOWERS[kind].name}`,
     }
   }
   if (best) {
@@ -235,20 +235,19 @@ function briefing(game: Combat, first: number, vertical: boolean, tracking?: str
   const map = sketch(level, road, vertical, plan)
   const jump =
     plan.site !== undefined && plan.kind
-      ? `<button class="scout-jump" type="button" data-act="scout-site" data-pin="${plan.site}"
-         data-pick="${plan.kind}" aria-label="回到战场查看 ${plan.site + 1} 号木台，${TOWERS[plan.kind].name}射程">
-         ${map}<span>${plan.build ? '看塔位' : '查看塔'} <b aria-hidden="true">›</b></span>
-       </button>`
-      : map
-  const short = plan.build && plan.kind && TOWERS[plan.kind].ranks[0].cost > game.gold
-  return `<section class="scout-brief${vertical ? ' tall' : ''}${plan.build || !plan.kind ? ' gap' : ''}" aria-label="布防建议">
-    ${jump}
-    <section class="scout-note">
-      <p class="scout-threat">${pic(group.kind)}第 ${index + 1} 波${gate ? ` · ${gate}` : ''} · ${ENEMIES[group.kind].name}${air ? `${sigil('air')}飞行` : ''}</p>
+      ? `type="button" data-act="scout-site" data-pin="${plan.site}" data-pick="${plan.kind}"`
+      : ''
+  const cost = plan.build && plan.kind ? TOWERS[plan.kind].ranks[0].cost : 0
+  const tag = jump ? 'button' : 'section'
+  const route = `第 ${index + 1} 波${gate ? ` · ${gate}` : ''} · ${ENEMIES[group.kind].name}`
+  return `<${tag} class="scout-brief${vertical ? ' tall' : ''}${plan.build || !plan.kind ? ' gap' : ''}" ${jump || 'aria-label="布防建议"'}>
+    ${jump && plan.site !== undefined ? `<span class="scout-jump">${map}<span>看 ${plan.site + 1} 号台 <b aria-hidden="true">›</b></span></span>` : map}
+    <span class="scout-note">
+      <span class="scout-threat">${pic(group.kind)}${route}${air ? `<span>${sigil('air')}飞行</span>` : ''}</span>
       <strong>${plan.headline}</strong>
-      <p class="scout-tip${short ? ' saving' : ''}">${plan.kind && type ? `${pic(plan.kind)}${sigil(type)}` : ''}${plan.tip}</p>
-    </section>
-  </section>`
+      <span class="scout-tip${cost > game.gold ? ' saving' : ''}">${plan.kind && type ? `${pic(plan.kind)}${sigil(type)}` : ''}${plan.tip}${cost ? `<span class="scout-price">${cost} 金</span>` : ''}</span>
+    </span>
+  </${tag}>`
 }
 
 function sequence(level: Level, wave: Wave, vertical: boolean) {
