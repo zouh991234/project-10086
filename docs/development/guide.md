@@ -1,6 +1,6 @@
 ---
-scope: "《保卫郭郭》0.9.0 试玩版的营地与图鉴调试、战场输入、守灯与旧局复演、奖章与续玩、关卡接入、章节评审、平衡、独立实验和素材验证"
-keywords: ["开发手册", "调试", "营地分页", "旅程", "树屋", "成长", "森林邮局", "信件已读", "森林图鉴", "加载恢复", "风羽试炼", "防御塔", "怪物", "关卡", "章节手册", "平衡", "图集", "加载重试", "战场释放", "堆快照", "存档升级", "续玩", "主线回归", "提前点名", "萤火轻点", "萤火拖放", "点灯练习", "余光", "键盘", "守灯英雄", "普攻", "命中播报", "跨页换人", "星露", "提前迎战", "合波提醒", "v3 断点", "v4 断点", "炫彩休战", "纯塔证明", "三哨守双桥", "草甸重试", "兼容桥"]
+scope: "《保卫郭郭》0.10.0 本地候选版的第一章地空与物魔克制、营地与战场调试、新旧局复演、成绩同步、关卡接入、平衡和素材验证"
+keywords: ["开发手册", "调试", "营地分页", "旅程", "树屋", "成长", "森林邮局", "信件已读", "森林图鉴", "加载恢复", "风羽试炼", "防御塔", "怪物", "关卡", "章节手册", "平衡", "图集", "加载重试", "战场释放", "堆快照", "存档升级", "续玩", "主线回归", "提前点名", "萤火轻点", "萤火拖放", "点灯练习", "余光", "键盘", "守灯英雄", "普攻", "命中播报", "跨页换人", "星露", "提前迎战", "合波提醒", "v3 断点", "v4 断点", "v5 断点", "来袭预告", "地空", "物抗", "魔抗", "proofVersion", "炫彩休战", "纯塔证明", "三哨守双桥", "草甸重试", "兼容桥"]
 module: "开发与内容制作"
 triggers: "首次接手、排查营地导航或信件分档、复现图鉴与战场加载问题、检查重开后的战场数量、增加内容或准备候选验证时"
 last_updated: "2026-12-30"
@@ -8,9 +8,9 @@ last_updated: "2026-12-30"
 
 # 《保卫郭郭》开发手册
 
-> 版本: v1.10 | 状态: 0.9.0 试玩版 | 维护人: Project 10086 制作组 | 最后更新: 2026/12/30
+> 版本 v1.11 | 状态 0.10.0 本地候选版 | 维护人 Project 10086 制作组 | 最后更新 2026/12/30
 
-以下命令从仓库根运行。0.9.0 试玩版沿用 0.8.0 `c586e03` 的主线战斗规则和关卡数据。复现战斗前先区分 Web 守灯新局、旧存档续局和纯塔模拟。三者用同一份[关卡配置](../../src/core/content.ts)，英雄是否参战会影响击杀、收入和下一波开始的时刻。平台入口见[架构总览](../architecture/overview.md)，游戏规则见 [GDD](../game-design/GDD.md)，画面和操作见 [DESIGN.md](../../DESIGN.md)。
+以下命令从仓库根运行。复现第一章先确认[关卡来源](../../src/core/content.ts)。0.10.0 新局读取 `LEVELS` 并启用地空与物魔克制，v1 至 v4 续局读取 `CLASSIC_LEVELS`。再确认是否传入守灯人、是否休战。即使关卡 ID 和种子相同，规则或英雄不同也会影响击杀、收入和下一波时刻。平台入口见[架构总览](../architecture/overview.md)，游戏规则见 [GDD](../game-design/GDD.md)，画面和操作见 [DESIGN.md](../../DESIGN.md)。
 
 ## 启动与调试
 
@@ -41,20 +41,22 @@ npm run dev
 | --- | --- |
 | 返回后焦点丢失 | 按[营地用例](../../tests/browser/camp_home.py)分别从空档和满星档打开各入口。查 [show、close、clearModal](../../src/main.ts) 和 [营地样式](../../src/ui/camp-home.css)。选关、小队、图鉴和信箱打开时 `#panel[data-page]` 铺满视口，返回后原按钮应重新获得焦点。首页已重绘时按 `data-act` 找新按钮 |
 | 主按钮与地图推荐不同 | 从 [titleScreen](../../src/ui/menu.ts) 查 `run`、`nextLevel` 与 [stageInfo](../../src/ui/route.ts)。首页优先续局，歇息时显示 `wave + 1`。无续局时和地图一样，先取首个未通关，再取首个未满星，全满星时「再战首领」回到末关。空档「开始守护」进[晴风草甸](../../data/levels/01-meadow.json)。实际进场还要通过 `unlocked` 的前置星级检查 |
-| 地图亮线、转屏或挑战返回异常 | 单跑 `python -B tests/browser/journey_scene.py dist`。按[旅程用例](../../tests/browser/journey_scene.py)逐关核对 `.level.current`，全章两星应从第一关补星。[lightTrail](../../src/ui/journey.ts) 从已通关节点点亮至下一站。分别查横竖屏点位和弯道，关闭「关卡挑战」应回到地图原入口 |
+| 地图亮线、转屏或挑战返回异常 | 单跑 `python -B tests/browser/journey_scene.py dist`。按[旅程用例](../../tests/browser/journey_scene.py)逐关核对 `.level.current`，全章两星应从第一关补星。[lightTrail](../../src/ui/journey.ts) 从已通关节点点亮至下一站。在 `bindJourney` 检查前后翻页、鼠标悬停和键盘聚焦，`.inspecting` 指向预览关，`.current` 仍指向推荐关。未解锁节点能预览，不能开局。分别查横竖屏点位和弯道，关闭「关卡挑战」应回到地图原入口 |
 | 看英雄时出战人变了 | 按[树屋用例](../../tests/browser/guardhall.py)先点徐教授头像，再点「出战」。前一步只换 [守灯小队](../../src/ui/squad.ts) 的 `.roster[data-hero]`，后一步才写 `camp.hero`。再看魔王郭，滚到手册底部进[成长](../../src/ui/nobles.ts)，检查贵族、月卡、名片框和兑换码。返回应仍在魔王郭的原位置，出战者仍为徐教授。旧局已锁定英雄时另查 `run.hero.id` 和「下局出战」 |
 
 ### 核对信件与本机隔离
 
-1. 新档点「公告」进森林邮局。先看[信件表](../../src/camp/bulletins.ts)的本期公告、活动信、试玩指南和两封往期信。列表不写已读，打开正文才标记这一封。公告与指南的 ID 随[包版本](../../src/version.ts)变动，往期保留原 ID。活动信进入传记或海报，再返回应保留正文和焦点。
+1. 新档点「公告」进森林邮局。先看[信件表](../../src/camp/bulletins.ts)的本期公告「飞行来袭，怎么换塔」、活动信「星冠降临」、「星灯归林指南」和三封往期信。列表不写已读，打开正文才标记这一封。公告与指南的 ID 随[包版本](../../src/version.ts)变动，往期保留原 ID。活动信进入传记或海报，再返回应保留正文和焦点。
 2. 在 [PlayerSlot.readLetter](../../src/player/slot.ts) 分开检查两处存储。「星冠降临」沿用小队的 `noticeRead`，其余信件由 [NoticeBook](../../src/camp/notice-book.ts) 记录在游客的 `project10086.notices` 或账号的 `project10086.player.<id>.notices`。按[存档手册](saves.md#森林邮局的已读记录)核对换号、合并游客和注销。已读标记不传云端。
-3. 用[信件回归](../../tests/browser/letters.py)在同源两页分别打开不同的信，核对未读数与已读项同步。写入失败时正文仍可阅读，提示「本次已读状态未保存」。恢复写入后重开该信。临时试玩包另跑 `npm run build:guest` 和 `python -B tests/browser/letters.py --dist dist-guest --guest`，刷新后应恢复未读。
+3. 用[信件回归](../../tests/browser/letters.py)在同源两页分别打开不同的信，核对未读数与已读项同步。写入失败时正文仍可阅读，提示「本次已读状态未保存」。恢复写入后在原正文点「重试保存」。核对提示收起、阅读位置不变，换信后迟到的结果只更新原信状态。临时试玩包另跑 `npm run build:guest` 和 `python -B tests/browser/letters.py --dist dist-guest --guest`，刷新后应恢复未读。
 
 ### 排查森林图鉴
 
-**内容和返回。** 按[图鉴用例](../../tests/browser/fieldbook.py)检查玩法、防御塔、小兽、关卡、英雄五类目录。从小兽进入「月冠蛾王」，再到「星灯古树」，应定位第 10 波。换波或在「首击对照」中换塔级都不增加返回层数。逐级返回时查 [FieldBook](../../src/ui/fieldbook/index.ts) 的 `trail`、滚动位置和按钮焦点。词条与实战数值的区别见[森林图鉴](../game-design/fieldbook.md)。
+**内容和返回。** 按[图鉴用例](../../tests/browser/fieldbook.py)检查玩法、防御塔、小兽、关卡、英雄五类目录。从小兽进入「月冠蛾王」，再到「星灯古树」，应定位第 10 波。换波或在「首击对照」中换关卡、塔级都不增加返回层数。逐级返回时查 [FieldBook](../../src/ui/fieldbook/index.ts) 的 `trail`、滚动位置和按钮焦点。词条与实战数值的区别见[森林图鉴](../game-design/fieldbook.md)。
 
-**按需加载版首开失败。** 单跑 `python -B tests/browser/fieldbook_recovery.py --dist dist`。[恢复用例](../../tests/browser/fieldbook_recovery.py)分别拦截 `assets/fieldbook-*.js` 和 `assets/fieldbook-*.css`。首页不应主动请求这两个文件。第一次中断、第二次返回 503 后，都应能点「重新打开」。放行后核对样式、蛾王第 10 波、入口页只加载一次、v4 断点原文不变。另在等待时返回并打开信箱，迟到的成功和失败都不能覆盖信箱。定位时查 [openGuide](../../src/main.ts) 的等待节点与 [loadBook](../../src/ui/load-book.ts) 的重试条件。此用例禁用 Service Worker，离线安装另查。
+**首击数值。** 对照[首击计算](../../src/ui/fieldbook/strike.ts)和[克制表](../../data/matchups.json)。切到第 6 关露珠医，棘羽矢应提示仅地，一级电萤枝的 32 点魔法威力经 30% 魔抗折算为 22 点，一级豆荚连射的 16 点物理威力不减。列表只比满血满盾、未标记的一次直击，范围和攻速另看实战。
+
+**按需加载版首开失败。** 单跑 `python -B tests/browser/fieldbook_recovery.py --dist dist`。[恢复用例](../../tests/browser/fieldbook_recovery.py)分别拦截 `assets/fieldbook-*.js` 和 `assets/fieldbook-*.css`。首页不应主动请求这两个文件。第一次中断、第二次返回 503 后，都应能点「重新打开」。放行后核对样式、蛾王第 10 波、入口页只加载一次、经典 v4 和新局 v5 断点原文各自不变。另在等待时返回并打开信箱，迟到的成功和失败都不能覆盖信箱。定位时查 [openGuide](../../src/main.ts) 的等待节点与 [loadBook](../../src/ui/load-book.ts) 的重试条件。此用例禁用 Service Worker，离线安装另查。
 
 ### 定位战场输入与结算
 
@@ -73,13 +75,21 @@ npm run dev
 | 局面已变，画面或提示未变 | 查 `Session.receive` 收到的事件、`frame` 的刷新条件、[Hud.update](../../src/ui/hud.ts) 的缓存键和 [Board.draw](../../src/rendering/board.ts)。调试时不要额外调用 `drain()`，它会取走待消费事件 |
 | 图像空白或声音缺失 | 在网络面板检查包内资源路径和加载结果。核对 [ArtLibrary.loadScene](../../src/platform/images.ts) 的名称、图集裁片和 [Sound.unlock](../../src/audio/sound.ts) 触发手势，分别排查音量、开关和后台暂停 |
 
+### 第一章地空与物魔克制
+
+1. **先看阵容。** [克制表](../../data/matchups.json)按塔种分开定义能打谁和伤害类型。豆荚连射、霜铃花、电萤枝、逐光盏能打地空。爆栗炮、棘羽矢、蜜蜡炉仅地。风车苔只加速邻塔。英雄能打地空，伤害类型按英雄 ID 取值。射程足够的仅地塔仍可清蜜晶。
+2. **核对同一击。** 先看出膛时的塔种和等级，再看 [Battle.impacts](../../src/core/battle.ts) 的目标、穿透、连锁或溅射名单。棘羽矢穿过飞行小兽时不占用穿透名额。塔直击先计粉笔加成，[strikePower](../../src/core/matchups.ts) 再扣护甲、按相应百分比减伤并四舍五入，基础威力大于零时最低 1 点。护盾先吸收，余量才扣血。蜜蜡炉灼伤跳过护甲，仍查魔抗。用[战斗测试](../../tests/matchup-combat.test.ts)对照换塔后的余弹、同一步分裂、首领半血和守灯人等范围弹先命中。
+3. **查预告与定位。** [scouting](../../src/ui/scouting.ts) 读取预设编队，最近两波有多队时按队首入场时间排列，同时出场的并列。预置数不加分裂与召援。检查第 6 关第 3 波的露珠医。缺对空火力时点建议图的「看塔位」，`Session.inspectSite` 应定位空台并预览推荐塔牌。已有合适防线时点「查看塔」，应打开对应塔的管理栏。核对未扣金币、未改点名、未自动开波或合波。进攻时关闭预告会恢复推进，比较指令时分开看 `pause` 和 `resume`。
+4. **查飞行反馈。** 对照[飞行动作](../../src/rendering/flight-art.ts)、[攻击表现](../../src/rendering/attack-art.ts)与[声音](../../src/audio/sound.ts)。缺动作图或减少动态时仍能认出飞行小兽。抗性确实降低本次伤害时才记录 `resistedAt` 和 `resistedType`，复演不补播已过的入场提示。
+
 ### 提前点名与转火
 
 用 `npm run test:focus` 或单跑 `python -B tests/browser/advance_focus.py --dist dist --sizes 1366x768 375x812`。按[受控帧用例](../../tests/browser/advance_focus.py)另开草甸，仅在 `site: 2` 建一级豆荚，直接开波，留着蜜晶。
 
 1. 第 22 步点第一只紫绒球。查 `Session.focusEnemy` → `Battle.apply` 的 `focus` 分支。`focus` 应指向 `id: 1`，`preselected` 变为真。再点同一只取消，用准星或 Q 重新选中。[nextTarget](../../src/rendering/hit.ts) 轮选全场活敌，先排露珠医，再按剩余路程和编号排序。
 2. 第 72 步查 [Hud.update](../../src/ui/hud.ts) 的 `#target-card[data-aim="waiting"]`，卡片显示「已锁定 · 等入射程」。第 73 步应变为 `active` 和「集火中」，仍有 65 点生命。按 Q 改选射程外的第二只，第 80 步切回，第一只应剩 49 点。卡片由 [coveredByTower](../../src/core/combat.ts) 判断，普攻、风车苔和在途弹都不算塔的覆盖。
-3. 塔不开火时查 `selectTarget`。每座塔自行判射程，够不到点名目标时照常选敌，旧弹不改目标。小兽退出射程后仍保留点名，离场才自动解除。点卡片或按 C 可取消。射程外蜜晶会被拒绝，卖掉最后一座能打到它的塔会解除清障。边界用例见[提前点名测试](../../tests/advance-focus.test.ts)。
+3. 塔不开火时查 `selectTarget`。每座塔自行判地空和射程，够不到点名目标时照常选敌，旧弹不改目标。小兽退出射程后仍保留点名，离场才自动解除。点卡片或按 C 可取消。射程外蜜晶会被拒绝，卖掉最后一座能打到它的塔会解除清障。边界用例见[提前点名测试](../../tests/advance-focus.test.ts)。
+4. 在[蓝伞夜径与星灯古树](../../tests/browser/arsenal.py)检查飞行目标。`coveredByTower` 只判当前位置，[targetReadout](../../src/ui/target-readout.ts) 另用 [roadAhead](../../src/ui/route-coverage.ts) 检查到终点的剩余折线。后面还会入圈就继续等待。若 `data-aim="uncovered"`，分清「没有对空塔」「对空塔够不到这路」「已飞出防区」。推荐空台看一级塔能覆盖的剩余路长，塔位编号比 `site` 大 1。选塔后对照「此塔不对空」「升级后能拦」或减伤后的单发数值，不能把单发预览当成实扣生命。
 
 ### 萤火示范、练习与实战
 
@@ -100,7 +110,7 @@ npm run dev
 | 靠近终点仍未开火 | 布阵点底部头像看守灯圈。进攻中查 `defend` 的 `resting`、`guard.last.tick` 和 `GUARD_ATTACKS`。`heroTarget` 优先打终点半径 200 内的点名活敌。未点名的双生菇另查 `canCoverBuds`，塔接不住两只幼菇时普攻跳过。若补刀会让在途群攻落空，查 `waitForSplash`。剩余路程不超过 24 时，只有范围弹本步能击杀且能波及另一只同样临近终点的活敌才等。用[石窟与环池两例](../../tests/guardian-timing.test.ts)复核 |
 | 第三波没提示试招 | 按[四人样例](../../tests/browser/skill_hint.py)在草甸 `site: 2` 建二级豆荚，点 `site: 8` 蜜晶后开战，不用萤火。第 640 步看点灯示范，第 1200 步查 [offerSkill](../../src/ui/hud.ts) 和 `#hero-skill[data-invite]`。本波有活敌、未出招且未追踪时可提示。选塔、集火、拖灯和其他教学优先 |
 | 出招与扣血不同步 | 点底部头像或按 J。未选塔位、未预选且未瞄准时，也能点终点英雄。先查 [hitsHero](../../src/rendering/actors.ts) 是否被小兽或塔位优先命中。`castHero` 当步锁定全场目标并开始 720 步冷却，`stepHero` 下一步才结算。对照 `hero.last.impact` 与 `Session.showImpact`，分开看实扣生命和护盾。点名蜜晶时英雄另选小兽 |
-| 魔王郭伤害或枪数不符 | 守灯局 M14 每 15 步自动打 8 点，主动 AWM 单发基础 160。按[技能回归](../../tests/browser/hero_skills.py)的 `king_battle` 路线，两次狙击实扣分别为 106、160，第 13 步都不追加。无 `guard` 的旧局才交替主动使用 M14 群袭与 AWM 首击、追击。用 `king_no_chase` 检查首击拦下 33 血目标后不再追击 |
+| 魔王郭伤害或枪数不符 | 守灯局 M14 普攻间隔 15 步，基础威力 8，主动 AWM 单发基础 160。按[技能回归](../../tests/browser/hero_skills.py)的 `king_battle` 路线，两次狙击实扣分别为 86、160，第 13 步都不追加。无 `guard` 的旧局才交替主动使用 M14 群袭与 AWM 首击、追击。用 `king_no_chase` 检查首击拦下 33 血目标后不再追击 |
 
 没看到 `hero` 指令时，先查 `Session.useSkill` 对休战、阶段、活敌和冷却的判断，再看模拟返回值。普攻不消耗萤火或大招，也不逐枪写 `record`。核对普攻统计用 `hero.guard.shots` 和 `hero.guard.damage`，后者含扣盾。画面与数值不一致时对照 [guardMotion](../../src/rendering/guard.ts)、[英雄瞄准](../../src/rendering/hero-aim.ts)和[英雄特效](../../src/rendering/hero-effects.ts)。
 
@@ -124,9 +134,10 @@ npm run dev
 
 | 战斗状态 | 应写入的版本 | 复演时检查 |
 | --- | --- | --- |
-| 有 `hero.guard` | v4，`guardian` 是 `guo`、`xu`、`wei` 或 `king` | Web 新局首次开波就走此分支。休战、未出手、放大招或合波都保持 v4 |
-| 无 `hero.guard`，但 `preselected` 为真 | v4，`guardian: null` | 旧局曾在所有攻击塔射程外点名活敌，即使已取消也保留标记。复演仍无普攻，不能含 `guard` |
-| 两者都没有 | 有 `lastRush` 写 v3，否则有 `hero.casts` 写 v2，其余写 v1 | 仅看预告或普通开波不升级。旧格式混入射程外预选会拒读 |
+| 正式关 `level.affinities === true` | v5，`guardian` 为英雄 ID 或 `null` | Web 新局开波就写 v5。无守灯也要显式写 `null`，休战、合波、预选都不改变规则 |
+| 经典局有 `hero.guard` | v4，`guardian` 是 `guo`、`xu`、`wei` 或 `king` | 按原守灯人复演。休战、未出手、放大招或合波都保持 v4 |
+| 经典局无 `hero.guard`，但 `preselected` 为真 | v4，`guardian: null` | 旧局曾在所有攻击塔射程外点名活敌，即使已取消也保留标记。复演仍无普攻，不能含 `guard` |
+| 经典局既无守灯也无预选 | 有 `lastRush` 写 v3，否则有 `hero.casts` 写 v2，其余写 v1 | 仅看预告或普通开波不升级。旧格式混入射程外预选会拒读 |
 
 在 `restore`、`replay` 处固定关卡 ID、配置、版本、守灯人、种子和步号。每步先按原顺序提交该步成功命令，再 `step()`。保存步当步的命令也要执行，暂停档原步继续。比较最早分歧处的 `record` 与局面，另记被拒操作及原因。读取失败先核对[版本和兼容包](saves.md#合波断点与旧版回退)，保留原文。
 
@@ -136,17 +147,17 @@ npm run dev
 
 - **三哨守双桥。** 草甸已有三星、麦丘本局三星且未追踪、双桥还没通关时，[麦丘战报](../../src/ui/menu.ts)提供「三哨守双桥」月辉挑战。打开详情再返回，金色「下一关」仍进普通关。主动挑战后，在 3 号位长按爆栗炮塔牌，核对可打 2 颗蜜晶，松手不买塔。开战后不卖塔、不点灯。追踪仍有效时，[purchaseRule](../../src/achievements/index.ts) 拦住第四座塔，仍可升级和出招。无伤却只得两星时，对照[移炮后的覆盖范围](../../tests/bridge-watch.test.ts)查漏清的蜜晶。
 - **炫彩休战。** 查 `Session.trackMedal` → `syncGuard`。守灯局切入或退出炫彩时，暂停中也能记 `guard` 改变 `resting`，不推进步号。续玩时以 `run` 复演出的休战状态为准，`watch` 丢失也不能让英雄误开火。普通追踪仍可普攻和出招。若追踪后立即显示失去资格，在 [medalStatus](../../src/achievements/index.ts) 看 `lastRush`、`hero.casts` 和 `hero.guard.shots`。任一已发生都无法补回本局炫彩，星级和普通奖章照常判定。
-- **一萤守草甸。** 追踪时第 9 或 10 波首次漏怪，用 [meadowRetryWave](../../src/achievements/index.ts) 核对[其余限制](../game-design/achievements.md#一萤守草甸如何重打最后两波)。选「重打第 9 波」时，[beforeWave](../../src/core/opening.ts) 按原局规则复演到第 8 波结束的休息起点，停在同一步的手动开波之前。[重试入口](../../src/main.ts)复核资格，守灯局必要时补休战，保存 1× 断点并核对归属。写入失败可原地重试。「沿用开局」则由 `openingOf` 按当前小队新开守灯局，只重做首次开波前的建造、升级和出售。
+- **一萤守草甸。** 追踪时第 9 或 10 波首次漏怪，用 [meadowRetryWave](../../src/achievements/index.ts) 核对[其余限制](../game-design/achievements.md#一萤守草甸如何重打最后两波)。选「重打第 9 波」时，[beforeWave](../../src/core/opening.ts) 按原局规则复演到第 8 波结束的休息起点，停在同一步的手动开波之前。[重试入口](../../src/main.ts)复核资格，守灯局必要时补休战，保存 1× 断点并核对归属。写入失败可原地重试。「沿用开局」则由 `openingOf` 按当前小队新开守灯局，按当前关卡重做首次开波前的建造、升级和出售。有旧塔已离开本关或任何一笔操作失败时，整套开局不可沿用。
 
 ## 增加防御塔
 
 先定义这座塔要解决哪类敌群。沿用已有单体、范围、减速规则时，先填写配置，再接入图像和界面。新攻击机制需要补充模拟和测试。
 
-1. 在[类型定义](../../src/core/types.ts)的 `TOWER_IDS` 增加唯一 ID，并在 [towers.json](../../data/towers.json) 增加对应对象。`TowerKind` 和[校验器](../../src/core/validate.ts)共用这份 ID 列表。[内容表](../../src/core/content.ts)静态导入整个 JSON。
+1. 在[类型定义](../../src/core/types.ts)的 `TOWER_IDS` 增加唯一 ID，并在 [towers.json](../../data/towers.json) 增加对应对象。`TowerKind` 和[校验器](../../src/core/validate.ts)共用这份 ID 列表。[内容表](../../src/core/content.ts)静态导入整个 JSON。 在[克制表](../../data/matchups.json)同步登记 `damage` 和 `targets`。攻击塔用 `physical` 或 `magic`，目标取 `both` 或 `ground`。风车苔固定为 `support` 与 `none`。
 2. 填写 `name`、`role`、正数 `speed` 和三级 `ranks`。攻击塔的 `speed` 是每秒飞行的设计像素数。每级费用 `cost` 和冷却步数 `interval` 为正整数，`range` 为正，`radius` 非负，`slow` 大于等于 0 且小于 1。攻击塔 `damage` 为正整数，风车苔为 0 且 `boost` 大于 0、不超过 1。
 3. 扩展技能时核对 `Rank` 和校验器的 `abilities`。当前 `pierce`、`chain` 计入首个目标，`burn` 是每秒灼伤，`relay` 是余光步数，均为对应塔种的必填正整数。在 [combat.ts](../../src/core/combat.ts) 处理选敌与弹道，在 [abilities.ts](../../src/core/abilities.ts) 处理点灯名单与风车加速，在 [battle.ts](../../src/core/battle.ts) 处理命中、状态与结算。
 4. 在目标关的 `available` 中按建造栏和数字键顺序填 1 至 3 个不同 ID，至少保留一种攻击塔。现有十关均使用三槽。按 [towerArt](../../src/rendering/atlas.ts) 的约定登记三级裁片，例如 `pod`、`pod2`、`pod3`，检查 [battleArt](../../src/platform/images.ts) 返回的图集能覆盖全部等级。
-5. 同步[弹道和命中特效](../../src/rendering/effects.ts)、[声音事件](../../src/audio/sound.ts)、[升级指标](../../src/ui/hud.ts)和[图鉴反制建议](../../src/ui/fieldbook/counters.ts)。用[首击对照](../../src/ui/fieldbook/hits.ts)核对三档直击的扣甲、削盾与扣血。检查工坊预览与窄屏建造栏。补测射程边界、目标提前消失、售出最后一座可清障塔、余弹、重复奖励、点灯与暂停。范围弹还要核对 `waitForSplash`，改变爆炸半径也可能改变英雄补刀的时机。
+5. 同步[弹道和命中特效](../../src/rendering/effects.ts)、[声音事件](../../src/audio/sound.ts)、[升级指标](../../src/ui/hud.ts)和[图鉴反制建议](../../src/ui/fieldbook/counters.ts)。用[首击对照](../../src/ui/fieldbook/hits.ts)核对三档直击的目标层、扣甲、抗性减伤、削盾与扣血。检查工坊预览与窄屏建造栏。补测射程边界、目标提前消失、售出最后一座可清障塔、余弹、重复奖励、点灯与暂停。范围弹还要核对 `waitForSplash`，改变爆炸半径也可能改变英雄补刀的时机。
 
 例如一级豆荚连射 `damage=16`、`interval=12`。连续有目标时理论单体秒伤为 `16 × 30 ÷ 12 = 40`。升级再付 80 金后总投入 170 金，布阵期售出退 170 金，开波后售出退 `floor(170 × 0.75) = 127` 金。
 
@@ -154,8 +165,8 @@ npm run dev
 
 怪物 ID 同时用于编队、预告、图鉴和战场图集。基础属性在内容表里定义，特殊行为在模拟里实现。
 
-1. 扩展 `ENEMY_IDS` 和 [enemies.json](../../data/enemies.json)。提供名称 `name`、特征说明 `trait`、基础生命 `hp`、每秒路程 `speed`、击杀金币 `gold`、越线损失 `leak` 和绘制尺寸 `size`。生命和损失取正整数，金币取非负整数，速度和尺寸取正数。铆钉螺、露珠医、玻璃螯分别需要正整数 `armor`、`heal`、`shield`，特殊字段登记在校验器的 `traits`。
-2. 在目标关的 `waves[].groups[]` 编入新敌人。出生生命为 `max(1, round(hp × hpScale))`。例如飞耳狐基础生命 54，倍率 1.25 时取 68。图鉴的首击对照用基础生命 54，[关卡波次页](../../src/ui/fieldbook/battlefield.ts)按本关倍率计算。分裂或召援产生的绒芽菇由 [encounters](../../src/ui/fieldbook/stages.ts) 标出可能出现的波次，预告不预加其数量。
+1. 扩展 `ENEMY_IDS` 和 [enemies.json](../../data/enemies.json)。提供名称 `name`、特征说明 `trait`、基础生命 `hp`、每秒路程 `speed`、击杀金币 `gold`、越线损失 `leak` 和绘制尺寸 `size`。生命和损失取正整数，金币取非负整数，速度和尺寸取正数。铆钉螺、露珠医、玻璃螯分别需要正整数 `armor`、`heal`、`shield`，特殊字段登记在校验器的 `traits`。 在[克制表](../../data/matchups.json)登记 `layer` 为 `ground` 或 `air`，`physical`、`magic` 均为 0 至 90 的整数百分比，可选 `hp` 只替换启用克制时的基础生命。
+2. 在目标关的 `waves[].groups[]` 编入新敌人。[enemyHealth](../../src/core/matchups.ts) 先选基础生命，再算 `max(1, round(基础生命 × hpScale))`。岩甲龟新局取 248，经典局仍取 310。图鉴跨关首击对照按新局基础生命，[关卡波次页](../../src/ui/fieldbook/battlefield.ts)按本关倍率计算。分裂或召援产生的绒芽菇由 [encounters](../../src/ui/fieldbook/stages.ts) 标出可能出现的波次，预告不预加其数量。
 3. 在图集登记静态图和四帧动作，例如 `fox`、`fox0` 至 `fox3`。[drawEnemy](../../src/rendering/actors.ts) 按路程选帧并查找实际图集。检查编队、分裂和召援所需的图集都已加载，给[工坊柱图](../../src/editor/editor.css)添加与 ID 对应的颜色，核对预告和图鉴。
 4. `trait` 只提供说明。新增精英或首领要联查 [isBoss](../../src/core/types.ts)、`Battle.spawn`、`hit`、`moveEnemies`、英雄控制效果、点名、配乐和[失败建议](../../src/ui/menu.ts)。途中精英暮冠兽半血后速度变为 1.5 倍。第十关月冠蛾王是唯一章末首领，半血召来四只绒芽菇，另有[章末战斗牌](../../src/ui/finale.ts)。两者均须受伤后存活才转阶段。验证首次触发、重复命中、同一步致死与越线。
 
@@ -166,8 +177,8 @@ npm run dev
 1. **准备底图。** 复用已有地图时从工坊选底图。新底图先完成下文的素材登记，再用已有关卡的副本建立新 JSON，改为新的 `id`、`name` 和 `map`，随关卡一起登记后打开工坊。[工坊可选底图](../../src/editor/draft.ts)来自 `LEVELS` 中的 `map`。
 2. **规划路线。** 在 1672 × 941 的世界内按入口到终点填写 `paths`，每条至少两点，相邻点不能重合。所有路线的终点必须与首条路线的守护目标重合。逐段对照原画路面，编辑折线不会改变底图。用[月莲环池](../../data/levels/08-marsh.json)检查同入口四分支，用[星灯古树](../../data/levels/10-sanctum.json)检查三入口的[横竖屏预告](../../src/ui/waves.ts)。
 3. **摆放塔位和蜜晶。** `sites` 至少留一个空位。塔心相距至少 110，离每段道路中线至少 60。带障碍的位置填写 `crystal: {hp, gold}`，只允许这两个字段。保留可从空位开始逐个清障的路径。
-4. **编排资源和波次。** 设置 `gold`、`hearts`、`hpScale`、`breakTicks`、`available`，填写 `theme`、`difficulty`、`objective`。倍率为正，乘以最高基础生命并取整后不能超过安全整数范围。每波要有标题和编队，关卡上限 50 波，每波计划出场合计最多 500 只。每组 `path` 为从 0 起的路线序号，`at` 是非负起始偏移，数量 `count` 和间隔 `gap` 是正整数。时间以步计。`objective` 描述目标，判星由 `Battle.finish` 执行。
-5. **登记文件。** 将导出结果放到 [data/levels](../../data/levels/)，沿用补零序号与短名称，例如 `01-meadow.json`。在 [content.ts](../../src/core/content.ts) 静态导入并按文件名字典序放进 `LEVELS`。关卡 ID 唯一，标识符以字母或数字开头，后续可含下划线和短横线。更改已发布 ID 或解锁顺序前先核对[存档升级](saves.md)。
+4. **编排资源和波次。** 第一章正式关设 `affinities: true`。再设置 `gold`、`hearts`、`hpScale`、`breakTicks`、`available`，填写 `theme`、`difficulty`、`objective`。倍率为正，乘以最高基础生命并取整后不能超过安全整数范围。每波要有标题和编队，关卡上限 50 波，每波计划出场合计最多 500 只。每组 `path` 为从 0 起的路线序号，`at` 是非负起始偏移，数量 `count` 和间隔 `gap` 是正整数。时间以步计。`objective` 描述目标，判星由 `Battle.finish` 执行。
+5. **登记文件。** 将导出结果放到 [data/levels](../../data/levels/)，沿用补零序号与短名称，例如 `01-meadow.json`。在 [content.ts](../../src/core/content.ts) 静态导入并按文件名字典序放进 `LEVELS`。关卡 ID 唯一，标识符以字母或数字开头，后续可含下划线和短横线。更改已发布 ID 或解锁顺序前先核对[存档升级](saves.md)。 `chapterIndex` 按登记对象识别关卡。经典关卡与新关保持相同 ID 和顺序，不能把同名工坊草稿当作可续玩的正式关。
 6. **登记章节节点。** [chapters.json](../../data/chapters.json) 中第一章《星灯归林》的 ID 为 `starwood`。按解锁顺序排列 `stages`，每个 `id` 对应一个关卡。保留原十关 ID 与顺序，让旧星级、成就和挑战记录能找到原关。节点 `rank` 分为普通 `normal`、精英 `elite` 和章末 `boss`。第 5 关为精英节点，第 10 关为唯一章末节点。第 1、9 关也有暮冠兽登场，仍用普通节点。
 7. **核对战报。** `after` 是本关通关后的剧情句。[nextButton](../../src/ui/menu.ts) 用相邻关卡的 `available` 集合差计算换入与换出，先预告下一关首次出现的塔。图鉴的出战关次也读取 `available`，无须另填。双桥邀请时优先说明下一关换塔，其他普通节点没有新塔时先找编队中的新敌人。都没有时显示 `teaser`（如「迎战暮冠兽」），未填则用关名。用 `npm run test:campaign` 核对前一关的战报，麦丘另查双桥邀请的两个入口。
 
@@ -179,8 +190,8 @@ npm run dev
 
 ### 验证新关
 
-1. 运行 `npm run validate`。[配置检查](../../tools/validate.ts)按文件名逐项核对 `LEVELS`，再由[素材检查](../../tools/art.ts)核对图片和裁片。报错中的数组下标从 0 开始，工坊界面从 1 开始。
-2. 校验器排除风车苔，按可用攻击塔的最大射程检查能否接力清障、每条路能否被覆盖。首波只要求至少一组能被初始金币买得起的空位防线覆盖，含买得起的升级。射程圆与路段仅相切不算覆盖。多入口要逐条试跑，确认各入口实际守得住。
+1. 运行 `npm run validate`。[配置检查](../../tools/validate.ts)先查 `validateMatchups` 的塔、小兽和英雄登记，再查正式关开关、经典关卡数量与顺序，按文件名逐项核对 `LEVELS`，再由[素材检查](../../tools/art.ts)核对图片和裁片。报错中的数组下标从 0 开始，工坊界面从 1 开始。
+2. 校验器排除风车苔，按可用攻击塔的最大射程检查能否接力清障、每条路能否被覆盖。首波只要求至少一组能被初始金币买得起的空位防线覆盖，含买得起的升级。射程圆与路段仅相切不算覆盖。启用克制后，凡有飞行编队的路线，还须存在至少一座可达塔位，能用本关对空塔的某一级覆盖来路。这个检查不保证飞行波到来时买得起该塔或已经清出塔位。多入口要逐条试跑，确认各入口实际守得住。
 3. 运行 `npm test -- tests/validation.test.ts tests/path.test.ts tests/editor.test.ts tests/chapter.test.ts`。补充本关特殊规则的合法与非法样例。工坊单波试跑重置资源和塔位，再从头跑整关检验真实收入和节奏。
 4. 在[主线策略表](../../tools/campaign-plans.ts)按关卡 ID 登记主方案、备选方案和空场对照。执行下文的主线回归。通过玩家界面检查上一关解锁、本关选择、预告、建塔、清障、点灯、续玩、胜负、重试、下一关与章末纪念画。
 
@@ -196,9 +207,9 @@ npm run balance:chapters
 
 - **核对离线手册。** [readBook](../../tools/chapter-review/book.ts) 读 `chapters[0]`、主线编队、关卡缩略图及四份评审题。[生成器](../../tools/chapter-review/build.ts)写入 `outputs/chapters/index.html`。改关卡后检查 `highlights` 的关卡 ID、选中波次与说明，改题后检查连续编号和 `proposals[].picks`。应有 10 关、87 波、40 组共 1000 问。选题在刷新前导出 Markdown。题数只代表可选问题。
 - **核对模拟。** [chapter-study.ts](../../tools/chapter-study.ts) 用种子 10086 和唐王郭守灯，不放主动技。到 `test-results/chapter-study/study.json` 查 `total`、`stages`。首章共 18 条路线、15 个入口，环池四路共用一个起点。`planned` 仅算预置编队，`buds` 另计战斗分裂和召援。手册从编队取新敌，模拟的 `first` 则记录实际出场。
-- **定位章末差异。** 先比对 `finale.start` 的前九波局面，再接上 `trials[].record`。四组分别是末波不点、提前点一次、延后点一次、主案双灯。沿 `mothEvents` 查召援步和事件坐标，按同一 `shotWindow` 比较各塔开火数。改末波前核对脚本对 `sanctum` 和主案两次点灯的假设。判读口径见[十关实测](../game-design/chapters/field-report.md)。
+- **定位章末差异。** 先比对 `finale.start` 的前九波局面，再接上 `trials[].record`。唐王郭主案有八座满级塔，末波分别测不点灯、第 8 秒单灯、第 14 秒单灯和主案双灯。两组单灯都点 3 号炮，分别对应末波偏移 240、420 步。沿 `mothEvents` 查召援步和坐标，在同一 `shotWindow`（末波第 421 至 540 步）分开比较 `shots` 开火数与 `mothHits` 命中蛾王数。四座受光塔合计应分别命中 6 次和 33 次，爆栗炮本身只能打地面。判读见[十关实测](../game-design/chapters/field-report.md)。
 
-两条生成命令各自覆盖同名输出。需要前后对照时先另存旧结果。改章时还要检查 [stageSelect](../../src/ui/journey.ts) 取推荐关所在章节的逻辑、横竖屏的 `bends` 段数和坐标、[图鉴战术提示](../../src/ui/fieldbook/stages.ts)、[第一章固定星数范围](../../src/achievements/index.ts)、[单章测试](../../tests/chapter.test.ts)和[存档扩章检查](saves.md#增加新版本或调整关卡)。
+两条生成命令各自覆盖同名输出。需要前后对照时先另存旧结果。改章时还要检查 [stageSelect](../../src/ui/journey.ts) 取推荐关所在章节的逻辑、`landmarks` 的敌人和塔种、横竖屏的 `bends` 段数和坐标、[图鉴战术提示](../../src/ui/fieldbook/stages.ts)、[第一章固定星数范围](../../src/achievements/index.ts)、[单章测试](../../tests/chapter.test.ts)和[存档扩章检查](saves.md#增加新版本或调整关卡)。
 
 ## 平衡分析与回归
 
@@ -274,7 +285,7 @@ expect(trial.record[0]?.command).toEqual({ op: 'build', site: 2, kind: 'pod' })
 | 现象 | 从哪里查 |
 | --- | --- |
 | 达成目标却未得章 | 先在 [evaluateAchievements](../../src/achievements/index.ts) 对照本局终态、逐关最高星和[成就条件](../game-design/achievements.md)，再查 [Album.award](../../src/player/album.ts)。旧星级只能补推旅程。对照[收藏室](../game-design/gallery.md)区分本局达标、首次获得和已佩戴 |
-| 本机炫彩未同步 | [towerRecord](../../src/player/proof.ts) 先排除普攻、出招和合波，再去掉 `guard`。曾提前点名时按纯塔规则重算，换目标先解除旧集火，等攻击塔覆盖才补 `focus`。检查复演是否同一步获胜且星数相同。只转换证明，`run` 保留原点击。服务端 [verifyMedal](../../tools/verify-medal.ts) 拒绝原样提交的射程外点名。调整战斗或判奖后联查[成绩合并](../../tools/validate-save.ts)，用 `npm run build:accounts` 重新构建校验器 |
+| 本机炫彩未同步 | 先看[服务回包](../architecture/accounts.md#炫彩证明与普通成绩分开处理)的 `proofVersion`。仅数值 `5` 能接收新证明。未声明时先同步普通成绩与经典证明，新证明留在本机。若服务支持该证明，再查 [towerRecord](../../src/player/proof.ts) 是否排除了普攻、出招、合波，是否延后预选到塔能命中目标时，以及纯塔局是否同一步、同星获胜。更改模拟后分别核对经典与新局[复算](../../tools/verify-medal.ts)和[合并](../../tools/validate-save.ts)。`npm run build:accounts` 只生成本地服务产物 |
 | 星露未到或下一局没写断点 | [Victory.save](../../src/player/victory.ts) 按获胜时刻和本局英雄排队写小队奖励。分开查 `Victory.win` 与 `slot.pendingWin`。两者都已处理完才能清本局断点。上一局星级或奖章待写时，下一局会延后存档，补存后看 `Session.saveDeferredRun`。小队奖励还在排队时，先看 `pendingRewards.*` 是否为上一胜局留下独立记录。它写失败时本页暂不替换断点，见[新局切号回归](../../tests/browser/reward_next_run.py)。用[补存回归](../../tests/browser/payout_recovery.py)核对重试不重复发奖 |
 
 ## 交付前验证
@@ -293,7 +304,7 @@ npm run test:e2e
 
 **把构建与测试脚本版本一起记录。** 以下两条是新旧行为的分界。
 
-- [cloud_payout.py](../../tests/browser/cloud_payout.py) 的 `snapshot` 在新局检查守灯人。麦丘样例应在第 120 步保存 2×、v4、`guardian: "guo"`。
+- [cloud_payout.py](../../tests/browser/cloud_payout.py) 的 `snapshot` 在新局检查守灯人。麦丘样例应在第 120 步保存 2×、v5、`guardian: "guo"`。
 - [resting_field.py](../../tests/browser/resting_field.py) 的 `gesture` 区分长按和购买。长按豆荚塔牌应保留 180 金，再短点购买才剩 90 金。`--baseline` 只用于 0.7.2 对照。
 
 | 变更 | 运行与完成信号 |
@@ -301,14 +312,16 @@ npm run test:e2e
 | 通用检查 | `npm run check` 依次做类型检查、代码规范、内容和素材校验、Vitest。失败时先修复首个报错，再执行剩余检查 |
 | 营地分页 | `npm run test:camp` 依次核对[首页和旅程](#排查营地分页与旅程)、森林邮局、守灯小队与成长、[图鉴和恢复](#排查森林图鉴)。`npm test -- tests/chapter.test.ts tests/bulletins.test.ts tests/notice-book.test.ts tests/player.test.ts tests/fieldbook.test.ts` 核对推荐关次、信件 ID、跨页和分档、图鉴编队与首击 |
 | 战斗、地图或经济 | 另跑 `npm run balance` 和受影响关卡的[平衡对照](#平衡分析与回归)。`npm run test:journey` 查[章节地图和挑战入口](../../tests/browser/journey.py)，`npm run test:finale` 查[蛾王召援、续玩、漏王落败和沿用开局](../../tests/browser/finale.py) |
-| 逐光盏余光 | `npm run balance:relay` 用[末波对照](../../tools/relay-study.ts)区分开火、实扣与胜负。`npm run test:relay` 已含上述命令，再用[星灯古树三种落点](../../tests/browser/relay.py)检查第 6370 步的拖动、直连与余光。对照办法见[逐光盏实战](../game-design/chapters/relay.md) |
+| 逐光盏余光 | `npm run balance:relay` 用[末波对照](../../tools/relay-study.ts)区分开火、实扣与胜负。`npm run test:relay` 已含上述命令，再用[星灯古树三种落点](../../tests/browser/relay.py)检查第 6734 步（末波第 15 秒）的拖动、直连与余光。对照办法见[逐光盏实战](../game-design/chapters/relay.md) |
+| 克制、来路与点名 | `npm test -- tests/matchup-combat.test.ts tests/scouting.test.ts tests/flight-art.test.ts tests/air-audio.test.ts` 查结算、预告、飞行动作和声音。再运行 `python -B tests/browser/arsenal.py --dist dist`，检查新局塔章、有对空塔却未覆盖下路的情况、升级预览与经典 v4 旧阵。按[预告定位](#第一章地空与物魔克制)核对建议图跳转 |
+| 图鉴点灯对照 | `npm test -- tests/fieldbook.test.ts tests/fieldbook-relay.test.ts` 查图鉴样例。古树纯塔局只换 8 号三级塔，用第 8 秒与第 14 秒比较豆荚和逐光盏。蜂蜜回廊另跑 `npm run test:hive`，比较合波后第 10 秒和第 20 秒点亮 5 号炮 |
 | 首关与主线 | `npm run test:e2e` 检查[首关](../../tests/browser/play.py)，`npm run test:quality` 检查[预览、集火与存储故障](../../tests/browser/quality.py)。`npm run test:campaign` 重新生成策略，先跑[十关连续通关和纪念画](../../tests/browser/campaign.py)，再用合成麦丘末步断点检查[双桥普通入口与挑战获章](../../tests/browser/bridge_route.py)。两段分开记录 |
 | 提前点名 | `npm test -- tests/advance-focus.test.ts tests/aim.test.ts` 查目标切换、在途弹、预选复演与证明。`npm run test:focus` 查画布点怪、准星、Q/C、目标卡状态与暂停恢复 |
-| 提前迎战 | `npm run test:rush` 依次查[预告与确认](../../tests/browser/rush.py)、[本波提醒](../../tests/browser/rush_reminder.py)和[守灯局合波后的 v4 刷新续玩](../../tests/browser/rush_resume.py)。`npm test -- tests/rush.test.ts tests/checkpoint.test.ts` 核对第 29、30 步边界、版本误标与原档保护 |
+| 提前迎战 | `npm run test:rush` 依次查[转屏与滚动](../../tests/browser/forecast_scroll.py)、[预告与确认](../../tests/browser/rush.py)、[本波提醒](../../tests/browser/rush_reminder.py)和[守灯局合波后的 v5 刷新续玩](../../tests/browser/rush_resume.py)。`npm test -- tests/rush.test.ts tests/checkpoint.test.ts` 核对第 29、30 步边界、版本误标与原档保护 |
 | 首关教学与萤火 | `npm run test:lesson`、`npm run test:first` 查教学和慢放。`npm run test:spark` 依次检查[拖放、双倍标记和键盘](../../tests/browser/spark_drag.py)、轻点示范、暂停练习及回场点灯。`npm run test:dock` 查切塔、开波和取消区。`npm test -- tests/lesson.test.ts tests/spark-aim.test.ts tests/link-preview.test.ts tests/swarm-advice.test.ts` 查指引、落点、分光和龟群建议 |
 | 加载与操作 | 按[等图与重开](#排查等图与重开)复核 `npm run test:loading`。另用 `npm test -- tests/images.test.ts` 查共享请求、撤销和错误传递。`npm run test:keys` 查连按和弹窗焦点。`npm run test:picker`、`npm run test:placement` 查十关选塔菜单、长按预览和升级按钮 |
 | 英雄战斗 | `npm test -- tests/guardian.test.ts tests/hero.test.ts tests/guard-effects.test.ts tests/hero-aim.test.ts` 查普攻、主动技能和姿态。`npm run test:heroes` 先复算英雄策略，再查技能实扣、星露、奖章补存和[四人试招提示](../../tests/browser/skill_hint.py)，含双桥出招后仍可追踪 |
-| 小队与活动 | `npm run test:festival` 查首礼与换框，`npm run test:story` 查传记，`npm run test:nobility` 查成长与双页领取。`npm run test:continuity` 调用[首礼换人和冷却用例](../../tests/browser/leader_resume.py)，再查[跨页换人、换局、公告已读和星露延迟到账](../../tests/browser/continuity.py) |
+| 小队与活动 | `python -B tests/browser/hero_choice.py --dist dist` 查选人、战技和换框。`npm run test:festival` 查首礼与换框，`npm run test:story` 查传记，`npm run test:nobility` 查成长与双页领取。`npm run test:continuity` 调用[首礼换人和冷却用例](../../tests/browser/leader_resume.py)，再查[跨页换人、换局、公告已读和星露延迟到账](../../tests/browser/continuity.py) |
 | 成就与账号 | `npm run test:medals` 从奖章策略开始，复核收藏室、图集加载、追踪、战报跳转、挑战重试、[重打第 9 波](../../tests/browser/meadow_retry.py)和[写入冲突](../../tests/browser/meadow_edges.py)。`npm test -- tests/prism-tracking.test.ts tests/verify-medal.test.ts tests/cloud-save.test.ts` 查购买保护与证明。`npm run test:accounts`、`npm run test:camp-accounts` 分别复核本机账号流程和[小队分档](../../tests/browser/camp_accounts.py)。外部部署和原生账号入口另测 |
 | 跨浏览器 | 用 `python -m playwright install webkit firefox` 安装引擎后运行 `npm run test:compat`。分开检查过期营地首次点按只刷新入口、旧布阵开波不覆盖别页进度。两种引擎的触屏用例用轻触点按、鼠标拖萤火。Chromium 模拟触摸拖放另跑 `python -B tests/browser/compatibility.py --engine chromium` |
 | 工坊 | `npm run test:editor` 先构建 `dist-editor/` 再跑[工坊回归](../../tests/browser/editor.py)。自定义试跑应有两个直连、一个余光标记，取消不扣萤火，有效松手后标记清空、萤火减 1 |
@@ -319,20 +332,22 @@ npm run test:e2e
 
 ### 切换版本时选对构建
 
-**现行守灯 v4 回退使用 0.7.3 的 `19bafd8`。** 它与 0.8.0 `c586e03` 及 0.9.0 试玩版的 `src/core/`、`data/`、`src/storage/checkpoint.ts` 一致。普攻不会逐枪记入断点。早期 0.7.3 `cda231c` 与 0.8.0 `edde93c` 的选敌规则不同于现行版本，不能作为现行 v4 的回退包。
+**v5 只能由支持新规则的构建接续。** 0.9.0 用于产生经典 v4 和检查拒读 v5 后保留原档。0.7.3 `19bafd8` 能接续同规则 v4，空档仍开无普攻旧局。更早的 0.7.3 `cda231c` 与 0.8.0 `edde93c` 选敌时机不同，不能作为经典 v4 的回退包。
 
-下例中 `dist` 为候选版。其余目录为另行准备的普通 Web 构建，均应直接包含 `index.html`。先按[兼容表](saves.md#合波断点与旧版回退)核对每份包的提交，再替换为实际目录。以下三项都在隔离同源环境切包并禁用 Service Worker。
+下例中 `dist` 为候选版。其余目录为另行准备的普通 Web 构建，均应直接包含 `index.html`。先按[兼容表](saves.md#合波断点与旧版回退)核对每份包的提交，再替换为实际目录。`dist-v5-bridge` 指另行准备、空档开 v5 且能续玩两代的独立回退包。以下四条命令都在隔离同源环境切包并禁用 Service Worker。
 
 ```sh
-npm run test:guard-resume -- --dist dist --old dist-0.7.2 --bridge dist-19bafd8
+npm run test:guard-resume -- --dist dist --classic dist-0.9.0 --old dist-0.7.2 --bridge dist-19bafd8
+python -B tests/browser/affinity_resume.py --old dist-0.9.0 --dist dist --bridge dist-v5-bridge
 python -B tests/browser/guard_timing.py --dist dist --bridge dist-19bafd8
 python -B tests/browser/rush_resume.py --dist dist --old dist-0.6.2 --bridge dist-0.6.3
 ```
 
-- **守灯与预选。** [guard_resume.py](../../tests/browser/guard_resume.py) 用 `0f6553e` 生成 v1、v2，再核对旧局提前点名后 `guardian: null`、守灯局普攻锁人和休战。0.7.2 应保留 v4 原文，兼容版 `19bafd8` 可续写现行 v4，空档开局仍用旧技能。省略 `--old` 不测旧包升级与保留原档，省略 `--bridge` 仅重载候选版。
+- **守灯与预选。** [guard_resume.py](../../tests/browser/guard_resume.py) 默认核对本包 v5 的普攻锁人、休战与重载。`--old` 用 0.7.2 `0f6553e` 生成 v1、v2，核对旧局提前点名转 v4 后 `guardian: null`。`--classic` 用 0.9.0 生成守灯 v4，`--bridge` 用 `19bafd8` 验证同规则 v4 回退。旧包拒读 v5 时须保留原文。
+- **跨版续玩。** [affinity_resume.py](../../tests/browser/affinity_resume.py) 从空白游客分别开经典局和新局。第 4909 步点名同一只岩甲龟，经典局应为 106/310，新局应为 86/248。再查跨包续玩、获章与待验证证明。此处 `--bridge` 要能恢复 v5，不能复用上条命令的历史兼容包。
 - **守灯时机。** [guard_timing.py](../../tests/browser/guard_timing.py) 用[合成断点](../../tools/guard-checkpoint.ts)检查晶芽石窟和月莲环池。按「当前包 → 同规则回退包 → 当前包」核对石窟第 5787、5806、5897 步，环池第 6446、6459、6472 步。两局最终都应余 1 灯、二星。可另加 `--old-v4 dist-cda231c`，只检查早期包拒读并保留环池第 6446 步原文。
-- **合波。** [rush_resume.py](../../tests/browser/rush_resume.py) 不带旧包时从守灯新局开始，合波前后都查 v4。上例从 `5894a99` 的旧局开始，检查技能写 v2、合波写 v3、旧包保留原文、兼容桥 `382fc66` 能推进并续写、切回候选版恢复双波号。不要把 `0.7.3` 传给这条脚本充当 v3 兼容桥。
-- **旧版章末。** 先 `npm run campaign`，再运行 `python -B tests/browser/finale_migration.py dist-0.4.0 dist`。[迁移脚本](../../tests/browser/finale_migration.py)预置前九关星级，使用旧版常驻选塔栏实操第十关，检查漏王后换版、断网续玩、回退和重新升级。
+- **合波。** [rush_resume.py](../../tests/browser/rush_resume.py) 不带旧包时从守灯新局开始，合波前后都查 v5。上例从 `5894a99` 的旧局开始，检查技能写 v2、合波写 v3、旧包保留原文、兼容桥 `382fc66` 能推进并续写、切回候选版恢复双波号。不要把 `0.7.3` 传给这条脚本充当 v3 兼容桥。
+- **旧版章末。** 用 `npm test -- tests/checkpoint.test.ts` 检查 v1 在蛾王越线后的末波恢复。备好 0.4.0 普通 Web 包后运行 `python -B tests/browser/finale_migration.py dist-0.4.0 dist`。[迁移脚本](../../tests/browser/finale_migration.py)与单测共用[原版古树指令](../../tests/classic-records.ts) `classicFinale`，无需先跑 `campaign`。在旧包逐笔操作到第 6560 步漏王存档，检查换版、断网续玩、回退和重新升级。
 - **离线缓存。** `npm run test:offline` 从当前 Web 构建[生成两份临时包](../../tests/browser/offline.py)，检查损坏更新、断网重开和回退。测实际版本间流量时按[离线手册](../platforms/offline.md)准备两份带 `sw.js` 的站点包，运行 `python -B tests/browser/update_traffic.py site-old site-new`，两个目录名同样按实际替换。
 
 复查旧版证据时，[0.7.2](../testing/0.7.2.md) 的运行提交为 `0f6553e`，换关与图鉴检查见 `1b29adb`。[0.7.1](../testing/0.7.1.md) 的交付构建 `a52743f` 含工坊修复 `fc3435f`。旧包截图和通过记录只对应各自版本。
@@ -343,6 +358,7 @@ python -B tests/browser/rush_resume.py --dist dist --old dist-0.6.2 --bridge dis
 
 | 日期 | 版本 | 修改内容 |
 | --- | --- | --- |
+| 2026/12/30 | v1.11 | 对齐 0.10.0 第一章克制、来路预告、图鉴与实战对照、信件原位重试、v5 续玩和服务复算。 |
 | 2026/12/30 | v1.10 | 补充站点双文件构建、独立便携目录和离线回归命令。 |
 | 2026/12/30 | v1.9 | 对齐 0.9.0 本地候选版，补充营地、旅程、树屋成长、信件分档、图鉴加载恢复、独立实验和余光验证，更新守灯时机与 v4 同规则回退。 |
 | 2026/12/30 | v1.8 | 对齐《保卫郭郭》0.8.0 候选版，补充守灯与旧局、提前点名、点灯练习、合波提醒、奖章证明、章节工具、素材和分版回归入口。 |
