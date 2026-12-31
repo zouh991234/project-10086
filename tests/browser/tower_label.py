@@ -19,7 +19,7 @@ SIZES = [(320, 568), (320, 640), (360, 780), (371, 812), (375, 375), (375, 812),
          (768, 1024), (1366, 768), (390, 844)]
 # 这些关的通关记录合起来覆盖八种塔升到三级的实际操作。
 CASES = {"meadow": {"nut", "pod"}, "mill": {"quill"}, "grotto": {"fan"},
-         "marsh": {"prism"}, "ruins": {"volt", "bell", "wax"}}
+         "hive": {"wax"}, "marsh": {"prism"}, "ruins": {"volt", "bell"}}
 
 LAYOUT = """
 shop => {

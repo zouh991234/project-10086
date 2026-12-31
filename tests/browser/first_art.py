@@ -50,7 +50,7 @@ def sanctum_preload(browser: Browser, url: str) -> None:
         page.on("requestfinished", lambda request: completed.append(request.url.removeprefix(url)))
         with page.expect_request(url + "art/ranks.webp"):
             page.goto(url, wait_until="domcontentloaded")
-        required = {"art/sanctum.webp", "art/relays.webp", "art/branches.webp", "art/visitors.webp"}
+        required = {"art/sanctum.webp", "art/relays.webp", "art/actors.webp", "art/visitors.webp"}
         missing = required.difference(completed)
         expect(game.find(START)).to_have_attribute("data-route", "第一章 · 第 10 关")
         game.click(START)
@@ -63,6 +63,7 @@ def sanctum_preload(browser: Browser, url: str) -> None:
         page.wait_for_load_state("networkidle")
         assert not errors, errors
         assert not missing, f"营地预读升级图时，布阵还缺 {sorted(missing)}"
+        assert "art/branches.webp" not in completed, "古树新塔池无需提前加载棘羽、电萤和蜜蜡"
         assert len(ranks) == 1, "进入布阵应复用营地的升级图请求"
         assert all(completed.count(name) == 1 for name in required), "进入布阵不应重取已到的图"
         print("通过 第十关营地先取齐布阵图，升级图挂起时仍能建造逐光盏")

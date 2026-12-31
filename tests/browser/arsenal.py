@@ -116,7 +116,7 @@ def meadow(browser, size):
         expect(game.find(".hud")).to_have_attribute("data-forest", "day")
         expect(game.find(".hud [data-air]")).to_have_count(0)
         game.site(2)
-        for kind, attrs, cost in (("pod", "地空 物理", 90), ("bell", "地空 魔法", 110), ("nut", "仅地 物理", 135)):
+        for kind, attrs, cost in (("pod", "连射 物理", 90), ("bell", "减速 魔法", 110), ("nut", "爆破 物理", 135)):
             card = game.find(f"{PICKER} [data-kind={kind}]")
             expect(card.locator(".build-traits")).to_have_text(attrs)
             expect(card.locator(".price")).to_have_text(str(cost))
@@ -157,6 +157,17 @@ def meadow(browser, size):
         expect(game.find("#charge")).to_have_text("1")
 
 
+def mill(browser, size):
+    with battle(browser, size, 1) as game:
+        game.site(2)
+        card = game.find(PICKER + " [data-kind=quill]")
+        expect(card.locator(".build-traits")).to_have_text("穿透 物理")
+        expect(card.locator(".price")).to_have_text("120")
+        expect(card).to_have_attribute("aria-label", "棘羽矢 120 金，仅地，物理，直线穿透")
+        expect(game.find("#cash")).to_have_text(str(medals.LEVELS[1]["gold"]))
+        shot(game, "pierce")
+
+
 def nocturne(browser, size):
     with battle(browser, size, 5, resume=(5, 1298, NOCTURNE)) as game:
         air_badge(game, "covered")
@@ -173,6 +184,8 @@ def nocturne(browser, size):
         game.click("[data-act=deselect]")
         game.site(2)
         expect(game.find("[data-counter]")).to_have_attribute("data-kind", "pod")
+        for kind, attrs in (("pod", "地空 物理"), ("volt", "地空 魔法"), ("quill", "仅地 物理")):
+            expect(game.find(f"{PICKER} [data-kind={kind}] .build-traits")).to_have_text(attrs)
         shot(game, "counter")
         game.site(2)
         game.command({"op": "build", "site": 8, "kind": "volt"})
@@ -236,6 +249,7 @@ if __name__ == "__main__":
         classic(browser)
         for size in args.sizes:
             meadow(browser, size)
+            mill(browser, size)
             nocturne(browser, size)
             sanctum(browser, size)
             print(size, "塔章与价格、升级收益、露珠医对空与减伤、下路补防通过", flush=True)

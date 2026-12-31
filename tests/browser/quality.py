@@ -89,6 +89,17 @@ class Quality(Campaign):
         reached, _ = self.page.evaluate("n => playUntil([n, 0, 0, 0])", tick)
         assert reached == tick, (reached, tick)
 
+    def replay_to(self, record: list[dict], tick: int) -> list[dict]:
+        # 执行到取样步（含同一步指令）。即使后面没有操作，也要把战斗推进到取样点。
+        cursor = 0
+        while cursor < len(record) and record[cursor]["tick"] <= tick:
+            action = record[cursor]
+            self.until_tick(action["tick"])
+            self.command(action["command"])
+            cursor += 1
+        self.until_tick(tick)
+        return record[cursor:]
+
     def sell(self) -> None:
         self.site(2)
         self.click("[data-act=sell]")
@@ -180,12 +191,7 @@ class Quality(Campaign):
 
     def forecast(self, plan: dict) -> None:
         self.enter(9, "星灯古树")
-        for action in plan["record"]:
-            if action["tick"] >= plan["last"]:
-                break
-            self.until_tick(action["tick"])
-            self.command(action["command"])
-        self.until_tick(plan["last"] - 1)
+        self.replay_to(plan["record"], plan["last"] - 1)
         expect(self.find("#launch")).to_be_visible()
         expect(self.find("#wave")).to_have_text("下波 10 / 10")
         summary = self.find("#mini-wave" if self.touch else "#forecast")
@@ -244,17 +250,13 @@ class Quality(Campaign):
         self.enter(0, "晴风草甸")
         tap = self.page.touchscreen.tap if self.touch else self.page.mouse.click
         # 鼻尖后是龟、紫绒球。露在外面的龟甲仍可单独点名。两次测试涵盖转向前后。
-        probes = [(5140, (253, 155), (245, 179)), (5178, (221, 185), (238, 226))]
+        last = plan["last"]
+        probes = [(last + 134, (253, 155), (245, 179)), (last + 172, (221, 185), (238, 226))]
         if not self.touch:
-            probes = [(5140, (240, 265), (266, 265))]
-        cursor = 0
+            probes = [(last + 134, (240, 265), (266, 265))]
+        remaining = plan["record"]
         for tick, face, shell in probes:
-            while cursor < len(plan["record"]) and plan["record"][cursor]["tick"] <= tick:
-                entry = plan["record"][cursor]
-                self.until_tick(entry["tick"])
-                self.command(entry["command"])
-                cursor += 1
-            self.until_tick(tick)
+            remaining = self.replay_to(remaining, tick)
             self.shot(f"crowd-{tick}")
             for point, name in ((face, "暮冠兽"), (shell, "岩甲龟")):
                 tap(*point)
@@ -264,7 +266,7 @@ class Quality(Campaign):
                 expect(self.find("#target-card")).to_be_hidden()
                 self.page.evaluate("renderStart()")
 
-        for action in plan["record"][cursor:]:
+        for action in remaining:
             self.until_tick(action["tick"])
             self.command(action["command"])
         self.until_tick(plan["ticks"])
@@ -272,35 +274,39 @@ class Quality(Campaign):
 
     def boss_and_result(self, plan: dict) -> None:
         self.enter(4, "丹枫瀑布")
-        checked = False
-        for action in plan["record"]:
-            if not checked and action["tick"] > 5340:
-                self.until_tick(5340)
-                expect(self.find("#threat")).to_contain_text("暮冠兽")
-                # 与 aim.test.ts 相同的交叠帧，点击画面上暮冠兽的胸口，重复点取消。
-                point = (161, 559) if self.touch else (1076, 412)
-                tap = self.page.touchscreen.tap if self.touch else self.page.mouse.click
-                tap(*point)
-                expect(self.find("#target-card")).to_contain_text("暮冠兽")
-                expect(self.find("#threat")).to_have_attribute("aria-pressed","true")
-                expect(self.find("#threat")).to_contain_text(re.compile("半血加速|冲刺中"))
-                self.page.evaluate("renderStart()")  # 同一时刻重绘，保留准星截图。
-                self.shot("boss")
-                tap(*point)
-                expect(self.find("#target-card")).to_be_hidden()
-                self.page.evaluate("renderStart()")
-                self.shot("boss-cancel")
-                self.click("#threat")
-                expect(self.find("#target-card")).to_contain_text("暮冠兽")
-                self.click("#target-card")
-                expect(self.find("#target-card")).to_be_hidden()
-                self.click("#cycle")
-                expect(self.find("#target-card")).to_be_visible()
-                self.click("#target-card")
-                checked = True
+        # 末波开始后第 255 步，暮冠兽与铆钉螺交叠。前八波清场快慢不应改变取样位置。
+        remaining = self.replay_to(plan["record"], plan["last"] + 255)
+        threat = self.find("#threat")
+        card = self.find("#target-card")
+        expect(threat).to_be_visible()
+        expect(threat).to_contain_text("暮冠兽")
+        expect(threat).to_have_attribute("aria-pressed", "false")
+        point = (161, 559) if self.touch else (1076, 412)
+        tap = self.page.touchscreen.tap if self.touch else self.page.mouse.click
+        tap(*point)
+        expect(card).to_be_visible()
+        expect(card).to_contain_text("暮冠兽")
+        expect(threat).to_have_attribute("aria-pressed", "true")
+        expect(threat).to_contain_text(re.compile("半血加速|冲刺中"))
+        self.page.evaluate("renderStart()")  # 同一时刻重绘，保留准星截图。
+        self.shot("boss")
+        tap(*point)
+        expect(card).to_be_hidden()
+        expect(threat).to_have_attribute("aria-pressed", "false")
+        self.page.evaluate("renderStart()")
+        self.shot("boss-cancel")
+        self.click("#threat")
+        expect(card).to_contain_text("暮冠兽")
+        self.click("#target-card")
+        expect(card).to_be_hidden()
+        self.click("#cycle")
+        expect(card).to_be_visible()
+        self.click("#target-card")
+        expect(card).to_be_hidden()
+
+        for action in remaining:
             self.until_tick(action["tick"])
             self.command(action["command"])
-        assert checked
         self.page.evaluate("window.failWrite = true")
         self.until_tick(plan["ticks"])
         expect(self.find("#panel-title")).to_have_text("守护成功")

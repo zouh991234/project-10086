@@ -54,7 +54,7 @@ def check(game: Meadow, kind: str, short: bool, label: str) -> None:
     prefix = f"{label}-{kind}" + ("-short" if short else "")
     if kind == "fan":
         index, level, gold = 6, "晶芽石窟", 270
-        setup = [(2, "nut", "爆栗炮", 135)] if short else [(2, "pod", "豆荚连射", 90)]
+        setup = [(2, "volt", "电萤枝", 150)] if short else [(2, "pod", "豆荚连射", 90)]
         name, price, benefit = "风车苔", 140, "新增加速 1 座"
     else:
         index, level, gold = 7, "月莲环池", 335
