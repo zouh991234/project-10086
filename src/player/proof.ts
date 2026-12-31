@@ -81,3 +81,29 @@ export function readMedalProof(proof: unknown, item: { id: string; levelId?: str
   if (!level || !validRecord(record, level, tick)) return
   return { level, seed, tick, record, rules: current ? 'current' : 'classic' } as const
 }
+
+/** 两代证明争用同一奖章时客户端复核经典胜局。服务端始终用自己的目录与判定规则复算。 */
+export function verifyMedal(
+  proof: unknown,
+  item: { id: string; levelId?: string; target: number },
+  evaluate: (stars: Readonly<Record<string, number>>, game?: Combat) => Record<string, number>,
+): boolean {
+  const checked = readMedalProof(proof, item)
+  if (!checked) return false
+  const { level, seed, tick, record, rules } = checked
+  const game = new Battle(level, seed, rules)
+  let cursor = 0
+  for (let frame = 0; frame < tick; frame++) {
+    while (record[cursor]?.tick === frame) {
+      if (!game.command(record[cursor++].command).ok || game.preselected) return false
+    }
+    game.step()
+    // 布阵、暂停或提前结算时步号不会前进。不能以这些状态补足声明的时长。
+    if (game.tick !== frame + 1) return false
+    if (game.tick % HZ === 0) game.drain()
+  }
+  if (game.phase !== 'won') return false
+  game.drain()
+  const progress = evaluate({ [level.id]: game.stars }, game)[item.id]
+  return Number.isFinite(progress) && progress >= item.target
+}

@@ -13,6 +13,7 @@ import { classicPrisms } from './classic-records'
 const first = { id: 'slot-a', name: 'player_one' }
 const second = { id: 'slot-b', name: 'player_two' }
 const firstWin = Date.UTC(2025, 0, 15)
+const juneFirst = Date.UTC(2025, 5, 1)
 let trials: ReturnType<typeof prismTrials>
 let classicGrotto: Battle
 
@@ -191,6 +192,35 @@ describe('奖章、游客与账号的存档边界', () => {
       value: 1,
     })
     expect(new PlayerSlot(local).album.equipped).toBe('prism-meadow')
+  })
+
+  it('发奖两次读取之间另一页换佩戴，重载同时保留新名片和石窟胜局证明', async () => {
+    const device = new Device()
+    const cloud = new Cloud()
+    const a = new PlayerSlot(device, first, cloud)
+    const b = new PlayerSlot(device, first, cloud)
+    b.progress.award('meadow', 3)
+    b.refresh()
+    b.album.wear('first-light')
+    const cabinet = `project10086.player.${first.id}.medals`
+    const read = device.getItem.bind(device)
+    let reads = 0
+    let changed = false
+    const alternate = vi.spyOn(device, 'getItem').mockImplementation((key) => {
+      if (key === cabinet && ++reads === 2) changed = b.album.wear('first-trio')
+      return read(key)
+    })
+    win(a, trials[2].pass)
+    alternate.mockRestore()
+    expect(changed).toBe(true)
+    const reopened = new PlayerSlot(device, first, cloud)
+    expect(reopened.album.equipped).toBe('first-trio')
+    expect(reopened.album.proof).toMatchObject({ version: 5, tick: 4540, id: 'prism-grotto' })
+    await reopened.sync()
+    const saved = (await cloud.read(first.id)).save
+    expect(saved?.equipped).toBe('first-trio')
+    expect(saved?.medals['prism-grotto'].verified).toBe(true)
+    expect(cloud.transfers).toHaveLength(1)
   })
 
   it('游客炫彩补存保留原局证明、获得日期和另一页刚佩戴的奖章', () => {
@@ -395,6 +425,33 @@ describe('云端同步时机与并发', () => {
     },
   )
 
+  it('账号已有新版胜局时合入无效经典证明，仅在两代相遇时复算一次，刷新和换佩戴不重算', async () => {
+    const device = new Device()
+    const cloud = new Cloud()
+    const account = new PlayerSlot(device, first, cloud)
+    const guest = new PlayerSlot(device)
+    const id = 'prism-grotto'
+    win(guest, classicGrotto)
+    const cabinet = JSON.parse(device.get('project10086.medals') ?? '{}')
+    cabinet.proofs[id].tick = 5313
+    device.set('project10086.medals', JSON.stringify(cabinet))
+    const step = vi.spyOn(Battle.prototype, 'step')
+    try {
+      win(account, trials[2].pass)
+      expect(step).not.toHaveBeenCalled()
+      account.adopt(guest)
+      account.refresh()
+      account.album.wear(id)
+      expect(new PlayerSlot(device, first).album.proof).toMatchObject({ version: 5, tick: 4540 })
+      expect(step).toHaveBeenCalledTimes(5313)
+    } finally {
+      step.mockRestore()
+    }
+    await account.sync()
+    expect((await cloud.read(first.id)).save?.medals[id].verified).toBe(true)
+    expect(device.get('project10086.medals')).toBe(JSON.stringify(cabinet))
+  })
+
   it('另一页刚同步名片后合并游客档，保留账号佩戴和新合入的炫彩证明', async () => {
     const device = new Device()
     const cloud = new Cloud()
@@ -477,6 +534,53 @@ describe('云端同步时机与并发', () => {
     expect((await cloud.read(first.id)).save?.medals[id]).toEqual(
       writes ? { value, earnedAt: incoming } : entry,
     )
+  })
+
+  it.each([
+    { accountDate: 1, guestDate: juneFirst },
+    { accountDate: juneFirst, guestDate: 1 },
+    { accountDate: Date.UTC(2999, 0, 1), guestDate: juneFirst },
+    { accountDate: juneFirst, guestDate: Date.UTC(2999, 0, 1) },
+  ])('异常日期不能盖过有效日期，账号 $accountDate、游客 $guestDate', async ({ accountDate, guestDate }) => {
+    const device = new Device()
+    const cloud = new Cloud()
+    const id = 'honey-harvest'
+    const cabinet = (date: number) =>
+      JSON.stringify({
+        version: 1,
+        medals: { [id]: { value: 4, earnedAt: date } },
+        proofs: {},
+        equipped: null,
+        pinChanged: false,
+      })
+    device.set(`project10086.player.${first.id}.medals`, cabinet(accountDate))
+    device.set('project10086.medals', cabinet(guestDate))
+    const account = new PlayerSlot(device, first, cloud)
+    await account.sync()
+    account.adopt(new PlayerSlot(device))
+    expect(account.album.snapshot({}).medals[id].earnedAt).toBe(juneFirst)
+    const reloaded = new PlayerSlot(device, first, cloud)
+    await reloaded.sync()
+    await reloaded.sync()
+    expect((await cloud.read(first.id)).save?.medals[id].earnedAt).toBe(juneFirst)
+    expect(cloud.transfers).toHaveLength(accountDate === juneFirst ? 1 : 2)
+    expect(device.get('project10086.medals')).toBe(cabinet(guestDate))
+  })
+
+  it('云端异常日期不能覆盖设备上的有效日期，新设备只读回补正后的值', async () => {
+    const device = new Device()
+    const cloud = new Cloud()
+    const account = new PlayerSlot(device, first, cloud)
+    win(account, trials[0].miss, juneFirst)
+    const save = account.album.snapshot(account.progress.profile.stars)
+    save.medals['honey-harvest'].earnedAt = 1
+    cloud.accounts.set(first.id, { revision: 1, save })
+    await account.sync()
+    await account.sync()
+    const other = new PlayerSlot(new Device(), first, cloud)
+    await other.sync()
+    expect(other.album.snapshot({}).medals['honey-harvest'].earnedAt).toBe(juneFirst)
+    expect(cloud.transfers).toHaveLength(1)
   })
 
   it('账号奖章册在另一页损坏后停止合并，游客档和账号星数均不改写', () => {

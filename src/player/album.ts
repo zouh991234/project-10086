@@ -2,7 +2,7 @@ import { ACHIEVEMENTS, evaluateAchievements } from '../achievements'
 import type { MedalView } from '../collection/gallery'
 import { LEVELS } from '../core/content'
 import type { Combat } from '../core/types'
-import { readMedalProof, towerRecord } from './proof'
+import { readMedalProof, towerRecord, verifyMedal } from './proof'
 import type { StoragePort } from '../storage/profile'
 import { isPlayerSave, type MedalEntry, type PlayerSave, type Proof, object, PROOF_VERSION } from './schema'
 
@@ -44,25 +44,47 @@ function decode(raw: string | null): Cabinet {
   return d as Cabinet
 }
 
-function add(entries: Cabinet['medals'], id: string, item: MedalEntry) {
-  const old = entries[id]
-  if (!old) {
-    entries[id] = { ...item }
-    return
-  }
-  old.value = Math.max(old.value, item.value)
-  if (item.earnedAt !== undefined) old.earnedAt = Math.min(item.earnedAt, old.earnedAt ?? Infinity)
-  if (item.verified) old.verified = true
+const earliestDate = Date.UTC(2000, 0, 1)
+
+// 与成绩校验器采用同一时间范围。设备时钟归零或使用秒数时，不能挤掉正常的达成日期。
+export function validEarnedAt(date: number | undefined, now = Date.now()) {
+  return date !== undefined && date >= earliestDate && date <= now ? date : undefined
 }
 
-// 同一枚炫彩只留一份原始证明。经典记录两代服务都能复算，同版重打仍可换成新的一局。
+function add(entries: Cabinet['medals'], id: string, item: MedalEntry) {
+  const old = entries[id] ?? { ...item }
+  old.value = Math.max(old.value, item.value)
+  const now = Date.now()
+  const date = Math.min(
+    validEarnedAt(old.earnedAt, now) ?? Infinity,
+    validEarnedAt(item.earnedAt, now) ?? Infinity,
+  )
+  if (date === Infinity) delete old.earnedAt
+  else old.earnedAt = date
+  if (item.verified) old.verified = true
+  entries[id] = old
+}
+
+// 同一枚炫彩只留一份原始证明。只有两代争用同一位置才复算经典记录，避免损坏的旧局挤掉新胜局。
 function keepProof(proofs: Cabinet['proofs'], proof: Proof, replaceSameVersion = false) {
   const previous = proofs[proof.id]
-  if (previous) {
-    if (previous.version === undefined && proof.version !== undefined) return
-    if (previous.version === proof.version && !replaceSameVersion) return
+  if (!previous || previous.version === proof.version) {
+    if (!previous || replaceSameVersion) proofs[proof.id] = proof
+    return
   }
-  proofs[proof.id] = proof
+  const classic = proof.version === undefined ? proof : previous
+  const current = proof.version === undefined ? previous : proof
+  const item = catalog.get(proof.id)
+  proofs[proof.id] = item && verifyMedal(classic, item, evaluateAchievements) ? classic : current
+}
+
+// 另一页改佩戴也会重新解析奖章册。字段顺序不影响同一份证明，同一步的操作顺序必须保留。
+function sameProof(previous: Proof | undefined, proof: Proof) {
+  if (!previous || previous === proof) return previous === proof
+  if (previous.version !== proof.version || previous.tick !== proof.tick) return false
+  const ordered = (_key: string, value: unknown) =>
+    object(value) ? Object.fromEntries(Object.keys(value).sort().map((key) => [key, value[key]])) : value
+  return JSON.stringify(previous, ordered) === JSON.stringify(proof, ordered)
 }
 
 export class Album {
@@ -97,13 +119,11 @@ export class Album {
   }
 
   // 旧服务仍可验证后面的旧局，跳过的新版证明留在奖章册等下次同步。
-  proofFor(version?: typeof PROOF_VERSION, deferred?: ReadonlyMap<string, Proof>) {
+  proofFor(version?: typeof PROOF_VERSION, deferred?: ReadonlyMap<string, Proof | null>) {
     return Object.values(this.data.proofs).find((proof) => {
-      if (proof.version === undefined) return true
-      if (proof.version !== version) return false
-      // 另一页只换了佩戴也会重新解析整本奖章册。仅操作记录不同才算另一局。
+      if (proof.version !== undefined && proof.version !== version) return false
       const previous = deferred?.get(proof.id)
-      return !previous || (previous !== proof && JSON.stringify(previous) !== JSON.stringify(proof))
+      return previous !== null && !sameProof(previous, proof)
     })
   }
 
@@ -121,7 +141,8 @@ export class Album {
     if (fromStore && !this.warning) {
       this.data.proofs = source.proofs
     } else {
-      for (const proof of Object.values(source.proofs)) keepProof(this.data.proofs, proof)
+      for (const proof of Object.values(source.proofs))
+        if (!this.data.medals[proof.id]?.verified) keepProof(this.data.proofs, proof)
     }
     for (const id of Object.keys(this.data.proofs))
       if (this.data.medals[id]?.verified) delete this.data.proofs[id]
@@ -180,6 +201,7 @@ export class Album {
     this.reread()
     const result = evaluateAchievements(stars, game)
     const gained = new Set<string>()
+    let earnedProof: Proof | undefined
     for (const item of ACHIEVEMENTS) {
       const value = result[item.id]
       if (!value) continue
@@ -196,12 +218,16 @@ export class Album {
           tick: game.tick,
           record: towerRecord(game),
         }
-        if (isProof(item.id, proof)) keepProof(this.data.proofs, proof, true)
+        if (isProof(item.id, proof)) earnedProof = proof
       }
     }
-    // 只有实际写入或确认与本机相同，才能放弃本局最后的断点。重试沿用原日期和炫彩证明。
+    // 生成证明期间另一页可能换了佩戴或通过验证。先复读其结果，再合入本局的证明。
     this.unsavedWin = true
-    this.persist()
+    const ready = this.reread()
+    if (earnedProof && !this.data.medals[earnedProof.id]?.verified)
+      keepProof(this.data.proofs, earnedProof, true)
+    // 读取或写入失败时，保留本局断点和内存中的原证明供补存。
+    if (ready) this.write()
     return this.items()
       .filter((m) => gained.has(m.id))
       .sort((a, b) => rank[b.tier] - rank[a.tier])
@@ -251,11 +277,10 @@ export class Album {
   reject(proof: Proof, version?: typeof PROOF_VERSION) {
     // 读写之间可能已经回退到旧服务，无法判定新局的回包不能撤下证明。
     if (proof.version !== undefined && proof.version !== version) return
-    this.reread()
-    // 等待旧局回包期间，玩家可能又达成一次，甚至用了完全一样的操作。
-    if (this.data.proofs[proof.id] !== proof) return
+    // 只撤下被拒的同一份内容，保留等待期间重新达成的不同胜局。
+    if (!this.reread() || !sameProof(this.data.proofs[proof.id], proof)) return
     delete this.data.proofs[proof.id]
-    this.persist()
+    this.write()
   }
 
   localOnly(remote: PlayerSave | null, version?: typeof PROOF_VERSION) {
@@ -266,9 +291,10 @@ export class Album {
         !remote?.medals[item.id]?.verified,
     )
     if (!medals.length) return ''
-    const pending = medals.filter((item) => this.data.proofs[item.id]?.version === PROOF_VERSION)
+    const pending = medals.filter((item) => this.data.proofs[item.id])
     const name = medals.length === 1 ? `「${medals[0].name}」` : `${medals.length} 枚炫彩`
-    const next = version === PROOF_VERSION ? '验证未完成，请稍后重试' : '待服务更新后同步'
+    const retry = version === PROOF_VERSION || pending.some(({ id }) => this.data.proofs[id].version === undefined)
+    const next = retry ? '验证未完成，请稍后重试' : '待服务更新后同步'
     if (pending.length === medals.length) return `${name}已保存在本机，${next}`
     if (pending.length) return `${name}仅在本机，${pending.length} 枚${next}，其余需重新达成`
     return `${name}仅在本机获得，请重新达成后同步`

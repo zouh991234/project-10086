@@ -3,7 +3,7 @@ import { CAMP_KEY, CampStore } from '../camp/store'
 import type { Battle } from '../core/battle'
 import { Checkpoints, RUN_KEY } from '../storage/checkpoint'
 import { Progress, type StoragePort } from '../storage/profile'
-import { Album } from './album'
+import { Album, validEarnedAt } from './album'
 import { AccountError, type CloudPort } from './client'
 import { PENDING_REWARDS_PREFIX, PendingRewards } from './pending-rewards'
 import type { PlayerId, PlayerSave, Proof } from './schema'
@@ -36,8 +36,6 @@ function higherStars(progress: Progress, stars: PlayerSave['stars']) {
   if (changed) progress.save()
 }
 
-const earliestDate = Date.UTC(2000, 0, 1)
-
 function pending(local: PlayerSave, remote: PlayerSave | null) {
   const now = Date.now()
   return (
@@ -46,13 +44,8 @@ function pending(local: PlayerSave, remote: PlayerSave | null) {
       const old = remote?.medals[id]
       if (value > (old?.value ?? 0)) return true
       // 合并游客档可能只提前了达成日期。已验证的炫彩日期和服务不接受的日期不能触发空写。
-      return (
-        !old?.verified &&
-        earnedAt !== undefined &&
-        earnedAt >= earliestDate &&
-        earnedAt <= now &&
-        earnedAt < (old?.earnedAt ?? Infinity)
-      )
+      const date = validEarnedAt(earnedAt, now)
+      return !old?.verified && date !== undefined && date < (validEarnedAt(old?.earnedAt, now) ?? Infinity)
     }) ||
     local.equipped !== (remote?.equipped ?? null)
   )
@@ -196,7 +189,7 @@ export class PlayerSlot {
   private async exchange(cloud: CloudPort, id: string) {
     let retried = false
     let rejected: Proof | undefined
-    const deferred = new Map<string, Proof>()
+    const deferred = new Map<string, Proof | null>()
     let observedPin = this.album.equipped
     let remote = await cloud.read(id)
     while (!this.closed) {
@@ -225,7 +218,11 @@ export class PlayerSlot {
         const reply = await cloud.write(id, remote.revision, save, proof)
         if (this.closed) return
         if (rejected) this.album.reject(rejected, reply.proofVersion)
-        if (proof && !reply.save?.medals[proof.id]?.verified) this.album.reject(proof, reply.proofVersion)
+        if (proof && !reply.save?.medals[proof.id]?.verified) {
+          // 已换过一局仍未确认时，用空值暂停这枚奖章到下一轮，其他奖章继续同步。
+          deferred.set(proof.id, deferred.has(proof.id) ? null : proof)
+          this.album.reject(proof, reply.proofVersion)
+        }
         rejected = undefined
         observedPin = save.equipped
         this.apply(reply.save, observedPin)
@@ -235,11 +232,11 @@ export class PlayerSlot {
         if (this.closed) return
         if (!(error instanceof AccountError)) throw error
         if (proof && error.code === 'invalid_save') {
+          // 两代证明都按内容跳过被拒的这一局。途中换了新局可再提交一次，连续拒绝则上报错误。
+          if (deferred.has(proof.id)) throw error
+          deferred.set(proof.id, proof)
           // 读写可能落到不同版本。失败回包没有版本，另一次读取不能证明这次写入支持新版。
-          // 本轮跳过这一局，若途中换了新局可再提交一次，连续拒绝则上报错误。
           if (proof.version !== undefined) {
-            if (deferred.has(proof.id)) throw error
-            deferred.set(proof.id, proof)
             remote = await cloud.read(id)
             continue
           }
